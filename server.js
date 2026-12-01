@@ -28,10 +28,20 @@ const httpServer = http.createServer((req, res) => {
   });
 });
 
-// rooms[code] = { host: ws|null, hostCid: string|null, clients: Map<cid, ws> }
+// rooms[code] = { host: ws|null, hostCid: string|null, clients: Map<cid, ws>, _closeTimer: timeout|null }
 const rooms = new Map();
+const HOST_GONE_TTL = 30_000; // keep room 30s after host disconnects so host can reconnect
+const scheduleRoomClose = code => {
+  const room = rooms.get(code);
+  if (!room) return;
+  clearTimeout(room._closeTimer);
+  room._closeTimer = setTimeout(() => {
+    const r = rooms.get(code);
+    if (r && !r.host && r.clients.size === 0) rooms.delete(code);
+  }, HOST_GONE_TTL);
+};
 const getRoom = code => {
-  if (!rooms.has(code)) rooms.set(code, { host: null, hostCid: null, clients: new Map() });
+  if (!rooms.has(code)) rooms.set(code, { host: null, hostCid: null, clients: new Map(), _closeTimer: null });
   return rooms.get(code);
 };
 const send = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -51,6 +61,7 @@ wss.on('connection', ws => {
       }
       room.host = ws; room.hostCid = msg.cid;
       ws._room = msg.code; ws._role = 'host'; ws._cid = msg.cid;
+      clearTimeout(room._closeTimer); room._closeTimer = null;
       send(ws, { _t: 'hosted', code: msg.code });
       // re-notify host about existing clients, then notify clients host is back
       for (const [cid, c] of room.clients.entries()) {
@@ -105,10 +116,11 @@ wss.on('connection', ws => {
     if (ws._role === 'host') {
       room.host = null;
       for (const c of room.clients.values()) send(c, { _t: 'host_gone' });
+      if (room.clients.size === 0) scheduleRoomClose(ws._room);
     } else if (ws._cid) {
       room.clients.delete(ws._cid);
       if (room.host) send(room.host, { _t: 'client_left', cid: ws._cid });
-      if (!room.host && room.clients.size === 0) rooms.delete(ws._room);
+      if (!room.host && room.clients.size === 0) scheduleRoomClose(ws._room);
     }
   });
 
