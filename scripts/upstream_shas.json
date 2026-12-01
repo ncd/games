@@ -1,0 +1,890 @@
+{
+  "amongus/icon.png": {
+    "sha": "6edc1c7b7214c4058b834a80a455157e9ca4c8b6",
+    "size": 24062
+  },
+  "amongus/index.html": {
+    "sha": "106e0d96ee1163a7beef546b2589fe00890bd3a0",
+    "size": 372792
+  },
+  "gomoku/icon.png": {
+    "sha": "cf863c58ce8b616b7f9af1a3543a85f8e8c8066f",
+    "size": 15434
+  },
+  "gomoku/index.html": {
+    "sha": "0e037d3b0528bc39005f999ef7d5e69d9b90da10",
+    "size": 65267
+  },
+  "ludo/icon.png": {
+    "sha": "83972c6f45408c016d535c6f95e2db405a1b39fe",
+    "size": 15282
+  },
+  "ludo/index.html": {
+    "sha": "d23affff98031c075cd783b7666f899fc189edf8",
+    "size": 104580
+  },
+  "ludo/sounds/dice-roll.mp3": {
+    "sha": "de25e190819512c9ff46b3a1ef7a436e06c70076",
+    "size": 12269
+  },
+  "ludo/sounds/hoof-1.mp3": {
+    "sha": "0d822a3f38a255f59a6051608a8e72ff373d905e",
+    "size": 2865
+  },
+  "ludo/sounds/hoof-2.mp3": {
+    "sha": "6b815fcb210749f33f7a0b0da007f7e521f14640",
+    "size": 2865
+  },
+  "ludo/sounds/hoof-3.mp3": {
+    "sha": "ca0331a13c5362260cc8f2767625872d2ca26606",
+    "size": 2865
+  },
+  "ludo/sounds/make-hoof.py": {
+    "sha": "96c32612d7ccfdb9f3123d4b2fc531400c4bf835",
+    "size": 1350
+  },
+  "ludo/sounds/neigh.mp3": {
+    "sha": "eb8f49f144721cc0c9613f3409fd4b788c8f2149",
+    "size": 18433
+  },
+  "poker/icon.png": {
+    "sha": "fe5b95a2441f965f9e75a6bfa534de9b3f9d7dd2",
+    "size": 20866
+  },
+  "poker/index.html": {
+    "sha": "5af53cd832b0f8aad95411dcd28891b2b4c4c978",
+    "size": 112533
+  },
+  "thirteen/art/gen-voice.mjs": {
+    "sha": "c70c7a8f75aea9ea208c731e98b4660e620d8737",
+    "size": 4599
+  },
+  "thirteen/icon.png": {
+    "sha": "c7281c076514b99b233f463d015440612abb4d41",
+    "size": 19471
+  },
+  "thirteen/index.html": {
+    "sha": "8c65b634f265bcc87372e4ae031c8e2156e4173b",
+    "size": 95859
+  },
+  "thirteen/voice/0/cong-0.mp3": {
+    "sha": "7ce853c1c13b905705b5333374c14e484232db45",
+    "size": 3548
+  },
+  "thirteen/voice/0/cong-1.mp3": {
+    "sha": "86c8bdea52417e51dab67392382fbf3413f6aba7",
+    "size": 7148
+  },
+  "thirteen/voice/0/cutBomb-0.mp3": {
+    "sha": "c7c3b6ef48a9c1c4ae1641dc1f5d45f64a8ac869",
+    "size": 4844
+  },
+  "thirteen/voice/0/cutBomb-1.mp3": {
+    "sha": "e40c1b66f5fee233741096541375e6902cd70fb4",
+    "size": 4844
+  },
+  "thirteen/voice/0/cutHeo-0.mp3": {
+    "sha": "2470fe30fdf197a960034417150cfc32c90a999d",
+    "size": 4412
+  },
+  "thirteen/voice/0/cutHeo-1.mp3": {
+    "sha": "b4a3833b8d295199cf038e46ddc8faaf255d7ea8",
+    "size": 5852
+  },
+  "thirteen/voice/0/cutHeo-2.mp3": {
+    "sha": "7c5be49ddc490d9148389d9916b955a46e742f0e",
+    "size": 4556
+  },
+  "thirteen/voice/0/cutPair-0.mp3": {
+    "sha": "50f3dc9130136942694d17289f72d9b9427d31d3",
+    "size": 6140
+  },
+  "thirteen/voice/0/dseq3-0.mp3": {
+    "sha": "f943d0859426da2a62e637347ca0e3714ce3c65f",
+    "size": 5708
+  },
+  "thirteen/voice/0/dseq4-0.mp3": {
+    "sha": "bb1fb8153ef3badff5401b4f33f728a4d005ef85",
+    "size": 5708
+  },
+  "thirteen/voice/0/dseq5-0.mp3": {
+    "sha": "505ba5c973010f84b874b882094e683b58080e08",
+    "size": 6284
+  },
+  "thirteen/voice/0/first-0.mp3": {
+    "sha": "0bdab53fdfeb9d8994029f320a59dcf34abcb3c1",
+    "size": 6716
+  },
+  "thirteen/voice/0/first-1.mp3": {
+    "sha": "3996688c6d1169bf48c03089596e7baa40444b40",
+    "size": 7292
+  },
+  "thirteen/voice/0/first-2.mp3": {
+    "sha": "b82bdb86908276450276b88b402a2ddbbedc9430",
+    "size": 7148
+  },
+  "thirteen/voice/0/heo-0.mp3": {
+    "sha": "294575daac39c077d60159125238feb166860875",
+    "size": 3260
+  },
+  "thirteen/voice/0/heo-1.mp3": {
+    "sha": "b161067d79add2f2454e09892f1157beca87d821",
+    "size": 3260
+  },
+  "thirteen/voice/0/lose-0.mp3": {
+    "sha": "3ad79b9a17df487a4168819d269d0fa7d0ca2fb1",
+    "size": 3548
+  },
+  "thirteen/voice/0/lose-1.mp3": {
+    "sha": "8d1e01c2c6665c254463bd9ffc3c6d41ea93ed9f",
+    "size": 9452
+  },
+  "thirteen/voice/0/lose-2.mp3": {
+    "sha": "1eb8e2131b24691897f6e138c8e2fac3a1260f12",
+    "size": 7148
+  },
+  "thirteen/voice/0/ouch-0.mp3": {
+    "sha": "5b73468dd219a8c7010ef31ab2faad71bb0f7eb8",
+    "size": 8156
+  },
+  "thirteen/voice/0/ouch-1.mp3": {
+    "sha": "06e5ed6e51255df1a1df1ba511cd7674907bd28e",
+    "size": 3692
+  },
+  "thirteen/voice/0/ouch-2.mp3": {
+    "sha": "35eaa4511eed0a0cad7d1da522c7631a82429d48",
+    "size": 3404
+  },
+  "thirteen/voice/0/ouch-3.mp3": {
+    "sha": "f70d84e440c5741e882eb1c3bd236ec5a7edb6d7",
+    "size": 6572
+  },
+  "thirteen/voice/0/out-0.mp3": {
+    "sha": "b2d9a6a2d3d734e731132f9e95a852840de2526d",
+    "size": 3404
+  },
+  "thirteen/voice/0/out-1.mp3": {
+    "sha": "a702f7d5ee1d286195ee343eaf6e56266a945cd8",
+    "size": 5276
+  },
+  "thirteen/voice/0/pairHeo-0.mp3": {
+    "sha": "389a728bc257288b7db4d779355df78286e2dbe1",
+    "size": 4556
+  },
+  "thirteen/voice/0/pairHeo-1.mp3": {
+    "sha": "2521f1e9040bc0182c21034cd8af5d3da8a833d8",
+    "size": 5132
+  },
+  "thirteen/voice/0/pass-0.mp3": {
+    "sha": "0637841bdbc9149cfc67f8b97889f416b91fef46",
+    "size": 2684
+  },
+  "thirteen/voice/0/pass-1.mp3": {
+    "sha": "11be041a1ae881fc68af822fa15254fc3c5af137",
+    "size": 2396
+  },
+  "thirteen/voice/0/pass-2.mp3": {
+    "sha": "cc23bf421cb206e277106da1e3206a245f711bfc",
+    "size": 3548
+  },
+  "thirteen/voice/0/pass-3.mp3": {
+    "sha": "5c37a6c82575cddaa2eef5cb82c97d97b526114d",
+    "size": 6284
+  },
+  "thirteen/voice/0/pass-4.mp3": {
+    "sha": "9541081e0cd025f2382db0cd0108448e1e720f95",
+    "size": 3836
+  },
+  "thirteen/voice/0/quad-0.mp3": {
+    "sha": "76f7bd1d37fdd4c3d8b05e7294aaac890f4fe720",
+    "size": 4412
+  },
+  "thirteen/voice/0/quad-1.mp3": {
+    "sha": "2857f7d23274fef57a8d67a1a974d12f1b2a9649",
+    "size": 5852
+  },
+  "thirteen/voice/0/thoi-0.mp3": {
+    "sha": "dba1fc6266c2b80d6fe1374e8f4d493f7439c45d",
+    "size": 4268
+  },
+  "thirteen/voice/0/thoi-1.mp3": {
+    "sha": "f735ee4082999f52a87af953065d244552240772",
+    "size": 6572
+  },
+  "thirteen/voice/0/toi-0.mp3": {
+    "sha": "5c43774e4ffe84fb906599ae7acaa5ed79780827",
+    "size": 4556
+  },
+  "thirteen/voice/0/toi-1.mp3": {
+    "sha": "f974f042d308c3e084e2b3bccc9da2afc388deb7",
+    "size": 5852
+  },
+  "thirteen/voice/0/triple-0.mp3": {
+    "sha": "a24a19a843dc79961e4145b15d5bbd82613885da",
+    "size": 4700
+  },
+  "thirteen/voice/1/cong-0.mp3": {
+    "sha": "00add3adf71d5976798220150273507ef74abf0c",
+    "size": 3692
+  },
+  "thirteen/voice/1/cong-1.mp3": {
+    "sha": "21066cfec976142c2e84a30a9d2465d524a7f541",
+    "size": 7724
+  },
+  "thirteen/voice/1/cutBomb-0.mp3": {
+    "sha": "643aeefc80ddbc233b15713c5267fec1d20bb6df",
+    "size": 4988
+  },
+  "thirteen/voice/1/cutBomb-1.mp3": {
+    "sha": "2a564df43a8255eb4019419ce84c3fbef4856345",
+    "size": 4844
+  },
+  "thirteen/voice/1/cutHeo-0.mp3": {
+    "sha": "23e7f452c1648cdbfe7913dd4a58268c75799ba2",
+    "size": 4844
+  },
+  "thirteen/voice/1/cutHeo-1.mp3": {
+    "sha": "6706f955e69847a0d7ab276784c042cc5ed0204f",
+    "size": 6140
+  },
+  "thirteen/voice/1/cutHeo-2.mp3": {
+    "sha": "ac2ea8456b048f285fe19303e99bcffc69f22eb0",
+    "size": 4844
+  },
+  "thirteen/voice/1/cutPair-0.mp3": {
+    "sha": "3fb7cb1b9bfcb11df1aad42c8095e3ea85ce0de2",
+    "size": 6284
+  },
+  "thirteen/voice/1/dseq3-0.mp3": {
+    "sha": "11eea45b367409335bf8709a03691610bc3c9a78",
+    "size": 6284
+  },
+  "thirteen/voice/1/dseq4-0.mp3": {
+    "sha": "9c213e7fd8b6308f4700335becbe0210e18e5ed4",
+    "size": 6284
+  },
+  "thirteen/voice/1/dseq5-0.mp3": {
+    "sha": "4499b4215606d5157cb9d75ed9a66a651b833b17",
+    "size": 6572
+  },
+  "thirteen/voice/1/first-0.mp3": {
+    "sha": "b14bc8c38df43ab23a75bb8a9fcbbb20a5bc10ea",
+    "size": 6428
+  },
+  "thirteen/voice/1/first-1.mp3": {
+    "sha": "d19537271134d819186c6ae4bd58e76373a0a12a",
+    "size": 7724
+  },
+  "thirteen/voice/1/first-2.mp3": {
+    "sha": "885754dd5e24c334b4ffae3ea8914e3fb968deeb",
+    "size": 7004
+  },
+  "thirteen/voice/1/heo-0.mp3": {
+    "sha": "8fa3a606526224bf69b33a69a1dee06ee2fdcb29",
+    "size": 3548
+  },
+  "thirteen/voice/1/heo-1.mp3": {
+    "sha": "ac956b6475f2ed563a3626dfcb44edbeac8261dc",
+    "size": 3260
+  },
+  "thirteen/voice/1/lose-0.mp3": {
+    "sha": "54379cb6850db408ed972c52949a33c887e2e006",
+    "size": 3548
+  },
+  "thirteen/voice/1/lose-1.mp3": {
+    "sha": "cacd83b2d6cf62bb6c1fee73175a1dc9230e730b",
+    "size": 9740
+  },
+  "thirteen/voice/1/lose-2.mp3": {
+    "sha": "0ffdb11aa538652a09f4197e06ef6a69200ac06c",
+    "size": 7580
+  },
+  "thirteen/voice/1/ouch-0.mp3": {
+    "sha": "bf6387320d27a7824338bc5252b1338d76055ee9",
+    "size": 7868
+  },
+  "thirteen/voice/1/ouch-1.mp3": {
+    "sha": "3de20ee8a1ceb2087326ec3c6bf408b18ffeb3cc",
+    "size": 3404
+  },
+  "thirteen/voice/1/ouch-2.mp3": {
+    "sha": "dc452576847e119e7307baa145153d3227cb5128",
+    "size": 3548
+  },
+  "thirteen/voice/1/ouch-3.mp3": {
+    "sha": "87c24db3c9728393dda5f8421d87c6b4a749c5e7",
+    "size": 6428
+  },
+  "thirteen/voice/1/out-0.mp3": {
+    "sha": "d1dd5ab5e80b3d870237af96a21a83630a9772db",
+    "size": 3692
+  },
+  "thirteen/voice/1/out-1.mp3": {
+    "sha": "19874dd66f5fefd972b9d565c8f627f93ccdd370",
+    "size": 5420
+  },
+  "thirteen/voice/1/pairHeo-0.mp3": {
+    "sha": "1d3fc8a6f5df268c6e57ef41172a1dbf8e21e4d0",
+    "size": 4988
+  },
+  "thirteen/voice/1/pairHeo-1.mp3": {
+    "sha": "fd581b25fdefeaea186e996e311c437f80a35e86",
+    "size": 5132
+  },
+  "thirteen/voice/1/pass-0.mp3": {
+    "sha": "06cbc357fab2c263ad474ba1089ed824bab3728a",
+    "size": 2684
+  },
+  "thirteen/voice/1/pass-1.mp3": {
+    "sha": "da83ad4a39602555ac83a8a5e5c44ea32f8154b4",
+    "size": 2396
+  },
+  "thirteen/voice/1/pass-2.mp3": {
+    "sha": "2ff1f05a5c27e3c62c7e0969031420e023c3149b",
+    "size": 3692
+  },
+  "thirteen/voice/1/pass-3.mp3": {
+    "sha": "cd7b0b2da0b212da3075439024c1271ae7bb8857",
+    "size": 5708
+  },
+  "thirteen/voice/1/pass-4.mp3": {
+    "sha": "225d76b8e5790bd60b2a0a4d770412eb183df8fc",
+    "size": 3836
+  },
+  "thirteen/voice/1/quad-0.mp3": {
+    "sha": "7cfddd75d7023ed0656815d13749217f8d5cf55d",
+    "size": 4988
+  },
+  "thirteen/voice/1/quad-1.mp3": {
+    "sha": "4a4e210eda53fe8ee4ee542bd6ddb8e708adcffa",
+    "size": 6284
+  },
+  "thirteen/voice/1/thoi-0.mp3": {
+    "sha": "f467686533c16e0efb18b5e2f0a9ba28b9f299a8",
+    "size": 4844
+  },
+  "thirteen/voice/1/thoi-1.mp3": {
+    "sha": "251855cd3fc3344e792984f148fc241f913376f3",
+    "size": 6716
+  },
+  "thirteen/voice/1/toi-0.mp3": {
+    "sha": "02c39be053dfc86c5293eb7e77138db1c4aa447e",
+    "size": 4988
+  },
+  "thirteen/voice/1/toi-1.mp3": {
+    "sha": "593617575dc5ebdc28e0246affe5567e805df596",
+    "size": 6284
+  },
+  "thirteen/voice/1/triple-0.mp3": {
+    "sha": "3a2e7646c0e30b26073d5ed4351160a4b97e699c",
+    "size": 4988
+  },
+  "thirteen/voice/2/cong-0.mp3": {
+    "sha": "23427bb7b8bddf6904e0d64162f824f23193b97f",
+    "size": 3836
+  },
+  "thirteen/voice/2/cong-1.mp3": {
+    "sha": "5564b5b86aae650a704fb687b6764da13982b2d2",
+    "size": 8012
+  },
+  "thirteen/voice/2/cutBomb-0.mp3": {
+    "sha": "7255ea25698e69c72169c65247140e2f7ea887d6",
+    "size": 5276
+  },
+  "thirteen/voice/2/cutBomb-1.mp3": {
+    "sha": "35715c14d02e49005fe0f8ce0ce8be114b5220ad",
+    "size": 5276
+  },
+  "thirteen/voice/2/cutHeo-0.mp3": {
+    "sha": "9b6204b1cd9e803e239074cbc3801e534f2a07ef",
+    "size": 4844
+  },
+  "thirteen/voice/2/cutHeo-1.mp3": {
+    "sha": "4c519e9d87b9b6d04e61b7c35cb12b8d74d7b32e",
+    "size": 6284
+  },
+  "thirteen/voice/2/cutHeo-2.mp3": {
+    "sha": "282596b72f1e822edc8243de4d71c8c22c410540",
+    "size": 5276
+  },
+  "thirteen/voice/2/cutPair-0.mp3": {
+    "sha": "5a3185ed5690cc1db6fb9b1a5b9c5c3165f8ed95",
+    "size": 6428
+  },
+  "thirteen/voice/2/dseq3-0.mp3": {
+    "sha": "1be7845f55529966ec9eb4d0da22e477eda4c522",
+    "size": 6284
+  },
+  "thirteen/voice/2/dseq4-0.mp3": {
+    "sha": "9347db05de04d9e0130caebd08156e8d2146db28",
+    "size": 6284
+  },
+  "thirteen/voice/2/dseq5-0.mp3": {
+    "sha": "813f1312fa583de2ace89cba2388d6187c096a3e",
+    "size": 7148
+  },
+  "thirteen/voice/2/first-0.mp3": {
+    "sha": "d97452079eae9836698347e6b3006977d0b98f39",
+    "size": 7004
+  },
+  "thirteen/voice/2/first-1.mp3": {
+    "sha": "421594109c8f851e8b1372e578b34796f90d3ada",
+    "size": 8156
+  },
+  "thirteen/voice/2/first-2.mp3": {
+    "sha": "0745f4fd4cca663aa0c2537d84957dfca43d8ba1",
+    "size": 7724
+  },
+  "thirteen/voice/2/heo-0.mp3": {
+    "sha": "f4aef8ce5dc15b681fe1e1f4294dd312341566f7",
+    "size": 3548
+  },
+  "thirteen/voice/2/heo-1.mp3": {
+    "sha": "4a6b9b9f22fdfb1f69f81b67bc3bdb1f2d885a44",
+    "size": 3548
+  },
+  "thirteen/voice/2/lose-0.mp3": {
+    "sha": "bff25fd8cc41436573f668816e0a1bc5eb2c8fc1",
+    "size": 3548
+  },
+  "thirteen/voice/2/lose-1.mp3": {
+    "sha": "1e7ce850014efbd0cdbb71020b966a0edcb698df",
+    "size": 10316
+  },
+  "thirteen/voice/2/lose-2.mp3": {
+    "sha": "863472c864a26aab18f94ac8c30220581053c8f8",
+    "size": 7868
+  },
+  "thirteen/voice/2/ouch-0.mp3": {
+    "sha": "0dc206fdff8a2aaddb445e60129be46604d3bc3e",
+    "size": 8876
+  },
+  "thirteen/voice/2/ouch-1.mp3": {
+    "sha": "f476274efcad6567b694599a23c562a8eff9db97",
+    "size": 3980
+  },
+  "thirteen/voice/2/ouch-2.mp3": {
+    "sha": "bdb36558dcf9403a0adcc19420bd79bb6d2f336d",
+    "size": 3548
+  },
+  "thirteen/voice/2/ouch-3.mp3": {
+    "sha": "2e6edc19f3d95152b8d29c48ed1ff0e53842eca4",
+    "size": 7148
+  },
+  "thirteen/voice/2/out-0.mp3": {
+    "sha": "de15f64fedcde9a95800ff56bff485e44842710b",
+    "size": 3692
+  },
+  "thirteen/voice/2/out-1.mp3": {
+    "sha": "f92c44ef5f1125a4ed8b9ce7dced642e09033f1b",
+    "size": 5708
+  },
+  "thirteen/voice/2/pairHeo-0.mp3": {
+    "sha": "8449e67fca9ab2ca40667188390e69d727923a0e",
+    "size": 4988
+  },
+  "thirteen/voice/2/pairHeo-1.mp3": {
+    "sha": "07c754dc55a2067b2159ea93d11ed794683bce6b",
+    "size": 5276
+  },
+  "thirteen/voice/2/pass-0.mp3": {
+    "sha": "0956e7396a2e628da68f8e9d367ce220651e390a",
+    "size": 3116
+  },
+  "thirteen/voice/2/pass-1.mp3": {
+    "sha": "b1df8edb865c6eb9305c5146a71f9b0272bd0db2",
+    "size": 2684
+  },
+  "thirteen/voice/2/pass-2.mp3": {
+    "sha": "f990cc4bd3320e50d0d6a73480da768c822ae35b",
+    "size": 3980
+  },
+  "thirteen/voice/2/pass-3.mp3": {
+    "sha": "351bf5673b43a9fb031f253ee9c32e74e1035296",
+    "size": 6572
+  },
+  "thirteen/voice/2/pass-4.mp3": {
+    "sha": "1f1e92b1e79458b21374a36ac660753613a47555",
+    "size": 4700
+  },
+  "thirteen/voice/2/quad-0.mp3": {
+    "sha": "7b593a58603f3c476219ba4e31fa96716350f412",
+    "size": 4700
+  },
+  "thirteen/voice/2/quad-1.mp3": {
+    "sha": "4903a826a973a0c6058888bb25a68f9bc8db9d70",
+    "size": 6284
+  },
+  "thirteen/voice/2/thoi-0.mp3": {
+    "sha": "fa390ab6559e0bd7553dc787e1c6ef45f13bbc35",
+    "size": 4844
+  },
+  "thirteen/voice/2/thoi-1.mp3": {
+    "sha": "fde8e3f661307f221f8d9caafb48f8424c8a39ac",
+    "size": 7148
+  },
+  "thirteen/voice/2/toi-0.mp3": {
+    "sha": "7e0847c2472908e290264eea8ae8943c8e123ea5",
+    "size": 4988
+  },
+  "thirteen/voice/2/toi-1.mp3": {
+    "sha": "8489469dac476b00adbea1b539c25f492f375ac3",
+    "size": 6284
+  },
+  "thirteen/voice/2/triple-0.mp3": {
+    "sha": "6775b8646f43604bf038dceebcb51189f31757c4",
+    "size": 5132
+  },
+  "thirteen/voice/3/cong-0.mp3": {
+    "sha": "9ad640d5b8b39ee2d3737b098ba32e80cbd49f50",
+    "size": 3548
+  },
+  "thirteen/voice/3/cong-1.mp3": {
+    "sha": "9f899c2d83582742b5e4064f101a5ac0efad5dcb",
+    "size": 7292
+  },
+  "thirteen/voice/3/cutBomb-0.mp3": {
+    "sha": "9e15483f42d35c51d9d3f7a325c7044782616eb9",
+    "size": 4700
+  },
+  "thirteen/voice/3/cutBomb-1.mp3": {
+    "sha": "0a0579348a5fbe40c6d806e0cdf6c409a5ae4339",
+    "size": 4700
+  },
+  "thirteen/voice/3/cutHeo-0.mp3": {
+    "sha": "eba927e0398680e8d8e571ea1124814f20d4478b",
+    "size": 4556
+  },
+  "thirteen/voice/3/cutHeo-1.mp3": {
+    "sha": "b41fd2624e7321c264f863d272bbda7bde95c0bc",
+    "size": 5708
+  },
+  "thirteen/voice/3/cutHeo-2.mp3": {
+    "sha": "a031e0073af0a714a3ae4591b19082c7c21c930a",
+    "size": 4556
+  },
+  "thirteen/voice/3/cutPair-0.mp3": {
+    "sha": "67bba9c143223331a38ac20b268616a5ba42c238",
+    "size": 5852
+  },
+  "thirteen/voice/3/dseq3-0.mp3": {
+    "sha": "1421c9fcaaefae941e9483e02f01e087e432de6c",
+    "size": 5996
+  },
+  "thirteen/voice/3/dseq4-0.mp3": {
+    "sha": "416c31f7732b415aab8c3ac7fa9335ddbe4e5d24",
+    "size": 5852
+  },
+  "thirteen/voice/3/dseq5-0.mp3": {
+    "sha": "626dc65bf01073316628d5ed3309dd91be1a355f",
+    "size": 6140
+  },
+  "thirteen/voice/3/first-0.mp3": {
+    "sha": "479ae53622f39425a038f6b238f2f83384f0291a",
+    "size": 6140
+  },
+  "thirteen/voice/3/first-1.mp3": {
+    "sha": "a0406f196adb28f00e1df83d889dedf465a39323",
+    "size": 7292
+  },
+  "thirteen/voice/3/first-2.mp3": {
+    "sha": "991e49306b51f0e7ba8ab862687a7e281158e20b",
+    "size": 6572
+  },
+  "thirteen/voice/3/heo-0.mp3": {
+    "sha": "bc33cfdc11859dfb6cc74a902b995df70eee38cb",
+    "size": 3404
+  },
+  "thirteen/voice/3/heo-1.mp3": {
+    "sha": "cb203ca78e54961d803a9a6105737ad381b0c1c2",
+    "size": 2972
+  },
+  "thirteen/voice/3/lose-0.mp3": {
+    "sha": "71e39641f7b6cbb9776e468c3f45631a3ad108b4",
+    "size": 3404
+  },
+  "thirteen/voice/3/lose-1.mp3": {
+    "sha": "f87c7909ca7197228efb3cb54def39c3773b364f",
+    "size": 9164
+  },
+  "thirteen/voice/3/lose-2.mp3": {
+    "sha": "512afaaca2aa91648faa6ce4951eea1b318a269e",
+    "size": 7004
+  },
+  "thirteen/voice/3/ouch-0.mp3": {
+    "sha": "3ca9eafe9c74e684fc40844803e35597c1ad73bb",
+    "size": 7436
+  },
+  "thirteen/voice/3/ouch-1.mp3": {
+    "sha": "aa8b4c89c36f65a53552c2f57114bc1dc9863487",
+    "size": 3260
+  },
+  "thirteen/voice/3/ouch-2.mp3": {
+    "sha": "b835d2803ea81adb302a0710e6d89e3f8a4c5074",
+    "size": 3404
+  },
+  "thirteen/voice/3/ouch-3.mp3": {
+    "sha": "8781c546c142b5f55b8a3f348099dc7783caaa48",
+    "size": 6140
+  },
+  "thirteen/voice/3/out-0.mp3": {
+    "sha": "8a0eca18f6e2452faaa93b818fd9e7f9bb83d2fc",
+    "size": 3548
+  },
+  "thirteen/voice/3/out-1.mp3": {
+    "sha": "076257d3ba5be284ca1c82acadb26d418c71c6b3",
+    "size": 5132
+  },
+  "thirteen/voice/3/pairHeo-0.mp3": {
+    "sha": "167053c385388b39beb25e6fecdc8386ca9f1c74",
+    "size": 4700
+  },
+  "thirteen/voice/3/pairHeo-1.mp3": {
+    "sha": "3ae7ec57fe29b8f01c778c1257a8171abeda2b92",
+    "size": 4844
+  },
+  "thirteen/voice/3/pass-0.mp3": {
+    "sha": "6bec50e29e5e3d4ad483ee1831b15c02d1317f05",
+    "size": 2684
+  },
+  "thirteen/voice/3/pass-1.mp3": {
+    "sha": "0c05480a1e39b1880184bbdf575882af6ddd7af5",
+    "size": 2252
+  },
+  "thirteen/voice/3/pass-2.mp3": {
+    "sha": "4da88328912ae9747dfc93e3d5a815c9cf69dda7",
+    "size": 3548
+  },
+  "thirteen/voice/3/pass-3.mp3": {
+    "sha": "9aca654074725c15c91a93c7141aeddbf48fd844",
+    "size": 5420
+  },
+  "thirteen/voice/3/pass-4.mp3": {
+    "sha": "e5c4f134316159328a2344bccbc5e9c9dc0595e1",
+    "size": 3692
+  },
+  "thirteen/voice/3/quad-0.mp3": {
+    "sha": "6cc1c788a74a6feead9c62310314800105a68f3d",
+    "size": 4700
+  },
+  "thirteen/voice/3/quad-1.mp3": {
+    "sha": "7f6db5af46c4f1898c6d112d5d6c40f05d20c3a8",
+    "size": 6140
+  },
+  "thirteen/voice/3/thoi-0.mp3": {
+    "sha": "ce02b830cb4df61832ebc790a2cc4c28c12b263f",
+    "size": 4556
+  },
+  "thirteen/voice/3/thoi-1.mp3": {
+    "sha": "c819f83424024d3b4f218dc629a0c179e5dec0ac",
+    "size": 6140
+  },
+  "thirteen/voice/3/toi-0.mp3": {
+    "sha": "a07e6d9ee2c664abd75343eb1127056061bb1f2e",
+    "size": 4844
+  },
+  "thirteen/voice/3/toi-1.mp3": {
+    "sha": "033a596ccf68cb4a082a1ee420245abde01fddb7",
+    "size": 6140
+  },
+  "thirteen/voice/3/triple-0.mp3": {
+    "sha": "d3bcc059a5c2f525ce9c04deaf8fe5e794841630",
+    "size": 4844
+  },
+  "tycoon-hex/icon.png": {
+    "sha": "a90e5886e6315bea39c563799245cff24784da13",
+    "size": 39764
+  },
+  "tycoon-hex/index.html": {
+    "sha": "5fa5e311b16e6165678003722819d0d42a136e05",
+    "size": 442490
+  },
+  "tycoon-hex/sounds/dice-roll.mp3": {
+    "sha": "de25e190819512c9ff46b3a1ef7a436e06c70076",
+    "size": 12269
+  },
+  "tycoon/art/gen-voice.mjs": {
+    "sha": "2bf54a76e4ea7f0da1c5e51d43eb5b1aef41517b",
+    "size": 5655
+  },
+  "tycoon/icon.png": {
+    "sha": "802ca584e8ad7f6ac19298d60cdbf39403bcb221",
+    "size": 12454
+  },
+  "tycoon/index.html": {
+    "sha": "8b32597b90cbd9af0ff4cac6ad29932207138e54",
+    "size": 436627
+  },
+  "tycoon/sounds/dice-roll.mp3": {
+    "sha": "de25e190819512c9ff46b3a1ef7a436e06c70076",
+    "size": 12269
+  },
+  "tycoon/voice/bankrupt-1.mp3": {
+    "sha": "d13b9409b2ab93f89c0c22687b858ade94fe6879",
+    "size": 5708
+  },
+  "tycoon/voice/bankrupt-2.mp3": {
+    "sha": "e15f40cdcfea1270fffe21fef9e627395e8a0775",
+    "size": 4268
+  },
+  "tycoon/voice/bigRent-1.mp3": {
+    "sha": "3e718243c4bcfa410714fcbdd90f0de64ffc074c",
+    "size": 4556
+  },
+  "tycoon/voice/bigRent-2.mp3": {
+    "sha": "070ce1b3df47d843e495b7516119c95cbae24bf9",
+    "size": 4988
+  },
+  "tycoon/voice/blackout-1.mp3": {
+    "sha": "60f3e8943deac9b826fede9527516f9b6a9d6d6e",
+    "size": 3692
+  },
+  "tycoon/voice/casinoLose-1.mp3": {
+    "sha": "68e542c7931893c00b1fc10512d7f4cf9c5ae629",
+    "size": 4124
+  },
+  "tycoon/voice/casinoLose-2.mp3": {
+    "sha": "62a6d89c1ae046c7ce811bde34994ad4f80439d0",
+    "size": 2828
+  },
+  "tycoon/voice/casinoWin-1.mp3": {
+    "sha": "1b51ccd99c505bbbf5da5acbb46e26e6046966ca",
+    "size": 3404
+  },
+  "tycoon/voice/casinoWin-2.mp3": {
+    "sha": "1afd28fd2c2a38ebae3e8e01d513a4a0cca27476",
+    "size": 1964
+  },
+  "tycoon/voice/debt-1.mp3": {
+    "sha": "a2c5c8057356931e15a2d519a40753769298b4e6",
+    "size": 3980
+  },
+  "tycoon/voice/debt-2.mp3": {
+    "sha": "5b4220ca1f97e96afb21d27d94ed4a06845b033f",
+    "size": 5420
+  },
+  "tycoon/voice/destroy-1.mp3": {
+    "sha": "58808bc60159c6e383430c2082390f509c0f6829",
+    "size": 4556
+  },
+  "tycoon/voice/double-1.mp3": {
+    "sha": "435e8fcdd946ee5baeb47bea334286733d13ea05",
+    "size": 3260
+  },
+  "tycoon/voice/double-2.mp3": {
+    "sha": "307b777b311f74e849d059c2909080b47c3d4996",
+    "size": 4412
+  },
+  "tycoon/voice/event-1.mp3": {
+    "sha": "3a76ad3426bf85942d4d9951e7666801d63b7ef9",
+    "size": 4844
+  },
+  "tycoon/voice/festJump-1.mp3": {
+    "sha": "04a8fa9b858250027de433aec1713a8ad3ce3e57",
+    "size": 5564
+  },
+  "tycoon/voice/festival-1.mp3": {
+    "sha": "347bab085399e6b9582579121136ffa20179c352",
+    "size": 3404
+  },
+  "tycoon/voice/festival-2.mp3": {
+    "sha": "f007b2568b93be720dd04df70ad6716ba815c45a",
+    "size": 4700
+  },
+  "tycoon/voice/forceSell-1.mp3": {
+    "sha": "e83ddb3c9bee9c5c7154ce730997648683556a75",
+    "size": 5132
+  },
+  "tycoon/voice/free-1.mp3": {
+    "sha": "25809187568537c8f8869fd24774236b25d124b2",
+    "size": 3692
+  },
+  "tycoon/voice/free-2.mp3": {
+    "sha": "00215e385b16c9d8c2e60f5706db4e9f30b66e49",
+    "size": 4700
+  },
+  "tycoon/voice/hack-1.mp3": {
+    "sha": "52b13c0ff1845d8693e4a09ce762825a7f38a5b6",
+    "size": 2828
+  },
+  "tycoon/voice/index.json": {
+    "sha": "1612ecf1bb9f5dcc3dadeaca3eeb96ebfec55e5f",
+    "size": 906
+  },
+  "tycoon/voice/island-1.mp3": {
+    "sha": "2de69467c716e55b66ce01bfcec1e2e0370987cf",
+    "size": 6284
+  },
+  "tycoon/voice/island-2.mp3": {
+    "sha": "9f6a921fd36747d7227def56323bcd2c31cfb6fc",
+    "size": 5852
+  },
+  "tycoon/voice/landmark-1.mp3": {
+    "sha": "b355fbf09cfe08698f760cef375dc44c7fe96099",
+    "size": 4988
+  },
+  "tycoon/voice/landmark-2.mp3": {
+    "sha": "4a4bd2c3f1a432ac1b32b1400adc4c821dc4654a",
+    "size": 4556
+  },
+  "tycoon/voice/lift-1.mp3": {
+    "sha": "e07a8ad967721bdbdb42a36d204a8968a5706abe",
+    "size": 4268
+  },
+  "tycoon/voice/luck-1.mp3": {
+    "sha": "b9405b15f94c843441a5cc9bdc66f4cd9fe718cb",
+    "size": 4700
+  },
+  "tycoon/voice/plague-1.mp3": {
+    "sha": "faf75f7c25a66a1c1fb51adab597e08e5cd6ac36",
+    "size": 3404
+  },
+  "tycoon/voice/pot-1.mp3": {
+    "sha": "1d4097c5829ab3b863e57392ca8368c7339a11c7",
+    "size": 4700
+  },
+  "tycoon/voice/pot-2.mp3": {
+    "sha": "a71eab830bf4f103b026b5acd52d316ebd46cdf4",
+    "size": 5708
+  },
+  "tycoon/voice/rob-1.mp3": {
+    "sha": "075dda23b1e62d72a10c5a349dc15ab66cc1a5f1",
+    "size": 2972
+  },
+  "tycoon/voice/swap-1.mp3": {
+    "sha": "07e41084a9760411ca61e3c752b9013852d9a11f",
+    "size": 4556
+  },
+  "tycoon/voice/takeover-1.mp3": {
+    "sha": "8d90b6c22232a4411c4faa75bf385f3bbcd77d43",
+    "size": 3548
+  },
+  "tycoon/voice/takeover-2.mp3": {
+    "sha": "6a4b74294db267add805a88c326a0d29d518cb3d",
+    "size": 4988
+  },
+  "tycoon/voice/tour-1.mp3": {
+    "sha": "dd022b86065e40366144d0a3a814c46e3d58845a",
+    "size": 5420
+  },
+  "tycoon/voice/tour-2.mp3": {
+    "sha": "37733cafd77c058529b9f843a3bb9c04b80b485c",
+    "size": 5852
+  },
+  "tycoon/voice/triple-1.mp3": {
+    "sha": "68962385e59cbe9926457633f960927cafc92eaf",
+    "size": 5132
+  },
+  "tycoon/voice/triple-2.mp3": {
+    "sha": "6888b6ccb028c4e59ca1cc32568afc22081da7a2",
+    "size": 7868
+  },
+  "tycoon/voice/won-1.mp3": {
+    "sha": "6344b9976892c8a20c2d0b98d7db4cda4c65179d",
+    "size": 3260
+  },
+  "tycoon/voice/won-2.mp3": {
+    "sha": "0fe2405bb904968a722d3d26ec3f977eaf7bf8d5",
+    "size": 2684
+  }
+}

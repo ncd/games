@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-title" content="Kho Trò Chơi">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Kho Trò Chơi</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%230d0818'/%3E%3Cstop offset='100%25' stop-color='%2305030a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23bg)'/%3E%3Cpolygon points='16,2 28,8.5 28,23.5 16,30 4,23.5 4,8.5' fill='none' stroke='%23ffd700' stroke-width='1.2' opacity='0.6'/%3E%3Cpolygon points='16,5 25,10 25,22 16,27 7,22 7,10' fill='none' stroke='%2338bdf8' stroke-width='0.7' opacity='0.35'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='serif' font-size='14' font-weight='bold' fill='%23ffd700' opacity='0.95'%3E%E9%96%80%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Share+Tech+Mono&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --void:    #05030a;
+  --deep:    #0d0818;
+  --card:    #0a0614;
+  --gold:    #ffd700;
+  --cyan:    #38bdf8;
+  --parch:   #e8d5b0;
+  --muted:   #6a5a80;
+  --border:  #1e0e3a;
+  --glow-g:  rgba(255,215,0,.15);
+  --glow-c:  rgba(56,189,248,.12);
+}
+
+html, body {
+  width: 100%; min-height: 100%;
+  background: var(--void);
+  color: var(--parch);
+  font-family: 'Nunito', 'Share Tech Mono', sans-serif;
+  overflow-x: hidden;
+}
+
+/* ── ambient canvas ── */
+#bg-canvas {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  opacity: .5;
+}
+
+/* ── hero (gọn: biểu tượng + tên trên một dòng) ── */
+.hero {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 26px 16px 18px;
+  text-align: center;
+}
+
+.hero-gate {
+  font-family: serif;
+  font-size: clamp(40px, 8vw, 58px);
+  line-height: 1;
+  color: transparent;
+  background: radial-gradient(ellipse at 40% 35%, #38bdf8 0%, #0a3080 55%, #050a1a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 40px rgba(56,189,248,.4)) drop-shadow(0 0 80px rgba(56,189,248,.2));
+  animation: gate-pulse 4s ease-in-out infinite;
+  user-select: none;
+  will-change: filter;
+}
+
+@keyframes gate-pulse {
+  0%, 100% { filter: drop-shadow(0 0 30px rgba(56,189,248,.35)) drop-shadow(0 0 70px rgba(56,189,248,.15)); }
+  50%       { filter: drop-shadow(0 0 55px rgba(56,189,248,.65)) drop-shadow(0 0 110px rgba(56,189,248,.3)); }
+}
+
+.hero-title {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(19px, 4vw, 32px);
+  font-weight: 900;
+  letter-spacing: .12em;
+  color: var(--gold);
+  text-shadow: 0 0 40px rgba(255,215,0,.5);
+  margin: 0;
+}
+
+/* ── grid ── */
+.grid {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+  max-width: 1080px; margin: 0 auto;
+  padding: 0 24px 96px;
+}
+
+/* ── game card ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+  text-decoration: none;
+  display: flex; flex-direction: column;
+}
+.card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, var(--glow-c), transparent 65%);
+  opacity: 0;
+  transition: opacity .25s;
+  pointer-events: none;
+}
+.card:hover { transform: translateY(-5px); border-color: var(--cyan); box-shadow: 0 12px 40px rgba(56,189,248,.18), 0 2px 8px rgba(0,0,0,.6); }
+.card:hover::before { opacity: 1; }
+.card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* card thumbnail area */
+.card-thumb {
+  aspect-ratio: 16/9;
+  background: #07040f;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.card-thumb-bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, #0a1428 0%, #07040f 70%);
+}
+.card-thumb-icon {
+  position: relative; z-index: 1;
+  font-family: serif;
+  font-size: 64px; line-height: 1;
+  color: transparent;
+  background: radial-gradient(ellipse at 40% 35%, #38bdf8 0%, #0a3080 55%, #050a1a 100%);
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 18px rgba(56,189,248,.5));
+  transition: filter .2s, transform .2s;
+}
+.card:hover .card-thumb-icon {
+  filter: drop-shadow(0 0 28px rgba(56,189,248,.8));
+  transform: scale(1.08);
+}
+/* hexagon ring behind icon */
+.card-thumb-ring {
+  position: absolute; z-index: 0;
+  width: 110px; height: 110px;
+}
+.card-thumb-ring polygon {
+  fill: none; stroke: rgba(56,189,248,.14); stroke-width: 1.5;
+  animation: ring-spin 18s linear infinite;
+  transform-origin: 55px 55px;
+}
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+
+.card-body {
+  padding: 18px 20px 20px;
+  display: flex; flex-direction: column; flex: 1;
+}
+.card-tag {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+}
+.card-tag span {
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 1;
+  color: #9fd9ff; background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3);
+  border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+}
+.card.filtered-out { display: none !important; }
+
+/* ── thanh lọc theo loại ── */
+.filters {
+  position: relative; z-index: 1;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  max-width: 1200px; margin: 0 auto 28px; padding: 0 24px;
+}
+.filters button {
+  font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .02em;
+  color: var(--parch); background: rgba(255,255,255,.04); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.filters button small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.filters button:hover { border-color: var(--cyan); color: #fff; }
+.filters button.on { background: rgba(255,215,0,.12); border-color: var(--gold); color: var(--gold); }
+.filters button.on small { color: var(--gold); opacity: .8; }
+.grid-empty {
+  grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 14px; padding: 40px 0;
+}
+.card-title {
+  font-family: 'Nunito', sans-serif;
+  font-size: 16px; font-weight: 800;
+  color: var(--parch); letter-spacing: .02em;
+  line-height: 1.3; margin-bottom: 6px;
+}
+.card-desc {
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px; color: var(--muted); line-height: 1.7;
+  flex: 1; margin-bottom: 18px;
+}
+.card-footer {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 10px;
+}
+.card-meta {
+  display: none; /* ẩn dòng thông số (số đợt, số người…) — bỏ dòng này để hiện lại */
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  line-height: 1.5; color: #b3a5cc;
+  min-width: 0;
+}
+
+
+/* ══ thẻ game kiểu mới: ảnh lớn, tên, nhãn thể loại, huy hiệu chế độ chơi ══ */
+.grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; max-width: 1180px; }
+.card { border-radius: 18px; border: 1px solid rgba(255,255,255,.07); background: linear-gradient(180deg, #120a22, #0a0614); box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+.card:hover { transform: translateY(-6px); border-color: rgba(255,215,0,.55); box-shadow: 0 16px 44px rgba(255,190,60,.16), 0 4px 14px rgba(0,0,0,.6); }
+.card-thumb { aspect-ratio: 4 / 3; border-bottom: 0; }
+.card-thumb > svg:not(.card-thumb-ring), .card-thumb-icon { transition: transform .35s cubic-bezier(.2,.8,.3,1.2), filter .2s; }
+.card:hover .card-thumb > svg:not(.card-thumb-ring) { transform: scale(1.12) rotate(-2deg); }
+.card-thumb::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(180deg, transparent, rgba(10,6,20,.85)); pointer-events: none; }
+.card-mode {
+  position: absolute; top: 10px; left: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 5px;
+  font: 800 10.5px 'Nunito', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff;
+  padding: 5px 9px; border-radius: 999px; background: rgba(10,6,20,.55); border: 1px solid rgba(255,255,255,.18);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.card-mode.online { color: #9ff0c8; border-color: rgba(120,230,170,.45); }
+.card-mode.offline { color: #cfc4ff; border-color: rgba(190,170,255,.35); }
+.card-mode.other { color: #f4c987; border-color: rgba(224,169,91,.5); }
+.card-body { padding: 0 16px 16px; margin-top: -26px; position: relative; z-index: 2; gap: 10px; }
+.card-title { font-size: 18px; font-weight: 900; color: #fff3d6; text-shadow: 0 2px 8px rgba(0,0,0,.6); margin: 0; order: 1; text-align: center; }
+.card-tag { order: 2; margin: 0; gap: 5px; justify-content: center; text-align: center; }
+.card-tag span { font-size: 10.5px; padding: 4px 9px; color: #e8dcff; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); }
+.card-footer { display: none; } /* chỉ còn dòng thông số đang ẩn — cả thẻ là link, bấm vào là chơi */
+@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 12px 80px; } .card-title { font-size: 15px; } .card-tag span { font-size: 9.5px; padding: 3px 7px; } .card-body { padding: 0 11px 12px; } .card-thumb > svg:not(.card-thumb-ring) { width: 70px; height: 70px; } }
+
+/* ── coming soon card ── */
+.card.card--soon {
+  opacity: .38; pointer-events: none;
+  border-style: dashed;
+}
+.card.card--soon .card-thumb-icon { filter: grayscale(1) opacity(.3); }
+.card--soon .card-title { color: var(--muted); }
+.soon-badge {
+  position: absolute; top: 10px; right: 10px;
+  font-size: 9px; letter-spacing: .15em;
+  color: var(--muted); border: 1px solid var(--border);
+  padding: 3px 8px; border-radius: 2px;
+  text-transform: uppercase;
+}
+
+/* ── footer ── */
+footer {
+  position: relative; z-index: 1;
+  text-align: center;
+  padding: 0 24px 48px;
+  font-size: 10px; letter-spacing: .12em; color: #2a1a40;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-gate, .card-thumb-ring polygon { animation: none; }
+  .card { transition: none; }
+}
+
+@media (max-width: 420px) {
+  .hero { padding: 48px 16px 36px; }
+  .grid { padding: 0 16px 72px; gap: 16px; }
+}
+
+.card-btns { display: flex; gap: 8px; padding: 0 14px 14px; margin-top: 2px; }
+.card-btns a { flex: 1; display: block; text-align: center; text-decoration: none; padding: 9px 4px; border-radius: 10px; font: 700 13px 'Nunito', sans-serif; letter-spacing: .02em; transition: opacity .15s, transform .15s; }
+.card-btns a:hover { opacity: .85; transform: translateY(-1px); }
+.card-btns .btn-offline { background: rgba(255,255,255,.1); color: #e8d5b0; border: 1px solid rgba(255,255,255,.15); }
+.card-btns .btn-online  { background: rgba(56,189,248,.15); color: #38bdf8;  border: 1px solid rgba(56,189,248,.35); }
+div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba(255,190,60,.1), 0 4px 14px rgba(0,0,0,.6); transform: none; }
+@media (max-width: 520px) { .card-btns { padding: 0 10px 10px; gap: 6px; } .card-btns a { font-size: 11.5px; padding: 8px 2px; } }
+
+</style>
+</head>
+<body>
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<header class="hero">
+  <span class="hero-gate" aria-hidden="true">門</span>
+  <h1 class="hero-title">KHO TRÒ CHƠI</h1>
+</header>
+
+<main class="grid" id="game-grid">
+<div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#eef6ee,#c9ddc9);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#ffffff,#d6e7d6 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(35,50,74,.25);"/>
+      </svg>
+      <!-- Mini bàn cờ tỷ phú: viền ô có dải màu, giữa là tờ tiền -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <rect x="5" y="5" width="90" height="90" rx="8" fill="#fffdf6" stroke="#b9c6d6"/>
+        <rect x="19" y="19" width="62" height="62" fill="#eef3f8" stroke="#b9c6d6"/>
+        <g fill="#8b5a2b"><rect x="81" y="19" width="14" height="3"/><rect x="67" y="19" width="14" height="3"/></g>
+        <g fill="#7cc8ea"><rect x="33" y="19" width="14" height="3"/><rect x="47" y="19" width="14" height="3"/></g>
+        <g fill="#e0509a"><rect x="16" y="33" width="3" height="14"/><rect x="16" y="47" width="3" height="14"/></g>
+        <g fill="#f39c12"><rect x="16" y="61" width="3" height="20"/></g>
+        <g fill="#e74c3c"><rect x="19" y="78" width="14" height="3"/><rect x="33" y="78" width="14" height="3"/></g>
+        <g fill="#f4cf1a"><rect x="53" y="78" width="14" height="3"/><rect x="67" y="78" width="14" height="3"/></g>
+        <g fill="#27ae60"><rect x="81" y="47" width="3" height="14"/><rect x="81" y="61" width="3" height="14"/></g>
+        <g fill="#2c3e9f"><rect x="81" y="33" width="3" height="10"/></g>
+        <g stroke="#b9c6d6" stroke-width=".8"><path d="M19 5V19M33 5V19M47 5V19M61 5V19M75 5V19M81 5V19M5 19H19M5 33H19M5 47H19M5 61H19M5 75H19M5 81H19M81 19H95M81 33H95M81 47H95M81 61H95M81 75H95M81 81H95M19 81V95M33 81V95M47 81V95M61 81V95M75 81V95M81 81V95"/></g>
+        <g transform="rotate(-12 50 50)"><rect x="32" y="40" width="36" height="20" rx="2" fill="#2e9d4f"/><rect x="35" y="43" width="30" height="14" rx="1" fill="none" stroke="#fff" stroke-opacity=".7"/><circle cx="50" cy="50" r="5" fill="#fff" fill-opacity=".9"/><text x="50" y="52.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="7" fill="#2e9d4f">$</text></g>
+        <g fill="#2e9d4f" stroke="#fff" stroke-width=".8"><rect x="36" y="14" width="4" height="4"/><rect x="41" y="14" width="4" height="4"/><rect x="68" y="82" width="4" height="4"/></g>
+        <rect x="22" y="36" width="6" height="4" fill="#e8323c" stroke="#fff" stroke-width=".8"/>
+        <g stroke="#fff" stroke-width="1.5"><circle cx="88" cy="88" r="4.5" fill="#e53935"/><circle cx="40" cy="88" r="4.5" fill="#1e6fd8"/><circle cx="12" cy="40" r="4.5" fill="#f5b700"/><circle cx="68" cy="12" r="4.5" fill="#2e9d4f"/></g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Cờ · Nhiều Người</div>
+      <h2 class="card-title">Cờ Tỷ Phú</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–4 người · 30 nhân vật · Chơi online qua link · Có máy chơi cùng</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="tycoon/index.html">🎮 Offline</a><a class="btn-online" href="tycoon/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#fff4dc,#f3d9a4);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#ffffff,#f1dfb6 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(35,50,74,.25);"/>
+      </svg>
+      <!-- Mini bàn cờ lục giác 6 cạnh, dải màu nhóm, 6 quân cờ sáu màu ở sáu góc, huy hiệu số 6 ở giữa -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <polygon points="50.0,4.0 89.8,27.0 89.8,73.0 50.0,96.0 10.2,73.0 10.2,27.0" fill="#fffdf6" stroke="#23324a" stroke-width="1.5"/>
+        <polygon points="50.0,19.6 76.3,34.8 76.3,65.2 50.0,80.4 23.7,65.2 23.7,34.8" fill="#eef3f8" stroke="#b9c6d6" stroke-width="0.9"/>
+        <path d="M50.0 4.0L50.0 19.6M63.3 11.7L58.8 24.7M76.6 19.3L67.5 29.8M89.8 27.0L76.3 34.8M89.8 42.3L76.3 44.9M89.8 57.7L76.3 55.1M89.8 73.0L76.3 65.2M76.6 80.7L67.5 70.2M63.3 88.3L58.8 75.3M50.0 96.0L50.0 80.4M36.7 88.3L41.2 75.3M23.4 80.7L32.5 70.2M10.2 73.0L23.7 65.2M10.2 57.7L23.7 55.1M10.2 42.3L23.7 44.9M10.2 27.0L23.7 34.8M23.4 19.3L32.5 29.8M36.7 11.7L41.2 24.7" stroke="#b9c6d6" stroke-width="0.9"/>
+        <line x1="51.2" y1="17.5" x2="77.5" y2="32.7" stroke="#f39c12" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <line x1="78.7" y1="34.8" x2="78.7" y2="65.2" stroke="#e74c3c" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <line x1="77.5" y1="67.3" x2="51.2" y2="82.5" stroke="#e0509a" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <line x1="48.8" y1="82.5" x2="22.5" y2="67.3" stroke="#8e44ad" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <line x1="21.3" y1="65.2" x2="21.3" y2="34.8" stroke="#7cc8ea" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <line x1="22.5" y1="32.7" x2="48.8" y2="17.5" stroke="#27ae60" stroke-width="3.3" stroke-dasharray="7.0 3.0" stroke-dashoffset="-2.4"/>
+        <circle cx="50.0" cy="11.4" r="5.1" fill="#e53935" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="83.5" cy="30.7" r="5.1" fill="#1e6fd8" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="83.5" cy="69.3" r="5.1" fill="#f5b700" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="50.0" cy="88.6" r="5.1" fill="#2e9d4f" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="16.5" cy="69.3" r="5.1" fill="#8e44ad" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="16.5" cy="30.7" r="5.1" fill="#f57c00" stroke="#fff" stroke-width="1.7"/>
+        <circle cx="50" cy="50" r="16" fill="#2e9d4f" stroke="#fff" stroke-width="2"/>
+        <text x="50" y="57" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="20" fill="#fff">6</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Cờ · Nhiều Người · Lục Giác</div>
+      <h2 class="card-title">Cờ Tỷ Phú Lục Giác</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–6 người · Bàn lục giác 42 ô · Chơi online qua link · Có máy chơi cùng</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="tycoon-hex/index.html">🎮 Offline</a><a class="btn-online" href="tycoon-hex/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#1f8a5b,#0f5c39);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#2fa874,#146b45 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(255,255,255,.25);"/>
+      </svg>
+      <!-- Mini xì tố: năm lá bài xoè + phỉnh -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <g font-family="system-ui,sans-serif" font-weight="800" font-size="11">
+          <g transform="rotate(-24 50 80)"><rect x="37" y="22" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><rect x="40" y="25" width="20" height="30" rx="2" fill="#c0392b"/></g>
+          <g transform="rotate(-12 50 80)"><rect x="37" y="20" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="32" fill="#1d2433">K</text><text x="47" y="50" font-size="14" fill="#1d2433">♠</text></g>
+          <g><rect x="37" y="19" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="31" fill="#d62839">A</text><text x="47" y="49" font-size="14" fill="#d62839">♥</text></g>
+          <g transform="rotate(12 50 80)"><rect x="37" y="20" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="32" fill="#d62839">A</text><text x="47" y="50" font-size="14" fill="#d62839">♦</text></g>
+          <g transform="rotate(24 50 80)"><rect x="37" y="22" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="34" fill="#1d2433">Q</text><text x="47" y="52" font-size="14" fill="#1d2433">♣</text></g>
+        </g>
+        <g stroke="#fff" stroke-width="2"><circle cx="30" cy="80" r="7" fill="#e8323c"/><circle cx="46" cy="84" r="7" fill="#1e6fd8"/><circle cx="62" cy="82" r="7" fill="#f5a300"/></g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Bài · Nhiều Người</div>
+      <h2 class="card-title">Xì Tố</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–6 người · Chơi online qua link · Có máy chơi cùng</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="poker/index.html">🎮 Offline</a><a class="btn-online" href="poker/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#2a8f8f,#10504f);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#2f9a9a,#145c5e 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(255,255,255,.25);"/>
+      </svg>
+      <!-- Mini tiến lên: tứ quý chặt heo -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <g font-family="system-ui,sans-serif" font-weight="800" font-size="11">
+          <g transform="rotate(-18 50 85)"><rect x="37" y="24" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="36" fill="#1d2433">7</text><text x="47" y="54" font-size="14" fill="#1d2433">♠</text></g>
+          <g transform="rotate(-6 50 85)"><rect x="37" y="22" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="34" fill="#1d2433">7</text><text x="47" y="52" font-size="14" fill="#1d2433">♣</text></g>
+          <g transform="rotate(6 50 85)"><rect x="37" y="22" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="34" fill="#d62839">7</text><text x="47" y="52" font-size="14" fill="#d62839">♦</text></g>
+          <g transform="rotate(18 50 85)"><rect x="37" y="24" width="26" height="36" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="41" y="36" fill="#d62839">7</text><text x="47" y="54" font-size="14" fill="#d62839">♥</text></g>
+          <g transform="rotate(-10 26 74)"><rect x="14" y="58" width="22" height="30" rx="3" fill="#fff" stroke="#d0d4dc"/><text x="17" y="69" fill="#d62839">2</text><text x="22" y="83" font-size="12" fill="#d62839">♥</text></g>
+        </g>
+        <path d="M30 60 L36 52 L35 59 L42 56 L37 64 Z" fill="#ffe27a" stroke="#b8322a" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Bài · Nhiều Người</div>
+      <h2 class="card-title">Tiến Lên Miền Nam</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–4 người · Chơi online qua link · Có máy chơi cùng</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="thirteen/index.html">🎮 Offline</a><a class="btn-online" href="thirteen/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#fff8ec,#e9d6b8);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#ffffff,#f1e2c8 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(35,50,74,.25);"/>
+      </svg>
+      <!-- Mini cá ngựa board preview -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <rect x="5" y="5" width="90" height="90" rx="10" fill="#fffdf6"/>
+        <rect x="9" y="9" width="33" height="33" rx="6" fill="#daf1e1" stroke="#2e9d4f" stroke-width="2"/>
+        <rect x="58" y="9" width="33" height="33" rx="6" fill="#fde2e0" stroke="#e53935" stroke-width="2"/>
+        <rect x="58" y="58" width="33" height="33" rx="6" fill="#dce8fb" stroke="#1e6fd8" stroke-width="2"/>
+        <rect x="9" y="58" width="33" height="33" rx="6" fill="#fff2c6" stroke="#f5b700" stroke-width="2"/>
+        <path d="M44 42L56 42L50 50Z" fill="#e53935"/><path d="M58 44L58 56L50 50Z" fill="#1e6fd8"/>
+        <path d="M44 58L56 58L50 50Z" fill="#f5b700"/><path d="M42 44L42 56L50 50Z" fill="#2e9d4f"/>
+        <g fill="#fde2e0"><rect x="47" y="12" width="6" height="6" rx="1"/><rect x="47" y="21" width="6" height="6" rx="1"/><rect x="47" y="30" width="6" height="6" rx="1"/></g>
+        <g stroke="#fff" stroke-width="1.5"><circle cx="20" cy="20" r="5" fill="#2e9d4f"/><circle cx="80" cy="30" r="5" fill="#e53935"/><circle cx="70" cy="80" r="5" fill="#1e6fd8"/><circle cx="30" cy="70" r="5" fill="#f5b700"/><circle cx="50" cy="75" r="5" fill="#e53935"/></g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Cờ · Nhiều Người</div>
+      <h2 class="card-title">Cờ Cá Ngựa</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–4 người · Chơi online qua link · Có máy chơi cùng</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="ludo/index.html">🎮 Offline</a><a class="btn-online" href="ludo/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#f7fbff,#b9cde4);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 45%,#ffffff,#c9d9ec 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(35,50,74,.25);"/>
+      </svg>
+      <!-- Mini caro board preview -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <rect x="5" y="5" width="90" height="90" rx="10" fill="#fffdf6"/>
+        <g stroke="#c3d8ef" stroke-width="1.2"><path d="M5 23H95M5 41H95M5 59H95M5 77H95M23 5V95M41 5V95M59 5V95M77 5V95"/></g>
+        <path d="M14 14L86 86" stroke="#ffd54f" stroke-width="9" stroke-linecap="round" opacity=".7"/>
+        <g stroke="#e53935" stroke-width="3.6" stroke-linecap="round">
+          <path d="M10 10L18 18M18 10L10 18M28 28L36 36M36 28L28 36M46 46L54 54M54 46L46 54M64 64L72 72M72 64L64 72M82 82L90 90M90 82L82 90"/>
+        </g>
+        <g fill="none" stroke="#1e5fd8" stroke-width="3.6"><circle cx="50" cy="14" r="5"/><circle cx="68" cy="32" r="5"/><circle cx="32" cy="68" r="5"/><circle cx="14" cy="50" r="5"/></g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Cờ · Trí Tuệ</div>
+      <h2 class="card-title">Cờ Caro</h2>
+      <div class="card-footer">
+        <span class="card-meta">Bàn 30 × 30 · 3 mức độ · Gợi ý &amp; đi lại</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="gomoku/index.html">🎮 Offline</a><a class="btn-online" href="gomoku/index.html#online">🌐 Online</a></div>
+</div><div class="card" data-cat="online">
+    <div class="card-thumb" style="background:linear-gradient(135deg,#1b2a4a,#070b18);">
+      <div class="card-thumb-bg" style="background:radial-gradient(ellipse at 50% 40%,#24386a,#0a1024 75%);"></div>
+      <svg class="card-thumb-ring" viewBox="0 0 110 110" aria-hidden="true">
+        <polygon points="55,4 102,29.5 102,80.5 55,106 8,80.5 8,29.5" style="stroke:rgba(255,255,255,.25);"/>
+      </svg>
+      <!-- Hai phi hành gia hạt đậu, một kẻ cầm dao, sao nền -->
+      <svg viewBox="0 0 100 100" width="90" height="90" style="position:relative;z-index:1;" aria-hidden="true">
+        <g fill="#fff" opacity=".7"><circle cx="14" cy="18" r="1.2"/><circle cx="82" cy="12" r="1.5"/><circle cx="90" cy="60" r="1"/><circle cx="8" cy="70" r="1.3"/><circle cx="60" cy="8" r="1"/></g>
+        <g transform="translate(36 86) scale(1.45)"><rect x="-11" y="-2" width="9" height="10" rx="3" fill="#8a0c0c"/><rect x="2" y="-2" width="9" height="10" rx="3" fill="#8a0c0c"/><rect x="-19" y="-30" width="9" height="20" rx="4" fill="#8a0c0c"/><path d="M-13 0 V-26 Q-13 -42 0 -42 Q13 -42 13 -26 V0 Z" fill="#c51111" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><ellipse cx="5" cy="-30" rx="10" ry="6" fill="#9fd3ff" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/><ellipse cx="7" cy="-32" rx="5" ry="2" fill="rgba(255,255,255,.65)"/></g>
+        <g transform="translate(70 80) scale(1.1)"><rect x="-11" y="-2" width="9" height="10" rx="3" fill="#1a9c87"/><rect x="2" y="-2" width="9" height="10" rx="3" fill="#1a9c87"/><rect x="-19" y="-30" width="9" height="20" rx="4" fill="#1a9c87"/><path d="M-13 0 V-26 Q-13 -42 0 -42 Q13 -42 13 -26 V0 Z" fill="#38fedc" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><ellipse cx="5" cy="-30" rx="10" ry="6" fill="#9fd3ff" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/><ellipse cx="7" cy="-32" rx="5" ry="2" fill="rgba(255,255,255,.65)"/></g>
+        <path d="M50 6 l2.4 5.6 l5.6 .8 l-4 4 l1.2 5.6 l-5.2 -2.8 l-5.2 2.8 l1.2 -5.6 l-4 -4 l5.6 -.8 z" fill="#ffd23f"/>
+        <text x="84" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="18" fill="#ff4d4d">?</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <div class="card-tag">Suy Luận · Online · Voice Chat</div>
+      <h2 class="card-title">Kẻ Giả Mạo</h2>
+      <div class="card-footer">
+        <span class="card-meta">2–10 người · Chơi online qua link · Voice chat 🎤 · Phím tắt hiện trên nút</span>
+      </div>
+    </div>
+  
+  <div class="card-btns"><a class="btn-offline" href="amongus/index.html">🎮 Offline</a><a class="btn-online" href="amongus/index.html#online">🌐 Online</a></div>
+</div>
+</main>
+
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-CBV0HJRM37');
+</script>
+<script>
+// ── ambient particle background ──
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function makeParticle() {
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    vx: (Math.random() - .5) * .3,
+    vy: -Math.random() * .5 - .1,
+    life: Math.random(),
+    maxLife: .6 + Math.random() * .8,
+    sz: .8 + Math.random() * 1.4,
+    col: Math.random() < .5 ? '56,189,248' : '255,215,0',
+  };
+}
+
+particles = Array.from({ length: 90 }, makeParticle);
+
+function tick() {
+  ctx.clearRect(0, 0, W, H);
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.life += .004;
+    if (p.life >= p.maxLife) { Object.assign(p, makeParticle(), { x: Math.random()*W, y: H+4 }); p.life=0; }
+    const a = Math.sin(p.life / p.maxLife * Math.PI) * .45;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.sz, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${p.col},${a})`;
+    ctx.fill();
+  }
+  requestAnimationFrame(tick);
+}
+
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) tick();
+
+// ── tag → chip, phân loại và lọc ──
+const CATS = [
+  ['all', 'Tất cả', '🎮'], ['offline', 'Offline', '📴'], ['online', 'Online', '🌐'], ['other', 'Others', '🧩'],
+];
+const cards = [...document.querySelectorAll('#game-grid .card')];
+for (const t of document.querySelectorAll('.card-tag')) {
+  const parts = t.textContent.split('·').map(x => x.trim()).filter(Boolean);
+  t.innerHTML = parts.map(x => `<span></span>`).join('');
+  [...t.children].forEach((sp, i) => { sp.textContent = parts[i]; });
+}
+const catOf = c => (c.dataset.cat || '').split(/\s+/).filter(Boolean);
+// huy hiệu chế độ chơi góc trên ảnh
+for (const c of document.querySelectorAll('#game-grid .card')) {
+  const th = c.querySelector('.card-thumb'); if (!th || th.querySelector('.card-mode')) continue;
+  const cat = catOf(c), b = document.createElement('span');
+  const mode = cat.includes('online') ? 'online' : cat.includes('other') ? 'other' : 'offline';
+  b.className = 'card-mode ' + mode;
+  b.textContent = c.dataset.badge || { online: '🌐 Online', offline: '📴 Offline', other: '🧩 Khác' }[mode];
+  th.appendChild(b);
+}
+const filters = document.getElementById('filters');
+let empty = null;
+function applyFilter(key) {
+  for (const b of filters.children) b.classList.toggle('on', b.dataset.key === key);
+  let n = 0;
+  for (const c of cards) { const show = key === 'all' || catOf(c).includes(key); c.classList.toggle('filtered-out', !show); if (show) n++; }
+  if (!empty) { empty = document.createElement('p'); empty.className = 'grid-empty'; empty.textContent = 'Chưa có mục nào trong loại này.'; document.getElementById('game-grid').appendChild(empty); }
+  empty.hidden = n > 0;
+  try { history.replaceState(null, '', key === 'all' ? location.pathname : '#loai=' + key); } catch (e) {}
+}
+for (const [key, label, icon] of CATS) {
+  const n = key === 'all' ? cards.length : cards.filter(c => catOf(c).includes(key)).length;
+  if (!n) continue;
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.key = key;
+  b.innerHTML = `${icon} <span></span> <small>${n}</small>`;
+  b.querySelector('span').textContent = label;
+  b.onclick = () => applyFilter(key);
+  filters.appendChild(b);
+}
+const fromHash = (/^#loai=([a-z-]+)$/.exec(location.hash) || [])[1];
+applyFilter(CATS.some(c => c[0] === fromHash) ? fromHash : 'all');
+</script>
+</body>
+</html>

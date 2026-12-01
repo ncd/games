@@ -1,0 +1,12 @@
+{
+  "name": "ncd-games",
+  "version": "1.0.0",
+  "description": "Kho trò chơi online",
+  "scripts": {
+    "start": "serve . -p ${PORT:-3000} --no-clipboard",
+    "dev": "serve . -p 3000"
+  },
+  "dependencies": {
+    "serve": "^14.2.4"
+  }
+}
