@@ -404,6 +404,7 @@ button:disabled { opacity: .4; cursor: default; }
   .card { transition: none; }
 }
 </style>
+<script src="../ws-adapter.js"></script>
 </head>
 <body>
 
@@ -2036,6 +2037,10 @@ if (location.hash === '#online') {
   history.replaceState(null, '', location.pathname);
   if (typeof onlineMenu === 'function') onlineMenu();
 }
+</script>
+<script>
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && net && net.peer && !net.peer.destroyed && net.peer.disconnected) try { net.peer.reconnect(); } catch(e){} });
+window.addEventListener('online', function(){ if (net && net.peer && !net.peer.destroyed && net.peer.disconnected) try { net.peer.reconnect(); } catch(e){} });
 </script>
 </body>
 </html>

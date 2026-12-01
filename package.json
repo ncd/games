@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "Kho trò chơi online",
   "scripts": {
-    "start": "serve . -p ${PORT:-3000} --no-clipboard",
-    "dev": "serve . -p 3000"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
   "dependencies": {
-    "serve": "^14.2.4"
+    "serve": "^14.2.4",
+    "ws": "^8.23.1"
   }
 }
