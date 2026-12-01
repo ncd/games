@@ -52,8 +52,11 @@ wss.on('connection', ws => {
       room.host = ws; room.hostCid = msg.cid;
       ws._room = msg.code; ws._role = 'host'; ws._cid = msg.cid;
       send(ws, { _t: 'hosted', code: msg.code });
-      // notify waiting clients host is back
-      for (const c of room.clients.values()) send(c, { _t: 'host_back' });
+      // re-notify host about existing clients, then notify clients host is back
+      for (const [cid, c] of room.clients.entries()) {
+        send(ws, { _t: 'client_conn', cid });
+        send(c, { _t: 'host_back' });
+      }
       return;
     }
 
