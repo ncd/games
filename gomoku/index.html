@@ -1403,7 +1403,7 @@ window.addEventListener('resize', fit);
 fit();
 
 // ── khởi động: mở link mời thì vào phòng, không thì tiếp tục ván dở nếu có ──
-const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/.exec(location.hash); return m ? m[1] : null; };
+const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };
 window.addEventListener('hashchange', () => { const c = roomInHash(); if (c && c !== net.code) joinOnline(c); });
 if (roomInHash()) {
   resumeAi();

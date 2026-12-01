@@ -1906,7 +1906,7 @@ $('bView').onclick = () => { $('resultSheet').hidden = true; };
 $('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) { if (net.host) hostRestart(); } else newLocalGame(); };
 
 fit();
-const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/.exec(location.hash); return m ? m[1] : null; };
+const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };
 window.addEventListener('hashchange', () => { const c = roomInHash(); if (c && c !== net.code) joinOnline(c); });
 if (roomInHash()) joinOnline(roomInHash());
 else if (!store.get('cangua.setup', null)) { G = freshGame(seatsFromSetup()); show(G, null); {renderSetup();$('setupSheet').hidden=false;} }

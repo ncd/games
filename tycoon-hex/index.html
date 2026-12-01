@@ -6145,7 +6145,7 @@ $('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) { if (
 fit();
 fitSquareNames(); fitNames();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitSquareNames(); fitNames(); });
-const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/.exec(location.hash); return m ? m[1] : null; };
+const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };
 window.addEventListener('hashchange', () => { const c = roomInHash(); if (c && c !== net.code) joinOnline(c); });
 try { if (localStorage.getItem('typhu6.game') && !validState(JSON.parse(localStorage.getItem('typhu6.game')))) localStorage.removeItem('typhu6.game'); } catch (e) {} // ván lưu của bản luật cũ
 // chủ phòng tải lại trang: link còn #room=mã và ván còn trong sessionStorage → mở lại phòng cùng mã, giữ ván
