@@ -355,6 +355,9 @@ button:disabled { opacity: .4; cursor: default; }
 .actions button.warn { background: linear-gradient(180deg, #3b4b5e, #23324a); color: #fff; border-color: #6b7a90; }
 .actions button small { font-weight: 700; opacity: .8; font-size: 12px; }
 .actions button.lv { flex-direction: column; gap: 0; line-height: 1.15; padding: 6px 12px; }
+/* lời nhắc đang chọn ô để làm gì (dòng trạng thái đã ẩn nên nhắc ngay trên nút) */
+.actions .act-break { flex: 0 0 100%; height: 0; }
+.actions .act-hint { flex: 0 0 100%; text-align: center; font-weight: 800; font-size: 14px; line-height: 1.3; color: #fff; background: rgba(15,23,42,.82); border: 2px solid #ffd23f; border-radius: 12px; padding: 5px 12px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
 
 .dock { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 6px 8px 10px; }
 .dock button {
@@ -552,6 +555,9 @@ button:disabled { opacity: .4; cursor: default; }
 .rent-table tr.dim td { color: var(--muted); }
 .prop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .prop-actions button { flex: 1 1 45%; border-radius: 12px; padding: 10px 8px; font-weight: 800; font-size: 14px; background: #eef2f7; min-height: 44px; }
+/* nút có dòng phụ (vd. Thế chấp · chuộc ... trong ... vòng): dòng phụ xuống hàng riêng */
+.prop-actions button.lv { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.2; }
+.prop-actions button small { font-weight: 700; font-size: 12px; opacity: .75; }
 .prop-actions button.ok { background: var(--green); color: #fff; }
 .prop-actions button.warn { background: #fff4d6; color: #8a5a00; }
 .prop-desc { font-size: 14.5px; font-weight: 600; line-height: 1.45; margin: 4px 2px 0; }
@@ -571,9 +577,6 @@ button:disabled { opacity: .4; cursor: default; }
 .pick-dim { pointer-events: none; animation: fade .25s ease-out; }
 .pick-ring { fill: rgba(255,210,63,.22); stroke: #ffb020; stroke-width: 5; pointer-events: none; animation: pickpulse 1s ease-in-out infinite; }
 @keyframes pickpulse { 50% { stroke: #ffd23f; stroke-width: 8; fill: rgba(255,210,63,.42); } }
-.pick-hand { pointer-events: none; animation: handbob .75s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes handbob { 50% { transform: translate(var(--dx, 0), var(--dy, -6px)); } }
-.pick-hand text { font-size: 20px; text-anchor: middle; dominant-baseline: central; }
 .lvl-ico { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-size: 15px; }
 .fx-ico { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-size: 13px; }
 .fx-tag { text-anchor: middle; dominant-baseline: central; pointer-events: none; font: 900 13px 'Baloo 2', system-ui, sans-serif; }
@@ -581,6 +584,28 @@ button:disabled { opacity: .4; cursor: default; }
 @keyframes fxbob { 50% { transform: translateY(-3px); } }
 .fx-edge { animation: fxedge 1.2s linear infinite; }
 @keyframes fxedge { to { stroke-dashoffset: -24; } }
+.mort-ico { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-size: 19px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.45)); }
+/* Biểu tượng đang thế chấp: viền đỏ nét đứt chạy quanh ô + biển 🔒 số vòng còn lại để chuộc */
+/* để tĩnh, không filter: animation lặp vô hạn / drop-shadow trên SVG làm cả bàn vẽ lại mỗi khung hình (lag, nhất là iPad) */
+.mort-edge { pointer-events: none; }
+.mort-badge.urgent { animation: mortpulse .9s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes mortpulse { 50% { transform: scale(1.18); } }
+.mort-num { text-anchor: middle; dominant-baseline: central; pointer-events: none; font: 900 15px 'Baloo 2', system-ui, sans-serif; fill: #fff; }
+/* phiên đấu giá Biểu tượng: ai cũng thấy, ghế không phải người bán thì trả giá */
+.auc-box { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 40; width: min(94vw, 440px); background: rgba(16,32,58,.96); color: #fff; border: 2px solid #ffd23f; border-radius: 16px; padding: 12px 14px 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); text-align: center; font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+.auc-box[hidden] { display: none; }
+.auc-box small { display: block; font-weight: 600; opacity: .8; font-size: 12.5px; margin-top: 3px; }
+.auc-box .lead { margin-top: 8px; font-size: 16px; color: #ffd23f; }
+.auc-box .lead.me { color: #7ee2a0; }
+.auc-box .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.auc-box button { min-height: 36px; padding: 3px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; border: 2px solid rgba(255,255,255,.25); background: #e2e8f0; color: #1e293b; cursor: pointer; }
+.auc-box button small { margin-top: 0; font-size: 11.5px; opacity: .75; }
+.auc-box button.on { background: #ffd23f; border-color: #fff; }
+.auc-box button.primary { background: linear-gradient(180deg, #4fc46f, #2e9d4f); color: #fff; border-color: #a8f0bb; }
+.auc-box input { width: 130px; min-height: 36px; border-radius: 999px; border: 2px solid rgba(255,255,255,.35); padding: 3px 12px; font: inherit; font-weight: 800; text-align: center; }
+.auc-box .note { margin-top: 6px; font-size: 12.5px; opacity: .85; }
+.auc-box .sec { margin-top: 8px; font-size: 13px; }
+.auc-box .bar { height: 4px; background: #ffd23f; border-radius: 2px; margin-top: 4px; transform-origin: left; }
 .gold-ico { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-size: 12px; }
 /* ── đủ nhóm màu: quầng thở và vệt sáng chạy quanh viền ── */
 .mono { pointer-events: none; }
@@ -650,7 +675,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .token { transition: none; }
-  .ev-tag, .token .ring, .token .halo, .roll-lbl, .roll-sum, .roll-sum::before, .dots span, .panel, .overlay, .cardpop, .actions button.primary::after, #board.shake, .pick-ring, .pick-hand, .chars button.on, .tour-flag, .tour-warn, .fx-badge, .fx-edge { animation: none; }
+  .ev-tag, .token .ring, .token .halo, .roll-lbl, .roll-sum, .roll-sum::before, .dots span, .panel, .overlay, .cardpop, .actions button.primary::after, #board.shake, .pick-ring, .chars button.on, .tour-flag, .tour-warn, .fx-badge, .fx-edge, .mort-edge, .mort-badge.urgent { animation: none; }
   .fw-burst, .token .tname, .pl.turn, .pl.turn .ava, .pl.turn .pl-top::before, .pl.turn .pl-top::after { animation: none; }
   .pl.turn { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 0 24px color-mix(in srgb, var(--c) 60%, transparent), 0 6px 18px rgba(0,0,0,.35); }
 }
@@ -694,6 +719,7 @@ button:disabled { opacity: .4; cursor: default; }
     <g id="gPickB"></g>
     <g id="gSteps"></g>
     <g id="gBuild"></g>
+    <g id="gMort"></g>
     <g id="gTokens"></g>
     <g id="gFx"></g>
     <g id="gCard"></g>
@@ -718,9 +744,11 @@ button:disabled { opacity: .4; cursor: default; }
   </div>
 </main>
 <div class="actions" id="actions"></div>
+<div class="auc-box" id="aucBox" hidden></div>
 
 <nav class="dock">
   <button id="bBack" class="primary" hidden>✋ Tôi quay lại rồi</button>
+  <button id="bAway" hidden title="Cho máy đánh thay mọi lượt của mình tới khi bấm ✋ Tôi quay lại rồi">💤 Máy đánh thay</button>
   <button id="bNew" class="primary">＋ Ván mới</button>
   <button id="bOnline">🌐 Chơi online</button>
   <button id="bInvite" hidden>🔗 Phòng chơi</button>
@@ -744,8 +772,13 @@ button:disabled { opacity: .4; cursor: default; }
     <div class="label">Sự kiện chung</div>
     <div class="seg" id="suEv"></div>
     <p class="rule" id="suEvHint"></p>
-    
-<button class="go" id="bStart">Bắt đầu</button>
+    <div class="label">Thế chấp Biểu tượng</div>
+    <div class="seg" id="suMort"></div>
+    <p class="rule" id="suMortHint"></p>
+    <div class="label">Đấu giá Biểu tượng</div>
+    <div class="seg" id="suAuc"></div>
+    <p class="rule" id="suAucHint"></p>
+    <button class="go" id="bStart">Bắt đầu</button>
     <p class="rule center">"Người" là một người khác ngồi chơi chung máy này. Muốn chơi với bạn ở xa thì bấm 🌐 Chơi online.</p>
   </div>
 </div>
@@ -785,6 +818,10 @@ button:disabled { opacity: .4; cursor: default; }
       <div class="seg" id="lbCash"></div>
       <div class="label">Sự kiện chung</div>
       <div class="seg" id="lbEv"></div>
+      <div class="label">Thế chấp Biểu tượng</div>
+      <div class="seg" id="lbMort"></div>
+      <div class="label">Đấu giá Biểu tượng</div>
+      <div class="seg" id="lbAuc"></div>
       <div class="label">Nhân vật</div>
       <div class="seg" id="lbCharMode"></div>
       <label class="check"><input type="checkbox" id="lbFill"> Cho máy chơi các ghế còn trống</label>
@@ -840,7 +877,7 @@ button:disabled { opacity: .4; cursor: default; }
         <li>2–4 người, bàn <b>32 ô</b>, tung <b>2 xúc xắc</b>. Vốn <b>$2.000</b> (80% được ×2 thành $4.000).</li>
         <li>Qua <b>Bắt Đầu</b> +$300; dừng đúng ô (từ vòng 2) được nâng cấp 1 thành phố.</li>
         <li>Tung <b>đôi</b> đi tiếp; 3 lần liền thì vào Côn Đảo.</li>
-        <li><b>Thẻ Chẵn/Lẻ</b> 🎲 (giữ ≤3): dùng trước khi tung để chắc ra chẵn/lẻ.</li>
+        <li><b>3 thẻ Chẵn/Lẻ</b> 🎲 phát đầu ván (không rút thêm được): dùng trước khi tung để chắc ra chẵn/lẻ.</li>
         <li><b>Nút ĐỔ</b>: chạm = ngẫu nhiên, giữ rồi thả = lực cao dễ ra số lớn.</li>
       </ul></section>
       <section><h3>🏙️ Đất &amp; phí</h3><ul class="rules">
@@ -861,7 +898,7 @@ button:disabled { opacity: .4; cursor: default; }
       </ul></section>
     </div>
     <details class="rules-sub"><summary>🌐 Online &amp; tiện ích</summary><ul class="rules">
-      <li>Quá <b>30 giây</b> không thao tác thì máy đánh thay; bấm <b>✋ Tôi quay lại rồi</b> để chơi tiếp.</li>
+      <li>Quá <b>30 giây</b> không thao tác thì máy đánh thay mọi lượt sau tới khi bấm <b>✋ Tôi quay lại rồi</b>; bấm <b>💤 Máy đánh thay</b> để nhờ máy chơi ngay.</li>
       <li>Khách bấm <b>✅ Sẵn sàng</b>; vào giữa ván thì ngồi ghế máy. Tải lại trang → mở lại link là về đúng ghế.</li>
       <li>🎤 nói chuyện · 😊 cảm xúc · 📍 đánh dấu ô · chạm thẻ người khác để 🎁 tặng tiền.</li>
     </ul></details>
@@ -1006,40 +1043,44 @@ const lenHint = k => { const L = LENS.find(x => x.key === k) || LENS[1]; return 
 
 // ── nhân vật: mỗi người một kỹ năng (nhóm giảm tiền / tăng tiền / di chuyển / phá đối thủ / phòng thủ / may mắn) ──
 // số liệu kỹ năng của Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
-const BANKER_RATE = 0.04, BANKER_CAP = 100;
-const INVESTOR_RATE = 0.9, CASHIER_CUT = 0.2, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 100, LAWYER_FINE = 100, INSURE_CASH = 500, POLICE_CHANCE = 0.25, SCOOP_PAY = 100, MAGNET_RANGE = 3;
+const BANKER_RATE = 0.02, BANKER_CAP = 50, PARTIER_CHANCE = 0.8;
+const ROB_RATE = 0.12, ROBIN_RATE = 0.06, CHARM_CHANCE = 0.12, GAMBLER_CHANCE = 0.15, AVENGER_CHANCE = 0.4, WIZARD_CHANCE = 0.75, FAIRY_OFF = 0.15, CHEF_BONUS = 0.3, RACER_ROLLS = 7, INVESTOR_TOP = 4;
+// tỉ lệ / số tiền các kỹ năng khác (chỉnh theo mô phỏng máy đấu máy cho cân bằng)
+const MC_MULT = 1.5, BOSS_OFF = 0.15, RICH_BONUS = 0.2, DIVA_MULT = 4, TOURIST_OFF = 0.3, MONKEY_DBL = 0.15, MONKEY_PAY = 75, DANCER_CHANCE = 0.6, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.08, PILOT_LAPS = 3, PHOENIX_MULT = 2, AVENGER_BACK = 0.5;
+const pct = x => Math.round(x * 100), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
+const INVESTOR_RATE = 0.9, CASHIER_CUT = 0.8, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 100, LAWYER_FINE = 400, INSURE_CASH = 2000, POLICE_CHANCE = 0.45, SCOOP_PAY = 400, MAGNET_RANGE = 2;
 const CHARS = [
-  { id: 'mc', name: 'Siêu MC', skill: 'Lương qua Bắt Đầu gấp đôi', group: 'tăng tiền', skin: '#ffd9b3', hair: '#2b2118', style: 'quiff', acc: 'mic', outfit: '#1e6fd8', bg: '#dbeafe' },
-  { id: 'boss', name: 'Ông Trùm', skill: 'Mua và xây nhà rẻ hơn 15%', group: 'giảm tiền', skin: '#f3c9a3', hair: '#6b4a2a', style: 'short', acc: 'glasses', outfit: '#23324a', bg: '#e5e7eb' },
-  { id: 'fairy', name: 'Cô Tiên', skill: 'Phí tham quan phải trả giảm 20%', group: 'giảm tiền', skin: '#ffe3cc', hair: '#f4a6c8', style: 'long', acc: 'wand', outfit: '#e0509a', bg: '#fce7f3' },
-  { id: 'racer', name: 'Tay Đua', skill: '3 lần tung đầu tiên đi gấp đôi số nút', group: 'di chuyển', skin: '#f6d1b0', hair: '#e8323c', style: 'cap', acc: 'goggles', outfit: '#e8323c', bg: '#fee2e2' },
-  { id: 'dancer', name: 'Vũ Công', skill: 'Lần tung đầu tiên của ván: 80% đi lùi (lùi qua Bắt Đầu vẫn nhận lương)', group: 'di chuyển', skin: '#f6d1b0', hair: '#1f1a17', style: 'fringe', acc: 'glove', outfit: '#a21caf', bg: '#fae8ff' },
-  { id: 'partier', name: 'Dân Chơi', skill: 'Trả phí tham quan xong: 50% bay tới Đại Nhạc Hội', group: 'di chuyển', skin: '#f3cfae', hair: '#f97316', style: 'party', acc: 'horn', outfit: '#0ea5e9', bg: '#e0f2fe' },
-  { id: 'monkey', name: 'Ngộ Không', skill: 'Dễ ra đôi hơn (thêm 15%), mỗi đôi nhận $50, ra 3 đôi không bị đi đảo', group: 'di chuyển', skin: '#f5c89e', hair: '#8b5a2b', style: 'spiky', acc: 'band', outfit: '#f5b700', bg: '#fef3c7' },
-  { id: 'diva', name: 'Nàng Thơ', skill: 'Lễ hội miễn phí và mỗi lần ×3 thay vì ×2', group: 'tăng tiền', skin: '#ffe0c7', hair: '#4a2c6b', style: 'bun', acc: 'flower', outfit: '#8e44ad', bg: '#ede9fe' },
-  { id: 'rich', name: 'Phú Bà', skill: 'Thu thêm 20% phí tham quan', group: 'tăng tiền', skin: '#f6d6bd', hair: '#d4a017', style: 'wave', acc: 'crown', outfit: '#27ae60', bg: '#d1fae5' },
-  { id: 'tourist', name: 'Du Khách', skill: 'Bến Xe, ra tù miễn phí; điểm du lịch rẻ hơn 30%, phí tham quan ở đó giảm một nửa', group: 'giảm tiền', skin: '#e9b98a', hair: '#1f1a17', style: 'short', acc: 'hat', outfit: '#f39c12', bg: '#ffedd5' },
+  { id: 'mc', name: 'Siêu MC', skill: `Lương qua Bắt Đầu ${xTimes(MC_MULT)}`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#2b2118', style: 'quiff', acc: 'mic', outfit: '#1e6fd8', bg: '#dbeafe' },
+  { id: 'boss', name: 'Ông Trùm', skill: `Mua và xây nhà rẻ hơn ${pct(BOSS_OFF)}%`, group: 'giảm tiền', skin: '#f3c9a3', hair: '#6b4a2a', style: 'short', acc: 'glasses', outfit: '#23324a', bg: '#e5e7eb' },
+  { id: 'fairy', name: 'Cô Tiên', skill: `Phí tham quan phải trả giảm ${pct(FAIRY_OFF)}%`, group: 'giảm tiền', skin: '#ffe3cc', hair: '#f4a6c8', style: 'long', acc: 'wand', outfit: '#e0509a', bg: '#fce7f3' },
+  { id: 'racer', name: 'Tay Đua', skill: `${RACER_ROLLS} lần tung đầu tiên đi gấp đôi số nút`, group: 'di chuyển', skin: '#f6d1b0', hair: '#e8323c', style: 'cap', acc: 'goggles', outfit: '#e8323c', bg: '#fee2e2' },
+  { id: 'dancer', name: 'Vũ Công', skill: `Lần tung đầu tiên của ván: ${pct(DANCER_CHANCE)}% đi lùi (lùi qua Bắt Đầu vẫn nhận lương)`, group: 'di chuyển', skin: '#f6d1b0', hair: '#1f1a17', style: 'fringe', acc: 'glove', outfit: '#a21caf', bg: '#fae8ff' },
+  { id: 'partier', name: 'Dân Chơi', skill: `Trả phí tham quan rồi mua lại / nâng cấp nhà xong: ${pct(PARTIER_CHANCE)}% bay tới Đại Nhạc Hội`, group: 'di chuyển', skin: '#f3cfae', hair: '#f97316', style: 'party', acc: 'horn', outfit: '#0ea5e9', bg: '#e0f2fe' },
+  { id: 'monkey', name: 'Ngộ Không', skill: `Dễ ra đôi hơn (thêm ${pct(MONKEY_DBL)}%), mỗi đôi nhận $${MONKEY_PAY}, ra 3 đôi không bị đi đảo`, group: 'di chuyển', skin: '#f5c89e', hair: '#8b5a2b', style: 'spiky', acc: 'band', outfit: '#f5b700', bg: '#fef3c7' },
+  { id: 'diva', name: 'Nàng Thơ', skill: `Lễ hội miễn phí và mỗi lần ×${DIVA_MULT} thay vì ×2`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#4a2c6b', style: 'bun', acc: 'flower', outfit: '#8e44ad', bg: '#ede9fe' },
+  { id: 'rich', name: 'Phú Bà', skill: `Thu thêm ${pct(RICH_BONUS)}% phí tham quan`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#d4a017', style: 'wave', acc: 'crown', outfit: '#27ae60', bg: '#d1fae5' },
+  { id: 'tourist', name: 'Du Khách', skill: `Bến Xe, ra tù miễn phí; điểm du lịch rẻ hơn ${pct(TOURIST_OFF)}%, phí tham quan ở đó giảm một nửa`, group: 'giảm tiền', skin: '#e9b98a', hair: '#1f1a17', style: 'short', acc: 'hat', outfit: '#f39c12', bg: '#ffedd5' },
   { id: 'detective', name: 'Thám Tử', skill: 'Miễn thuế, có sẵn 2 khiên chống thẻ xấu', group: 'giảm tiền', skin: '#f3cfae', hair: '#3b3b3b', style: 'fedora', acc: 'monocle', outfit: '#6b4a2a', bg: '#f5efe0' },
-  { id: 'robber', name: 'Kẻ Cướp', skill: 'Dừng đúng ô có người đứng sẵn thì cướp 15% tiền của họ', group: 'tăng tiền', skin: '#f1c7a0', hair: '#1f1a17', style: 'beanie', acc: 'mask', outfit: '#2f2f2f', bg: '#e2e8f0' },
-  { id: 'landlord', name: 'Chủ Đất', skill: 'Về ô đất của mình: 50% được ngân hàng trả bằng phí tham quan', group: 'tăng tiền', skin: '#eec39a', hair: '#d1d5db', style: 'bald', acc: 'key', outfit: '#8b5a2b', bg: '#f3e8d8' },
-  { id: 'gambler', name: 'Thần Bài', skill: 'Khách vào đất của mình: 25% phải trả phí ×2', group: 'tăng tiền', skin: '#f6d1b0', hair: '#111827', style: 'slick', acc: 'card', outfit: '#f8fafc', bg: '#e0e7ff' },
-  { id: 'charmer', name: 'Lãng Tử', skill: 'Vào đất người khác: 25% được miễn phí tham quan', group: 'giảm tiền', skin: '#f6d1b0', hair: '#3b2a1e', style: 'part', acc: 'rose', outfit: '#0f766e', bg: '#ccfbf1' },
-  { id: 'wizard', name: 'Pháp Sư', skill: 'Qua Bắt Đầu: 50% gây dịch bệnh ở một thành phố đối thủ ngẫu nhiên', group: 'phá đối thủ', skin: '#f3cfae', hair: '#e5e7eb', style: 'wizard', acc: 'staff', outfit: '#4338ca', bg: '#e0e7ff' },
-  { id: 'hacker', name: 'Hacker', skill: 'Vào thành phố đối thủ: 10% chiếm luôn, không mất đồng nào (trừ Biểu tượng)', group: 'phá đối thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'hood', acc: 'laptop', outfit: '#14532d', bg: '#dcfce7' },
-  { id: 'avenger', name: 'Kẻ Báo Thù', skill: 'Trả phí tham quan xong: 40% đập một cấp nhà và đòi lại nửa phí', group: 'phá đối thủ', skin: '#eec39a', hair: '#7f1d1d', style: 'bandana', acc: 'hammer', outfit: '#111827', bg: '#fee2e2' },
-  { id: 'robin', name: 'Hiệp Đạo', skill: 'Qua Bắt Đầu: lấy 8% tiền mặt của đối thủ giàu nhất (nếu họ giàu hơn mình)', group: 'phá đối thủ', skin: '#f6d1b0', hair: '#92400e', style: 'feather', acc: 'bow', outfit: '#15803d', bg: '#ecfccb' },
+  { id: 'robber', name: 'Kẻ Cướp', skill: `Dừng đúng ô có người đứng sẵn thì cướp ${pct(ROB_RATE)}% tiền của họ`, group: 'tăng tiền', skin: '#f1c7a0', hair: '#1f1a17', style: 'beanie', acc: 'mask', outfit: '#2f2f2f', bg: '#e2e8f0' },
+  { id: 'landlord', name: 'Chủ Đất', skill: `Về ô đất của mình: ${pct(LANDLORD_CHANCE)}% được ngân hàng trả bằng phí tham quan`, group: 'tăng tiền', skin: '#eec39a', hair: '#d1d5db', style: 'bald', acc: 'key', outfit: '#8b5a2b', bg: '#f3e8d8' },
+  { id: 'gambler', name: 'Thần Bài', skill: `Khách vào đất của mình: ${pct(GAMBLER_CHANCE)}% phải trả phí ×2`, group: 'tăng tiền', skin: '#f6d1b0', hair: '#111827', style: 'slick', acc: 'card', outfit: '#f8fafc', bg: '#e0e7ff' },
+  { id: 'charmer', name: 'Lãng Tử', skill: `Vào đất người khác: ${pct(CHARM_CHANCE)}% được miễn phí tham quan`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#3b2a1e', style: 'part', acc: 'rose', outfit: '#0f766e', bg: '#ccfbf1' },
+  { id: 'wizard', name: 'Pháp Sư', skill: `Qua Bắt Đầu: ${pct(WIZARD_CHANCE)}% gây dịch bệnh ở một thành phố đối thủ ngẫu nhiên`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#e5e7eb', style: 'wizard', acc: 'staff', outfit: '#4338ca', bg: '#e0e7ff' },
+  { id: 'hacker', name: 'Hacker', skill: `Vào thành phố đối thủ: ${pct(HACK_CHANCE)}% chiếm luôn, không mất đồng nào (trừ Biểu tượng)`, group: 'phá đối thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'hood', acc: 'laptop', outfit: '#14532d', bg: '#dcfce7' },
+  { id: 'avenger', name: 'Kẻ Báo Thù', skill: `Trả phí tham quan xong: ${AVENGER_CHANCE >= 1 ? 'luôn' : pct(AVENGER_CHANCE) + '%'} đập một cấp nhà và đòi lại ${AVENGER_BACK >= 1 ? 'toàn bộ' : AVENGER_BACK === 0.5 ? 'nửa' : pct(AVENGER_BACK) + '%'} phí`, group: 'phá đối thủ', skin: '#eec39a', hair: '#7f1d1d', style: 'bandana', acc: 'hammer', outfit: '#111827', bg: '#fee2e2' },
+  { id: 'robin', name: 'Hiệp Đạo', skill: `Qua Bắt Đầu: lấy ${pct(ROBIN_RATE)}% tiền mặt của đối thủ giàu nhất (nếu họ giàu hơn mình)`, group: 'phá đối thủ', skin: '#f6d1b0', hair: '#92400e', style: 'feather', acc: 'bow', outfit: '#15803d', bg: '#ecfccb' },
   { id: 'spy', name: 'Gián Điệp', skill: 'Rút thẻ Cơ Hội được xem 2 thẻ và chọn 1', group: 'may mắn', skin: '#f1c7a0', hair: '#1f1a17', style: 'spy', acc: 'shades', outfit: '#1f2937', bg: '#e2e8f0' },
-  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${BANKER_RATE * 100}% tiền mặt đang có (tối đa $${BANKER_CAP}); sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
-  { id: 'chef', name: 'Vua Bếp', skill: 'Bắt đầu ván với thêm 40% tiền khởi đầu', group: 'tăng tiền', skin: '#ffd9b3', hair: '#4b3621', style: 'toque', acc: 'spoon', outfit: '#ffffff', bg: '#fff1f2' },
-  { id: 'investor', name: 'Nhà Đầu Tư', skill: `Mua lại thành phố đối thủ chỉ trả ${INVESTOR_RATE * 100}% giá, mua xong được lên ngay 1 cấp miễn phí`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#2b2118', style: 'investor', acc: 'chart', outfit: '#334155', bg: '#e0f2fe' },
-  { id: 'cashier', name: 'Thu Ngân', skill: `Đối thủ nộp thuế: nhận ngay ${CASHIER_CUT * 100}% số thuế đó (phần còn lại vào Quỹ Thuế)`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#7c2d12', style: 'cashier', acc: 'register', outfit: '#dc2626', bg: '#fee2e2' },
-  { id: 'collector', name: 'Nhà Sưu Tầm', skill: `Lên Biểu tượng rẻ hơn ${COLLECTOR_OFF * 100}%; qua Bắt Đầu nhận thêm $${COLLECTOR_BONUS} cho mỗi Biểu tượng đang có`, group: 'tăng tiền', skin: '#f3cfae', hair: '#9ca3af', style: 'collector', acc: 'vase', outfit: '#7c3aed', bg: '#f3e8ff' },
+  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${pct(BANKER_RATE)}% tiền mặt đang có (tối đa $${BANKER_CAP}); sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
+  { id: 'chef', name: 'Vua Bếp', skill: `Bắt đầu ván với thêm ${pct(CHEF_BONUS)}% tiền khởi đầu`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#4b3621', style: 'toque', acc: 'spoon', outfit: '#ffffff', bg: '#fff1f2' },
+  { id: 'investor', name: 'Nhà Đầu Tư', skill: `Mua lại thành phố đối thủ chỉ trả ${pct(INVESTOR_RATE)}% giá, mua xong được lên ngay 1 cấp miễn phí (tối đa ${LEVELS[INVESTOR_TOP].name})`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#2b2118', style: 'investor', acc: 'chart', outfit: '#334155', bg: '#e0f2fe' },
+  { id: 'cashier', name: 'Thu Ngân', skill: `Đối thủ nộp thuế: nhận ngay ${pct(CASHIER_CUT)}% số thuế đó (phần còn lại vào Quỹ Thuế)`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#7c2d12', style: 'cashier', acc: 'register', outfit: '#dc2626', bg: '#fee2e2' },
+  { id: 'collector', name: 'Nhà Sưu Tầm', skill: `Lên Biểu tượng rẻ hơn ${pct(COLLECTOR_OFF)}%; qua Bắt Đầu nhận thêm $${COLLECTOR_BONUS} cho mỗi Biểu tượng đang có`, group: 'tăng tiền', skin: '#f3cfae', hair: '#9ca3af', style: 'collector', acc: 'vase', outfit: '#7c3aed', bg: '#f3e8ff' },
   { id: 'lawyer', name: 'Luật Sư', skill: `Thành phố không bị ép bán hay đổi; ai dùng thẻ nhắm vào thì bị phạt $${LAWYER_FINE} trả cho mình`, group: 'phòng thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'lawyer', acc: 'scale', outfit: '#111827', bg: '#f1f5f9' },
   { id: 'insurer', name: 'Người Bảo Hiểm', skill: `Phá sản lần đầu được bảo hiểm cứu: trả đủ nợ thay, giữ lại ô đất rẻ nhất và nhận $${INSURE_CASH} làm lại`, group: 'phòng thủ', skin: '#ffd9b3', hair: '#4b3621', style: 'insurer', acc: 'umbrella', outfit: '#0369a1', bg: '#e0f2fe' },
-  { id: 'pilot', name: 'Phi Công', skill: 'Cứ 2 lần qua Bắt Đầu: lượt sau được bay miễn phí tới một điểm du lịch bất kỳ', group: 'di chuyển', skin: '#f6d1b0', hair: '#3b2a1e', style: 'pilot', acc: 'plane', outfit: '#1e3a8a', bg: '#dbeafe' },
-  { id: 'police', name: 'Cảnh Sát', skill: `Đi ngang qua hoặc dừng ở ô có đối thủ đứng: ${POLICE_CHANCE * 100}% bắt họ ra Côn Đảo (mỗi vòng tối đa 1 lần)`, group: 'phá đối thủ', skin: '#eec39a', hair: '#1f1a17', style: 'police', acc: 'whistle', outfit: '#1d4ed8', bg: '#dbeafe' },
+  { id: 'pilot', name: 'Phi Công', skill: `Cứ ${PILOT_LAPS} lần qua Bắt Đầu: lượt sau được bay miễn phí tới một điểm du lịch bất kỳ`, group: 'di chuyển', skin: '#f6d1b0', hair: '#3b2a1e', style: 'pilot', acc: 'plane', outfit: '#1e3a8a', bg: '#dbeafe' },
+  { id: 'police', name: 'Cảnh Sát', skill: `Đi ngang qua hoặc dừng ở ô có đối thủ đứng: ${pct(POLICE_CHANCE)}% bắt họ ra Côn Đảo (mỗi vòng tối đa 1 lần)`, group: 'phá đối thủ', skin: '#eec39a', hair: '#1f1a17', style: 'police', acc: 'whistle', outfit: '#1d4ed8', bg: '#dbeafe' },
   { id: 'journalist', name: 'Nhà Báo', skill: `Vào đất đối thủ đang mở lễ hội: hủy lễ hội đó trước khi trả phí và nhận $${SCOOP_PAY} nhuận bút`, group: 'phá đối thủ', skin: '#ffe3cc', hair: '#b45309', style: 'journalist', acc: 'camera', outfit: '#65a30d', bg: '#ecfccb' },
-  { id: 'phoenix', name: 'Phượng Hoàng', skill: 'Khi tổng tài sản thấp nhất bàn: thu phí tham quan ×2 và qua Bắt Đầu nhận lương ×2', group: 'tăng tiền', skin: '#ffe0c7', hair: '#ea580c', style: 'phoenix', acc: 'feather', outfit: '#dc2626', bg: '#ffedd5' },
+  { id: 'phoenix', name: 'Phượng Hoàng', skill: `Khi tổng tài sản thấp nhất bàn: thu phí tham quan ×${String(PHOENIX_MULT).replace('.', ',')} và qua Bắt Đầu nhận lương ×${String(PHOENIX_MULT).replace('.', ',')}`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#ea580c', style: 'phoenix', acc: 'feather', outfit: '#dc2626', bg: '#ffedd5' },
   { id: 'architect', name: 'Kiến Trúc Sư', skill: `Vừa lên Biểu tượng: khai trương hút mọi đối thủ đứng trong vòng ${MAGNET_RANGE} ô về Biểu tượng đó và thu phí tham quan (thiếu thì lấy hết tiền mặt)`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#1f1a17', style: 'architect', acc: 'blueprint', outfit: '#ea580c', bg: '#ffedd5' },
 ];
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
@@ -1053,6 +1094,7 @@ const phoenixOn = (G, s, worth = v => netWorth(G, v)) => {
 };
 
 // ── thẻ Cơ Hội ──
+const BDAY_GIFT = 100, TREAT_PAY = 100;
 const CARDS = [
   { text: 'Vé miễn phí tham quan: lần tới vào đất người khác không phải trả tiền.', a: { hold: 'free' }, icon: '🎫' },
   { text: 'Phiếu giảm giá: lần tới vào đất người khác chỉ trả nửa phí.', a: { hold: 'half' }, icon: '🏷️' },
@@ -1071,7 +1113,10 @@ const CARDS = [
   { text: 'Tổ chức lễ hội miễn phí ở một thành phố hoặc điểm du lịch của bạn.', a: { pick: 'festivalFree' }, icon: '🎉' },
   { text: 'Đi đến nơi đang có lễ hội.', a: { go: 'festCity' }, icon: '🎪' },
   { text: 'Quỹ Thuế: nhận toàn bộ tiền thuế mọi người đã nộp.', a: { pot: true }, icon: '💰' },
-  { text: 'Thêm một thẻ Chẵn/Lẻ (giữ tối đa 3): chọn trước tổng xúc xắc ra chẵn hay lẻ.', a: { hold: 'parity' }, icon: '🎲' },
+  { text: 'Vé máy bay: bay tới một ô bất kỳ trên bàn (bay thẳng, không qua Bắt Đầu nên không nhận lương).', a: { pick: 'flyAny' }, icon: '✈️' },
+  { text: `Sinh nhật: mỗi người chơi tặng bạn ${fmt(BDAY_GIFT)}.`, a: { fn: 'bday' }, icon: '🎂' },
+  { text: `Bao cả bàn: bạn mời mỗi người chơi ${fmt(TREAT_PAY)} (không đủ thì chia đều số tiền đang có).`, a: { fn: 'treat' }, icon: '🍜' },
+  { text: 'Nâng cấp miễn phí: nâng một thành phố của bạn lên một cấp, không mất tiền.', a: { pick: 'upgradeFree' }, icon: '🆙' },
 ];
 const HOLD_INFO = { free: ['🎫', 'Vé miễn phí tham quan'], half: ['🏷️', 'Phiếu giảm nửa phí'], shield: ['🛡️', 'Khiên bảo vệ thành phố'], jail: ['🔓', 'Thẻ ra tù'], parity: ['🎲', 'Thẻ Chẵn/Lẻ'] };
 // ── sự kiện chung cả phòng: đầu các vòng 5, 10, 15... (mỗi EVENT_EVERY vòng) có EVENT_CHANCE xảy ra một sự kiện, kéo dài EV_ROUNDS vòng liền ──
@@ -1097,7 +1142,7 @@ const evLeft = G => (G && G.ev ? Math.max(1, Math.min(EV_ROUNDS, (G.ev.round || 
 // hệ số phí tham quan của sự kiện đang diễn ra ở ô i
 const evRent = (G, i) => (evOn(G, 'national') ? 2 : evOn(G, 'crisis') ? 0.5 : 1) * (SQ[i].t === 'tour' ? (evOn(G, 'summer') ? 2 : evOn(G, 'storm') ? 0 : 1) : 1);
 const PARITY_MAX = 3, LUCK_CHANCE = 0.8, LANDMARK_WIN = 5, GROUP_WIN = 3, GOLD_N = 3, GIFTS = [50, 100, 200, 500];
-const AFK_MS = 30000; // người tới lượt mà quá 30 giây không thao tác thì máy đánh thay hết lượt đó
+const AFK_MS = 30000; // người tới lượt mà quá 30 giây không thao tác thì máy đánh thay — từ đó mọi lượt sau máy đánh luôn tới khi họ bấm quay lại
 // tiền khởi đầu: mặc định, gấp đôi cho mọi người, hoặc mỗi người 80% được nhân đôi
 const CASHES = [{ key: 'base', label: 'Mặc định', hint: `Mọi người bắt đầu với ${fmt(START_CASH)}.` }, { key: 'double', label: 'Gấp đôi', hint: `Mọi người bắt đầu với ${fmt(START_CASH * 2)}.` }, { key: 'luck', label: 'Ngẫu nhiên', hint: `Mọi người bắt đầu với ${fmt(START_CASH)}, mỗi người có ${LUCK_CHANCE * 100}% may mắn được nhân đôi.` }];
 const EMOJIS = ['😀', '😂', '😎', '😍', '😭', '😡', '😱', '🤑', '👍', '👏', '🙏', '🔥'];
@@ -1181,7 +1226,7 @@ const active = G => SEATS.filter(s => G.seats[s] && !G.pl[s].out);
 // chi phí lên cấp lv (từ lv-1) của thành phố i; s để tính kỹ năng giảm giá
 function levelCost(i, lv, G, s) {
   let c = SQ[i].base * LEVELS[lv].cost;
-  if (G && s !== undefined && s >= 0 && hasSkill(G, s, 'boss')) c *= 0.85;
+  if (G && s !== undefined && s >= 0 && hasSkill(G, s, 'boss')) c *= 1 - BOSS_OFF;
   if (G && s !== undefined && s >= 0 && lv === 5 && hasSkill(G, s, 'collector')) c *= 1 - COLLECTOR_OFF; // Nhà Sưu Tầm: Biểu tượng rẻ hơn
   if (evOn(G, 'stimulus')) c *= 0.7;
   return r10(c);
@@ -1191,8 +1236,22 @@ const invested = (G, i) => (SQ[i].t === 'tour' ? SQ[i].price : cumCost(i, 0, G.p
 // mua lại đúng bằng số vốn chủ đã bỏ ra; Nhà Đầu Tư (người mua s) chỉ trả INVESTOR_RATE
 const takeoverPrice = (G, i, s) => (s !== undefined && s >= 0 && hasSkill(G, s, 'investor') ? r10(invested(G, i) * INVESTOR_RATE) : invested(G, i));
 const sellValue = (G, i) => invested(G, i) / 2;
+// thế chấp Biểu tượng cho ngân hàng (bật khi tạo ván: G.mortOn). props[i].mort = { amt: tiền vay, from: vòng vay, due: vòng hết hạn }
+const MORT_RATE = 0.5, MORT_INT = 0.05, MORT_ROUNDS = 5;
+const mortAmt = (G, i) => r10(invested(G, i) * MORT_RATE); // nhận ngay 50% vốn đã đầu tư
+// lãi bắt đầu 5%, mỗi vòng trôi qua tăng thêm 5% (vòng cuối 25%) — chuộc sớm thì đỡ tốn
+const mortRate = (m, round) => MORT_INT * (1 + Math.max(0, Math.min(MORT_ROUNDS - 1, round - (m.from != null ? m.from : m.due - MORT_ROUNDS))));
+const mortBack = (m, round) => r10(m.amt * (1 + mortRate(m, round))); // chuộc lại: gốc + lãi
+const mortPct = x => Math.round(x * 100) + '%';
+// đấu giá Biểu tượng (bật khi tạo ván: G.aucOn): giá sàn AUC_FLOOR vốn đã xây, không giới hạn giá cao nhất; AUC_MS sau ai trả cao nhất thì được,
+// không ai trả thì ngân hàng mua đúng giá sàn. G.auc = { id, s: người bán, i, val: vốn đã xây, floor, bid: giá đang dẫn, by: người dẫn (-1 = chưa ai), left: ms còn lại lúc gửi }
+const AUC_FLOOR = 0.8, AUC_MS = 15000, AUC_PCTS = [80, 90, 100, 110, 125, 150];
+const aucFloor = (G, i) => r10(invested(G, i) * AUC_FLOOR);
+const canAuction = (G, s, i) => !!G.aucOn && SQ[i].t === 'city' && G.props[i].owner === s && G.props[i].lv === 5 && !G.props[i].mort;
+const aucMin = A => (A.by >= 0 ? A.bid + 10 : A.floor); // giá thấp nhất được trả lúc này
+const canMortgage = (G, s, i) => !!G.mortOn && SQ[i].t === 'city' && G.props[i].owner === s && G.props[i].lv === 5 && !G.props[i].mort;
 // điểm du lịch càng xa ô Bắt Đầu càng đắt, phí tham quan càng cao
-const tourPrice = (G, s, i) => r10(SQ[i].price * (hasSkill(G, s, 'tourist') ? 0.7 : 1) * (evOn(G, 'stimulus') ? 0.7 : 1));
+const tourPrice = (G, s, i) => r10(SQ[i].price * (hasSkill(G, s, 'tourist') ? 1 - TOURIST_OFF : 1) * (evOn(G, 'stimulus') ? 0.7 : 1));
 const ownsGroup = (G, s, g) => GROUP_IDX[g].every(i => G.props[i].owner === s);
 const countOwned = (G, s, list) => list.filter(i => G.props[i].owner === s).length;
 const groupsOwned = (G, s) => GROUPS.filter((g, k) => ownsGroup(G, s, k)).length;
@@ -1212,16 +1271,16 @@ function rentBase(G, i) {
   if (G.lift === i) r *= LIFT_MULT; // ô được nhắc lên
   if (G.gold.includes(i)) r *= 2;
   if (effectOn(G, i, 'blackout')) r *= 0.5;
-  if (hasSkill(G, p.owner, 'rich')) r *= 1.2;
+  if (hasSkill(G, p.owner, 'rich')) r *= 1 + RICH_BONUS;
   r *= evRent(G, i); // sự kiện chung: Quốc Khánh, Khủng Hoảng...
   return r10(r);
 }
 // hệ số lễ hội của ô i (thành phố hoặc điểm du lịch): mỗi lần tổ chức nhân đôi (Nàng Thơ sở hữu thì nhân ba), cộng dồn.
 // Mỗi lúc chỉ một thành phố có lễ hội: mở ở nơi khác thì nơi cũ bị lấy lại lễ hội, phí về mức thường.
-const festMult = (G, i) => { const p = G.props[i]; return Math.pow(p.owner >= 0 && hasSkill(G, p.owner, 'diva') ? 3 : 2, p.fest || 0); };
+const festMult = (G, i) => { const p = G.props[i]; return Math.pow(p.owner >= 0 && hasSkill(G, p.owner, 'diva') ? DIVA_MULT : 2, p.fest || 0); };
 const festCity = G => { let best = -1; for (const i of PROPS) if (G.props[i].fest && (best < 0 || G.props[i].fest > G.props[best].fest)) best = i; return best; };
 // Cô Tiên giảm 20% mọi phí; Du Khách giảm một nửa phí ở điểm du lịch
-const rentFor = (G, i, payer) => r10(rentBase(G, i) * (hasSkill(G, payer, 'fairy') ? 0.8 : 1) * (SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 0.5 : 1));
+const rentFor = (G, i, payer) => r10(rentBase(G, i) * (hasSkill(G, payer, 'fairy') ? 1 - FAIRY_OFF : 1) * (SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 0.5 : 1));
 // cấp cao nhất có thể xây ở thành phố i trong lượt này
 function maxLevel(G, s, i) {
   const P = G.pl[s], lv = G.props[i].lv;
@@ -1232,11 +1291,17 @@ function netWorth(G, s) {
   if (G.pl[s].out) return 0;
   let v = G.pl[s].cash;
   for (const i of PROPS) if (G.props[i].owner === s) v += invested(G, i);
+  return v + mortNet(G, s);
+}
+// thế chấp: người vay còn nợ ngân hàng khoản vay
+function mortNet(G, s) {
+  let v = 0;
+  for (const i of CITIES) { const m = G.props[i].mort; if (!m) continue; if (G.props[i].owner === s) v -= m.amt; }
   return v;
 }
 function liquid(G, s) {
   let v = G.pl[s].cash;
-  for (const i of PROPS) if (G.props[i].owner === s) v += sellValue(G, i);
+  for (const i of PROPS) if (G.props[i].owner === s && !G.props[i].mort) v += sellValue(G, i);
   return v;
 }
 // thắng độc quyền: 3 nhóm màu, cả một hàng, 5 điểm du lịch, hoặc 5 Biểu tượng
@@ -1286,6 +1351,8 @@ function botPickTarget(G, s, kind, opts) {
       case 'swapTheirs': case 'forceSell': if (hasSkill(G, p.owner, 'lawyer')) return 0; // fallthrough
       case 'destroy': case 'plague': case 'blackout': return rentBase(G, i) + invested(G, i) * 0.2 + netWorth(G, p.owner) * 0.05;
       case 'fly': return p.owner < 0 ? (P.cash >= tourPrice(G, s, i) + 150 ? 50 + 40 * countOwned(G, s, TOURS) : -1) : p.owner === s ? 10 : -1;
+      case 'upgradeFree': return q.base * (LEVELS[p.lv + 1].rent - LEVELS[p.lv].rent) + 1;
+      case 'flyAny': if (!isProp(i)) return q.t === 'chance' ? 5 : -1; // fallthrough: chấm ô đất như bắt xe
       case 'bus': {
         if (i === P.pos || !isProp(i)) return -1;
         if (q.t === 'tour') return p.owner < 0 && P.cash >= tourPrice(G, s, i) + 200 ? 50 + 40 * countOwned(G, s, TOURS) : -1;
@@ -1305,20 +1372,34 @@ function botCardScore(G, s, c) {
   const a = CARDS[c].a, P = G.pl[s];
   if (a.hold) return a.hold === 'parity' && (P.hold.parity || 0) >= PARITY_MAX ? 0 : { free: 6, half: 4, shield: 3, jail: 2, parity: 2 }[a.hold] || 1;
   if (a.pot) return (G.pot || 0) / 50;
-  if (a.pick) return pickOpts(s, a.pick).length ? { forceSell: 8, swapMine: 7, destroy: 6, plague: 6, blackout: 5, festivalFree: 5 }[a.pick] || 3 : 0;
+  if (a.pick) return pickOpts(s, a.pick).length ? { forceSell: 8, swapMine: 7, upgradeFree: 7, destroy: 6, plague: 6, blackout: 5, festivalFree: 5, flyAny: 4 }[a.pick] || 3 : 0;
+  if (a.fn) return { bday: 5, treat: -3 }[a.fn] || 0;
   return { start: 5, bus: 3, festival: 1, festCity: 1, tax: -4, island: -6 }[a.go] || 0;
 }
 function botSellPick(G, s) {
-  const mine = PROPS.filter(i => G.props[i].owner === s);
+  const mine = PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort); // đang thế chấp thì không bán được
   if (!mine.length) return -1;
   mine.sort((a, b) => (rentBase(G, a) / Math.max(1, sellValue(G, a))) - (rentBase(G, b) / Math.max(1, sellValue(G, b))));
   return mine[0];
 }
 // thẻ Chẵn/Lẻ của máy: so giá trị trung bình ô sẽ tới khi tung thường / ép chẵn / ép lẻ, lợi rõ thì dùng
 const SUM_WAYS = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]; // số cách ra tổng 2..12 (trên 36)
+// máy xin thế chấp: Biểu tượng rẻ nhất có thể thế chấp
+function botMortPick(G, s) {
+  const ok = CITIES.filter(i => canMortgage(G, s, i));
+  return ok.length ? ok.reduce((a, b) => (invested(G, b) < invested(G, a) ? b : a)) : -1;
+}
+// máy trả giá: mỗi phiên tự định mức tối đa quanh vốn đã xây (sắp đủ Biểu tượng để thắng thì chịu trả cao hơn), luôn chừa ít tiền mặt
+const botAucMax = (G, v, A) => Math.min(G.pl[v].cash - 300, r10(A.val * (0.85 + Math.random() * 0.4) * (landmarks(G, v) >= LANDMARK_WIN - 1 ? 1.5 : 1)));
+// máy chuộc lại: dư tiền, hoặc sắp hết hạn mà đủ tiền
+function botRedeemPick(G, s) {
+  const P = G.pl[s];
+  for (const i of CITIES) { const m = G.props[i].mort; if (!m || G.props[i].owner !== s) continue; const back = mortBack(m, G.round); if (P.cash >= back + 600 || (m.due - G.round <= 1 && P.cash >= back)) return i; }
+  return -1;
+}
 function botParity(G, s) {
   const P = G.pl[s];
-  if (!(P.hold.parity > 0) || (P.rolls < 3 && hasSkill(G, s, 'racer')) || (hasSkill(G, s, 'dancer') && !P.danced)) return null;
+  if (!(P.hold.parity > 0) || (P.rolls < RACER_ROLLS && hasSkill(G, s, 'racer')) || (hasSkill(G, s, 'dancer') && !P.danced)) return null;
   const val = sum => {
     const i = (P.pos + sum) % N, q = SQ[i], p = G.props[i];
     if (isProp(i)) {
@@ -1366,6 +1447,14 @@ let cashMode = store.get('typhu.cash', 'luck');
 let evMode = store.get('typhu.events', 'on');
 const EV_MODES = [{ key: 'on', label: '📢 Bật', hint: `Đầu các vòng ${EVENT_EVERY}, ${EVENT_EVERY * 2}, ${EVENT_EVERY * 3}... có ${EVENT_CHANCE * 100}% xảy ra sự kiện cho cả phòng (Quốc Khánh phí ×2, Khủng Hoảng, Tết lì xì...), kéo dài ${EV_ROUNDS} vòng.` }, { key: 'off', label: 'Tắt', hint: 'Chơi như thường, không có sự kiện chung.' }];
 const evHint = k => (EV_MODES.find(x => x.key === k) || EV_MODES[0]).hint;
+// thế chấp Biểu tượng: bật / tắt khi tạo ván (G.mortOn)
+let mortMode = store.get('typhu.mort', 'off');
+const MORT_MODES = [{ key: 'on', label: '🔒 Bật', hint: `Thiếu tiền có thể thế chấp Biểu tượng cho ngân hàng: nhận ngay ${MORT_RATE * 100}% vốn đã xây, chuộc lại trong ${MORT_ROUNDS} vòng, lãi bắt đầu ${MORT_INT * 100}% và mỗi vòng tăng thêm ${MORT_INT * 100}% — chuộc càng sớm càng rẻ. Quá hạn thì ngân hàng thu lại Biểu tượng (thành đất trống).` }, { key: 'off', label: 'Tắt', hint: 'Chơi như thường, không có thế chấp.' }];
+// đấu giá Biểu tượng: bật / tắt khi tạo ván (G.aucOn)
+let aucMode = store.get('typhu.auc', 'off');
+const AUC_MODES = [{ key: 'on', label: '🔨 Bật', hint: `Trong lượt mình có thể đem Biểu tượng (không đang thế chấp) ra đấu giá: giá sàn ${AUC_FLOOR * 100}% vốn đã xây, không giới hạn giá cao nhất. Sau ${AUC_MS / 1000} giây ai trả cao nhất thì được; không ai trả thì ngân hàng mua đúng giá sàn.` }, { key: 'off', label: 'Tắt', hint: 'Chơi như thường, không có đấu giá.' }];
+const aucHint = k => (AUC_MODES.find(x => x.key === k) || AUC_MODES[1]).hint;
+const mortHint = k => (MORT_MODES.find(x => x.key === k) || MORT_MODES[1]).hint;
 // chơi online: chủ phòng cho mỗi người tự chọn nhân vật, hoặc chia ngẫu nhiên (G.charRand) — vào ván mới biết mình là ai
 let charMode = store.get('typhu.charmode', 'pick');
 const CHAR_MODES = [{ key: 'pick', label: 'Tự chọn' }, { key: 'rand', label: '🎲 Ngẫu nhiên' }];
@@ -1383,7 +1472,7 @@ function freshGame(seats, maxRound, cash = 'luck') {
   const G = { phase: 'play', lift: -1, seats, pl: seats.map((x, s) => ({ pos: 0, cash: START_CASH, jail: 0, bus: false, laps: 0, rolls: 0, hold: freshHold(), out: false, char: chars[s] })),
     props: freshProps(), turn: 0, dice: 0, doubles: 0, again: false, step: 'roll', visit: null, pick: null, debt: null, spy: null,
     gold: shuffled(CITIES.length).slice(0, GOLD_N).map(k => CITIES[k]), deck: shuffled(CARDS.length), deckPos: 0, turnNo: 0, pot: 0,
-    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: evMode === 'off', ev: null, evLast: null };
+    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', ev: null, evLast: null };
   for (let s = 0; s < NS; s++) {
     if (!seats[s]) continue;
     const P = G.pl[s];
@@ -1391,7 +1480,7 @@ function freshGame(seats, maxRound, cash = 'luck') {
     if (cash === 'double') P.cash = START_CASH * 2;
     // may mắn đầu ván: mỗi nhân vật có 80% được nhân đôi tiền khởi đầu
     else if (cash === 'luck' && Math.random() < LUCK_CHANCE) { P.luck = START_CASH; P.cash += START_CASH; }
-    if (chars[s] === 'chef') P.cash += (cash === 'double' ? START_CASH * 2 : START_CASH) * 0.4;
+    if (chars[s] === 'chef') P.cash += (cash === 'double' ? START_CASH * 2 : START_CASH) * CHEF_BONUS;
     if (chars[s] === 'detective') P.hold.shield = 2;
   }
   G.turn = firstTurn(seats);
@@ -1420,7 +1509,7 @@ function canControl(s) {
   if (!G || !G.seats[s] || G.pl[s].out || seatAuto(s)) return false;
   return net.on ? s === net.seat : G.seats[s].type === 'human';
 }
-const canAct = s => !!G && G.phase === 'play' && G.turn === s && canControl(s);
+const canAct = s => !!G && G.phase === 'play' && G.turn === s && !G.auc && canControl(s); // đang đấu giá thì chờ
 function who(s) {
   if (s === mySeat()) return 'Bạn';
   if (!net.on && G.seats[s] && G.seats[s].me) return G.seats[s].name || 'Bạn';
@@ -1428,7 +1517,7 @@ function who(s) {
 }
 
 // ── hành động (chỉ bộ điều khiển chạy) ──
-const okTurn = (s, steps) => G && G.phase === 'play' && G.turn === s && steps.includes(G.step);
+const okTurn = (s, steps) => G && G.phase === 'play' && G.turn === s && !G.auc && steps.includes(G.step);
 const jailFee = s => (hasSkill(G, s, 'tourist') || evOn(G, 'amnesty') ? 0 : JAIL_FEE);
 const busFee = s => (hasSkill(G, s, 'tourist') ? 0 : BUS_FEE);
 const casinoX = x => x * (evOn(G, 'casino') ? 2 : 1); // Đêm Hội Sòng Bài: tiền trả thưởng gấp đôi
@@ -1457,14 +1546,14 @@ function doRoll(s, par, power) {
   let d;
   for (let k = 0; k < 200; k++) {
     d = rollPair(power);
-    if (d[0] !== d[1] && hasSkill(G, s, 'monkey') && Math.random() < 0.15) d[1] = d[0];
+    if (d[0] !== d[1] && hasSkill(G, s, 'monkey') && Math.random() < MONKEY_DBL) d[1] = d[0];
     if (!par || ((d[0] + d[1]) % 2 === 0) === (par === 'even')) break;
   }
   if (par) P.hold.parity--;
   const dbl = d[0] === d[1], steps = [{ k: 'dice', s, d, dbl, par }];
   G.dice = d; P.rolls++;
   // Ngộ Không: mỗi lần ra đôi nhận $50
-  if (dbl && hasSkill(G, s, 'monkey')) { P.cash += 50; steps.push({ k: 'bonus', s, amt: 50 }); }
+  if (dbl && hasSkill(G, s, 'monkey')) { P.cash += MONKEY_PAY; steps.push({ k: 'bonus', s, amt: MONKEY_PAY }); }
   if (P.jail) {
     // tung đôi ra đảo vẫn được tung tiếp như tung đôi thường
     if (dbl) { P.jail = 0; G.doubles++; G.again = true; steps.push({ k: 'free', s, how: 'dbl' }); moveBy(s, d[0] + d[1], steps); }
@@ -1475,9 +1564,9 @@ function doRoll(s, par, power) {
     else {
       G.again = dbl;
       let n = d[0] + d[1];
-      if (P.rolls <= 3 && hasSkill(G, s, 'racer')) { n *= 2; steps.push({ k: 'boost', s, n }); }
+      if (P.rolls <= RACER_ROLLS && hasSkill(G, s, 'racer')) { n *= 2; steps.push({ k: 'boost', s, n }); }
       // Vũ Công: lần tung đầu tiên của ván 80% đi lùi
-      if (hasSkill(G, s, 'dancer') && !P.danced) { P.danced = true; if (Math.random() < 0.8) { n = -n; steps.push({ k: 'reverse', s, n: -n }); } }
+      if (hasSkill(G, s, 'dancer') && !P.danced) { P.danced = true; if (Math.random() < DANCER_CHANCE) { n = -n; steps.push({ k: 'reverse', s, n: -n }); } }
       moveBy(s, n, steps);
     }
   }
@@ -1492,15 +1581,15 @@ function moveBy(s, n, steps, how) {
   P.pos = to;
   let salary = 0;
   const fire = passGo && phoenixOn(G, s); // xét trước khi cộng lương
-  if (passGo) { P.laps++; salary = r10(SALARY * (hasSkill(G, s, 'mc') ? 2 : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? 2 : 1)); P.cash += salary; }
-  steps.push({ k: 'move', s, from, to, n, passGo, salary, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
+  if (passGo) { P.laps++; salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1)); P.cash += salary; }
+  steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
-  if (passGo && hasSkill(G, s, 'wizard') && Math.random() < 0.5) hex(s, steps);
+  if (passGo && hasSkill(G, s, 'wizard') && Math.random() < WIZARD_CHANCE) hex(s, steps);
   if (passGo && hasSkill(G, s, 'robin')) robin(s, steps);
   // Nhà Sưu Tầm: qua Bắt Đầu nhận thêm tiền cho mỗi Biểu tượng
   if (passGo && hasSkill(G, s, 'collector')) { const amt = COLLECTOR_BONUS * landmarks(G, s); if (amt > 0) { P.cash += amt; steps.push({ k: 'collect', s, amt, n: amt / COLLECTOR_BONUS }); } }
   // Phi Công: cứ 2 lần qua Bắt Đầu (vòng chẵn) thì lượt sau được bay tới một điểm du lịch — mỗi vòng đều có vé thì quá mạnh
-  if (passGo && hasSkill(G, s, 'pilot') && !P.fly && P.laps % 2 === 0) { P.fly = true; steps.push({ k: 'flyTicket', s }); }
+  if (passGo && hasSkill(G, s, 'pilot') && !P.fly && P.laps % PILOT_LAPS === 0) { P.fly = true; steps.push({ k: 'flyTicket', s }); }
   if (hasSkill(G, s, 'police') && n !== 0) police(s, from, n, steps);
   if (hasSkill(G, s, 'robber')) rob(s, steps);
   land(s, steps);
@@ -1574,7 +1663,7 @@ function hex(s, steps) {
 function rob(s, steps) {
   for (const v of active(G)) {
     if (v === s || G.pl[v].pos !== G.pl[s].pos) continue;
-    const amt = r10(G.pl[v].cash * 0.15);
+    const amt = r10(G.pl[v].cash * ROB_RATE);
     if (amt <= 0) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'rob', s, v, amt });
@@ -1584,7 +1673,7 @@ function rob(s, steps) {
 function robin(s, steps) {
   const v = active(G).filter(o => o !== s).sort((a, b) => netWorth(G, b) - netWorth(G, a))[0];
   if (v === undefined || netWorth(G, v) <= netWorth(G, s)) return;
-  const amt = r10(G.pl[v].cash * 0.08);
+  const amt = r10(G.pl[v].cash * ROBIN_RATE);
   if (amt <= 0) return;
   G.pl[v].cash -= amt; G.pl[s].cash += amt;
   steps.push({ k: 'rob', s, v, amt, robin: true });
@@ -1612,7 +1701,7 @@ function land(s, steps) {
         scoop(s, i, steps);
         // Hacker: 10% chiếm luôn thành phố, khỏi trả phí; khiên của chủ chặn được
         const o = p.owner;
-        if (hasSkill(G, s, 'hacker') && canTakeover(G, s, i) && Math.random() < 0.1 && !shielded(o, i, steps)) {
+        if (hasSkill(G, s, 'hacker') && canTakeover(G, s, i) && Math.random() < HACK_CHANCE && !shielded(o, i, steps)) {
           p.owner = s; steps.push({ k: 'hack', s, i, o }); cure();
           if (p.lv < maxLevel(G, s, i)) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; }
           break;
@@ -1621,23 +1710,19 @@ function land(s, steps) {
         const last = steps[steps.length - 1], paid = last.k === 'pay' && last.why === 'rent';
         cure();
         if (P.out) break; // vừa phá sản vì không trả nổi
-        // Kẻ Báo Thù: trả phí xong, 40% đập một cấp nhà và đòi lại nửa phí (Biểu tượng không bị đập, khiên chặn được)
-        if (G.step !== 'debt' && paid && hasSkill(G, s, 'avenger') && p.lv >= 2 && p.lv < 5 && Math.random() < 0.4 && !shielded(o, i, steps)) {
+        // Kẻ Báo Thù: trả phí xong, AVENGER_CHANCE đập một cấp nhà và đòi lại AVENGER_BACK phần phí (Biểu tượng không bị đập, khiên chặn được)
+        if (G.step !== 'debt' && paid && hasSkill(G, s, 'avenger') && p.lv >= 2 && p.lv < 5 && Math.random() < AVENGER_CHANCE && !shielded(o, i, steps)) {
           p.lv--; steps.push({ k: 'destroy', s, i, o, lv: p.lv, rev: true });
-          const back = Math.min(G.pl[o].cash, r10(last.amt / 2));
+          const back = Math.min(G.pl[o].cash, r10(last.amt * AVENGER_BACK));
           if (back > 0) { G.pl[o].cash -= back; P.cash += back; steps.push({ k: 'pay', s: o, to: s, amt: back, why: 'revenge', i }); }
-        }
-        // Dân Chơi: vừa trả phí tham quan xong, 50% bay thẳng tới Đại Nhạc Hội
-        if (G.step !== 'debt' && paid && hasSkill(G, s, 'partier') && Math.random() < 0.5) {
-          steps.push({ k: 'festJump', s });
-          moveTo(s, FEST_POS, steps, 'fly');
-          break;
         }
         if (G.step !== 'debt' && canTakeover(G, s, i)) {
           const need = takeoverPrice(G, i, s);
           if (P.cash >= need) { G.step = 'visit'; G.visit = { i, mode: 'takeover' }; steps.push({ k: 'takeoverOffer', s, i }); }
           else steps.push({ k: 'noCash', s, i, need, mode: 'takeover' });
         }
+        // Dân Chơi: trả phí tham quan rồi mua lại / nâng cấp thành phố này xong: PARTIER_CHANCE bay tới Đại Nhạc Hội (partyJump)
+        if (G.step !== 'debt' && paid && hasSkill(G, s, 'partier') && Math.random() < PARTIER_CHANCE) G.party = s;
       }
       break;
     }
@@ -1675,7 +1760,7 @@ function land(s, steps) {
 }
 // Chủ Đất về ô của mình: 50% được ngân hàng trả bằng phí tham quan của ô đó
 function homePay(s, i, steps) {
-  if (!hasSkill(G, s, 'landlord') || Math.random() >= 0.5) return;
+  if (!hasSkill(G, s, 'landlord') || Math.random() >= LANDLORD_CHANCE) return;
   const amt = rentBase(G, i);
   if (amt > 0) { G.pl[s].cash += amt; steps.push({ k: 'homePay', s, i, amt }); }
 }
@@ -1685,12 +1770,13 @@ function payRent(s, i, steps) {
   const o = G.props[i].owner, H = G.pl[s].hold;
   if (amt <= 0) { steps.push({ k: 'norent', s, i, o }); return; }
   // Lãng Tử: 25% được miễn phí tham quan
-  if (hasSkill(G, s, 'charmer') && Math.random() < 0.25) { steps.push({ k: 'charmFree', s, i, o, amt }); return; }
-  if (H.free > 0 && (amt >= 100 || amt > G.pl[s].cash)) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
+  if (hasSkill(G, s, 'charmer') && Math.random() < CHARM_CHANCE) { steps.push({ k: 'charmFree', s, i, o, amt }); return; }
   // Thần Bài: 25% khách phải trả gấp đôi
-  if (hasSkill(G, o, 'gambler') && Math.random() < 0.25) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
-  // Phượng Hoàng đang nghèo nhất bàn: khách trả phí ×2
-  if (phoenixOn(G, o)) { amt *= 2; steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' }); }
+  if (hasSkill(G, o, 'gambler') && Math.random() < GAMBLER_CHANCE) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
+  // Phượng Hoàng đang nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
+  if (phoenixOn(G, o)) { amt = r10(amt * PHOENIX_MULT); steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' }); }
+  // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền
+  if (H.free > 0 && (amt >= 100 || amt > G.pl[s].cash)) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
   if (H.half > 0 && amt >= 100) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); }
   charge(s, o, amt, 'rent', steps, i);
 }
@@ -1714,6 +1800,7 @@ function charge(s, to, amt, why, steps, i) {
 function liquidate(s, to, steps, amt, why, i) {
   const P = G.pl[s];
   if (hasSkill(G, s, 'insurer') && !P.insured && amt > 0) { insure(s, to, steps, amt, why, i); return; }
+  mortSettle(s, steps);
   let sold = 0, n = 0;
   for (const i of PROPS) {
     if (G.props[i].owner !== s) continue;
@@ -1733,6 +1820,7 @@ function liquidate(s, to, steps, amt, why, i) {
 function insure(s, to, steps, amt, why, at) {
   const P = G.pl[s];
   P.insured = true;
+  mortSettle(s, steps);
   const mine = PROPS.filter(i => G.props[i].owner === s);
   const keep = mine.length ? mine.reduce((a, b) => (invested(G, b) < invested(G, a) ? b : a)) : -1;
   for (const i of mine) {
@@ -1749,11 +1837,20 @@ function insure(s, to, steps, amt, why, at) {
   G.debt = null; G.visit = null; G.pick = null; G.again = false; G.step = 'roll';
   steps.push({ k: 'insure', s, to, cover, gift: INSURE_CASH, keep, tax: to < 0 && why === 'tax' });
 }
+// s rời ván / được bảo hiểm cứu: ngân hàng thu lại các Biểu tượng s đang thế chấp
+function mortSettle(s, steps) {
+  for (const i of CITIES) if (G.props[i].mort && G.props[i].owner === s) foreclose(i, steps);
+}
+// siết nợ: ngân hàng thu lại Biểu tượng, thành đất trống
+function foreclose(i, steps) {
+  const o = G.props[i].owner;
+  resetProp(i); steps.push({ k: 'foreclose', s: o, i });
+}
 function toIsland(s, steps) { const P = G.pl[s]; P.pos = ISLAND_POS; P.jail = 1; G.again = false; steps.push({ k: 'island', s }); }
 function pickOpts(s, kind) {
   const P = G.pl[s], others = i => G.props[i].owner >= 0 && G.props[i].owner !== s && !G.pl[G.props[i].owner].out;
   switch (kind) {
-    case 'festival': case 'festivalFree': return PROPS.filter(i => G.props[i].owner === s);
+    case 'festival': case 'festivalFree': return PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort);
     case 'upgrade': return CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i) && P.cash >= levelCost(i, G.props[i].lv + 1, G, s));
     case 'swapMine': return pickOpts(s, 'swapTheirs').length ? CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < 5) : [];
     case 'swapTheirs': return CITIES.filter(i => others(i) && G.props[i].lv < 5);
@@ -1764,6 +1861,8 @@ function pickOpts(s, kind) {
     case 'lift': return PROPS.filter(i => G.props[i].owner === s && G.lift !== i);
     case 'bus': return ALL.filter(i => i !== P.pos);
     case 'fly': return TOURS.filter(i => i !== P.pos);
+    case 'flyAny': return ALL.filter(i => i !== P.pos);
+    case 'upgradeFree': return CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i));
   }
   return [];
 }
@@ -1798,7 +1897,33 @@ function applyCard(s, c, steps) {
     const pot = G.pot || 0;
     if (pot > 0) { P.cash += pot; G.pot = 0; steps.push({ k: 'pot', s, amt: pot }); } else steps.push({ k: 'nothing', s });
   }
-  else if (a.pick) { const opts = pickOpts(s, a.pick); if (opts.length) setPick(s, a.pick, opts, false); else steps.push({ k: 'nothing', s }); }
+  else if (a.pick) { const opts = pickOpts(s, a.pick); if (opts.length) setPick(s, a.pick, opts, a.pick === 'swapMine' || a.pick === 'flyAny'); else steps.push({ k: 'nothing', s }); }
+  else if (a.fn) cardFn(s, a.fn, steps);
+}
+// thẻ Sinh nhật / Bao cả bàn
+function cardFn(s, fn, steps) {
+  const P = G.pl[s], others = active(G).filter(o => o !== s);
+  switch (fn) {
+    case 'bday': {
+      // ai không đủ tiền thì tặng hết số đang có
+      steps.push({ k: 'bday', s });
+      let got = 0;
+      for (const o of others) {
+        const amt = Math.min(BDAY_GIFT, Math.max(0, G.pl[o].cash));
+        if (amt > 0) { G.pl[o].cash -= amt; P.cash += amt; got++; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); }
+      }
+      if (!got) steps.push({ k: 'nothing', s });
+      break;
+    }
+    case 'treat': {
+      // không đủ tiền mời mỗi người TREAT_PAY thì chia đều số đang có (làm tròn chục), không rơi vào nợ
+      steps.push({ k: 'treat', s });
+      const per = others.length ? Math.min(TREAT_PAY, Math.floor(Math.max(0, P.cash) / others.length / 10) * 10) : 0;
+      if (per <= 0) { steps.push({ k: 'nothing', s }); break; }
+      for (const o of others) { P.cash -= per; G.pl[o].cash += per; steps.push({ k: 'gift', s, to: o, amt: per, quick: true }); }
+      break;
+    }
+  }
 }
 // khiên chặn thẻ xấu nhắm vào thành phố của o
 function shielded(o, i, steps) {
@@ -1807,15 +1932,28 @@ function shielded(o, i, steps) {
 }
 function resetProp(i) {
   const p = G.props[i];
-  p.owner = -1;
+  p.owner = -1; delete p.mort;
   p.fest = 0; p.visits = 0;
   if (G.lift === i) G.lift = -1;
   if (SQ[i].t === 'city') { p.lv = 0; p.plague = 0; p.blackout = 0; }
 }
 // sau mỗi thay đổi: ai đạt độc quyền thì thắng ngay, không thì chốt bước tiếp theo
 function finish(s, steps) {
-  if (G.phase === 'play' && !checkMonopoly(steps)) settle(steps);
+  if (G.phase === 'play' && !checkMonopoly(steps)) { partyJump(steps); if (G.phase === 'play' && !checkMonopoly(steps)) settle(steps); }
   commit({ type: 'turn', s, steps, won: G.phase === 'over' });
+}
+// Dân Chơi đang chờ bay: đã mua lại / nâng cấp thành phố vừa trả phí (partyGo) và xong việc ở ô thì bay tới Đại Nhạc Hội;
+// bỏ qua không mua / không nâng cấp thì thôi
+function partyJump(steps) {
+  const s = G.party;
+  if (s === undefined || s === null) return;
+  if (s !== G.turn || G.pl[s].out || G.phase !== 'play') { G.party = null; G.partyGo = false; return; }
+  if (G.step !== 'roll') return; // còn đang mua / nâng cấp / trả nợ
+  const go = G.partyGo;
+  G.party = null; G.partyGo = false;
+  if (!go) return;
+  steps.push({ k: 'festJump', s });
+  moveTo(s, FEST_POS, steps, 'fly');
 }
 function checkMonopoly(steps) {
   const order = [G.turn, ...active(G).filter(o => o !== G.turn)];
@@ -1829,7 +1967,8 @@ function checkMonopoly(steps) {
 // không còn gì để làm thì tung tiếp (nếu vừa ra đôi) hoặc chuyển lượt luôn
 function settle(steps) {
   if (G.phase !== 'play' || ['visit', 'pick', 'casino', 'debt', 'spy'].includes(G.step)) return;
-  if (G.again) G.step = 'roll'; else nextTurn(steps);
+  if (G.again) G.step = 'roll';
+  else nextTurn(steps);
 }
 function doPick(s, i) {
   if (!okTurn(s, ['pick']) || !G.pick || !G.pick.opts.includes(i)) return;
@@ -1849,6 +1988,20 @@ function doPick(s, i) {
       flyTo(s, i, steps);
       break;
     }
+    case 'flyAny': {
+      G.pick = null; G.step = 'roll';
+      steps.push({ k: 'pickCity', s, i });
+      flyTo(s, i, steps);
+      break;
+    }
+    case 'upgradeFree': {
+      const p = G.props[i];
+      G.pick = null; G.step = 'roll';
+      p.lv++;
+      steps.push({ k: 'build', s, i, from: p.lv - 1, to: p.lv, cost: 0, free: true, card: true });
+      if (p.lv === 5 && hasSkill(G, s, 'architect')) magnet(s, i, steps);
+      break;
+    }
     case 'festival': case 'festivalFree': {
       const fee = pk.kind === 'festival' ? festFee(s) : 0;
       if (P.cash < fee) return;
@@ -1864,7 +2017,7 @@ function doPick(s, i) {
       const opts = pickOpts(s, 'swapTheirs');
       G.pick = null; G.step = 'roll';
       if (!opts.length) { steps.push({ k: 'nothing', s }); break; }
-      setPick(s, 'swapTheirs', opts, false, { mine: i });
+      setPick(s, 'swapTheirs', opts, true, { mine: i });
       steps.push({ k: 'pickCity', s, i });
       break;
     }
@@ -1929,6 +2082,7 @@ function doBuy(s, lv) {
   const cost = cumCost(i, from, lv, G, s);
   if (P.cash < cost) return;
   P.cash -= cost; p.owner = s; p.lv = lv;
+  if (G.party === s) G.partyGo = true; // Dân Chơi đã nâng cấp
   G.visit = null; G.step = 'roll';
   const steps = [{ k: 'build', s, i, from, to: lv, cost }];
   if (lv === 5 && hasSkill(G, s, 'architect')) magnet(s, i, steps);
@@ -1947,8 +2101,9 @@ function doTakeover(s) {
   const i = G.visit.i, p = G.props[i], P = G.pl[s], o = p.owner, price = takeoverPrice(G, i, s);
   if (!canTakeover(G, s, i) || P.cash < price) return;
   P.cash -= price; G.pl[o].cash += price; p.owner = s;
+  if (G.party === s) G.partyGo = true; // Dân Chơi đã mua lại
   const steps = [{ k: 'takeover', s, i, o, price }];
-  if (hasSkill(G, s, 'investor') && p.lv < Math.min(4, maxLevel(G, s, i))) { p.lv++; steps.push({ k: 'build', s, i, from: p.lv - 1, to: p.lv, cost: 0, free: true }); }
+  if (hasSkill(G, s, 'investor') && p.lv < Math.min(INVESTOR_TOP, maxLevel(G, s, i))) { p.lv++; steps.push({ k: 'build', s, i, from: p.lv - 1, to: p.lv, cost: 0, free: true }); }
   if (p.lv < maxLevel(G, s, i)) G.visit = { i, mode: 'upgrade' }; else { G.visit = null; G.step = 'roll'; }
   finish(s, steps);
 }
@@ -1989,10 +2144,79 @@ function doPayDebt(s) {
   finish(s, steps);
 }
 function doSell(s, i) {
-  if (!okTurn(s, ['debt']) || !PROPS.includes(i) || G.props[i].owner !== s) return;
+  if (!okTurn(s, ['debt']) || !PROPS.includes(i) || G.props[i].owner !== s || G.props[i].mort) return;
   const amt = sellValue(G, i);
   G.pl[s].cash += amt; resetProp(i);
   commit({ type: 'turn', s, steps: [{ k: 'sell', s, i, amt }] });
+}
+// thế chấp Biểu tượng i cho ngân hàng: nhận tiền ngay
+function doMortgage(s, i) {
+  if (!okTurn(s, ['roll', 'end', 'debt']) || !PROPS.includes(i) || !canMortgage(G, s, i)) return;
+  const amt = mortAmt(G, i);
+  G.pl[s].cash += amt;
+  G.props[i].mort = { amt, from: G.round, due: G.round + MORT_ROUNDS };
+  commit({ type: 'turn', s, steps: [{ k: 'loan', s, i, amt }] });
+}
+// đem Biểu tượng i ra đấu giá: mọi người (trừ người bán) trả giá trong AUC_MS, không cần tới lượt
+function doAuction(s, i) {
+  if (!okTurn(s, ['roll', 'end', 'debt']) || !PROPS.includes(i) || !canAuction(G, s, i)) return;
+  G.aucN = (G.aucN || 0) + 1;
+  const floor = aucFloor(G, i);
+  G.auc = { id: G.aucN, s, i, val: invested(G, i), floor, bid: 0, by: -1, left: AUC_MS };
+  commit({ type: 'turn', s, steps: [{ k: 'aucStart', s, i, amt: floor }] });
+}
+// v trả giá amt: ít nhất giá sàn, cao hơn giá đang dẫn, không quá tiền mặt đang có
+function doBid(v, id, amt) {
+  const A = G && G.phase === 'play' && G.auc;
+  if (!A || A.id !== id || v === A.s || !G.seats[v] || G.pl[v].out || !Number.isInteger(amt) || amt < aucMin(A) || amt > G.pl[v].cash) return;
+  A.bid = amt; A.by = v; A.left = aucFor === id ? Math.max(0, aucEnd - Date.now()) : AUC_MS;
+  commit({ type: 'turn', s: A.s, steps: [{ k: 'bid', s: v, i: A.i, amt }] });
+}
+// hết giờ: người dẫn giá trả tiền cho người bán và nhận Biểu tượng; không ai trả (hay không còn đủ tiền) thì ngân hàng mua giá sàn
+function doAucEnd(id) {
+  const A = G && G.phase === 'play' && G.auc;
+  if (!A || A.id !== id) return;
+  G.auc = null;
+  const p = G.props[A.i], steps = [];
+  if (p.owner === A.s && p.lv === 5 && !p.mort) {
+    if (A.by >= 0 && !G.pl[A.by].out && G.pl[A.by].cash >= A.bid) {
+      G.pl[A.by].cash -= A.bid; G.pl[A.s].cash += A.bid; p.owner = A.by;
+      steps.push({ k: 'aucWin', s: A.s, to: A.by, i: A.i, amt: A.bid });
+      checkMonopoly(steps); // người mua có thể vừa đủ Biểu tượng / nhóm màu để thắng
+    } else {
+      G.pl[A.s].cash += A.floor; resetProp(A.i);
+      steps.push({ k: 'aucBank', s: A.s, i: A.i, amt: A.floor });
+    }
+  }
+  commit({ type: 'turn', s: A.s, steps, won: G.phase === 'over' });
+}
+// chủ phòng: hẹn giờ kết thúc phiên đấu giá (ván lưu / chủ phòng tải lại thì tính lại từ đầu), máy và ghế đang được máy đánh thay trả giá
+let aucT = 0, aucBotT = [], aucFor = 0, aucEnd = 0, aucKey = '', aucMax = {};
+function aucTick() {
+  const A = isController() && G && G.phase === 'play' ? G.auc : null;
+  if (!A) { clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; return; }
+  if (aucFor !== A.id) { clearTimeout(aucT); aucFor = A.id; aucMax = {}; aucEnd = Date.now() + AUC_MS; aucT = setTimeout(() => doAucEnd(A.id), AUC_MS + 300); }
+  const key = A.id + ':' + A.by + ':' + A.bid;
+  if (aucKey === key) return;
+  aucKey = key; aucBotT.forEach(clearTimeout); aucBotT = [];
+  const raise = Math.max(10, r10(A.val * 0.05)), amt = A.by >= 0 ? Math.max(aucMin(A), A.bid + raise) : A.floor;
+  for (const v of active(G)) {
+    if (v === A.s || v === A.by || !seatAuto(v)) continue;
+    if (!(v in aucMax)) aucMax[v] = botAucMax(G, v, A);
+    if (amt > aucMax[v] || Math.random() < 0.25) continue;
+    aucBotT.push(setTimeout(() => doBid(v, A.id, amt), 1500 + Math.random() * 4500));
+  }
+}
+// chuộc lại Biểu tượng: trả gốc + lãi cho ngân hàng
+function doRedeem(s, i) {
+  if (!okTurn(s, ['roll', 'end']) || !PROPS.includes(i)) return;
+  const p = G.props[i], m = p.mort;
+  if (!m || p.owner !== s) return;
+  const amt = mortBack(m, G.round);
+  if (G.pl[s].cash < amt) return;
+  G.pl[s].cash -= amt;
+  delete p.mort;
+  commit({ type: 'turn', s, steps: [{ k: 'redeem', s, i, amt }] });
 }
 function doBankrupt(s) {
   // đang nợ thì được chọn phá sản bất cứ lúc nào, kể cả khi bán đất vẫn đủ trả
@@ -2008,9 +2232,8 @@ function doEnd(s) {
   commit({ type: 'turn', s, steps, won: G.phase === 'over' });
 }
 function nextTurn(steps) {
-  G.doubles = 0; G.again = false; G.visit = null; G.pick = null; G.debt = null; G.turnNo++;
+  G.doubles = 0; G.again = false; G.visit = null; G.pick = null; G.debt = null; G.party = null; G.partyGo = false; G.turnNo++;
   const prev = G.turn;
-  if (G.seats[prev]) G.seats[prev].afk = false; // máy chỉ đánh thay người vắng mặt hết lượt đó
   let t = prev;
   do t = (t + 1) % NS; while (!G.seats[t] || G.pl[t].out);
   if (t <= prev) {
@@ -2025,6 +2248,8 @@ function nextTurn(steps) {
   }
   G.turn = t;
   const P = G.pl[t];
+  // thế chấp quá hạn chưa chuộc: ngân hàng thu lại Biểu tượng
+  for (const i of CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === t && G.round >= m.due) foreclose(i, steps); }
   // Chủ Ngân Hàng: đầu lượt nhận lãi BANKER_RATE tiền mặt, tối đa BANKER_CAP
   if (hasSkill(G, t, 'banker')) { const amt = Math.min(BANKER_CAP, r10(P.cash * BANKER_RATE)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt }); } }
   // sự kiện Ngân Hàng Chia Lãi (Chủ Ngân Hàng nhận gấp đôi)
@@ -2086,6 +2311,7 @@ function safeShow(ng, ev) {
 let driveT = 0, afkT = 0;
 function drive(ev) {
   clearTimeout(driveT); clearTimeout(afkT);
+  aucTick();
   if (!isController() || !G || G.phase !== 'play') return;
   const s = G.turn;
   if (seatAuto(s)) { driveT = setTimeout(() => botAct(s), animMs(ev) + 850); return; }
@@ -2104,11 +2330,31 @@ function doBack(s) {
   clearTimeout(driveT);
   commit({ type: 'turn', s, steps: [{ k: 'back', s }] });
 }
-// ghế của mình đang bị máy đánh thay vì vắng mặt (online: ghế mình ngồi; chung máy: người đang tới lượt)
+// người chơi tự bấm 💤 cho máy đánh thay ngay (không chờ AFK_MS), tới khi bấm quay lại
+function doAway(s) {
+  if (!G || G.phase !== 'play' || !G.seats[s] || G.seats[s].type !== 'human' || G.seats[s].afk || G.pl[s].out) return;
+  G.seats[s].afk = true;
+  clearTimeout(afkT);
+  commit({ type: 'turn', s, steps: [{ k: 'afk', s, self: true }] });
+}
+// ghế của mình có thể bấm 💤 cho máy đánh thay
+function myAwaySeat() {
+  const s = localMe();
+  return s >= 0 && G.phase === 'play' && G.seats[s].type === 'human' && !G.seats[s].afk && !G.pl[s].out ? s : -1;
+}
+function goAway() {
+  const s = myAwaySeat();
+  if (s < 0) return;
+  if (net.on && !net.host) { netSend({ t: 'away' }); return; }
+  doAway(s);
+}
+// ghế của mình đang bị máy đánh thay vì vắng mặt (online: ghế mình ngồi; chung máy: người đang tới lượt,
+// không thì người vắng mặt đầu tiên — máy đánh ngay nên nút quay lại phải hiện cả lúc chưa tới lượt họ)
 function myAfkSeat() {
   if (!G || G.phase !== 'play') return -1;
-  const s = net.on ? net.seat : G.turn;
-  return s >= 0 && G.seats[s] && G.seats[s].afk && (net.on || G.seats[s].type === 'human') ? s : -1;
+  const away = k => k >= 0 && !!G.seats[k] && !!G.seats[k].afk && G.seats[k].type === 'human';
+  if (net.on) return net.seat >= 0 && G.seats[net.seat] && G.seats[net.seat].afk ? net.seat : -1;
+  return away(G.turn) ? G.turn : G.seats.findIndex((x, k) => away(k));
 }
 function comeBack() {
   const s = myAfkSeat();
@@ -2117,14 +2363,14 @@ function comeBack() {
   doBack(s);
 }
 function botAct(s) {
-  if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s)) return;
+  if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return; // đang đấu giá thì chờ
   const P = G.pl[s];
   switch (G.step) {
     case 'jail':
       if (P.hold.jail) return doJailCard(s);
       if (jailFee(s) === 0 || (P.cash >= jailFee(s) + 300 && G.round < 20)) return doJailPay(s);
       return doRoll(s);
-    case 'roll': return doRoll(s, botParity(G, s));
+    case 'roll': { const r = botRedeemPick(G, s); return r >= 0 ? doRedeem(s, r) : doRoll(s, botParity(G, s)); }
     case 'pick': {
       const pk = G.pick, t = botPickTarget(G, s, pk.kind, pk.opts);
       if (t >= 0) return doPick(s, t);
@@ -2142,7 +2388,10 @@ function botAct(s) {
     case 'spy': return doSpy(s, botCardScore(G, s, G.spy[1]) > botCardScore(G, s, G.spy[0]) ? 1 : 0);
     case 'debt': {
       if (P.cash >= G.debt.amt) return doPayDebt(s);
+      // thử thế chấp Biểu tượng một lần cho mỗi khoản nợ, rồi mới bán đất
+      if (!G.debt.asked) { const m = botMortPick(G, s); if (m >= 0) { G.debt.asked = true; return doMortgage(s, m); } }
       const i = botSellPick(G, s);
+      if (i >= 0 && canAuction(G, s, i)) return doAuction(s, i); // sắp phải bán Biểu tượng: đấu giá được ít nhất giá sàn, hơn bán cho ngân hàng
       return i >= 0 ? doSell(s, i) : doBankrupt(s);
     }
     case 'end': return doEnd(s);
@@ -2173,7 +2422,17 @@ function act(kind, data) {
     case 'bankrupt': return doBankrupt(s);
     case 'jailpay': return doJailPay(s);
     case 'jailcard': return doJailCard(s);
+    case 'mortgage': return doMortgage(s, data.i);
+    case 'auction': return doAuction(s, data.i);
+    case 'redeem': return doRedeem(s, data.i);
   }
+}
+// trả giá (ghế v trên máy này, không cần tới lượt)
+function bidAct(v, amt) {
+  const A = G && G.phase === 'play' && G.auc;
+  if (!A || pending) return;
+  if (net.on && !net.host) { sendIntent({ t: 'bid', id: A.id, amt }); return; }
+  doBid(v, A.id, amt);
 }
 // ghế "của mình" trên máy này: online là ghế được chia; chơi chung máy thì người đang tới lượt (nếu là người), không thì ghế chủ máy
 function localMe() {
@@ -2713,7 +2972,6 @@ function drawCenter() {
   el('circle', { cx: c, cy: c, r: 150, fill: 'rgba(0,0,0,.14)', stroke: 'rgba(255,255,255,.14)', 'stroke-width': 3 }, g);
   el('circle', { cx: c, cy: c, r: 128, fill: 'none', stroke: 'rgba(255,255,255,.08)', 'stroke-width': 10 }, g);
   el('circle', { cx: c, cy: c, r: 118, fill: 'none', stroke: 'rgba(255,210,63,.3)', 'stroke-width': 2, 'stroke-dasharray': '14 8' }, g);
-  txt(c, c, 'center-title', 'CỜ TỶ PHÚ', g);
   potBox = drawPotBox(c + 140, c - 170); // góc đối diện bộ thẻ Cơ Hội, chừa giữa bàn cho xúc xắc
   const deck = (x, y, rot, col, icon, label) => {
     const d = el('g', { transform: `translate(${x} ${y}) rotate(${rot})` }, g);
@@ -2744,11 +3002,11 @@ function renderCenter() {
 // chỉ vẽ lại khi trạng thái đất thật sự đổi (paint() gọi rất thường xuyên)
 function drawOwnership() {
   const G = viewG(); // đang hoạt hoạ: vẽ theo trạng thái đang hiển thị
-  const g = $('gOwn'), gb = $('gOwnB');
-  const key = G ? JSON.stringify([G.pl.map(p => p.char), SEATS.map(colIdx), G.gold, G.lift, G.ev && G.ev.id, PROPS.map(i => { const p = shownProp(i); return [p.owner, p.lv, p.fest, p.visits, effectOn(G, i, 'plague'), effectOn(G, i, 'blackout')]; })]) : '';
+  const g = $('gOwn'), gb = $('gOwnB'), gm = $('gMort'); // gMort: biển thế chấp, nằm trên toà nhà
+  const key = G ? JSON.stringify([G.pl.map(p => p.char), SEATS.map(colIdx), G.gold, G.lift, G.ev && G.ev.id, PROPS.map(i => { const p = shownProp(i); return [p.owner, p.lv, p.fest, p.visits, effectOn(G, i, 'plague'), effectOn(G, i, 'blackout'), p.mort ? p.mort.due - G.round : null]; })]) : '';
   if (key === ownKey) return;
   ownKey = key;
-  g.innerHTML = ''; gb.innerHTML = '';
+  g.innerHTML = ''; gb.innerHTML = ''; gm.innerHTML = '';
   if (!G) { for (const i of PROPS) sqEls[i].querySelector('.bg').style.fill = ''; drawLift(-1); return; }
   drawLift(G.lift >= 0 ? G.lift : -1);
   for (const i of PROPS) {
@@ -2765,6 +3023,8 @@ function drawOwnership() {
       if (mono) drawMonopoly(tg, i, p.owner);
       if (q.t === 'tour') drawTourOwned(tg, i, p.owner);
     } else bg.style.fill = '';
+    // đang thế chấp: phủ đỏ nhạt + viền đỏ nét đứt chạy quanh ô
+    if (p.mort) el('rect', { class: 'mort-edge', x: r.x + TI + 7, y: r.y + TI + 7, width: r.w - 2 * TI - 14, height: r.h - 2 * TI - 14, rx: 4, fill: 'rgba(232,50,60,.16)', stroke: '#e8323c', 'stroke-width': 3.5, 'stroke-dasharray': '9 6' }, tg);
     if (q.t === 'city' && G.gold.includes(i)) {
       // góc phía ngoài ô (không trùng tên, quân, dải nhà)
       bill(...toB(i, r.x + r.w - 12, r.y + r.h - 12), 'gold-ico', '⭐', gb, {}, G.lift === i ? -LIFT_H : 0);
@@ -2773,9 +3033,12 @@ function drawOwnership() {
     const fx = [...FX.filter(f => effectOn(G, i, f.key)), ...(G.lift === i ? [LIFT_FX] : [])];
     fx.forEach(f => { if (!f.pinOnly) drawEffect(tg, i, f); });
     // biển hiệu lơ lửng trên ô: tròn màu riêng + biểu tượng + chữ ngắn, hai hiệu ứng thì xếp chồng
+    // thế chấp: biển đỏ 🔒 + số vòng còn lại để chuộc, nằm dưới cùng chồng biển hiệu; còn ≤ 1 vòng thì đập nhịp
+    const mk = 0;
+    if (p.mort) drawMortTag(gm, i, p.mort, G);
     fx.forEach((f, k) => {
       const [X, Y] = proj(...flatCenter(i), (MODE === 'flat' ? 0 : -44) + (G.lift === i ? -LIFT_H : 0));
-      const pin = el('g', { transform: `translate(${X} ${Y - k * 29})` }, gb), in_ = el('g', { class: 'fx-badge' }, pin);
+      const pin = el('g', { transform: `translate(${X} ${Y - (k + mk) * 29})` }, gb), in_ = el('g', { class: 'fx-badge' }, pin);
       el('rect', { x: -17, y: -13, width: 34, height: 26, rx: 13, fill: f.bg, stroke: f.ring, 'stroke-width': 2.5 }, in_);
       txt(-6, 0, 'fx-ico', f.ico, in_, { style: 'font-size:13px' });
       txt(8, .5, 'fx-tag', f.tag, in_, { fill: f.ring });
@@ -2783,6 +3046,30 @@ function drawOwnership() {
   }
   if (G.lift >= 0) { const t = g.querySelector(`[data-i="${G.lift}"]`); if (t) g.appendChild(t); } // lớp chủ đất của ô nhắc lên cũng vẽ đè
   drawTourWarn(g, gb);
+}
+// biển thế chấp treo ngoài mép ngoài của ô (không che ô nào): 🏦 + 🔒 + số vòng còn lại;
+// nối với ô bằng một sợi dây; còn ≤ 1 vòng thì đỏ tươi và đập nhịp
+function drawMortTag(gm, i, m, G) {
+  const left = Math.max(0, m.due - G.round), dz = G.lift === i ? -LIFT_H : 0;
+  const [cx, cy] = proj(...toB(i, 0, 0), dz), [ox, oy] = proj(...toB(i, 0, CORNER / 2 - 2), dz);
+  let dx = ox - cx, dy = oy - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  // bàn phẳng (điện thoại), cột trái / phải sát mép màn hình: biển dựng đứng cho hẹp
+  const tall = MODE === 'flat' && Math.abs(dx) > .5, R = 13;
+  const W = tall ? 2 * R + 2 : 62, H = tall ? 58 : 28, gap = tall ? 3 : 7 + (dy > .2 && MODE !== 'flat' ? SLAB : 0); // phía gần người xem: treo dưới thành ô
+  const off = Math.abs(dx) * W / 2 + Math.abs(dy) * H / 2 + gap;
+  const X = Math.min(VW - W / 2 - 2, Math.max(W / 2 + 2, ox + dx * off)), Y = Math.min(VH - H / 2 - 2, Math.max(H / 2 + 2, oy + dy * off));
+  const C = '#64748b';
+  el('line', { x1: ox, y1: oy, x2: X - dx * (off - gap), y2: Y - dy * (off - gap), stroke: C, 'stroke-width': 3, 'stroke-linecap': 'round', class: 'mort-rope' }, gm);
+  const pin = el('g', { transform: `translate(${X.toFixed(1)} ${Y.toFixed(1)})` }, gm), in_ = el('g', { class: 'mort-badge' + (left <= 1 ? ' urgent' : '') }, pin);
+  el('rect', { x: -W / 2 + 1, y: -H / 2 + 3, width: W, height: H, rx: Math.min(W, H) / 2, fill: 'rgba(0,0,0,.35)' }, in_); // bóng giả (thay drop-shadow)
+  el('rect', { x: -W / 2, y: -H / 2, width: W, height: H, rx: Math.min(W, H) / 2, fill: left <= 1 ? '#e8323c' : '#8f1d26', stroke: '#ffd23f', 'stroke-width': 2.5 }, in_);
+  // ngân hàng trong vòng tròn
+  const fx = tall ? 0 : -W / 2 + R + 1, fy = tall ? -H / 2 + R + 1 : 0;
+  el('circle', { cx: fx, cy: fy, r: R + 1, fill: C, stroke: '#fff', 'stroke-width': 2 }, in_);
+  txt(fx, fy, 'fx-ico', '🏦', in_, { style: 'font-size:14px' });
+  if (tall) { txt(0, 6, 'fx-ico', '🔒', in_, { style: 'font-size:10px' }); txt(0, 20.5, 'mort-num', left, in_); }
+  else { txt(fx + 23, 0, 'fx-ico', '🔒', in_, { style: 'font-size:13px' }); txt(fx + 40, .5, 'mort-num', left, in_); }
+  el('title', {}, pin).textContent = `Thế chấp cho ngân hàng · còn ${left} vòng để chuộc`;
 }
 // dịch bệnh: phủ sọc chéo xanh độc + viền xanh đứt; mất điện: phủ tối cả ô + viền vàng đứt (như ô tắt đèn)
 const FX = [
@@ -2840,12 +3127,12 @@ function drawMonopoly(g, i, owner) {
   el('rect', { x: r.x + TI + 2, y: r.y + TI + 2, width: r.w - 2 * TI - 4, height: r.h - 2 * TI - 4, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', class: 'mono-shine' }, mg);
   el('rect', { x: b.x + 1, y: b.y + 1, width: b.w - 2, height: b.h - 2, fill: 'url(#monoShine)', class: 'mono-glow', style: 'animation-delay:-1s' }, mg);
 }
-// điểm du lịch đã có chủ: dải biểu tượng tô đặc màu chủ, trên đó dựng huy hiệu (biểu tượng riêng từng nơi) viền màu chủ, dưới là phí hiện tại
+// điểm du lịch đã có chủ: trên dải biểu tượng dựng huy hiệu (biểu tượng riêng từng nơi) viền màu chủ, dưới là phí hiện tại
 // cắm lá cờ phấp phới cùng màu, nhìn từ xa vẫn biết của ai
 function drawTourOwned(g, i, owner) {
   const G = viewG(); // đang hoạt hoạ: vẽ theo trạng thái đang hiển thị
   const b = bandOf(i), C = col(owner);
-  el('rect', { x: b.x + 1, y: b.y + 1, width: b.w - 2, height: b.h - 2, fill: C.main, stroke: '#fff', 'stroke-width': 1.5 }, g);
+  // dải biểu tượng giữ màu gốc (không tô màu chủ); chủ nhận ra qua huy hiệu, cờ, nền và viền ô
   const [X, Y] = proj(...toB(i, b.x + b.w / 2, b.y + b.h / 2)), t = el('g', { transform: `translate(${X} ${Y})` }, $('gOwnB'));
   if (MODE !== 'flat') { // bàn phẳng trên điện thoại: cờ dựng đứng sẽ đè lên tên ô bên cạnh nên bỏ
     el('line', { x1: 7, y1: -10, x2: 7, y2: -38, stroke: '#5a4632', 'stroke-width': 2, 'stroke-linecap': 'round' }, t);
@@ -3571,7 +3858,7 @@ function shownWorth(s) {
   const VG = viewG();
   let v = viewCash[s];
   for (const i of PROPS) if (VG.props[i].owner === s) v += invested(VG, i);
-  return v;
+  return v + mortNet(VG, s);
 }
 function initView(steps, base) {
   viewPot = G.pot || 0; viewOut = G.pl.map(p => p.out); viewProps = {}; viewPl = {}; viewTurnNo = null;
@@ -3626,6 +3913,10 @@ function moneyDelta(st) {
     case 'forceSell': out.push([st.o, st.amt]); break;
     case 'luck': case 'homePay': case 'interest': case 'pot': case 'bonus': case 'evGift': out.push([s, st.amt]); break;
     case 'gift': out.push([s, -st.amt], [st.to, st.amt]); break;
+    case 'loan': out.push([s, st.amt]); break;
+    case 'aucWin': out.push([s, st.amt], [st.to, -st.amt]); break;
+    case 'aucBank': out.push([s, st.amt]); break;
+    case 'redeem': out.push([s, -st.amt]); break;
     case 'collect': case 'scoop': case 'taxCut': out.push([s, st.amt]); break;
     case 'lawyer': if (st.amt) out.push([s, st.amt], [st.by, -st.amt]); break;
     case 'insure': out.push([s, st.gift]); if (st.to >= 0 && st.cover) out.push([st.to, st.cover]); break;
@@ -3642,7 +3933,7 @@ function applyMoney(st) {
 // tới bước nào thì hiện thay đổi của bước đó: đất về trạng thái mới, thẻ / Côn Đảo / vé xe cộng trừ dần
 function revealStep(st) {
   const sq = { build: [st.i], buyTour: [st.i], takeover: [st.i], hack: [st.i], tourUp: [st.i], plague: [st.i], blackout: [st.i],
-    destroy: [st.i], forceSell: [st.i], sell: [st.i], festival: [st.i, ...(st.prev || [])], swap: [st.mine, st.theirs], scoop: [st.i] }[st.k];
+    destroy: [st.i], forceSell: [st.i], sell: [st.i], festival: [st.i, ...(st.prev || [])], swap: [st.mine, st.theirs], scoop: [st.i], loan: [st.i], redeem: [st.i], foreclose: [st.i], aucWin: [st.i], aucBank: [st.i] }[st.k];
   if (sq) for (const i of sq) delete viewProps[i];
   if (st.k === 'cure' && viewProps[st.i]) { viewProps[st.i].plague = 0; viewProps[st.i].blackout = 0; }
   if (st.k === 'lift') viewLift = null;
@@ -3673,6 +3964,7 @@ function revealStep(st) {
 const busy = () => animating;
 function show(ng, ev) {
   G = ng; pending = false;
+  aucSync();
   const base = shownSnap; shownSnap = snapOf(ng);
   const tok = ++animTok;
   animating = false;
@@ -3852,13 +4144,32 @@ function flyToken(s, from, to, { ms, height, spin = 0 }) {
 // biểu tượng cảm xúc: bong bóng trên đầu quân và cạnh thẻ người chơi (không thuộc trạng thái ván)
 const EMO_MS = 5000;
 const emoEls = Array(NS).fill(null); // bong bóng đang hiện của từng người (gửi cái mới thì thay cái cũ)
+// vị trí quân đang hiện trên màn hình (kể cả giữa lúc hoạt hoạ đi / bay: đọc transform thật của quân)
+function tokenNow(s) {
+  const t = tokenEls[s];
+  if (t && t.isConnected) {
+    const m = getComputedStyle(t).transform;
+    if (m && m !== 'none') { const v = new DOMMatrixReadOnly(m); return [v.e, v.f]; }
+  }
+  return tokenPt(s);
+}
 function showEmote(s, e) {
   if (!G || !G.seats[s] || !EMOJIS.includes(e)) return;
   playPop();
   if (G.pl[s].out || G.phase === 'lobby') return;
   if (emoEls[s]) emoEls[s].remove();
-  const [x, y] = tokenPt(s), g = emoEls[s] = fx('g', { class: 'fx' }, EMO_MS), c = colorOf(s);
-  const inner = el('g', { transform: `translate(${inX(x, 36)} ${Math.max(52, y - 82)})` }, g);
+  const [x, y] = tokenNow(s), g = emoEls[s] = fx('g', { class: 'fx' }, EMO_MS), c = colorOf(s);
+  const at = (x, y) => `translate(${inX(x, 36)} ${Math.max(52, y - 82)})`;
+  const inner = el('g', { transform: at(x, y) }, g);
+  // quân đang đi / bay thì bong bóng bám theo quân từng khung hình cho tới khi tắt
+  let last = x + ',' + y;
+  const follow = () => {
+    if (!g.isConnected || emoEls[s] !== g) return;
+    const [nx, ny] = tokenNow(s), k = nx + ',' + ny;
+    if (k !== last) { last = k; inner.setAttribute('transform', at(nx, ny)); }
+    requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
   el('path', { d: 'M-10 22 L0 44 L10 22 Z', fill: '#fff', stroke: c, 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, inner);
   el('circle', { cx: 0, cy: 0, r: 32, fill: '#fff', stroke: c, 'stroke-width': 3.5 }, inner);
   el('rect', { x: -9, y: 20, width: 18, height: 8, fill: '#fff' }, inner);
@@ -4108,7 +4419,7 @@ function stepMs(st) {
     case 'move': return st.how === 'bus' ? busMs(st.n) + 350 : st.plane ? PLANE_MS + 250 : st.fly ? FLY_MS + 150 : Math.abs(st.n) * STEP_MS + (st.passGo ? 300 : 100);
     case 'boost': case 'reverse': case 'festJump': return 600; case 'island': return 800; case 'free': return 450; case 'stay': return 350; case 'triple': return 600; case 'released': return 400;
     case 'busStop': return 600; case 'busGo': return 300; case 'busNoCash': return 300;
-    case 'home': return st.can ? 0 : 300; case 'homePay': return 1000; case 'interest': return 900; case 'bonus': return 700; case 'rentX2': return 900; case 'phoenix': return 900; case 'norent': return 350; case 'useFree': return 800; case 'charmFree': return 900; case 'useHalf': return 600;
+    case 'home': return st.can ? 0 : 300; case 'homePay': return 1000; case 'interest': return 900; case 'bonus': return 700; case 'rentX2': return 900; case 'phoenix': return st.why === 'rent' ? 900 : 0; case 'norent': return 350; case 'useFree': return 800; case 'charmFree': return 900; case 'useHalf': return 600;
     case 'pay': return 800; case 'rob': return 1100; case 'debt': return 600; case 'card': return 2700; case 'spyDraw': return 700; case 'hold': return 600; case 'nothing': return 400;
     case 'build': return st.to === 5 ? LM_MS : 850; case 'buyTour': return 750; case 'takeover': case 'hack': return 1000; case 'skip': return 250;
     case 'liftOffer': return 500; case 'liftNone': return 300; case 'lift': return 1500; case 'noCash': return 1100; case 'festNone': return 300; case 'festival': return 1000;
@@ -4117,7 +4428,10 @@ function stepMs(st) {
     case 'plague': case 'blackout': return 850; case 'cure': return 1000; case 'shield': return 850; case 'taxFree': return 700; case 'afk': return 900; case 'back': return 500; case 'sell': return st.auto ? 500 : 650; case 'tourUp': return 700; case 'bankrupt': return 1000;
     case 'won': case 'timeup': return 900;
     case 'event': return EV_MS; case 'evEnd': return 700; case 'evGift': return 350;
-    case 'chars': return 2600; case 'luck': return 1100; case 'pot': return 1300; case 'gift': return 1000;
+    case 'chars': return 2600; case 'luck': return 1100; case 'pot': return 1300; case 'gift': return st.quick ? 550 : 1000;
+    case 'aucStart': return 900; case 'bid': return 350; case 'aucWin': return 1300; case 'aucBank': return 1100;
+    case 'loan': return 1200; case 'redeem': return 1100; case 'foreclose': return 1400;
+    case 'bday': case 'treat': return 900;
     case 'collect': return 900; case 'flyTicket': return 700; case 'flyGo': return 400; case 'arrest': return 1100; case 'pull': return 1500; case 'scoop': return 1100;
     case 'lawyer': return 1100; case 'insure': return 1400; case 'taxCut': return 800;
     default: return 0;
@@ -4142,11 +4456,12 @@ const colorOf = s => col(s).main;
 const bandPt = i => { const b = bandOf(i); return proj(...toB(i, b.x + b.w / 2, b.y + b.h / 2)); }; // giữa dải nhà, đã chiếu ra màn hình
 // qua Bắt Đầu: hiện số tiền lương ngay trên ô Bắt Đầu (và trên thẻ người chơi)
 // (lương cộng vào số dư trên thẻ đúng lúc này, không cộng sẵn từ đầu bước đi)
-function passGoFx(s, salary) {
+// fire: Phượng Hoàng được lương ×PHOENIX_MULT — hiện ngay trên ô Bắt Đầu (hiện trên quân sau khi đi xong dễ tưởng là bị nhân phí ở ô vừa tới)
+function passGoFx(s, salary, fire) {
   if (viewCash) { viewCash[s] += salary; cashFx[s] = { v: salary, t: Date.now() }; renderPlayers(); }
   const [x, y] = centerOf(START_POS);
   flashSquare(START_POS, '#2e9d4f');
-  floatText(x, y - 24, `💰 +${fmt(salary)}`, '#2e9d4f', 1600, 22);
+  floatText(x, y - 24, `💰 +${fmt(salary)}${fire ? ` 🔥×${String(PHOENIX_MULT).replace('.', ',')}` : ''}`, fire ? '#ea580c' : '#2e9d4f', 1600, 22);
   cardMoney(s, salary); playCoin(true);
 }
 async function animateStep(st, tok) {
@@ -4159,19 +4474,19 @@ async function animateStep(st, tok) {
     }
     case 'move': {
       if (st.how === 'bus') {
-        await rideBus(s, st.from, st.n, tok, st.passGo ? () => passGoFx(s, st.salary) : null);
+        await rideBus(s, st.from, st.n, tok, st.passGo ? () => passGoFx(s, st.salary, st.fire) : null);
         await sleep(350);
         return;
       }
       if (st.plane) {
-        await ridePlane(s, st.from, st.to, tok, st.passGo ? () => passGoFx(s, st.salary) : null);
+        await ridePlane(s, st.from, st.to, tok, st.passGo ? () => passGoFx(s, st.salary, st.fire) : null);
         await sleep(250);
         return;
       }
       if (st.fly) {
         const from = tokenXY(st.from, s, false), to = tokenXY(st.to, s, false);
         playWhoosh(0.6);
-        if (st.passGo) setTimeout(() => { if (tok === animTok) passGoFx(s, st.salary); }, FLY_MS / 2);
+        if (st.passGo) setTimeout(() => { if (tok === animTok) passGoFx(s, st.salary, st.fire); }, FLY_MS / 2);
         await flyToken(s, from, to, { ms: FLY_MS, height: 160, spin: 360 });
         fx('circle', { cx: to[0], cy: to[1] + 8, r: 16, fill: 'rgba(120,110,95,.35)', class: 'fx puff' }, 550);
         await sleep(150);
@@ -4183,7 +4498,7 @@ async function animateStep(st, tok) {
         if (tok !== animTok) return;
         pos = ((pos + dir) % N + N) % N;
         placeToken(s, pos, false); hopToken(s); playStep(i);
-        if (st.passGo && pos === (dir > 0 ? 0 : N - 1)) passGoFx(s, st.salary);
+        if (st.passGo && pos === (dir > 0 ? 0 : N - 1)) passGoFx(s, st.salary, st.fire);
         await sleep(STEP_MS);
       }
       await sleep(st.passGo ? 300 : 100);
@@ -4228,9 +4543,17 @@ async function animateStep(st, tok) {
     case 'bonus': { const [x, y] = tokenPt(s); floatText(x, y - 24, `🐒 +${fmt(st.amt)}`, '#2e9d4f', 900, 20); cardMoney(s, st.amt); playCoin(true); await sleep(ms); return; }
     case 'interest': { const [x, y] = tokenPt(s); floatText(x, y - 24, `🏦 lãi${st.ev ? ' sự kiện' : ''} +${fmt(st.amt)}`, '#2e9d4f', 1000, 20); cardMoney(s, st.amt); playCoin(true); await sleep(ms); return; }
     case 'homePay': { const [x, y] = centerOf(st.i); floatText(x, y - 20, `🔑 +${fmt(st.amt)}`, '#2e9d4f', 1000, 20); flashSquare(st.i, '#2e9d4f'); cardMoney(s, st.amt); playCoin(true); await sleep(ms); return; }
+    case 'loan': { const [x, y] = bandPt(st.i); floatText(x, y - 16, `🤝 +${fmt(st.amt)}`, '#2e9d4f', 1300, 21); flashSquare(st.i, '#2e9d4f'); playCoin(true); await sleep(ms); return; }
+    case 'aucStart': { const [x, y] = bandPt(st.i); floatText(x, y - 16, `🔨 ${fmt(st.amt)}+`, '#b45309', 900, 20); flashSquare(st.i, '#ffd23f'); playPop(); await sleep(ms); return; }
+    case 'bid': { const [x, y] = bandPt(st.i); floatText(x, y - 16, `💰 ${fmt(st.amt)}`, colorOf(s), 600, 18); playPop(); await sleep(ms); return; }
+    case 'aucWin': { const [x, y] = bandPt(st.i); pow(x, y - 30, '🔨 CHỐT!', colorOf(st.to)); flashSquare(st.i, colorOf(st.to)); playCoin(true); await sleep(ms); return; }
+    case 'aucBank': { const [x, y] = bandPt(st.i); floatText(x, y - 16, `🏦 +${fmt(st.amt)}`, '#2e9d4f', 1100, 20); flashSquare(st.i, '#64748b'); playCoin(true); await sleep(ms); return; }
+    case 'redeem': { const [x, y] = bandPt(st.i); floatText(x, y - 16, '🔓 chuộc lại', '#2e9d4f', 1200, 20); flashSquare(st.i, colorOf(s)); playCoin(true); await sleep(ms); return; }
+    case 'foreclose': { const [x, y] = bandPt(st.i); pow(x, y - 30, '🔨 SIẾT NỢ!', '#e8323c'); flashSquare(st.i, '#e8323c'); playWhoosh(0.3); await sleep(ms); return; }
     case 'phoenix': {
-      const [x, y] = st.why === 'rent' ? centerOf(st.i) : tokenPt(s);
-      pow(x, y - 30, '🔥 ×2!', '#ea580c'); if (st.why === 'rent') flashSquare(st.i, '#ea580c'); playWhoosh(0.3); await sleep(ms); return;
+      if (st.why !== 'rent') return; // lương ×PHOENIX_MULT đã hiện trên ô Bắt Đầu lúc đi qua (passGoFx); bước này chỉ để ghi nhật ký
+      const [x, y] = centerOf(st.i);
+      pow(x, y - 30, `🔥 ×${String(PHOENIX_MULT).replace('.', ',')}!`, '#ea580c'); if (st.why === 'rent') flashSquare(st.i, '#ea580c'); playWhoosh(0.3); await sleep(ms); return;
     }
     case 'rentX2': { const [x, y] = centerOf(st.i); pow(x, y - 30, '🃏 ×2!', '#e8323c'); flashSquare(st.i, '#e8323c'); playWhoosh(0.3); await sleep(ms); return; }
     case 'useHalf': { const [x, y] = tokenPt(s); floatText(x, y - 18, '🏷️ giảm 50%', '#1e6fd8', 1000, 18); playPop(); await sleep(ms); return; }
@@ -4443,6 +4766,8 @@ async function animateStep(st, tok) {
       burst(x, y, 10, ['#ffd23f', '#2e9d4f', '#fff'], 45, '$');
       await sleep(ms); return;
     }
+    case 'bday': { const [x, y] = tokenPt(s); pow(x, y - 34, '🎂 SINH NHẬT!', '#ec4899'); playParty(); burst(x, y, 12, ['#ff6fa3', '#ffd23f', '#fff'], 50); await sleep(ms); return; }
+    case 'treat': { const [x, y] = tokenPt(s); pow(x, y - 34, '🍜 BAO CẢ BÀN!', '#ea580c'); playPop(); await sleep(ms); return; }
     case 'gift': {
       const a = tokenPt(s), b = tokenPt(st.to);
       cardMoney(s, -st.amt); playCoin(false);
@@ -4476,6 +4801,15 @@ function stepText(st) {
     case 'chars': { const me = mySeat(); return me >= 0 && G.seats[me] ? `🎲 Nhân vật chia ngẫu nhiên — bạn là ${charOf(G.pl[me].char).name}: ${charOf(G.pl[me].char).skill}` : '🎲 Nhân vật đã được chia ngẫu nhiên'; }
     case 'luck': return `🍀 ${w} may mắn được nhân đôi tiền khởi đầu (+${fmt(st.amt)})!`;
     case 'gift': return `🎁 ${w} tặng ${other(st.to)} ${fmt(st.amt)}`;
+    case 'loan': return `🏦 Ngân hàng cho ${w === 'Bạn' ? 'bạn' : w} vay ${fmt(st.amt)}, thế chấp ${nm(st.i)} — chuộc trong ${MORT_ROUNDS} vòng, lãi ${mortPct(MORT_INT)} rồi mỗi vòng +${mortPct(MORT_INT)}`;
+    case 'aucStart': return `🔨 ${w} đem ${nm(st.i)} ra đấu giá — giá sàn ${fmt(st.amt)}, ${AUC_MS / 1000} giây`;
+    case 'bid': return `💰 ${w} trả ${fmt(st.amt)} cho ${nm(st.i)}`;
+    case 'aucWin': return `🔨 ${cap(other(st.to))} mua ${nm(st.i)} của ${w === 'Bạn' ? 'bạn' : w} giá ${fmt(st.amt)}`;
+    case 'aucBank': return `🏦 Không ai trả giá — ngân hàng mua ${nm(st.i)} của ${w === 'Bạn' ? 'bạn' : w} giá sàn ${fmt(st.amt)}`;
+    case 'redeem': return `🔓 ${w} chuộc lại ${nm(st.i)}, trả ${fmt(st.amt)} cho ngân hàng`;
+    case 'foreclose': return `🔨 ${w} không chuộc ${nm(st.i)} — ngân hàng thu về`;
+    case 'bday': return `🎂 ${w} có sinh nhật — mọi người tặng quà!`;
+    case 'treat': return `🍜 ${w} bao cả bàn`;
     case 'boost': return `🏎️ Tay Đua tăng tốc: ${w} đi ${st.n} bước!`;
     case 'reverse': return `💃 Vũ Công lướt lùi: ${w} đi lùi ${st.n} bước!`;
     case 'festJump': return `🎉 Dân Chơi: ${w} bay thẳng tới Đại Nhạc Hội!`;
@@ -4499,7 +4833,7 @@ function stepText(st) {
     case 'bonus': return `🐒 Ngộ Không ${w} ra đôi, nhận thưởng ${fmt(st.amt)}`;
     case 'interest': return st.ev ? `🏦 Ngân Hàng Chia Lãi: ${w} nhận ${fmt(st.amt)}` : `🏦 Chủ Ngân Hàng ${w} nhận lãi ${fmt(st.amt)}`;
     case 'homePay': return `🔑 ${w} về ${nm(st.i)} của mình, ngân hàng trả ${fmt(st.amt)}`;
-    case 'phoenix': return st.why === 'rent' ? `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: ${who(st.payer)} phải trả phí gấp đôi ở ${nm(st.i)}` : `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: lương qua Bắt Đầu gấp đôi`;
+    case 'phoenix': return st.why === 'rent' ? `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: ${who(st.payer)} phải trả phí ×${String(PHOENIX_MULT).replace('.', ',')} ở ${nm(st.i)}` : `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: lương qua Bắt Đầu ×${String(PHOENIX_MULT).replace('.', ',')}`;
     case 'rentX2': return `🃏 Thần Bài ${w} gặp may: ${who(st.payer)} phải trả phí gấp đôi ở ${nm(st.i)}`;
     case 'useHalf': return `🏷️ ${w} dùng phiếu giảm nửa phí ở ${nm(st.i)}`;
     case 'pay': {
@@ -4513,7 +4847,7 @@ function stepText(st) {
     case 'card': return `❓ Cơ Hội: ${CARDS[st.c].text}`;
     case 'hold': return st.full ? `${w} đã có đủ ${PARITY_MAX} ${HOLD_INFO[st.h][1].toLowerCase()} — không nhận thêm` : `${w} nhận ${HOLD_INFO[st.h][0]} ${HOLD_INFO[st.h][1].toLowerCase()}`;
     case 'nothing': return `Thẻ không có tác dụng lúc này`;
-    case 'build': if (st.free) return `📈 Nhà Đầu Tư ${w} nâng ${nm(st.i)} lên ${lvName(st.i, st.to)} miễn phí`; return st.from === 0 ? `🏠 ${w} mua ${nm(st.i)} và xây ${lvName(st.i, st.to)} (${fmt(st.cost)})` : `🔨 ${w} nâng ${nm(st.i)} lên ${lvName(st.i, st.to)} (${fmt(st.cost)})`;
+    case 'build': if (st.free && st.card) return `🆙 ${w} nâng ${nm(st.i)} lên ${lvName(st.i, st.to)} miễn phí`; if (st.free) return `📈 Nhà Đầu Tư ${w} nâng ${nm(st.i)} lên ${lvName(st.i, st.to)} miễn phí`; return st.from === 0 ? `🏠 ${w} mua ${nm(st.i)} và xây ${lvName(st.i, st.to)} (${fmt(st.cost)})` : `🔨 ${w} nâng ${nm(st.i)} lên ${lvName(st.i, st.to)} (${fmt(st.cost)})`;
     case 'buyTour': return `${tourIcon(st.i)} ${w} mua điểm du lịch ${nm(st.i)} (${fmt(st.cost)}) · đã có ${st.n}/5`;
     case 'takeover': return `💰 ${w} mua lại ${nm(st.i)} từ ${other(st.o)} với giá ${fmt(st.price)}!`;
     case 'noCash': return `💸 ${w} không đủ tiền ${st.mode === 'takeover' ? 'mua lại' : st.mode === 'upgrade' ? 'nâng cấp' : 'mua'} ${nm(st.i)} (cần ${fmt(st.need)}, có ${fmt(G.pl[s].cash)})`;
@@ -4530,7 +4864,7 @@ function stepText(st) {
     case 'festival': return `🎉 ${w} mở lễ hội ở ${nm(st.i)} — phí tham quan giờ ×${st.mult}${st.prev && st.prev.length ? ` · ${st.prev.map(nm).join(', ')} hết lễ hội, phí về như cũ` : ''}`;
     case 'startUp': return `🏁 ${w} dừng đúng Bắt Đầu — được nâng cấp một thành phố`;
     case 'pickCity': return `${w} chọn ${nm(st.i)}`;
-    case 'pickSkip': return st.kind === 'bus' ? `${w} bỏ vé xe, tung xúc xắc` : st.kind === 'fly' ? `${w} không bay, tung xúc xắc` : `${w} bỏ qua`;
+    case 'pickSkip': return st.kind === 'bus' ? `${w} bỏ vé xe, tung xúc xắc` : st.kind === 'fly' ? `${w} không bay, tung xúc xắc` : st.kind === 'swapMine' || st.kind === 'swapTheirs' ? `${w} không dùng thẻ Đổi thành phố` : st.kind === 'flyAny' ? `${w} không dùng vé máy bay` : `${w} bỏ qua`;
     case 'swap': return `🔁 ${w} đổi ${nm(st.mine)} lấy ${nm(st.theirs)} của ${other(st.o)}`;
     case 'forceSell': return `📉 ${other(st.o)} bị ép bán ${nm(st.i)} (nhận ${fmt(st.amt)})`;
     case 'destroy': if (st.rev) return `🔨 Kẻ Báo Thù ${w} đập ${nm(st.i)} của ${other(st.o)} xuống ${LEVELS[st.lv].name}!`; return `🧨 ${w} phá ${nm(st.i)} của ${other(st.o)} xuống ${LEVELS[st.lv].name}`;
@@ -4549,7 +4883,7 @@ function stepText(st) {
     case 'insure': return `☂️ Bảo hiểm cứu ${w} khỏi phá sản${st.cover ? ` — trả thay ${fmt(st.cover)}${st.to >= 0 ? ' cho ' + other(st.to) : ''}` : ''}${st.keep >= 0 ? `, giữ lại ${nm(st.keep)}` : ''}, tặng ${fmt(st.gift)} làm lại`;
     case 'taxCut': return `🧾 Thu Ngân ${w} nhận ${fmt(st.amt)} từ tiền thuế của ${other(st.from)}`;
     case 'taxFree': return st.ev ? `🎁 Đang Miễn Thuế — ${w} không phải nộp thuế` : `🕵️ Thám Tử ${w} được miễn thuế`;
-    case 'afk': return `⏳ ${w} vắng mặt quá ${AFK_MS / 1000} giây — máy đánh thay hết lượt này`;
+    case 'afk': return st.self ? `💤 ${w} nhờ máy đánh thay tới khi quay lại` : `⏳ ${w} vắng mặt quá ${AFK_MS / 1000} giây — máy đánh thay tới khi quay lại`;
     case 'back': return `✋ ${w} đã quay lại, tự chơi tiếp`;
     case 'tourUp': return `📈 Phí tham quan ${nm(st.i)} tăng lên ${fmt(st.amt)} (+${Math.round(TOUR_UP * 100 * st.v)}%)`;
     case 'sell': return st.auto ? `🏦 Ngân hàng mua lại ${nm(st.i)} của ${w} giá ${fmt(st.amt)}` : `${w} bán ${nm(st.i)} được ${fmt(st.amt)}`;
@@ -4580,10 +4914,81 @@ function paint(skipTokens) {
     if (G.seats[s]) { setTokenFace(s, G.pl[s].char); setTokenColor(s); setTokenName(s); }
     if (!skipTokens) placeToken(s, G.pl[s].pos, G.pl[s].jail > 0);
   }
-  paintPicks(); renderSpy();
+  paintPicks(); renderSpy(); renderAuc();
   renderPlayers(); renderDice(); renderStatus(); renderActions(); renderButtons(); renderCenter();
   if (!$('propSheet').hidden) renderProp();
   if (!$('plSheet').hidden) renderPlayerSheet();
+}
+// phiên đấu giá: ai cũng thấy; ghế trên máy này (online: ghế mình ngồi) không phải người bán thì trả giá — chọn theo % vốn đã xây hoặc tự nhập số tiền
+let aucShown = '', aucWho = -1, aucLocalEnd = 0, aucSeenKey = '', aucTimer = 0, aucEl = null;
+// mỗi lần nhận phiên mới / giá mới: đồng hồ trên máy này tính theo thời gian còn lại chủ phòng gửi kèm
+function aucSync() {
+  const A = G && G.auc;
+  if (!A) { aucSeenKey = ''; return; }
+  const key = A.id + ':' + A.by + ':' + A.bid;
+  if (aucSeenKey !== key) { aucSeenKey = key; aucLocalEnd = Date.now() + (typeof A.left === 'number' ? A.left : AUC_MS); }
+}
+const aucBidders = A => SEATS.filter(v => v !== A.s && G.seats[v] && !G.pl[v].out && (net.on ? v === net.seat : G.seats[v].type === 'human' && !G.seats[v].afk));
+function renderAuc() {
+  const box = $('aucBox'), A = G && G.phase === 'play' ? G.auc : null;
+  if (!A) { box.hidden = true; box.innerHTML = ''; aucShown = ''; aucEl = null; clearInterval(aucTimer); aucTimer = 0; return; }
+  const bidders = aucBidders(A);
+  if (!bidders.includes(aucWho)) aucWho = bidders.length ? bidders[0] : -1;
+  const shape = A.id + ':' + aucWho + ':' + bidders.join(',');
+  if (aucShown !== shape) {
+    aucShown = shape; box.innerHTML = ''; box.hidden = false;
+    const t = document.createElement('div');
+    t.textContent = `🔨 ${who(A.s)} đấu giá 🗼 ${SQ[A.i].name}`;
+    const sm = document.createElement('small'); sm.textContent = `Vốn đã xây ${fmt(A.val)} · giá sàn ${fmt(A.floor)} · không giới hạn giá cao nhất`; t.appendChild(sm);
+    const lead = document.createElement('div'); lead.className = 'lead';
+    box.append(t, lead);
+    aucEl = { lead, pcts: [] };
+    if (aucWho >= 0) {
+      if (bidders.length > 1) { // chơi chung máy: chọn ai đang trả giá
+        const row = document.createElement('div'); row.className = 'row';
+        for (const v of bidders) row.appendChild(btn(who(v), v === aucWho ? 'on' : '', () => { aucWho = v; aucShown = ''; renderAuc(); }));
+        box.appendChild(row);
+      }
+      const row = document.createElement('div'); row.className = 'row';
+      for (const p of AUC_PCTS) { const amt = r10(A.val * p / 100), b = btn(`${p}%`, '', () => bidAct(aucWho, amt), false, fmt(amt)); b.dataset.amt = amt; aucEl.pcts.push(b); row.appendChild(b); }
+      box.appendChild(row);
+      const row2 = document.createElement('div'); row2.className = 'row';
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = '10'; inp.inputMode = 'numeric';
+      const go = btn('💰 Trả giá', 'primary', () => { const amt = aucTyped(); if (amt) { bidAct(aucWho, amt); inp.value = ''; aucUpdate(); } });
+      inp.oninput = aucUpdate; inp.onkeydown = e => { if (e.key === 'Enter' && !go.disabled) go.click(); };
+      row2.append(inp, go); box.appendChild(row2);
+      Object.assign(aucEl, { inp, go });
+    }
+    const note = document.createElement('div'); note.className = 'note'; box.appendChild(note);
+    const sec = document.createElement('div'); sec.className = 'sec';
+    const bar = document.createElement('div'); bar.className = 'bar';
+    box.append(sec, bar);
+    Object.assign(aucEl, { note, sec, bar });
+  }
+  aucUpdate();
+  if (!aucTimer) aucTimer = setInterval(aucUpdate, 200);
+}
+// số tiền đã nhập (làm tròn lên bội số 10); không hợp lệ thì 0
+function aucTyped() {
+  const A = G && G.auc, v = aucEl && aucEl.inp ? Number(aucEl.inp.value) : NaN;
+  if (!A || !(v > 0) || aucWho < 0) return 0;
+  const amt = Math.ceil(v / 10) * 10;
+  return amt >= aucMin(A) && amt <= G.pl[aucWho].cash ? amt : 0;
+}
+function aucUpdate() {
+  const A = G && G.phase === 'play' && G.auc;
+  if (!A || !aucEl) return;
+  const left = Math.max(0, aucLocalEnd - Date.now());
+  aucEl.sec.textContent = left > 0 ? `⏱ còn ${Math.ceil(left / 1000)} giây` : '⏱ hết giờ — đang chốt…';
+  aucEl.bar.style.transform = `scaleX(${left / AUC_MS})`;
+  aucEl.lead.textContent = A.by >= 0 ? `Đang dẫn: ${who(A.by)} · ${fmt(A.bid)}` : `Chưa ai trả giá · thấp nhất ${fmt(A.floor)}`;
+  aucEl.lead.classList.toggle('me', A.by >= 0 && A.by === aucWho);
+  if (aucWho < 0) { aucEl.note.textContent = A.s === localMe() ? 'Đang chờ mọi người trả giá… hết giờ không ai trả thì ngân hàng mua giá sàn' : ''; return; }
+  const min = aucMin(A), cash = G.pl[aucWho].cash;
+  for (const b of aucEl.pcts) { const amt = +b.dataset.amt; b.disabled = pending || left <= 0 || amt < min || amt > cash; }
+  aucEl.inp.placeholder = `≥ ${fmt(min)}`; aucEl.inp.min = String(min);
+  aucEl.go.disabled = pending || left <= 0 || !aucTyped();
+  aucEl.note.textContent = A.by === aucWho ? `${who(aucWho)} đang dẫn giá` : cash < min ? `Không đủ tiền để trả giá (đang có ${fmt(cash)})` : `Đang có ${fmt(cash)} · trả ít nhất ${fmt(min)}`;
 }
 // ô có thể chọn (bến xe, lễ hội, thẻ) nhấp nháy khi tới lượt mình chọn
 function paintPicks() {
@@ -4592,7 +4997,7 @@ function paintPicks() {
   paintSteps();
   // đang chọn ô (bến xe, lễ hội, thẻ bài) hoặc đang nợ phải chọn đất của mình để bán
   const me = G.phase === 'play' && canAct(G.turn) && !busy() && !pending;
-  const opts = !me ? null : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn) : null;
+  const opts = !me ? null : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn && !G.props[i].mort) : null;
   for (let i = 0; i < N; i++) sqEls[i].classList.toggle('pick', !!opts && opts.includes(i));
   if (!opts || !opts.length) return;
   // làm mờ mọi thứ trừ các ô được chọn (đường evenodd khoét lỗ), viền vàng thở quanh từng ô
@@ -4602,12 +5007,6 @@ function paintPicks() {
   opts.forEach((i, k) => {
     const r = rectOf(i);
     el('rect', { x: r.x + TI, y: r.y + TI, width: r.w - 2 * TI, height: r.h - 2 * TI, rx: 5, class: 'pick-ring', style: `animation-delay:${(k % 5) * .12}s` }, tileG(g, i));
-    if (opts.length > 10) return; // bến xe: quá nhiều ô, chỉ cần viền
-    // bàn tay chỉ vào ô từ phía trong bàn (xoay theo ô, bàn tay 👇 chỉ ra phía ngoài)
-    const [HX, HY] = proj(...toB(i, 0, r.y)), at = el('g', { transform: `translate(${HX} ${HY}) rotate(${FRAMES[i].rot})` }, gb);
-    const hand = el('g', { class: 'pick-hand', style: `--dx:0;--dy:6px;animation-delay:${(k % 5) * .1}s` }, at);
-    el('circle', { cx: 0, cy: 0, r: 14, fill: '#fff', stroke: '#ffb020', 'stroke-width': 2.5 }, hand);
-    txt(0, 1, '', '👇', hand);
   });
 }
 // tới lượt mình tung: đánh số 1–12 ở mép ngoài 12 ô phía trước (số = tổng xúc xắc cần ra để dừng ở ô đó),
@@ -4619,7 +5018,7 @@ function paintSteps() {
   let v = null;
   if (stepsKeep) v = stepsKeep;
   else if (pending && stepsShown) v = stepsShown; // khách online vừa bấm tung, đang chờ chủ phòng trả kết quả
-  else if (canRoll()) { const t = G.turn, P = G.pl[t]; v = { t, pos: P.pos, mult: !P.jail && P.rolls < 3 && hasSkill(G, t, 'racer') ? 2 : 1 }; }
+  else if (canRoll()) { const t = G.turn, P = G.pl[t]; v = { t, pos: P.pos, mult: !P.jail && P.rolls < RACER_ROLLS && hasSkill(G, t, 'racer') ? 2 : 1 }; }
   // cùng một dãy số như đang hiện (paint() gọi lại liên tục, lúc bấm tung...) thì giữ nguyên,
   // vẽ lại sẽ chạy lại hiệu ứng nảy làm dãy số chớp tắt
   const key = v ? [v.t, v.pos, v.mult, MODE, K].join() : '';
@@ -4677,7 +5076,7 @@ function renderPlayers() {
     // Phượng Hoàng đang nghèo nhất bàn: huy hiệu lửa trên thẻ và quầng lửa dưới quân
     const fire = !out && G.phase === 'play' && phoenixOn(G, s, shownWorth);
     tokenEls[s].classList.toggle('phoenix', fire);
-    if (fire) { const f = document.createElement('span'); f.className = 'vc'; f.textContent = '🔥'; f.title = 'Phượng Hoàng: đang nghèo nhất bàn, thu phí và nhận lương ×2'; top.appendChild(f); }
+    if (fire) { const f = document.createElement('span'); f.className = 'vc'; f.textContent = '🔥'; f.title = 'Phượng Hoàng: đang nghèo nhất bàn, thu phí và nhận lương ×' + String(PHOENIX_MULT).replace('.', ','); top.appendChild(f); }
     // mic đang mở (trò chuyện bằng giọng nói)
     if (net.on && x.vc && x.mic) { const v = document.createElement('span'); v.className = 'vc'; v.textContent = '🎤'; v.title = 'Đang mở mic'; top.appendChild(v); }
     // số thẻ Chẵn/Lẻ đang có, luôn hiện cạnh tên
@@ -4779,10 +5178,12 @@ const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></spa
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const PICK_TEXT = {
   bus: 'Chọn ô muốn bắt xe tới', fly: 'Chọn điểm du lịch muốn bay tới ✈️ (miễn phí)', festival: 'Chọn thành phố hoặc điểm du lịch của bạn để mở lễ hội', festivalFree: 'Chọn thành phố hoặc điểm du lịch của bạn để mở lễ hội miễn phí',
-  upgrade: 'Chọn thành phố muốn nâng cấp', swapMine: 'Chọn thành phố của bạn đem đổi', swapTheirs: 'Chọn thành phố của đối thủ muốn lấy',
+  upgrade: 'Chọn thành phố muốn nâng cấp', upgradeFree: 'Chọn thành phố muốn nâng cấp miễn phí 🆙', flyAny: 'Chọn ô bất kỳ muốn bay tới ✈️', swapMine: 'Chọn thành phố của bạn đem đổi', swapTheirs: 'Chọn thành phố của đối thủ muốn lấy',
   forceSell: 'Chọn thành phố đối thủ phải bán', destroy: 'Chọn thành phố đối thủ để phá một cấp', plague: 'Chọn thành phố đối thủ để gây dịch bệnh', blackout: 'Chọn thành phố đối thủ để cắt điện',
   lift: `Chọn ô đất của bạn để nhắc lên 🏗️ — phí ×${LIFT_MULT}, ô đang được nhắc sẽ hạ xuống`,
 };
+// đang chọn ô trên bàn để làm gì (kèm phí nếu có)
+const pickText = t => (PICK_TEXT[G.pick.kind] || 'Chọn một ô đang sáng trên bàn') + (G.pick.kind === 'bus' && busFee(t) ? ` (vé ${fmt(busFee(t))})` : G.pick.kind === 'festival' && festFee(t) ? ` (${fmt(festFee(t))})` : '');
 function renderStatus() {
   const st = $('status');
   let main = '';
@@ -4799,7 +5200,7 @@ function renderStatus() {
       const v = G.visit, q = SQ[v.i];
       main = v.mode === 'buy' ? `Mua ${q.name}? Chọn cấp nhà — xây cao thì thu phí khách càng nhiều` : v.mode === 'upgrade' ? `Nâng cấp ${q.name}? Chọn cấp mới` : v.mode === 'tour' ? `Mua điểm du lịch ${q.name}?` : `Mua lại ${q.name} của ${who(G.props[v.i].owner)} với giá ${fmt(takeoverPrice(G, v.i, t))}?`;
     }
-    else if (G.step === 'pick') main = PICK_TEXT[G.pick.kind] + (G.pick.kind === 'bus' && busFee(t) ? ` (vé ${fmt(busFee(t))})` : G.pick.kind === 'festival' && festFee(t) ? ` (${fmt(festFee(t))})` : '');
+    else if (G.step === 'pick') main = pickText(t);
     else if (G.step === 'casino') main = `Đặt ${fmt(CASINO_BET)}: Chẵn hay Lẻ (×${casinoX(2)}), hay Đôi (×${casinoX(6)})?`;
     else if (G.step === 'spy') main = `🕵️ ${cap(nm)} lật được 2 thẻ Cơ Hội — chạm vào thẻ muốn dùng`;
     else if (G.step === 'debt') main = `${cap(nm)} cần ${fmt(G.debt.amt)} — chạm vào thành phố của mình để bán, hoặc chọn phá sản`;
@@ -4849,7 +5250,8 @@ function renderActions() {
       if (P.hold.jail) box.appendChild(btn('🔓 Dùng thẻ ra tù', '', () => act('jailcard')));
     }
   } else if (G.step === 'pick') {
-    if (G.pick.optional) box.appendChild(btn(G.pick.kind === 'bus' ? '🎲 Không đi xe, tung xúc xắc' : G.pick.kind === 'fly' ? '🎲 Không bay, tung xúc xắc' : 'Bỏ qua', '', () => act('pickSkip')));
+    const h = document.createElement('div'); h.className = 'act-hint'; h.textContent = pickText(t); box.appendChild(h);
+    if (G.pick.optional) box.appendChild(btn(G.pick.kind === 'bus' ? '🎲 Không đi xe, tung xúc xắc' : G.pick.kind === 'fly' ? '🎲 Không bay, tung xúc xắc' : G.pick.kind === 'swapMine' || G.pick.kind === 'swapTheirs' ? '✖ Không đổi' : G.pick.kind === 'flyAny' ? '✖ Không bay' : 'Bỏ qua', '', () => act('pickSkip')));
   } else if (G.step === 'casino') {
     box.appendChild(btn(`Chẵn ×${casinoX(2)}`, '', () => act('casino', { choice: 'even' })));
     box.appendChild(btn(`Lẻ ×${casinoX(2)}`, '', () => act('casino', { choice: 'odd' })));
@@ -4857,6 +5259,14 @@ function renderActions() {
   } else if (G.step === 'spy') {
     G.spy.forEach((c, k) => box.appendChild(btn(`${CARDS[c].icon} Chọn thẻ ${k + 1}`, k ? '' : 'primary', () => act('spy', { k }))));
   } else if (G.step === 'debt') {
+    // dòng nhắc: thiếu bao nhiêu, trả cho ai, cách xoay tiền
+    const short = G.debt.amt - P.cash;
+    if (short > 0) {
+      const alt = [CITIES.some(i => canMortgage(G, t, i)) && 'thế chấp', CITIES.some(i => canAuction(G, t, i)) && 'đấu giá'].filter(Boolean).join(' / ');
+      const h = document.createElement('div'); h.className = 'act-hint';
+      h.textContent = `💸 Thiếu ${fmt(short)} để trả ${G.debt.to >= 0 ? who(G.debt.to) : 'ngân hàng'} — bấm vào ô đang sáng để bán đất${alt ? ` hoặc ${alt} Biểu tượng` : ''}`;
+      box.appendChild(h);
+    }
     box.appendChild(btn(`💸 Trả ${fmt(G.debt.amt)}`, 'primary', () => act('pay'), P.cash < G.debt.amt));
     // bấm 2 lần để tránh lỡ tay
     const b = btn('☠️ Phá sản', 'danger', () => {
@@ -4864,6 +5274,11 @@ function renderActions() {
       act('bankrupt');
     });
     box.appendChild(b);
+    // dòng 2: thế chấp Biểu tượng cho ngân hàng
+    const loanBtns = [];
+    for (const i of CITIES) if (canMortgage(G, t, i)) { const a = mortAmt(G, i); loanBtns.push(btn(`🔒 Thế chấp ${SQ[i].name}`, '', () => act('mortgage', { i }), false, `+${fmt(a)}`)); }
+    for (const i of CITIES) if (canAuction(G, t, i)) loanBtns.push(btn(`🔨 Đấu giá ${SQ[i].name}`, '', () => act('auction', { i }), false, `sàn ${fmt(aucFloor(G, i))}`));
+    if (loanBtns.length) { const br = document.createElement('div'); br.className = 'act-break'; box.append(br, ...loanBtns); }
   }
 }
 function renderButtons() {
@@ -4873,6 +5288,7 @@ function renderButtons() {
   $('roomTag').hidden = !net.on;
   $('bEmo').hidden = !(G.phase === 'play' && localMe() >= 0);
   $('bBack').hidden = myAfkSeat() < 0;
+  $('bAway').hidden = myAwaySeat() < 0;
   if ($('bEmo').hidden) $('emoPop').hidden = true;
   $('roomTag').textContent = net.on ? (host ? 'Chủ phòng' : net.seat < 0 ? 'Đang xem' : 'Online') : '';
   $('roomTag').classList.toggle('host', !!host); // điện thoại: ẩn nhãn "Chủ phòng" cho gọn thanh trên
@@ -4953,6 +5369,7 @@ function renderProp() {
     if (effectOn(G, i, 'plague')) flags.insertAdjacentHTML('beforeend', '<span class="bad">☣️ dịch bệnh · không thu phí</span>');
     if (effectOn(G, i, 'blackout')) flags.insertAdjacentHTML('beforeend', '<span class="bad">🔌 mất điện · phí còn nửa</span>');
     if (p.lv === 5) flags.insertAdjacentHTML('beforeend', '<span>🗼 Biểu tượng · không bị mua lại, ép bán, phá cấp hay đổi</span>');
+    if (p.mort) { const sp = document.createElement('span'); sp.className = 'bad'; sp.textContent = `🔒 đang thế chấp cho ngân hàng · chuộc lại ${fmt(mortBack(p.mort, G.round))} (lãi ${mortPct(mortRate(p.mort, G.round))}${p.mort.due - G.round > 1 ? ', vòng sau ' + mortPct(mortRate(p.mort, G.round + 1)) : ''}) · còn ${Math.max(0, p.mort.due - G.round)} vòng`; flags.appendChild(sp); }
   }
   if (flags.children.length) panel.appendChild(flags);
   const tb = document.createElement('table'); tb.className = 'rent-table lv-table';
@@ -4970,7 +5387,14 @@ function renderProp() {
   }
   panel.appendChild(tb);
   const s = G.turn;
-  if (G.phase === 'play' && canAct(s) && p.owner === s && G.step === 'debt' && !busy() && !pending) {
+  if (G.phase === 'play' && canAct(s) && !busy() && !pending) {
+    const acts = document.createElement('div'); acts.className = 'prop-actions';
+    if (canMortgage(G, s, i) && ['roll', 'end', 'debt'].includes(G.step)) { const a = mortAmt(G, i); acts.appendChild(btn(`🔒 Thế chấp · +${fmt(a)}`, '', () => { $('propSheet').hidden = true; act('mortgage', { i }); }, false, `ngân hàng · lãi ${mortPct(MORT_INT)}, mỗi vòng +${mortPct(MORT_INT)} · ${MORT_ROUNDS} vòng`)); }
+    if (canAuction(G, s, i) && ['roll', 'end', 'debt'].includes(G.step)) acts.appendChild(btn(`🔨 Đấu giá · sàn ${fmt(aucFloor(G, i))}`, '', () => { $('propSheet').hidden = true; act('auction', { i }); }, false, `${AUC_MS / 1000} giây · ai trả cao nhất thì được`));
+    if (p.mort && p.owner === s && ['roll', 'end'].includes(G.step)) acts.appendChild(btn(`🔓 Chuộc lại · −${fmt(mortBack(p.mort, G.round))}`, 'primary', () => { $('propSheet').hidden = true; act('redeem', { i }); }, G.pl[s].cash < mortBack(p.mort, G.round), `lãi ${mortPct(mortRate(p.mort, G.round))}${p.mort.due - G.round > 1 ? ' · vòng sau ' + mortPct(mortRate(p.mort, G.round + 1)) : ''}`));
+    if (acts.children.length) panel.appendChild(acts);
+  }
+  if (G.phase === 'play' && canAct(s) && p.owner === s && !p.mort && G.step === 'debt' && !busy() && !pending) {
     const acts = document.createElement('div'); acts.className = 'prop-actions';
     acts.appendChild(btn(`🏷️ Bán · +${fmt(sellValue(G, i))}`, 'warn', () => { $('propSheet').hidden = true; act('sell', { i }); }));
     panel.appendChild(acts);
@@ -5449,7 +5873,7 @@ function freeChar(want, seat) {
   return CHARS.map(c => c.id).find(id => !taken.includes(id)) || 'mc';
 }
 const emoHostLast = Array(NS).fill(0), pingHostLast = Array(NS).fill(0);
-const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard'];
+const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
 function hostMsg(c, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hello') {
@@ -5504,6 +5928,8 @@ function hostMsg(c, d) {
     else Object.assign(G.seats[s], { online: false, lostAt: Date.now(), vc: false, mic: false });
   }
   else if (d.t === 'back') doBack(s);
+  else if (d.t === 'away') doAway(s);
+  else if (d.t === 'bid') { if (Number.isInteger(d.id) && Number.isInteger(d.amt)) doBid(s, d.id, d.amt); }
   else if (d.t === 'gift') { if (Number.isInteger(d.to) && Number.isInteger(d.amt)) doGift(s, d.to, d.amt); }
   else if (d.t === 'ping') {
     if (!Number.isInteger(d.i) || d.i < 0 || d.i >= N || Date.now() - (pingHostLast[s] || 0) < 800) return;
@@ -5520,6 +5946,7 @@ function hostMsg(c, d) {
       case 'skip': return doSkip(s); case 'pick': return doPick(s, i); case 'pickSkip': return doPickSkip(s); case 'casino': return doCasino(s, d.choice); case 'spy': return doSpy(s, d.k);
       case 'end': return doEnd(s); case 'pay': return doPayDebt(s); case 'sell': return doSell(s, i); case 'bankrupt': return doBankrupt(s);
       case 'jailpay': return doJailPay(s); case 'jailcard': return doJailCard(s);
+      case 'mortgage': return doMortgage(s, i); case 'redeem': return doRedeem(s, i); case 'auction': return doAuction(s, i);
     }
   }
 }
@@ -5546,12 +5973,12 @@ function hostStart() {
   if (seats.filter(Boolean).length < 2) return;
   if (seats.some(x => x && x.remote && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)
   if (G.charRand) for (const x of seats) if (x) x.char = null; // nhân vật ngẫu nhiên: freshGame chia lại, không trùng nhau
-  Object.assign(G, freshGame(seats, roundsOf(gameLen), cashMode), { seq: G.seq, noEv: !!G.noEv }); // bật/tắt sự kiện theo phòng chờ
+  Object.assign(G, freshGame(seats, roundsOf(gameLen), cashMode), { seq: G.seq, noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn }); // bật/tắt sự kiện, thế chấp theo phòng chờ
   $('lobbySheet').hidden = true;
   commit({ type: 'start', steps: startSteps(G) });
 }
 function hostRestart() {
-  Object.assign(G, freshGame(G.seats, roundsOf(gameLen), cashMode), { seq: G.seq, noEv: !!G.noEv });
+  Object.assign(G, freshGame(G.seats, roundsOf(gameLen), cashMode), { seq: G.seq, noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn });
   commit({ type: 'start', steps: startSteps(G) });
 }
 
@@ -5716,6 +6143,26 @@ function renderEvSeg(box) {
     if (box.id === 'suEv') $('suEvHint').textContent = M.hint;
   }));
 }
+function renderMortSeg(box) {
+  box.innerHTML = '';
+  const cur = net.on && G && G.phase === 'lobby' ? (G.mortOn ? 'on' : 'off') : mortMode;
+  for (const M of MORT_MODES) box.appendChild(btn(M.label, cur === M.key ? 'on' : '', () => {
+    mortMode = M.key; store.set('typhu.mort', mortMode);
+    if (net.on && net.host && G && G.phase === 'lobby') { G.mortOn = M.key === 'on'; commit({ type: 'lobby' }); }
+    renderMortSeg(box);
+    if (box.id === 'suMort') $('suMortHint').textContent = M.hint;
+  }));
+}
+function renderAucSeg(box) {
+  box.innerHTML = '';
+  const cur = net.on && G && G.phase === 'lobby' ? (G.aucOn ? 'on' : 'off') : aucMode;
+  for (const M of AUC_MODES) box.appendChild(btn(M.label, cur === M.key ? 'on' : '', () => {
+    aucMode = M.key; store.set('typhu.auc', aucMode);
+    if (net.on && net.host && G && G.phase === 'lobby') { G.aucOn = M.key === 'on'; commit({ type: 'lobby' }); }
+    renderAucSeg(box);
+    if (box.id === 'suAuc') $('suAucHint').textContent = M.hint;
+  }));
+}
 const cashHint = k => (CASHES.find(x => x.key === k) || CASHES[2]).hint;
 function openLobby() {
   if (!net.on) return;
@@ -5725,7 +6172,7 @@ function openLobby() {
     $('lbCodeTxt').textContent = showCode(net.code);
     $('lbNote').hidden = location.protocol !== 'file:';
     $('lbShare').hidden = !navigator.share;
-    renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderCharModeSeg($('lbCharMode'));
+    renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderMortSeg($('lbMort')); renderAucSeg($('lbAuc')); renderCharModeSeg($('lbCharMode'));
   }
   $('lbName').value = myName();
   $('lbName').placeholder = net.host ? 'Chủ phòng' : 'Người chơi';
@@ -6065,7 +6512,7 @@ function renderSetup() {
   });
   renderLenSeg($('suLen')); $('suLenHint').textContent = lenHint(gameLen);
   renderCashSeg($('suCash')); $('suCashHint').textContent = cashHint(cashMode);
-  renderEvSeg($('suEv')); $('suEvHint').textContent = evHint(evMode);
+  renderEvSeg($('suEv')); $('suEvHint').textContent = evHint(evMode); renderMortSeg($('suMort')); $('suMortHint').textContent = mortHint(mortMode); renderAucSeg($('suAuc')); $('suAucHint').textContent = aucHint(aucMode);
   $('bStart').disabled = setup.filter(t => t !== 'off').length < 2;
 }
 function nameInput(k, placeholder) {
@@ -6093,7 +6540,7 @@ function newLocalGame() {
 function resumeLocal() {
   clearTimeout(driveT);
   const saved = store.get('typhu.game', null);
-  if (saved && validState(dropFence(saved)) && saved.phase === 'play') { G = saved; for (const x of G.seats) if (x) x.afk = false; statusEv = ''; show(G, null); drive(null); }
+  if (saved && validState(dropFence(saved)) && saved.phase === 'play') { G = saved; delete G.offer; for (const x of G.seats) if (x) x.afk = false; statusEv = ''; show(G, null); drive(null); }
   else newLocalGame();
 }
 
@@ -6126,6 +6573,7 @@ $('bLeave').onclick = () => leaveOnline();
 $('bRules').onclick = () => { $('rulesSheet').hidden = false; };
 $('evTag').onclick = peekEvent;
 $('bBack').onclick = () => { comeBack(); playTap(); };
+$('bAway').onclick = () => { goAway(); playTap(); };
 // ⛶ toàn màn hình (trình duyệt không hỗ trợ, như Safari trên iPhone, thì ẩn nút)
 (function fullscreen() {
   const d = document, root = d.documentElement, b = $('bFull');
