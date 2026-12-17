@@ -890,7 +890,8 @@ button:disabled { opacity: .4; cursor: default; }
         <li><b>Côn Đảo</b>: kẹt 3 lượt; ra bằng tung đôi, $100 hoặc thẻ ra tù.</li>
         <li><b>Bến Xe</b>: lượt sau đi tới ô bất kỳ ($40). <b>Đại Nhạc Hội</b>: $40 mở lễ hội.</li>
         <li><b>Thuế</b> 10% tài sản vào <b>Quỹ Thuế</b>; thẻ Quỹ Thuế lấy cả quỹ.</li>
-        <li><b>Sòng bài</b>: cược $100 Chẵn/Lẻ (×2) hoặc Đôi (×6). <b>Cơ Hội</b>: rút thẻ (xem dưới).</li>
+        <li><b>Sòng bài</b>: cược $100 Chẵn/Lẻ (×2) hoặc Đôi (×6).</li>
+        <li><b>Cơ Hội</b>: rút thẻ (xem dưới).</li>
       </ul></section>
       <section><h3>🏆 Thắng / thua</h3><ul class="rules">
         <li>Thắng ngay: <b>3 nhóm màu</b> · <b>cả một hàng</b> · <b>5 điểm du lịch</b> · <b>5 Biểu tượng</b> · đối thủ phá sản hết. Hết vòng: <b>giàu nhất</b> thắng.</li>
@@ -2296,7 +2297,7 @@ function doJailCard(s) {
 
 function commit(ev) {
   G.seq++;
-  if (net.on && net.host) { netBroadcast({ t: 'state', G: Object.assign({}, G, { seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) }), ev }); saveHost(); }
+  if (net.on && net.host) { netBroadcast({ t: 'state', G: Object.assign({}, G, { seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) }), ev }); saveHost(); charStats(ev); }
   if (!net.on) store.set('typhu.game', G.phase === 'play' ? G : null);
   // vẽ lỗi (một bước lạ, ván lưu từ bản cũ...) thì vẫn phải cho máy đi tiếp, không được treo ván
   safeShow(G, ev);
@@ -5732,6 +5733,31 @@ function netFail(title, msg, retry) {
   const rows = [[{ label: 'Chơi với máy', fn: () => leaveOnline() }]];
   if (retry) rows[0].push({ label: 'Thử lại', go: true, fn: retry });
   netSheet('😕', title, msg, rows);
+}
+// thống kê nhân vật (Google Analytics) — chỉ ván online, chỉ người thật (không tính máy), chỉ chủ phòng gửi để mỗi ván tính một lần
+// tycoon_char_pick: người chơi tự chọn nhân vật (phòng chia ngẫu nhiên thì không tính là "chọn")
+// tycoon_char_game: kết quả ván của từng người thật — result win/lose → tỉ lệ thắng theo nhân vật
+// chỉ tính người có mặt từ đầu tới cuối ván (vào thay máy giữa chừng hay bỏ ngang thì bỏ qua)
+let statRun = (() => { try { return JSON.parse(sessionStorage.getItem('typhu.stat')); } catch (e) { return null; } })();
+const saveStat = () => { try { sessionStorage.setItem('typhu.stat', JSON.stringify(statRun)); } catch (e) {} };
+const gaEvent = (name, p) => { try { if (typeof gtag === 'function') gtag('event', name, Object.assign({ game: 'tycoon' }, p)); } catch (e) {} };
+function charStats(ev) {
+  if (!net.on || !net.host || !G) return;
+  const humans = () => SEATS.filter(s => G.seats[s] && G.seats[s].type === 'human');
+  const base = () => ({ players: SEATS.filter(s => G.seats[s]).length, humans: humans().length, char_mode: G.charRand ? 'rand' : 'pick' });
+  if (ev && ev.type === 'start') {
+    statRun = { code: net.code, seq: G.seq, hum: humans(), sent: false };
+    saveStat();
+    if (!G.charRand) for (const s of statRun.hum) gaEvent('tycoon_char_pick', Object.assign(base(), { char_id: G.pl[s].char, char_name: charOf(G.pl[s].char).name }));
+    return;
+  }
+  if (G.phase !== 'over' || !statRun || statRun.sent || statRun.code !== net.code || G.seq < statRun.seq) return;
+  statRun.sent = true; saveStat();
+  const now = humans();
+  for (const s of statRun.hum) {
+    if (!now.includes(s)) continue;
+    gaEvent('tycoon_char_game', Object.assign(base(), { humans: statRun.hum.length, char_id: G.pl[s].char, char_name: charOf(G.pl[s].char).name, result: G.winner === s ? 'win' : 'lose', win_how: G.winHow || '', rounds: G.round }));
+  }
 }
 // chủ phòng lưu ván vào sessionStorage sau mỗi thay đổi: lỡ tải lại trang thì mở lại phòng cùng mã, ván giữ nguyên
 function saveHost() {
