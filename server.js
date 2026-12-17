@@ -18,7 +18,9 @@ const httpServer = http.createServer((req, res) => {
   let p = req.url.split('?')[0].split('#')[0];
   if (p === '/' || p === '') p = '/index.html';
   for (const g of GAMES) {
-    if (p === '/' + g || p === '/' + g + '/') { p = '/' + g + '/index.html'; break; }
+    // /tycoon (không có dấu / cuối) phải chuyển sang /tycoon/ để đường dẫn tương đối (engine.js, maps.js…) trỏ đúng thư mục game
+    if (p === '/' + g) { const q = req.url.indexOf('?'); res.writeHead(301, { Location: '/' + g + '/' + (q >= 0 ? req.url.slice(q) : '') }); res.end(); return; }
+    if (p === '/' + g + '/') { p = '/' + g + '/index.html'; break; }
   }
   // ICE server cho voice chat (WebRTC). Muốn có TURN: đặt biến môi trường ICE_SERVERS = JSON mảng RTCIceServer.
   if (p === '/ice.json') {
