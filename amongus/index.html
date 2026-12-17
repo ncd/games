@@ -357,6 +357,7 @@ button:disabled { opacity: .35; cursor: default; }
 @keyframes kstxt { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: none; } }
 </style>
 <script src="../ws-adapter.js"></script>
+<script src="maps.js"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -561,426 +562,7 @@ const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0
 // ── bản đồ: mỗi bản đồ có phòng [x, y, rộng, cao], hành lang, vật cản, ống gió, bàn họp, chỗ sửa phá hoại, nhiệm vụ ──
 // vật cản: [x, y, rộng, cao, cao tới trần (che tầm nhìn), kiểu] · ống gió: [x, y, nhóm nối với nhau]
 // chỗ sửa: lights / reactor / o2a / o2b (cạn oxy: hai người cùng giữ van ở hai trạm một lúc) · mỗi bản đồ cần một vật 'core' (lõi lò) và 'btn' (dưới nút họp)
-const MAPS = [
-  { id: 'ship', name: 'Phi Thuyền', icon: '🚀', W: 3000, H: 1640,
-    rooms: [
-      { id: 'cafe', name: 'Nhà Ăn', r: [1000, 80, 640, 460], col: '#56658a' },
-      { id: 'med', name: 'Y Tế', r: [560, 120, 300, 260], col: '#3f7f80' },
-      { id: 'upeng', name: 'Động Cơ Trên', r: [80, 100, 340, 300], col: '#6e5246' },
-      { id: 'weap', name: 'Vũ Khí', r: [1800, 100, 340, 300], col: '#6a5080' },
-      { id: 'obs', name: 'Đài Quan Sát', r: [2300, 80, 300, 260], col: '#3d5f86' },
-      { id: 'react', name: 'Lò Phản Ứng', r: [60, 560, 300, 400], col: '#7d4552' },
-      { id: 'sec', name: 'An Ninh', r: [520, 560, 260, 240], col: '#4c6c7c' },
-      { id: 'lab', name: 'Thí Nghiệm', r: [520, 880, 320, 260], col: '#4a7468' },
-      { id: 'admin', name: 'Hành Chính', r: [1180, 700, 320, 240], col: '#55708a' },
-      { id: 'o2', name: 'Oxy', r: [1800, 540, 260, 220], col: '#4f7d54' },
-      { id: 'green', name: 'Vườn Ươm', r: [2160, 500, 280, 280], col: '#4c7a3e' },
-      { id: 'nav', name: 'Điều Hướng', r: [2640, 560, 300, 360], col: '#4f5f92' },
-      { id: 'loeng', name: 'Động Cơ Dưới', r: [80, 1220, 340, 320], col: '#6e5246' },
-      { id: 'elec', name: 'Điện', r: [560, 1280, 320, 300], col: '#7d6d36' },
-      { id: 'stor', name: 'Kho', r: [1020, 1100, 420, 440], col: '#6f6853' },
-      { id: 'comms', name: 'Liên Lạc', r: [1560, 1280, 300, 260], col: '#5d6e7e' },
-      { id: 'shield', name: 'Khiên', r: [2000, 1100, 320, 300], col: '#7c6045' },
-      { id: 'hangar', name: 'Bãi Tàu Con', r: [2440, 1160, 420, 380], col: '#5b6170' },
-    ],
-    halls: [[410, 220, 160, 90], [850, 200, 160, 90], [1630, 200, 180, 90], [2130, 180, 180, 90], [2480, 330, 90, 300], [2480, 600, 170, 90],
-      [2050, 600, 120, 90], [1880, 390, 90, 160], [1300, 530, 100, 180], [1250, 930, 90, 180], [2200, 770, 90, 340], [2700, 910, 90, 260],
-      [2310, 1220, 140, 90], [1850, 1300, 160, 90], [1430, 1380, 140, 90], [870, 1360, 160, 90], [410, 1360, 160, 90], [160, 950, 90, 280],
-      [160, 390, 90, 180], [350, 640, 180, 90], [600, 790, 90, 100], [640, 1130, 90, 160], [830, 870, 360, 70], [620, 370, 90, 200]],
-    obst: [
-      [1280, 285, 80, 50, 0, 'btn'], [1105, 170, 90, 60, 0, 'table'], [1445, 170, 90, 60, 0, 'table'], [1105, 400, 90, 60, 0, 'table'], [1445, 400, 90, 60, 0, 'table'],
-      [600, 250, 120, 50, 0, 'bed'], [160, 180, 160, 120, 1, 'engine'], [160, 1300, 160, 120, 1, 'engine'], [140, 700, 120, 120, 1, 'core'],
-      [1100, 1180, 100, 100, 1, 'crate'], [1300, 1300, 90, 140, 1, 'crate'], [1120, 1400, 80, 80, 1, 'crate'], [760, 1380, 20, 200, 1, 'wall'],
-      [1270, 790, 140, 70, 0, 'console'], [2860, 680, 50, 120, 0, 'console'], [2100, 1200, 120, 100, 0, 'console'], [2560, 1260, 200, 140, 1, 'ship'],
-      [2700, 1440, 80, 60, 1, 'crate'], [520, 990, 200, 24, 1, 'shelf'], [1600, 1460, 120, 50, 0, 'console'], [2420, 150, 60, 60, 1, 'scope'],
-      [1940, 200, 80, 80, 0, 'console'], [1830, 680, 200, 40, 0, 'plant'], [2200, 560, 60, 160, 0, 'plant'], [2340, 560, 60, 160, 0, 'plant'], [540, 600, 120, 40, 0, 'console'],
-    ],
-    vents: [[620, 1520, 0], [740, 760, 0], [800, 330, 0], [1010, 905, 0], [2080, 350, 1], [2550, 300, 1], [2700, 860, 1], [100, 600, 2], [380, 140, 2], [380, 1500, 2],
-      [1460, 900, 3], [1060, 500, 3], [1060, 1500, 3], [2280, 1360, 4], [2820, 1500, 4], [2400, 740, 4]],
-    button: { x: 1320, y: 310 },
-    fix: { lights: { x: 820, y: 1530 }, reactor: { x: 310, y: 900 }, o2a: { x: 2000, y: 590 }, o2b: { x: 1210, y: 880 } },
-    tasks: [
-      { x: 1040, y: 120, t: 'wires', n: 'Nối dây' }, { x: 1600, y: 510, t: 'hold', n: 'Đổ rác' }, { x: 600, y: 160, t: 'hold', n: 'Khám sức khoẻ' },
-      { x: 380, y: 360, t: 'hold', n: 'Đổ nhiên liệu' }, { x: 120, y: 130, t: 'swipe', n: 'Căn chỉnh động cơ' }, { x: 2100, y: 140, t: 'hex', n: 'Bắn thiên thạch' },
-      { x: 2340, y: 120, t: 'simon', n: 'Chỉnh kính viễn vọng' }, { x: 1830, y: 580, t: 'code', n: 'Nhập mã lọc khí' }, { x: 2410, y: 520, t: 'hold', n: 'Tưới cây' },
-      { x: 2900, y: 600, t: 'code', n: 'Nhập toạ độ' }, { x: 2900, y: 880, t: 'hold', n: 'Tải sơ đồ sao' }, { x: 1210, y: 730, t: 'swipe', n: 'Quẹt thẻ' },
-      { x: 1470, y: 730, t: 'hold', n: 'Tải dữ liệu' }, { x: 750, y: 590, t: 'wires', n: 'Nối dây' }, { x: 800, y: 1110, t: 'simon', n: 'Phân tích mẫu' },
-      { x: 560, y: 920, t: 'code', n: 'Nhập mã mẫu' }, { x: 90, y: 930, t: 'simon', n: 'Khởi động lò' }, { x: 390, y: 1250, t: 'hold', n: 'Đổ nhiên liệu' },
-      { x: 110, y: 1510, t: 'swipe', n: 'Căn chỉnh động cơ' }, { x: 590, y: 1310, t: 'wires', n: 'Nối dây' }, { x: 850, y: 1310, t: 'sw', n: 'Hiệu chỉnh cầu dao' },
-      { x: 1410, y: 1130, t: 'hold', n: 'Đổ nhiên liệu' }, { x: 1050, y: 1130, t: 'wires', n: 'Nối dây' }, { x: 1830, y: 1510, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 2290, y: 1130, t: 'hex', n: 'Kích hoạt khiên' }, { x: 2470, y: 1510, t: 'code', n: 'Kiểm tra tàu con' }, { x: 2830, y: 1190, t: 'wires', n: 'Nối dây' },
-    ] },
-  // trạm nghiên cứu ở vùng cực: ba dãy phòng, sảnh họp ở giữa
-  { id: 'polar', name: 'Trạm Băng Hà', icon: '🧊', W: 2800, H: 1760,
-    rooms: [
-      { id: 'lab', name: 'Thí Nghiệm', r: [150, 120, 420, 300], col: '#4a7468' },
-      { id: 'comms', name: 'Liên Lạc', r: [800, 100, 360, 280], col: '#5d6e7e' },
-      { id: 'office', name: 'Văn Phòng', r: [1400, 100, 380, 300], col: '#55708a' },
-      { id: 'o2', name: 'Oxy', r: [2000, 120, 320, 280], col: '#4f7d54' },
-      { id: 'drill', name: 'Giàn Khoan', r: [2450, 120, 300, 360], col: '#6e5246' },
-      { id: 'react', name: 'Lò Sưởi', r: [100, 650, 380, 420], col: '#7d4552' },
-      { id: 'cold', name: 'Kho Lạnh', r: [650, 650, 330, 380], col: '#4d6f8f' },
-      { id: 'hall', name: 'Sảnh Chính', r: [1150, 650, 500, 420], col: '#56658a' },
-      { id: 'med', name: 'Y Tế', r: [1830, 650, 330, 320], col: '#3f7f80' },
-      { id: 'garage', name: 'Nhà Xe', r: [2300, 650, 420, 440], col: '#5b6170' },
-      { id: 'elec', name: 'Điện', r: [150, 1300, 360, 340], col: '#7d6d36' },
-      { id: 'dorm', name: 'Ký Túc Xá', r: [700, 1250, 420, 380], col: '#6a5080' },
-      { id: 'green', name: 'Nhà Kính', r: [1300, 1300, 400, 360], col: '#4c7a3e' },
-      { id: 'admin', name: 'Điều Hành', r: [1880, 1250, 340, 320], col: '#4f5f92' },
-      { id: 'dock', name: 'Bến Tàu', r: [2380, 1300, 360, 380], col: '#6f6853' },
-    ],
-    halls: [[560, 220, 250, 90], [1150, 200, 260, 90], [1770, 220, 240, 90], [2310, 220, 150, 90],
-      [250, 410, 90, 250], [850, 370, 90, 290], [1500, 390, 90, 270], [2050, 390, 90, 270], [2550, 470, 90, 190],
-      [470, 800, 190, 90], [970, 820, 190, 90], [1640, 780, 200, 90], [2150, 760, 160, 90],
-      [250, 1060, 90, 250], [800, 1020, 90, 240], [1420, 1060, 90, 250], [1950, 960, 90, 300], [2500, 1080, 90, 230],
-      [500, 1420, 210, 90], [1110, 1420, 200, 90], [1690, 1380, 200, 90], [2210, 1400, 180, 90]],
-    obst: [
-      [1360, 795, 80, 50, 0, 'btn'], [1200, 700, 90, 60, 0, 'table'], [1510, 700, 90, 60, 0, 'table'], [1200, 960, 90, 60, 0, 'table'], [1510, 960, 90, 60, 0, 'table'],
-      [230, 800, 120, 120, 1, 'core'], [200, 210, 160, 40, 0, 'console'], [400, 300, 120, 24, 1, 'shelf'],
-      [700, 720, 90, 90, 1, 'crate'], [860, 900, 80, 80, 1, 'crate'], [880, 160, 140, 60, 0, 'console'],
-      [1460, 170, 100, 60, 0, 'table'], [1640, 170, 100, 60, 0, 'table'], [2080, 200, 160, 40, 0, 'plant'],
-      [2520, 200, 160, 120, 1, 'engine'], [1880, 720, 120, 50, 0, 'bed'], [2420, 800, 200, 140, 1, 'ship'],
-      [260, 1380, 20, 180, 1, 'wall'], [760, 1320, 120, 50, 0, 'bed'], [960, 1320, 120, 50, 0, 'bed'],
-      [1340, 1360, 60, 160, 0, 'plant'], [1600, 1360, 60, 160, 0, 'plant'], [1960, 1320, 180, 60, 0, 'console'], [2560, 1460, 80, 60, 1, 'crate'],
-    ],
-    vents: [[190, 390, 0], [440, 1020, 0], [190, 1600, 0],
-      [1110, 340, 1], [1740, 360, 1], [2280, 360, 1], [2620, 440, 1],
-      [940, 1000, 2], [1080, 1590, 2], [1660, 1620, 2],
-      [2120, 920, 3], [2680, 1050, 3], [2700, 1640, 3], [2180, 1530, 3]],
-    button: { x: 1400, y: 820 },
-    fix: { lights: { x: 470, y: 1600 }, reactor: { x: 430, y: 700 }, o2a: { x: 2270, y: 170 }, o2b: { x: 1920, y: 1530 } },
-    tasks: [
-      { x: 190, y: 160, t: 'simon', n: 'Phân tích mẫu băng' }, { x: 530, y: 390, t: 'code', n: 'Nhập mã mẫu' },
-      { x: 840, y: 340, t: 'wires', n: 'Nối dây' }, { x: 1120, y: 140, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 1440, y: 360, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1740, y: 140, t: 'hold', n: 'Tải báo cáo' },
-      { x: 2040, y: 360, t: 'code', n: 'Nhập mã lọc khí' }, { x: 2490, y: 160, t: 'hold', n: 'Đổ nhiên liệu' }, { x: 2710, y: 440, t: 'hex', n: 'Phá băng mũi khoan' },
-      { x: 140, y: 690, t: 'simon', n: 'Khởi động lò' }, { x: 140, y: 1030, t: 'hold', n: 'Nạp nhiên liệu lò' },
-      { x: 940, y: 690, t: 'hold', n: 'Kiểm kê kho' }, { x: 690, y: 990, t: 'wires', n: 'Nối dây' },
-      { x: 1190, y: 1030, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1610, y: 1030, t: 'hold', n: 'Đổ rác' },
-      { x: 2120, y: 690, t: 'hold', n: 'Khám sức khoẻ' }, { x: 1870, y: 930, t: 'simon', n: 'Phân tích máu' },
-      { x: 2680, y: 690, t: 'swipe', n: 'Căn chỉnh xe tuyết' }, { x: 2340, y: 1050, t: 'wires', n: 'Nối dây' },
-      { x: 190, y: 1340, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 470, y: 1340, t: 'wires', n: 'Nối dây' },
-      { x: 740, y: 1590, t: 'hold', n: 'Dọn giường' }, { x: 1080, y: 1290, t: 'code', n: 'Đặt báo thức' },
-      { x: 1500, y: 1340, t: 'hold', n: 'Tưới cây' }, { x: 1460, y: 1620, t: 'hex', n: 'Diệt sâu bọ' },
-      { x: 2180, y: 1290, t: 'code', n: 'Nhập toạ độ' }, { x: 2700, y: 1340, t: 'hex', n: 'Kích hoạt khiên' }, { x: 2420, y: 1640, t: 'hold', n: 'Bốc hàng' },
-    ] },
-  // tàu ngầm: thân dài, buồng lái mũi bên trái, lò hạt nhân đuôi bên phải
-  { id: 'sub', name: 'Tàu Ngầm', icon: '🌊', W: 2400, H: 1400,
-    rooms: [
-      { id: 'bridge', name: 'Buồng Lái', r: [80, 520, 340, 360], col: '#4f5f92' },
-      { id: 'sonar', name: 'Sonar', r: [560, 120, 320, 280], col: '#3d5f86' },
-      { id: 'torp', name: 'Ngư Lôi', r: [560, 1000, 320, 280], col: '#7c6045' },
-      { id: 'store', name: 'Kho', r: [600, 560, 260, 280], col: '#6f6853' },
-      { id: 'mess', name: 'Nhà Ăn', r: [1000, 480, 440, 440], col: '#56658a' },
-      { id: 'quarters', name: 'Phòng Ngủ', r: [1040, 80, 360, 280], col: '#6a5080' },
-      { id: 'med', name: 'Y Tế', r: [1040, 1060, 360, 260], col: '#3f7f80' },
-      { id: 'o2', name: 'Oxy', r: [1560, 120, 300, 260], col: '#4f7d54' },
-      { id: 'elec', name: 'Điện', r: [1560, 1040, 300, 280], col: '#7d6d36' },
-      { id: 'react', name: 'Lò Hạt Nhân', r: [1980, 480, 340, 440], col: '#7d4552' },
-    ],
-    halls: [[410, 650, 200, 90], [850, 660, 160, 90], [250, 300, 90, 230], [250, 230, 320, 90], [250, 870, 90, 260], [250, 1080, 320, 90],
-      [870, 200, 180, 90], [870, 1140, 180, 90], [1180, 350, 90, 140], [1180, 910, 90, 160], [1390, 200, 180, 90], [1390, 1150, 180, 90],
-      [1720, 370, 90, 220], [1720, 520, 270, 90], [1720, 820, 90, 230], [1720, 800, 270, 90], [1430, 670, 560, 90]],
-    obst: [
-      [1180, 675, 80, 50, 0, 'btn'], [1060, 560, 90, 60, 0, 'table'], [1290, 560, 90, 60, 0, 'table'], [1060, 810, 90, 60, 0, 'table'], [1290, 810, 90, 60, 0, 'table'],
-      [2090, 650, 120, 120, 1, 'core'], [1100, 190, 100, 50, 0, 'bed'], [1260, 190, 100, 50, 0, 'bed'], [120, 620, 50, 120, 0, 'console'],
-      [700, 200, 60, 60, 1, 'scope'], [620, 1080, 60, 140, 1, 'crate'], [640, 600, 80, 80, 1, 'crate'], [1600, 1100, 120, 50, 0, 'console'],
-      [1080, 1130, 120, 50, 0, 'bed'], [1600, 180, 200, 40, 0, 'plant'], [260, 760, 120, 24, 1, 'shelf'],
-    ],
-    vents: [[130, 840, 0], [610, 360, 0], [600, 1250, 0],
-      [820, 800, 1], [1400, 880, 1], [1370, 1290, 1],
-      [1830, 350, 2], [2280, 520, 2], [1840, 1110, 2], [1370, 320, 2]],
-    button: { x: 1220, y: 700 },
-    fix: { lights: { x: 1820, y: 1280 }, reactor: { x: 2280, y: 880 }, o2a: { x: 1600, y: 340 }, o2b: { x: 380, y: 560 } },
-    tasks: [
-      { x: 120, y: 560, t: 'code', n: 'Nhập toạ độ' }, { x: 380, y: 840, t: 'hold', n: 'Tải hải đồ' },
-      { x: 840, y: 160, t: 'simon', n: 'Dò sóng âm' }, { x: 840, y: 360, t: 'wires', n: 'Nối dây' },
-      { x: 840, y: 1240, t: 'hold', n: 'Nạp ngư lôi' }, { x: 840, y: 1040, t: 'swipe', n: 'Căn chỉnh ống phóng' },
-      { x: 820, y: 600, t: 'wires', n: 'Nối dây' }, { x: 700, y: 800, t: 'hold', n: 'Kiểm kê kho' },
-      { x: 1400, y: 520, t: 'hold', n: 'Đổ rác' }, { x: 1040, y: 880, t: 'swipe', n: 'Quẹt thẻ' },
-      { x: 1080, y: 320, t: 'hold', n: 'Dọn giường' }, { x: 1380, y: 250, t: 'code', n: 'Đặt báo thức' },
-      { x: 1360, y: 1100, t: 'hold', n: 'Khám sức khoẻ' }, { x: 1080, y: 1290, t: 'simon', n: 'Phân tích mẫu' },
-      { x: 1600, y: 280, t: 'code', n: 'Nhập mã lọc khí' }, { x: 1830, y: 150, t: 'hold', n: 'Thay bình oxy' },
-      { x: 1600, y: 1290, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 1830, y: 1180, t: 'wires', n: 'Nối dây' },
-      { x: 2020, y: 520, t: 'simon', n: 'Khởi động lò' }, { x: 2280, y: 700, t: 'hex', n: 'Làm mát lõi' }, { x: 2020, y: 880, t: 'hold', n: 'Đổ nhiên liệu' },
-    ] },
-  // căn cứ mặt trăng: mái vòm họp ở giữa, 4 nhánh toả ra, các phòng góc nối thành vòng ngoài
-  { id: 'moon', name: 'Căn Cứ Mặt Trăng', icon: '🌙', W: 2600, H: 2000,
-    rooms: [
-      { id: 'dome', name: 'Mái Vòm', r: [1150, 760, 500, 440], col: '#56658a' },
-      { id: 'obs', name: 'Đài Thiên Văn', r: [1220, 120, 360, 300], col: '#3d5f86' },
-      { id: 'react', name: 'Lò Năng Lượng', r: [1200, 1560, 400, 340], col: '#7d4552' },
-      { id: 'comms', name: 'Liên Lạc', r: [400, 820, 320, 320], col: '#5d6e7e' },
-      { id: 'lab', name: 'Thí Nghiệm', r: [2080, 800, 340, 360], col: '#4a7468' },
-      { id: 'o2', name: 'Máy Tạo Oxy', r: [300, 160, 340, 280], col: '#4f7d54' },
-      { id: 'med', name: 'Y Tế', r: [2140, 140, 340, 300], col: '#3f7f80' },
-      { id: 'elec', name: 'Điện', r: [300, 1500, 340, 320], col: '#7d6d36' },
-      { id: 'mine', name: 'Mỏ Đá', r: [2120, 1480, 380, 360], col: '#6e5246' },
-    ],
-    halls: [[1360, 410, 90, 360], [1360, 1190, 90, 380], [710, 940, 450, 90], [1640, 940, 450, 90], [630, 250, 600, 90], [480, 430, 90, 400],
-      [1570, 240, 580, 90], [2240, 430, 90, 380], [480, 1130, 90, 380], [630, 1650, 580, 90], [1590, 1660, 540, 90], [2230, 1150, 90, 340]],
-    obst: [
-      [1360, 965, 80, 50, 0, 'btn'], [1185, 850, 90, 60, 0, 'table'], [1525, 850, 90, 60, 0, 'table'], [1185, 1080, 90, 60, 0, 'table'], [1525, 1080, 90, 60, 0, 'table'],
-      [1240, 170, 60, 60, 1, 'scope'], [1340, 1700, 120, 120, 1, 'core'], [2100, 830, 120, 50, 0, 'console'], [320, 280, 60, 140, 0, 'plant'], [2340, 170, 120, 50, 0, 'bed'],
-      [320, 1750, 120, 50, 0, 'console'], [2400, 1530, 80, 80, 1, 'crate'], [2400, 1740, 80, 80, 1, 'crate'],
-    ],
-    vents: [[1400, 170, 1], [1250, 1860, 2], [450, 980, 0], [2380, 980, 2], [470, 300, 0], [2440, 290, 1],
-      [560, 1780, 0], [2310, 1800, 2]],
-    button: { x: 1400, y: 990 },
-    fix: { lights: { x: 350, y: 1550 }, reactor: { x: 1560, y: 1860 }, o2a: { x: 470, y: 210 }, o2b: { x: 2130, y: 1120 } },
-    tasks: [
-      { x: 1200, y: 810, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1610, y: 810, t: 'hold', n: 'Đổ rác' },
-      { x: 1540, y: 170, t: 'simon', n: 'Chỉnh kính viễn vọng' }, { x: 1400, y: 270, t: 'hex', n: 'Bắn thiên thạch' },
-      { x: 1560, y: 1610, t: 'simon', n: 'Khởi động lò' }, { x: 1250, y: 1610, t: 'hold', n: 'Nạp nhiên liệu lò' },
-      { x: 680, y: 870, t: 'wires', n: 'Nối dây' }, { x: 680, y: 1100, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 2380, y: 1120, t: 'code', n: 'Nhập mã mẫu' }, { x: 2250, y: 980, t: 'simon', n: 'Phân tích mẫu đá' },
-      { x: 560, y: 210, t: 'code', n: 'Nhập mã lọc khí' }, { x: 560, y: 370, t: 'hold', n: 'Thay bình oxy' },
-      { x: 2190, y: 190, t: 'hold', n: 'Khám sức khoẻ' }, { x: 2440, y: 400, t: 'simon', n: 'Phân tích máu' },
-      { x: 350, y: 1660, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 470, y: 1660, t: 'wires', n: 'Nối dây' },
-      { x: 2170, y: 1530, t: 'hex', n: 'Khoan đá' }, { x: 2310, y: 1660, t: 'hold', n: 'Bốc quặng' },
-      { x: 2220, y: 1800, t: 'swipe', n: 'Căn chỉnh xe tự hành' },
-    ] },
-  // trạm ốc đảo: các phòng xếp thành vòng quanh sân, vườn chà là cắt ngang ở giữa
-  { id: 'oasis', name: 'Trạm Ốc Đảo', icon: '🏜️', W: 3000, H: 1800,
-    rooms: [
-      { id: 'well', name: 'Giếng Nước', r: [500, 140, 340, 320], col: '#4d6f8f' },
-      { id: 'hall', name: 'Sảnh Họp', r: [1200, 100, 560, 420], col: '#56658a' },
-      { id: 'market', name: 'Chợ', r: [2120, 140, 420, 320], col: '#7c6045' },
-      { id: 'solar', name: 'Pin Mặt Trời', r: [2400, 700, 360, 360], col: '#4f5f92' },
-      { id: 'tower', name: 'Tháp Canh', r: [2560, 1300, 320, 320], col: '#3d5f86' },
-      { id: 'med', name: 'Y Tế', r: [1880, 1320, 340, 300], col: '#3f7f80' },
-      { id: 'stor', name: 'Kho Hàng', r: [1200, 1280, 420, 380], col: '#6f6853' },
-      { id: 'elec', name: 'Điện', r: [520, 1300, 340, 320], col: '#7d6d36' },
-      { id: 'react', name: 'Lò Hơi', r: [240, 680, 440, 400], col: '#7d4552' },
-      { id: 'garden', name: 'Vườn Chà Là', r: [1100, 760, 700, 280], col: '#4c7a3e' },
-    ],
-    halls: [[830, 260, 380, 90], [1750, 260, 380, 90], [2430, 450, 90, 260], [2620, 1050, 90, 260], [2210, 1430, 360, 90], [1610, 1430, 280, 90],
-      [850, 1420, 360, 90], [560, 1070, 90, 240], [550, 450, 90, 240], [1370, 1030, 90, 260], [1790, 860, 620, 90], [670, 860, 440, 90]],
-    obst: [
-      [1440, 295, 80, 50, 0, 'btn'], [1265, 180, 90, 60, 0, 'table'], [1605, 180, 90, 60, 0, 'table'], [1265, 410, 90, 60, 0, 'table'], [1605, 410, 90, 60, 0, 'table'],
-      [520, 170, 60, 140, 0, 'plant'], [2440, 190, 80, 80, 1, 'crate'], [2140, 380, 90, 60, 0, 'table'], [2620, 730, 120, 50, 0, 'console'], [2800, 1350, 60, 60, 1, 'scope'],
-      [2080, 1350, 120, 50, 0, 'bed'], [1520, 1330, 80, 80, 1, 'crate'], [1220, 1620, 140, 24, 1, 'shelf'], [720, 1330, 120, 50, 0, 'console'], [400, 850, 120, 120, 1, 'core'],
-      [1420, 790, 60, 140, 0, 'plant'],
-    ],
-    vents: [[670, 190, 0], [2330, 420, 1], [2720, 880, 1], [2720, 1580, 1], [2050, 1580, 2], [1580, 1620, 2],
-      [570, 1460, 0], [290, 880, 0], [1280, 810, 2]],
-    button: { x: 1480, y: 320 },
-    fix: { lights: { x: 820, y: 1580 }, reactor: { x: 290, y: 730 }, o2a: { x: 800, y: 190 }, o2b: { x: 2170, y: 190 } },
-    tasks: [
-      { x: 800, y: 420, t: 'hold', n: 'Kéo nước' }, { x: 670, y: 300, t: 'code', n: 'Nhập mã lọc khí' },
-      { x: 1250, y: 150, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1720, y: 150, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 2330, y: 190, t: 'hold', n: 'Kiểm kê hàng' }, { x: 2330, y: 300, t: 'wires', n: 'Nối dây' },
-      { x: 2450, y: 1020, t: 'hex', n: 'Lau tấm pin' }, { x: 2580, y: 880, t: 'swipe', n: 'Xoay tấm pin' },
-      { x: 2840, y: 1580, t: 'simon', n: 'Quan sát bão cát' }, { x: 2610, y: 1580, t: 'code', n: 'Gửi tín hiệu' },
-      { x: 1930, y: 1370, t: 'hold', n: 'Khám sức khoẻ' }, { x: 2180, y: 1580, t: 'simon', n: 'Phân tích máu' },
-      { x: 1250, y: 1330, t: 'hold', n: 'Bốc hàng' }, { x: 1410, y: 1470, t: 'wires', n: 'Nối dây' },
-      { x: 570, y: 1580, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 690, y: 1580, t: 'wires', n: 'Nối dây' },
-      { x: 290, y: 1040, t: 'simon', n: 'Khởi động lò' }, { x: 460, y: 730, t: 'hold', n: 'Châm nhiên liệu' },
-      { x: 1150, y: 810, t: 'hold', n: 'Tưới cây' }, { x: 1760, y: 810, t: 'hex', n: 'Diệt sâu bọ' },
-    ] },
-  // đoàn tàu: hai dãy toa dài (tầng trên, tầng dưới), nối nhau ở đầu, giữa và cuối tàu
-  { id: 'train', name: 'Đoàn Tàu Tốc Hành', icon: '🚆', W: 3400, H: 1240,
-    rooms: [
-      { id: 'engine', name: 'Đầu Máy', r: [100, 100, 420, 360], col: '#7d4552' },
-      { id: 'elec', name: 'Toa Điện', r: [660, 140, 320, 280], col: '#7d6d36' },
-      { id: 'dining', name: 'Toa Ăn', r: [1120, 80, 560, 420], col: '#56658a' },
-      { id: 'sleeper', name: 'Toa Giường Nằm', r: [1820, 140, 380, 280], col: '#6a5080' },
-      { id: 'lounge', name: 'Toa Ngắm Cảnh', r: [2340, 140, 380, 280], col: '#3d5f86' },
-      { id: 'cargo', name: 'Toa Hàng', r: [2860, 100, 420, 360], col: '#6f6853' },
-      { id: 'mail', name: 'Toa Thư', r: [300, 820, 360, 300], col: '#7c6045' },
-      { id: 'med', name: 'Toa Y Tế', r: [900, 820, 360, 300], col: '#3f7f80' },
-      { id: 'o2', name: 'Toa Điều Hoà', r: [1500, 820, 360, 300], col: '#4f7d54' },
-      { id: 'kitchen', name: 'Toa Bếp', r: [2100, 820, 360, 300], col: '#6e5246' },
-      { id: 'guard', name: 'Toa Bảo Vệ', r: [2700, 820, 420, 300], col: '#4c6c7c' },
-    ],
-    halls: [[510, 240, 160, 90], [970, 240, 160, 90], [1670, 240, 160, 90], [2190, 240, 160, 90], [2710, 240, 160, 90], [650, 930, 260, 90],
-      [1250, 930, 260, 90], [1850, 930, 260, 90], [2450, 930, 260, 90], [370, 450, 90, 380], [1550, 490, 90, 340], [2950, 450, 90, 380]],
-    obst: [
-      [1360, 275, 80, 50, 0, 'btn'], [1185, 160, 90, 60, 0, 'table'], [1525, 160, 90, 60, 0, 'table'], [1185, 390, 90, 60, 0, 'table'], [1525, 390, 90, 60, 0, 'table'],
-      [250, 250, 120, 120, 1, 'core'], [840, 170, 120, 50, 0, 'console'], [2060, 170, 120, 50, 0, 'bed'], [1840, 170, 120, 50, 0, 'bed'], [2500, 170, 60, 140, 0, 'plant'],
-      [3180, 150, 80, 80, 1, 'crate'], [3180, 360, 80, 80, 1, 'crate'], [500, 870, 140, 24, 1, 'shelf'], [1120, 850, 120, 50, 0, 'bed'], [1720, 850, 120, 50, 0, 'console'],
-      [2350, 850, 90, 60, 0, 'table'], [2120, 1080, 140, 24, 1, 'shelf'], [2720, 1050, 120, 50, 0, 'console'],
-    ],
-    vents: [[150, 280, 0], [2010, 380, 1], [2530, 380, 1], [3070, 150, 2], [350, 970, 0], [1080, 1080, 0],
-      [1680, 970, 2], [2280, 870, 1], [3080, 970, 2]],
-    button: { x: 1400, y: 300 },
-    fix: { lights: { x: 820, y: 380 }, reactor: { x: 150, y: 150 }, o2a: { x: 1680, y: 1080 }, o2b: { x: 2750, y: 870 } },
-    tasks: [
-      { x: 480, y: 150, t: 'simon', n: 'Khởi động đầu máy' }, { x: 150, y: 420, t: 'hold', n: 'Xúc than' },
-      { x: 710, y: 190, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 820, y: 280, t: 'wires', n: 'Nối dây' },
-      { x: 1170, y: 130, t: 'hold', n: 'Dọn bàn' }, { x: 1640, y: 130, t: 'swipe', n: 'Soát vé' },
-      { x: 2010, y: 280, t: 'hold', n: 'Dọn giường' }, { x: 1920, y: 380, t: 'code', n: 'Đặt báo thức' },
-      { x: 2390, y: 190, t: 'simon', n: 'Chụp ảnh phong cảnh' }, { x: 2680, y: 190, t: 'hold', n: 'Lau kính' },
-      { x: 2910, y: 150, t: 'hold', n: 'Bốc hàng' }, { x: 3070, y: 280, t: 'code', n: 'Kiểm tra vận đơn' },
-      { x: 620, y: 1080, t: 'swipe', n: 'Phân loại thư' }, { x: 350, y: 1080, t: 'wires', n: 'Nối dây' },
-      { x: 950, y: 870, t: 'hold', n: 'Khám sức khoẻ' }, { x: 1220, y: 1080, t: 'simon', n: 'Phân tích máu' },
-      { x: 1820, y: 1080, t: 'code', n: 'Nhập mã lọc khí' }, { x: 1550, y: 1080, t: 'hex', n: 'Làm sạch quạt' },
-      { x: 2150, y: 870, t: 'hold', n: 'Nấu cơm' }, { x: 2420, y: 1080, t: 'hex', n: 'Đập muỗi' },
-      { x: 3080, y: 1080, t: 'swipe', n: 'Quẹt thẻ' }, { x: 2910, y: 1080, t: 'wires', n: 'Nối dây' },
-    ] },
-  // núi lửa: trục thang máy dọc ở giữa (miệng núi → sảnh → hầm), các phòng mọc hai bên như xương cá
-  { id: 'volcano', name: 'Phòng Thí Nghiệm Núi Lửa', icon: '🌋', W: 2400, H: 2400,
-    rooms: [
-      { id: 'crater', name: 'Miệng Núi Lửa', r: [960, 100, 480, 340], col: '#7d4552' },
-      { id: 'meet', name: 'Sảnh Chính', r: [930, 1000, 540, 420], col: '#56658a' },
-      { id: 'garage', name: 'Hầm Thoát Hiểm', r: [960, 1960, 480, 340], col: '#5b6170' },
-      { id: 'lab', name: 'Thí Nghiệm', r: [200, 520, 400, 320], col: '#4a7468' },
-      { id: 'o2', name: 'Lọc Khí', r: [220, 980, 360, 300], col: '#4f7d54' },
-      { id: 'elec', name: 'Điện', r: [240, 1420, 360, 320], col: '#7d6d36' },
-      { id: 'dorm', name: 'Phòng Ngủ', r: [200, 1900, 400, 320], col: '#6a5080' },
-      { id: 'sensor', name: 'Trạm Cảm Biến', r: [1800, 300, 360, 300], col: '#4f5f92' },
-      { id: 'cool', name: 'Làm Mát', r: [1800, 820, 380, 320], col: '#4d6f8f' },
-      { id: 'lava', name: 'Kênh Dung Nham', r: [1780, 1440, 420, 320], col: '#7c6045' },
-      { id: 'store', name: 'Kho Mẫu', r: [1820, 1940, 360, 320], col: '#6f6853' },
-    ],
-    halls: [[1430, 330, 380, 90], [570, 1100, 370, 90], [1460, 1030, 350, 90], [590, 2050, 380, 90], [1430, 2070, 400, 90], [360, 830, 90, 160],
-      [380, 1730, 90, 180], [1940, 590, 90, 240], [1960, 1750, 90, 200], [1150, 430, 90, 580], [1150, 1410, 90, 560], [590, 640, 570, 90],
-      [590, 1540, 570, 90], [1230, 1560, 560, 90]],
-    obst: [
-      [1160, 1195, 80, 50, 0, 'btn'], [985, 1080, 90, 60, 0, 'table'], [1325, 1080, 90, 60, 0, 'table'], [985, 1310, 90, 60, 0, 'table'], [1325, 1310, 90, 60, 0, 'table'],
-      [1140, 240, 120, 120, 1, 'core'], [980, 2200, 80, 80, 1, 'crate'], [1160, 2200, 80, 80, 1, 'crate'], [440, 570, 140, 24, 1, 'shelf'], [220, 760, 90, 60, 0, 'table'],
-      [240, 1120, 60, 140, 0, 'plant'], [460, 1450, 120, 50, 0, 'console'], [220, 2150, 120, 50, 0, 'bed'], [220, 1930, 120, 50, 0, 'bed'], [2020, 330, 120, 50, 0, 'console'],
-      [1820, 520, 60, 60, 1, 'scope'], [2000, 1000, 160, 120, 1, 'engine'], [2100, 1490, 80, 80, 1, 'crate'], [1840, 2220, 140, 24, 1, 'shelf'],
-    ],
-    vents: [[1010, 270, 0], [560, 800, 0], [400, 1240, 1], [290, 1580, 1], [560, 1950, 2], [2120, 450, 0],
-      [2140, 870, 1], [1990, 1490, 2], [2140, 2100, 2]],
-    button: { x: 1200, y: 1220 },
-    fix: { lights: { x: 290, y: 1470 }, reactor: { x: 1010, y: 150 }, o2a: { x: 270, y: 1030 }, o2b: { x: 1850, y: 870 } },
-    tasks: [
-      { x: 1400, y: 150, t: 'simon', n: 'Đo nhiệt dung nham' }, { x: 1010, y: 400, t: 'hold', n: 'Lấy mẫu khí' },
-      { x: 980, y: 1050, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1070, y: 1050, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 1400, y: 2010, t: 'swipe', n: 'Căn chỉnh xe' }, { x: 1400, y: 2260, t: 'hold', n: 'Đổ nhiên liệu' },
-      { x: 250, y: 570, t: 'simon', n: 'Phân tích mẫu đá' }, { x: 400, y: 680, t: 'code', n: 'Nhập mã mẫu' },
-      { x: 540, y: 1030, t: 'code', n: 'Nhập mã lọc khí' }, { x: 400, y: 1130, t: 'hold', n: 'Thay lõi lọc' },
-      { x: 560, y: 1700, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 290, y: 1700, t: 'wires', n: 'Nối dây' },
-      { x: 400, y: 2180, t: 'hold', n: 'Dọn giường' }, { x: 250, y: 2060, t: 'code', n: 'Đặt báo thức' },
-      { x: 2120, y: 560, t: 'code', n: 'Hiệu chỉnh cảm biến' }, { x: 1980, y: 450, t: 'hex', n: 'Dọn tro bụi' },
-      { x: 1850, y: 980, t: 'hold', n: 'Bơm nước làm mát' }, { x: 1900, y: 1100, t: 'wires', n: 'Nối dây' },
-      { x: 1830, y: 1490, t: 'hex', n: 'Khơi dòng dung nham' }, { x: 2160, y: 1720, t: 'swipe', n: 'Đóng van xả' },
-      { x: 1870, y: 1990, t: 'hold', n: 'Kiểm kê mẫu' }, { x: 2140, y: 1990, t: 'wires', n: 'Nối dây' },
-    ] },
-  // lâu đài mây: đại sảnh ở giữa, hành lang vuông bao quanh, phòng và tháp góc ở vòng ngoài
-  { id: 'castle', name: 'Lâu Đài Mây', icon: '☁️', W: 2700, H: 2360,
-    rooms: [
-      { id: 'throne', name: 'Đại Sảnh', r: [1150, 1000, 500, 420], col: '#56658a' },
-      { id: 'library', name: 'Thư Viện', r: [800, 240, 400, 320], col: '#6a5080' },
-      { id: 'astro', name: 'Đài Sao', r: [1600, 240, 400, 320], col: '#3d5f86' },
-      { id: 'kitchen', name: 'Nhà Bếp', r: [800, 1960, 400, 300], col: '#6e5246' },
-      { id: 'elec', name: 'Điện', r: [1600, 1960, 360, 300], col: '#7d6d36' },
-      { id: 'react', name: 'Lò Mây', r: [160, 1000, 420, 420], col: '#7d4552' },
-      { id: 'o2', name: 'Máy Tạo Gió', r: [2240, 1000, 380, 400], col: '#4f7d54' },
-      { id: 'tower', name: 'Tháp Tây Bắc', r: [160, 240, 340, 320], col: '#4f5f92' },
-      { id: 'garden', name: 'Vườn Mây', r: [2260, 240, 360, 320], col: '#4c7a3e' },
-      { id: 'dungeon', name: 'Hầm Ngục', r: [180, 1960, 340, 300], col: '#4c6c7c' },
-      { id: 'stable', name: 'Chuồng Rồng', r: [2260, 1960, 360, 300], col: '#7c6045' },
-    ],
-    halls: [[490, 360, 320, 90], [290, 550, 90, 460], [1990, 360, 280, 90], [2400, 550, 90, 460], [510, 2070, 300, 90], [310, 1410, 90, 560],
-      [1950, 2070, 320, 90], [2400, 1390, 90, 580], [760, 760, 1290, 90], [760, 1570, 1290, 90], [760, 760, 90, 900], [1960, 760, 90, 900],
-      [1350, 840, 90, 170], [1350, 1410, 90, 170], [960, 550, 90, 220], [1760, 550, 90, 220], [960, 1650, 90, 320], [1740, 1650, 90, 320],
-      [570, 1160, 200, 90], [2040, 1160, 210, 90]],
-    obst: [
-      [1360, 1195, 80, 50, 0, 'btn'], [1185, 1080, 90, 60, 0, 'table'], [1525, 1080, 90, 60, 0, 'table'], [1185, 1310, 90, 60, 0, 'table'], [1525, 1310, 90, 60, 0, 'table'],
-      [1040, 290, 140, 24, 1, 'shelf'], [820, 290, 140, 24, 1, 'shelf'], [1620, 480, 60, 60, 1, 'scope'], [1090, 1990, 90, 60, 0, 'table'], [1100, 2160, 80, 80, 1, 'crate'],
-      [1620, 2190, 120, 50, 0, 'console'], [310, 1180, 120, 120, 1, 'core'], [180, 480, 60, 60, 1, 'scope'], [2540, 270, 60, 140, 0, 'plant'], [2410, 270, 60, 140, 0, 'plant'],
-      [200, 2160, 80, 80, 1, 'crate'], [2520, 2010, 80, 80, 1, 'crate'],
-    ],
-    vents: [[1160, 400, 0], [1800, 290, 1], [1000, 2220, 2], [1920, 2010, 3], [210, 1210, 0], [2580, 1200, 1],
-      [330, 290, 0], [2310, 520, 1], [350, 2220, 2], [2440, 2220, 3]],
-    button: { x: 1400, y: 1220 },
-    fix: { lights: { x: 1650, y: 2010 }, reactor: { x: 210, y: 1050 }, o2a: { x: 2290, y: 1050 }, o2b: { x: 210, y: 290 } },
-    tasks: [
-      { x: 1200, y: 1050, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1610, y: 1050, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 1160, y: 520, t: 'hold', n: 'Xếp sách' }, { x: 850, y: 520, t: 'code', n: 'Giải mật thư' },
-      { x: 1650, y: 290, t: 'simon', n: 'Chỉnh kính thiên văn' }, { x: 1960, y: 290, t: 'hex', n: 'Bắn sao băng' },
-      { x: 850, y: 2010, t: 'hold', n: 'Nấu súp' }, { x: 850, y: 2220, t: 'hex', n: 'Đập ruồi' },
-      { x: 1920, y: 2220, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 1780, y: 2040, t: 'wires', n: 'Nối dây' },
-      { x: 540, y: 1050, t: 'simon', n: 'Khởi động lò' }, { x: 540, y: 1380, t: 'hold', n: 'Nạp mây' },
-      { x: 2580, y: 1050, t: 'code', n: 'Nhập mã lọc khí' }, { x: 2580, y: 1360, t: 'swipe', n: 'Chỉnh cánh quạt' },
-      { x: 460, y: 290, t: 'simon', n: 'Rung chuông' }, { x: 460, y: 520, t: 'code', n: 'Gửi tín hiệu' },
-      { x: 2310, y: 290, t: 'hold', n: 'Tưới cây' }, { x: 2580, y: 520, t: 'hex', n: 'Diệt sâu bọ' },
-      { x: 230, y: 2010, t: 'wires', n: 'Nối dây' }, { x: 480, y: 2010, t: 'hold', n: 'Lau sàn' },
-      { x: 2310, y: 2010, t: 'hold', n: 'Cho rồng ăn' }, { x: 2580, y: 2220, t: 'swipe', n: 'Chải vảy rồng' },
-    ] },
-  // tổ ong ngoài hành tinh: nhiều buồng nhỏ chật chội, đường nối chằng chịt quanh tổ mẹ
-  { id: 'hive', name: 'Tổ Ong Ngoài Hành Tinh', icon: '👾', W: 2200, H: 1480,
-    rooms: [
-      { id: 'pod', name: 'Buồng Trứng', r: [120, 120, 300, 260], col: '#6a5080' },
-      { id: 'lab', name: 'Phòng Mẫu', r: [680, 120, 300, 260], col: '#4a7468' },
-      { id: 'comms', name: 'Ăng-ten', r: [1240, 120, 300, 260], col: '#5d6e7e' },
-      { id: 'o2', name: 'Lá Phổi', r: [1800, 120, 300, 260], col: '#4f7d54' },
-      { id: 'react', name: 'Lõi Nhiệt', r: [100, 580, 340, 380], col: '#7d4552' },
-      { id: 'nest', name: 'Tổ Mẹ', r: [680, 580, 860, 380], col: '#4c7a3e' },
-      { id: 'med', name: 'Hồi Sức', r: [1780, 600, 340, 340], col: '#3f7f80' },
-      { id: 'elec', name: 'Điện', r: [120, 1160, 300, 260], col: '#7d6d36' },
-      { id: 'stor', name: 'Kho Mật', r: [680, 1160, 300, 260], col: '#7c6045' },
-      { id: 'pump', name: 'Bơm Dịch', r: [1240, 1160, 300, 260], col: '#4d6f8f' },
-      { id: 'dock', name: 'Cửa Hầm', r: [1800, 1160, 300, 260], col: '#5b6170' },
-    ],
-    halls: [[410, 210, 280, 90], [970, 210, 280, 90], [1530, 210, 280, 90], [230, 370, 90, 220], [790, 370, 90, 220], [1350, 370, 90, 220],
-      [1910, 370, 90, 240], [430, 730, 260, 90], [1530, 730, 260, 90], [230, 950, 90, 220], [410, 1250, 280, 90], [790, 950, 90, 220],
-      [1350, 950, 90, 220], [1530, 1250, 280, 90], [1910, 930, 90, 240]],
-    obst: [
-      [1070, 755, 80, 50, 0, 'btn'], [895, 640, 90, 60, 0, 'table'], [1235, 640, 90, 60, 0, 'table'], [895, 870, 90, 60, 0, 'table'], [1235, 870, 90, 60, 0, 'table'],
-      [820, 170, 140, 24, 1, 'shelf'], [1330, 150, 120, 50, 0, 'console'], [210, 740, 120, 120, 1, 'core'], [880, 1320, 80, 80, 1, 'crate'], [2000, 1320, 80, 80, 1, 'crate'],
-    ],
-    vents: [[170, 250, 0], [760, 170, 1], [1320, 320, 1], [2060, 250, 2], [2080, 770, 2], [170, 1290, 0],
-      [760, 1380, 0], [1290, 1290, 1], [1880, 1380, 2]],
-    button: { x: 1110, y: 780 },
-    fix: { lights: { x: 170, y: 1210 }, reactor: { x: 150, y: 630 }, o2a: { x: 2060, y: 170 }, o2b: { x: 1830, y: 650 } },
-    tasks: [
-      { x: 170, y: 170, t: 'hold', n: 'Ủ trứng' }, { x: 170, y: 340, t: 'simon', n: 'Đếm trứng' },
-      { x: 830, y: 250, t: 'code', n: 'Nhập mã mẫu' }, { x: 760, y: 320, t: 'simon', n: 'Phân tích mẫu' },
-      { x: 1470, y: 320, t: 'wires', n: 'Nối dây' }, { x: 1390, y: 320, t: 'hold', n: 'Tải dữ liệu' },
-      { x: 2060, y: 340, t: 'code', n: 'Nhập mã lọc khí' }, { x: 1950, y: 170, t: 'hold', n: 'Bơm khí' },
-      { x: 400, y: 630, t: 'simon', n: 'Khởi động lõi' }, { x: 400, y: 920, t: 'hold', n: 'Nạp nhiệt' },
-      { x: 730, y: 630, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1500, y: 630, t: 'hex', n: 'Dọn tơ' },
-      { x: 1500, y: 920, t: 'hold', n: 'Đổ rác' }, { x: 2080, y: 650, t: 'hold', n: 'Khám sức khoẻ' },
-      { x: 2080, y: 900, t: 'simon', n: 'Phân tích máu' }, { x: 170, y: 1380, t: 'sw', n: 'Hiệu chỉnh cầu dao' },
-      { x: 270, y: 1380, t: 'wires', n: 'Nối dây' }, { x: 940, y: 1210, t: 'hold', n: 'Kiểm kê mật' },
-      { x: 760, y: 1230, t: 'hex', n: 'Đuổi ong' }, { x: 1290, y: 1210, t: 'swipe', n: 'Chỉnh van bơm' },
-      { x: 1290, y: 1380, t: 'wires', n: 'Nối dây' }, { x: 2060, y: 1210, t: 'code', n: 'Mở cửa hầm' },
-      { x: 1880, y: 1230, t: 'hold', n: 'Bốc hàng' },
-    ] },
-  // nhà máy kẹo: hai dãy xưởng hai bên, văn phòng và phòng nếm thử ở giữa, căng tin họp ở dưới
-  { id: 'candy', name: 'Nhà Máy Kẹo', icon: '🍬', W: 2480, H: 2120,
-    rooms: [
-      { id: 'sugar', name: 'Kho Đường', r: [180, 120, 380, 300], col: '#6f6853' },
-      { id: 'mix', name: 'Máy Trộn', r: [180, 620, 380, 320], col: '#6e5246' },
-      { id: 'elec', name: 'Điện', r: [200, 1120, 340, 300], col: '#7d6d36' },
-      { id: 'bake', name: 'Lò Nướng', r: [160, 1640, 440, 420], col: '#7d4552' },
-      { id: 'canteen', name: 'Căng Tin', r: [1000, 1620, 560, 440], col: '#56658a' },
-      { id: 'pack', name: 'Đóng Gói', r: [1960, 1640, 440, 420], col: '#7c6045' },
-      { id: 'qc', name: 'Kiểm Định', r: [2000, 120, 380, 300], col: '#4f5f92' },
-      { id: 'wrap', name: 'Gói Kẹo', r: [2000, 620, 380, 320], col: '#6a5080' },
-      { id: 'o2', name: 'Thông Gió', r: [2020, 1120, 340, 300], col: '#4f7d54' },
-      { id: 'office', name: 'Văn Phòng', r: [1000, 600, 520, 320], col: '#55708a' },
-      { id: 'taste', name: 'Phòng Nếm Thử', r: [1060, 1080, 420, 320], col: '#3f7f80' },
-    ],
-    halls: [[330, 410, 90, 220], [330, 930, 90, 200], [330, 1410, 90, 240], [590, 1810, 420, 90], [1550, 1810, 420, 90], [2150, 1410, 90, 240],
-      [2150, 930, 90, 200], [2150, 410, 90, 220], [550, 730, 460, 90], [1510, 730, 500, 90], [1230, 910, 90, 180], [1230, 1390, 90, 240]],
-    obst: [
-      [1240, 1825, 80, 50, 0, 'btn'], [1065, 1710, 90, 60, 0, 'table'], [1405, 1710, 90, 60, 0, 'table'], [1065, 1940, 90, 60, 0, 'table'], [1405, 1940, 90, 60, 0, 'table'],
-      [460, 170, 80, 80, 1, 'crate'], [200, 320, 80, 80, 1, 'crate'], [320, 1820, 120, 120, 1, 'core'], [2300, 1690, 80, 80, 1, 'crate'], [1980, 2020, 140, 24, 1, 'shelf'],
-      [2240, 150, 120, 50, 0, 'console'], [1410, 630, 90, 60, 0, 'table'], [1230, 630, 60, 140, 0, 'plant'], [1370, 1110, 90, 60, 0, 'table'],
-    ],
-    vents: [[370, 170, 0], [230, 780, 0], [250, 1270, 3], [210, 1850, 0], [2360, 1850, 1], [2050, 270, 1],
-      [2340, 780, 1], [2070, 1270, 2], [1130, 650, 2], [1110, 1240, 3]],
-    button: { x: 1280, y: 1850 },
-    fix: { lights: { x: 250, y: 1170 }, reactor: { x: 210, y: 1690 }, o2a: { x: 2070, y: 1170 }, o2b: { x: 1050, y: 650 } },
-    tasks: [
-      { x: 230, y: 170, t: 'hold', n: 'Đổ đường' }, { x: 520, y: 380, t: 'code', n: 'Kiểm kho' },
-      { x: 230, y: 670, t: 'swipe', n: 'Chỉnh tốc độ trộn' }, { x: 520, y: 670, t: 'hold', n: 'Đổ bột' },
-      { x: 500, y: 1170, t: 'sw', n: 'Hiệu chỉnh cầu dao' }, { x: 500, y: 1380, t: 'wires', n: 'Nối dây' },
-      { x: 560, y: 1690, t: 'simon', n: 'Hẹn giờ lò' }, { x: 560, y: 2020, t: 'hold', n: 'Nạp củi' },
-      { x: 1050, y: 1670, t: 'swipe', n: 'Quẹt thẻ' }, { x: 1520, y: 1670, t: 'hold', n: 'Đổ rác' },
-      { x: 2010, y: 1690, t: 'hold', n: 'Đóng thùng' }, { x: 2360, y: 2020, t: 'wires', n: 'Nối dây' },
-      { x: 2050, y: 170, t: 'simon', n: 'Soi màu kẹo' }, { x: 2340, y: 380, t: 'code', n: 'Nhập mã lô' },
-      { x: 2050, y: 670, t: 'hex', n: 'Gỡ kẹo kẹt máy' }, { x: 2340, y: 670, t: 'swipe', n: 'Căn giấy gói' },
-      { x: 2320, y: 1170, t: 'code', n: 'Nhập mã lọc khí' }, { x: 2320, y: 1380, t: 'hold', n: 'Thay lưới lọc' },
-      { x: 1480, y: 880, t: 'hold', n: 'Tải báo cáo' }, { x: 1050, y: 880, t: 'code', n: 'Duyệt đơn hàng' },
-      { x: 1110, y: 1130, t: 'simon', n: 'Chấm điểm kẹo' }, { x: 1440, y: 1360, t: 'hex', n: 'Đuổi kiến' },
-    ] },
-];
+const MAPS = AmongMaps; // dữ liệu bản đồ nằm trong maps.js (dùng chung với máy chủ)
 // ── mỗi phòng một kiểu riêng cho dễ nhận ra: biểu tượng, hoa văn sàn, màu nhấn (đèn viền, viền thảm), kiểu tường ──
 // kiểu tường: panel tấm thép · window cửa kính nhìn ra vũ trụ · hazard chân tường sọc vàng đen · wood ốp gỗ
 const ROOM_THEME = {
@@ -1156,8 +738,9 @@ let setup = Object.assign({ name: '', ci: 0, bots: 7, imps: 2, role: 'random', c
 // góc nhìn: '3' nhìn từ trên xuống · '1' nhìn bằng mắt nhân vật — chơi online thì chủ phòng chọn cho cả phòng (S.view)
 const VIEW_OPTS = [['3', 'Thứ ba'], ['1', 'Thứ nhất']];
 const fpOn = () => (net.on ? S.view === '1' : setup.view === '1');
-// online (xem phần "chơi online" cuối file): chủ phòng chạy luật + máy chơi, khách chỉ tự đi lại và gửi hành động lên
-const isHost = () => net.on && net.host, isGuest = () => net.on && !net.host;
+// online (xem phần "chơi online" cuối file): máy chủ chạy luật + máy chơi, trình duyệt chỉ tự đi lại và gửi hành động lên
+// online: máy chủ giữ ván (engine.js); mọi người chơi đều là khách. net.owner chỉ là quyền chủ phòng (chỉnh luật / bắt đầu / mời ra)
+const isHost = () => false, isGuest = () => net.on;
 const TIME_OPTS = [[5, '5 phút'], [8, '8 phút'], [12, '12 phút']], TIME_DEF = 8;
 const MAP_OPTS = [...MAPS.map((m, k) => [k, m.name]), ['random', 'Ngẫu nhiên']];
 const mapChoice = v => (Number.isInteger(v) && MAPS[v] ? v : 'random');
@@ -1259,8 +842,6 @@ function checkWin() {
   return false;
 }
 function endGame(side, why, add) {
-  if (isHost()) add = scoreGame(side);
-  if (isHost()) { lastOver = { t: 'over', side, why, B: board, add, imps: P.filter(p => p.imp).map(p => p.id), sh: P.filter(p => p.sheriff).map(p => p.id), jt: P.filter(p => p.jester).map(p => p.id) }; netBroadcast(lastOver); }
   phase = 'over'; winner = side; evt = null;
   closeTask(); $('meetSheet').hidden = true; $('ejectScene').hidden = true; $('saboPop').hidden = true;
   const meWon = side === 'jester' ? me.jester : side === 'imp' ? me.imp : !me.imp && !me.jester;
@@ -1292,7 +873,6 @@ function idleTick(dt) {
 function idleOut(p) {
   if (!net.on) return endGame('imp', `Bạn không làm xong nhiệm vụ nào trong ${IDLE_T} giây nên phi hành đoàn thua.`);
   p.dead = true; p.vx = p.vy = 0; idleReset(p);
-  if (isHost()) netBroadcast({ t: 'idle', v: p.id });
   toast(p === me ? `⏳ Bạn bị loại vì ${IDLE_T} giây không làm nhiệm vụ.` : `⏳ ${p.name} bị loại vì ${IDLE_T} giây không làm nhiệm vụ.`, 3500);
   syncHud(); checkWin();
 }
@@ -1451,7 +1031,6 @@ function kill(k, v) {
   bodies.push({ x: v.x, y: v.y, ci: v.ci, id: v.id, t: performance.now(), killer: k.id });
   k.kills = (k.kills | 0) + 1; // bảng xếp hạng
   if (!(k.remote && !k.bot) && canStand(v.x + 8, v.y)) place(k, v.x + 8, v.y); k.killCd = KILL_CD; // khách tự nhảy tới
-  if (isHost()) netBroadcast({ t: 'kill', v: v.id, k: k.id });
   const room = roomName(v.x, v.y);
   // ai đang nhìn thấy (còn sống, không phải hai người trong cuộc) thì nhớ kẻ giết người
   for (const w of alive()) if (w !== k && w !== v && sees(w, k, 0.95)) { w.saw.push({ k: k.id, v: v.id, room, kind: 'kill' }); w.sus[k.id] = (w.sus[k.id] || 0) + 200; }
@@ -1464,7 +1043,6 @@ function shoot(s, v) {
   s.ammo = 0; s.path = []; s.state = 'idle';
   const ok = !!v.imp || !!v.jester, die = q => { q.dead = true; q.vx = q.vy = 0; q.path = []; q.state = 'idle'; q.vent = -1; bodies.push({ x: q.x, y: q.y, ci: q.ci, id: q.id, t: performance.now(), killer: s.id, shot: true }); };
   die(v); if (!ok) die(s); else s.kills = (s.kills | 0) + 1;
-  if (isHost()) netBroadcast({ t: 'shot', s: s.id, v: v.id, ok });
   shotFx(s, v, ok);
   syncHud(); checkWin();
 }
@@ -1479,7 +1057,6 @@ function witnessVent(p) { if (isGuest()) return; for (const w of alive()) if (w 
 function doSabotage(kind, by) {
   if (sabo || evt || saboCd > 0 || phase !== 'play') return;
   if (isGuest()) return netSend({ t: 'sabo', kind });
-  if (isHost()) netBroadcast({ t: 'sabo', kind });
   sabo = { kind, t: saboT0(kind), by: by.id, fixing: 0, left: SABO_FIX[kind].slice(), both: 0 }; for (const p of P) p.grip = null;
   saboCd = SABO_CD;
   playAlert();
@@ -1497,12 +1074,10 @@ function fixSabotage(id) {
   const left = saboLeft(); if (id && left.length > 1) {
     if (!left.includes(id)) return;
     sabo.left = left.filter(x => x !== id);
-    if (isHost()) netBroadcast({ t: 'fixpart', s: id });
     toast(`✅ Đã sửa ở ${FIX[id].room} — còn ${FIX[sabo.left[0]].room}!`); playTaskDone(); syncHud();
     return;
   }
   const kind = sabo.kind; sabo = null;
-  if (isHost()) netBroadcast({ t: 'fixed', kind });
   for (const p of P) { p.grip = null; if (p.fix) { p.fix = false; p.state = 'idle'; p.path = []; } }
   toast(fixedMsg(kind)); playChime(); syncHud();
 }
@@ -1607,7 +1182,6 @@ function startEvt() {
   evtUsed++;
   evt = { st: 'warn', t: EVT_WARN, sp: makeShelters(alive().length + 2) };
   for (const p of P) if (p.imp) p.killCd = 0;
-  if (isHost()) netBroadcast({ t: 'evt', st: 'warn', tt: evt.t, sp: evt.sp.map(s => [s.x, s.y]) });
   evtWarnFx();
   botsShelter();
   syncHud();
@@ -1629,7 +1203,6 @@ function evtHit() {
     hurt.push([p.id, t ? t.id : -1]);
   }
   evt.st = 'hit'; evt.t = EVT_HIT;
-  if (isHost()) netBroadcast({ t: 'evt', st: 'hit', tt: evt.t, hurt });
   evtHitFx(hurt);
 }
 function evtHitFx(hurt) {
@@ -1652,7 +1225,6 @@ function evtEnd() {
   evt = null; evtLast = gameLeft;
   for (const p of P) if (p.imp) p.killCd = Math.max(p.killCd, EVT_SAFE); // nắp hầm mở: dao phải chờ, không rình sẵn ở miệng hầm
   for (const p of P) if (p.bot && p.state === 'shelter') { p.state = 'idle'; p.path = []; }
-  if (isHost()) netBroadcast({ t: 'evt', st: 'end' });
   evtEndFx();
 }
 function evtEndFx() {
@@ -1905,7 +1477,6 @@ function startMeeting(reporter, body) {
     for (const o of alive()) if (o !== reporter && o !== w && dist(o, body) < 220) { w.sus[o.id] = (w.sus[o.id] || 0) + 25; w.near = w.near || []; w.near.push(o.id); }
     if (reporter !== w) w.sus[reporter.id] = (w.sus[reporter.id] || 0) + 6;
   }
-  if (isHost()) netBroadcast({ t: 'meet', r: reporter.id, v: victim ? victim.id : -1, room, bx: body ? Math.round(body.x) : -1, by: body ? Math.round(body.y) : -1, talkT: meeting.talkT, voteT: meeting.voteT, pr: progShown });
   buildChat();
   meetingUi(); syncHud();
 }
@@ -1946,7 +1517,6 @@ function addChat(p, text, depth = 0) {
   const d = document.createElement('p'); d.style.setProperty('--c', COLORS[p.ci][1]);
   const b = document.createElement('b'); b.textContent = p.name + ': '; d.appendChild(b); d.appendChild(document.createTextNode(text));
   $('mtChat').appendChild(d); $('mtChat').scrollTop = 1e6; playPop();
-  if (isHost()) netBroadcast({ t: 'chat', p: p.id, text });
   if (!isGuest() && phase === 'meeting' && meeting && meeting.phaseV !== 'done') botsHear(p, text, depth);
 }
 // ── máy bàn luận: tự lên tiếng theo thời gian, nghe chat, ai nhắc tên (hoặc màu áo) thì phản biện ──
@@ -2064,14 +1634,12 @@ function castVote(voter, target) {
   const m = meeting, v = target ? target.id : -1; if (!m || m.phaseV === 'done' || voter.dead || m.votes[voter.id] === v) return;
   m.votes[voter.id] = v;
   if (isGuest()) { netSend({ t: 'vote', p: v }); renderMeeting(); return; }
-  if (isHost()) netBroadcast({ t: 'voted', v: voter.id });
   renderMeeting();
 }
 function cancelVote(voter) {
   const m = meeting; if (!m || m.phaseV === 'done' || m.votes[voter.id] === undefined) return;
   delete m.votes[voter.id];
   if (isGuest()) { netSend({ t: 'vote', p: -2 }); renderMeeting(); return; }
-  if (isHost()) netBroadcast({ t: 'unvoted', v: voter.id });
   renderMeeting();
 }
 function finishVotes() {
@@ -2081,7 +1649,6 @@ function finishVotes() {
   for (const [k, n] of Object.entries(tally)) { if (n > tv) { tv = n; top = +k; tie = false; } else if (n === tv) tie = true; }
   const ej = top >= 0 && !tie ? P[top] : null, n = impsAlive().length - (ej && ej.imp ? 1 : 0);
   if (ej && ej.imp && !isGuest()) for (const [vid, t] of Object.entries(m.votes)) if (+t === ej.id && P[vid]) P[vid].votesOk = (P[vid].votesOk | 0) + 1; // bảng xếp hạng
-  if (isHost()) netBroadcast({ t: 'reveal', votes: m.votes, ej: ej ? ej.id : -1, tie, imp: !!(ej && ej.imp && confirmOn()), jt: !!(ej && ej.jester && confirmOn()), n });
   renderMeeting(true);
   setTimeout(() => {
     $('meetSheet').hidden = true;
@@ -2108,7 +1675,6 @@ function endMeeting() {
   sabo = null; saboCd = Math.max(saboCd, 15);
   phase = 'play';
   if (evt && evt.st === 'warn' && !isGuest()) { evt.t = EVT_WARN; for (const sp of evt.sp) sp.by = -1; botsShelter(); } // họp xong ai cũng về bàn → báo lại từ đầu
-  if (isHost()) netBroadcast({ t: 'meetEnd' });
   if (!checkWin()) { toast('Tiếp tục!'); syncHud(); }
 }
 function renderMeeting(reveal) {
@@ -3197,7 +2763,6 @@ function loop(now) {
 }
 // chủ phòng ẩn tab / bị trình duyệt hãm thì requestAnimationFrame thưa hoặc dừng → vẫn chạy luật bằng bộ đếm giờ,
 // và bù đủ thời gian đã trôi (chia bước 0.05s) để đồng hồ họp, lò phản ứng... của cả phòng không bị chậm
-setInterval(() => { if (isHost() && performance.now() - last > 250) tick(performance.now()); }, 100);
 function tick(now) {
   let el = Math.min(net.on ? 3 : 0.05, Math.max(0, (now - last) / 1000)); last = now;
   do { const dt = Math.min(0.05, el); el -= dt; step(dt, now); } while (el > 1e-4);
@@ -3351,7 +2916,7 @@ $('bStart').onclick = () => { store.set('amongusol.setup', setup); audio(); star
 const openSetup = () => { renderSetup(); $('setupSheet').hidden = false; };
 $('bNew').onclick = () => { if (net.on) return askLeave(); if (phase === 'play' && !confirmNew) { confirmNew = setTimeout(() => { confirmNew = 0; }, 2500); toast('Bấm ↻ lần nữa để bỏ ván này'); return; } clearTimeout(confirmNew); confirmNew = 0; $('resultSheet').hidden = true; $('meetSheet').hidden = true; $('ejectScene').hidden = true; closeTask(); phase = 'setup'; openSetup(); };
 let confirmNew = 0;
-$('bAgain').onclick = () => { if (net.on) { if (isHost()) hostToLobby(); return; } $('resultSheet').hidden = true; startGame(); };
+$('bAgain').onclick = () => { if (net.on) { if (net.owner) netSend({ t: 'lobby' }); return; } $('resultSheet').hidden = true; startGame(); };
 $('bOnline').onclick = () => { store.set('amongusol.setup', setup); audio(); onlineMenu(); };
 $('bRules').onclick = () => { $('rulesSheet').hidden = false; };
 $('bRulesOk').onclick = () => { $('rulesSheet').hidden = true; };
@@ -3366,7 +2931,7 @@ $('taskSheet').onclick = e => { if (e.target === $('taskSheet')) closeTask(); };
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
 const ROOM_PREFIX = 'kegiamao-vibe-';
 const MAX_P = 10; // tổng người + máy trong một ván
-const freshNet = () => ({ on: false, host: false, code: null, peer: null, conn: null, conns: new Map(), timer: 0, left: false, dup: false, seen: new Map(), heard: 0, hbAt: 0, hbOk: false, hbT: 0, snapAt: 0, posAt: 0, posKey: '', rn: 0, snapSq: 0, posSq: 0, rtt: 0, relay: null, rx: 0, rxLo: 0, rxHi: 0, loss: 0, ns: {}, moveAt: 0, again: 0, kicked: false, banned: new Set() });
+const freshNet = () => ({ on: false, host: false, code: null, peer: null, conn: null, owner: false, created: false, timer: 0, left: false, dup: false, heard: 0, hbAt: 0, hbOk: false, hbT: 0, snapAt: 0, posAt: 0, posKey: '', rn: 0, snapSq: 0, posSq: 0, rtt: 0, relay: null, rx: 0, rxLo: 0, rxHi: 0, loss: 0, ns: {}, moveAt: 0, again: 0, kicked: false, banned: new Set() });
 const PEER_OPTS = { debug: 0, config: { sdpSemantics: 'unified-plan', iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
@@ -3431,8 +2996,6 @@ async function pathType(pc) {
   } catch (e) { return null; }
 }
 const smooth = (old, v) => (old ? Math.round(old * 0.6 + v * 0.4) : v);
-function netBroadcast(msg) { for (const c of net.conns.keys()) if (c.open) try { c.send(msg); } catch (e) {} }
-function sendTo(cid, msg) { for (const [c, id] of net.conns) if (id === cid && c.open) try { c.send(msg); } catch (e) {} }
 
 // ── bảng thông báo / menu ──
 function netSheet(emoji, title, msg, rows = []) {
@@ -3459,7 +3022,7 @@ function onlineMenu(val = '') {
     history.replaceState(null, '', location.pathname + location.search + '#room=' + c);
     joinOnline(c);
   };
-  netSheet('🌐', 'Chơi online', 'Tạo phòng rồi gửi mã cho bạn bè, hoặc nhập mã bạn bè gửi. Cả phòng nói chuyện bằng mic 🎤 được.', [
+  netSheet('🌐', 'Chơi online', 'Tạo phòng rồi gửi mã cho bạn bè, hoặc nhập mã bạn bè gửi.', [
     [{ label: 'Tạo phòng mới', go: true, fn: () => hostOnline() }],
     box,
     [{ label: 'Huỷ', fn: () => { hideNetSheet(); openSetup(); } }, { label: 'Vào phòng', go: true, fn: go }],
@@ -3474,7 +3037,7 @@ function netFail(title, msg, retry) {
   netSheet('😕', title, msg, rows);
 }
 function askLeave() {
-  netSheet('🚪', 'Rời phòng?', net.host ? 'Bạn là chủ phòng — rời đi thì phòng đóng lại và mọi người dừng chơi.' : 'Bạn sẽ rời phòng. Trong ván, máy sẽ chơi thay bạn.',
+  netSheet('🚪', 'Rời phòng?', 'Bạn sẽ rời phòng. Trong ván, máy sẽ chơi thay bạn; phòng vẫn còn cho những người khác.',
     [[{ label: 'Ở lại', fn: () => { hideNetSheet(); if (phase === 'lobby') openLobby(); else if (phase === 'over') $('resultSheet').hidden = false; } }, { label: 'Rời phòng', go: true, fn: () => leaveOnline() }]]);
 }
 function closeNet() {
@@ -3483,12 +3046,11 @@ function closeNet() {
   voiceLeave();
   const bye = { t: 'bye' };
   if (net.conn) { netSend(bye); try { net.conn.close(); } catch (e) {} }
-  for (const c of net.conns.keys()) { try { c.send(bye); c.close(); } catch (e) {} }
   if (net.peer) try { net.peer.destroy(); } catch (e) {}
 }
-function startNet(host, code) {
+function startNet(code) {
   closeNet();
-  net = freshNet(); net.on = true; net.host = host; net.code = code;
+  net = freshNet(); net.on = true; net.code = code;
   for (const id of ['resultSheet', 'setupSheet', 'meetSheet', 'taskSheet']) $(id).hidden = true;
   return net;
 }
@@ -3521,7 +3083,7 @@ function enterLobby() {
 function openLobby() { $('lobbySheet').hidden = false; renderLobby(); }
 function renderLobby() {
   if (!net.on || $('lobbySheet').hidden) return;
-  const host = net.host;
+  const host = net.owner;
   $('lbHostBox').hidden = !host; $('lbHostCtl').hidden = !host; $('lbGuestCtl').hidden = host;
   if (host) {
     $('lbCodeTxt').textContent = showCode(net.code); $('lbLink').value = inviteUrl();
@@ -3549,20 +3111,20 @@ function renderLobby() {
   COLORS.forEach(([n, c], k) => {
     const b = document.createElement('button'); b.style.setProperty('--c', c); b.title = n; b.disabled = taken.includes(k);
     if (mine && mine.ci === k) b.className = 'on';
-    b.onclick = () => { setup.ci = k; store.set('amongusol.setup', setup); if (net.host) { M[0].ci = k; roomChanged(); } else { if (mine) mine.ci = k; netSend({ t: 'color', c: k }); renderLobby(); } };
+    b.onclick = () => { setup.ci = k; store.set('amongusol.setup', setup); if (mine) mine.ci = k; netSend({ t: 'color', c: k }); renderLobby(); };
     cs.appendChild(b);
   });
   { // góc nhìn: chủ phòng chọn cho cả phòng, khách chỉ xem
     const el = $('lbView'); el.innerHTML = ''; $('lbViewLbl').textContent = host ? 'Góc nhìn cho cả phòng' : 'Góc nhìn (chủ phòng chọn)';
-    for (const [v, l] of VIEW_OPTS) { const b = document.createElement('button'); b.textContent = l; if ((v === '1') === fpOn()) b.className = 'on'; b.disabled = !host; b.onclick = () => { if (!host) return; S.view = v; setup.view = v; store.set('amongusol.setup', setup); roomChanged(); }; el.appendChild(b); }
+    for (const [v, l] of VIEW_OPTS) { const b = document.createElement('button'); b.textContent = l; if ((v === '1') === fpOn()) b.className = 'on'; b.disabled = !host; b.onclick = () => { if (!host) return; setup.view = v; store.set('amongusol.setup', setup); setS('view', v); }; el.appendChild(b); }
   }
   if (host) {
-    const seg = (el, opts, cur, fn) => { el.innerHTML = ''; for (const [v, l] of opts) { const b = document.createElement('button'); b.textContent = l; if (v === cur) b.className = 'on'; b.onclick = () => { fn(v); fixS(); roomChanged(); }; el.appendChild(b); } };
-    seg($('lbBots'), [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(v => v <= MAX_P - humans.length).map(v => [v, String(v)]), nb, v => { S.bots = v; });
-    seg($('lbImps'), [[1, '1 kẻ'], [2, '2 kẻ'], [3, '3 kẻ']].filter(([v]) => v === 1 || v <= Math.floor((total - 1) / 2)), S.imps, v => { S.imps = v; });
-    seg($('lbTime'), TIME_OPTS, timeMin(), v => { S.time = v; });
-    selBox($('lbMap'), MAP_OPTS, mapChoice(S.map), v => { S.map = v; fixS(); roomChanged(); });
-    seg($('lbVoice'), [['meet', '🔇 Chỉ khi họp'], ['near', '🔉 Nghe người ở gần']], S.voice, v => { S.voice = v; });
+    const seg = (el, opts, cur, fn) => { el.innerHTML = ''; for (const [v, l] of opts) { const b = document.createElement('button'); b.textContent = l; if (v === cur) b.className = 'on'; b.onclick = () => { fn(v); }; el.appendChild(b); } };
+    seg($('lbBots'), [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(v => v <= MAX_P - humans.length).map(v => [v, String(v)]), nb, v => setS('bots', v));
+    seg($('lbImps'), [[1, '1 kẻ'], [2, '2 kẻ'], [3, '3 kẻ']].filter(([v]) => v === 1 || v <= Math.floor((total - 1) / 2)), S.imps, v => setS('imps', v));
+    seg($('lbTime'), TIME_OPTS, timeMin(), v => setS('time', v));
+    selBox($('lbMap'), MAP_OPTS, mapChoice(S.map), v => setS('map', v));
+    seg($('lbVoice'), [['meet', '🔇 Chỉ khi họp'], ['near', '🔉 Nghe người ở gần']], S.voice, v => setS('voice', v));
     $('lbConfirm').checked = !!S.confirm; $('lbSheriff').checked = !!S.sheriff; $('lbJester').checked = !!S.jester; $('lbEvt').checked = S.evt !== false;
     const guests = humans.filter(m => !m.host), notReady = guests.filter(m => !m.ready).length;
     $('lbStart').disabled = total < 4 || notReady > 0;
@@ -3583,32 +3145,24 @@ function kickBtn(cid) {
   b.textContent = kickArmed === cid ? 'Mời ra?' : '✕ Mời ra';
   b.onclick = () => {
     clearTimeout(kickT);
-    if (kickArmed === cid) { kickArmed = null; hostKick(cid); return; }
+    if (kickArmed === cid) { kickArmed = null; netSend({ t: 'kick', cid }); return; }
     kickArmed = cid; renderLobby();
     kickT = setTimeout(() => { kickArmed = null; renderLobby(); }, 4000);
   };
   return b;
 }
-function fixS() { const humans = M.filter(m => m.online !== false).length; S.bots = Math.max(0, Math.min(S.bots, MAX_P - humans)); const total = humans + S.bots; if (S.imps > 1 && S.imps > Math.floor((total - 1) / 2)) S.imps = Math.max(1, Math.floor((total - 1) / 2)); }
-const roomMsg = () => ({ t: 'room', M: M.map(m => ({ cid: m.cid, name: m.name, ci: m.ci, host: !!m.host, ready: !!m.ready, online: m.online !== false, wait: !!m.wait, vc: !!m.vc, mic: !!m.mic, pid: m.pid || null })), S, B: board, ph: phase === 'lobby' ? 'lobby' : 'game' });
-function roomChanged() {
-  if (!net.host) return;
-  netBroadcast(roomMsg());
-  if (phase === 'lobby') { lobbyBeans(); renderLobby(); }
-  syncVoice();
-}
 $('lbName').oninput = () => {
   const nm = cleanName($('lbName').value); if (!nm) return;
   setup.name = nm; store.set('amongusol.setup', setup);
-  if (net.host) { M[0].name = nm; roomChanged(); } else { const m = myMem(); if (m) m.name = nm; netSend({ t: 'name', name: nm }); lobbyBeans(); }
+  const m = myMem(); if (m) m.name = nm; netSend({ t: 'name', name: nm }); lobbyBeans();
 };
 $('lbName').onkeydown = e => e.stopPropagation();
-$('lbConfirm').onchange = () => { S.confirm = $('lbConfirm').checked; roomChanged(); };
-$('lbSheriff').onchange = () => { S.sheriff = $('lbSheriff').checked; roomChanged(); };
-$('lbJester').onchange = () => { S.jester = $('lbJester').checked; roomChanged(); };
-$('lbEvt').onchange = () => { S.evt = $('lbEvt').checked; roomChanged(); };
+$('lbConfirm').onchange = () => setS('confirm', $('lbConfirm').checked);
+$('lbSheriff').onchange = () => setS('sheriff', $('lbSheriff').checked);
+$('lbJester').onchange = () => setS('jester', $('lbJester').checked);
+$('lbEvt').onchange = () => setS('evt', $('lbEvt').checked);
 $('lbReady').onclick = () => { const m = myMem(); if (!m) return; m.ready = !m.ready; netSend({ t: 'ready', v: m.ready }); renderLobby(); playPop(); };
-$('lbStart').onclick = () => hostStartGame();
+$('lbStart').onclick = () => netSend({ t: 'start' });
 $('lbCancel').onclick = () => leaveOnline();
 $('lbLeave').onclick = () => leaveOnline();
 $('lbCode').onclick = async () => { try { await navigator.clipboard.writeText(showCode(net.code)); } catch (e) {} $('lbCodeTip').textContent = '✓ Đã copy mã'; setTimeout(() => { $('lbCodeTip').textContent = 'Mã phòng · bấm để copy'; }, 1600); };
@@ -3616,212 +3170,11 @@ $('lbCopy').onclick = async () => { const b = $('lbCopy'); try { await navigator
 $('lbLink').onclick = () => $('lbLink').select();
 $('lbShare').onclick = () => navigator.share({ title: 'Kẻ Giả Mạo Online', text: 'Vào phi thuyền tìm kẻ giả mạo với mình nhé!', url: inviteUrl() }).catch(() => {});
 
-// ── chủ phòng ──
-async function hostOnline(tries = 0) {
-  const code = randCode(), n = startNet(true, code);
-  M = [{ cid: myCid, name: myName() || 'Chủ phòng', ci: setup.ci, host: true, ready: true, online: true }]; board = {};
-  S = Object.assign({}, S, { imps: setup.imps, confirm: setup.confirm, sheriff: setup.sheriff !== false, jester: setup.jester !== false, bots: Math.min(setup.bots, 3), time: TIME_OPTS.some(o => o[0] === setup.time) ? setup.time : TIME_DEF, map: mapChoice(setup.map), view: setup.view === '1' ? '1' : '3' });
-  netSheet('🌐', 'Tạo phòng', `Đang tạo phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  try { await loadPeerJs(); } catch (e) { if (net === n) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline()); return; }
-  if (net !== n) return;
-  const peer = n.peer = new Peer(ROOM_PREFIX + code, PEER_OPTS);
-  let opened = false;
-  peer.on('open', () => {
-    if (net !== n) return;
-    opened = true; hideNetSheet();
-    M[0].pid = peer.id;
-    n.hbAt = Date.now();
-    n.hbT = setInterval(() => {
-      if (net !== n) return clearInterval(n.hbT);
-      const now = Date.now(), slept = now - n.hbAt > HB_DROP; n.hbAt = now;
-      for (const [c, at] of n.seen) {
-        if (slept) n.seen.set(c, now);
-        else if (now - at > HB_DROP && (c.hb || !n.conns.has(c))) { n.seen.delete(c); try { c.close(); } catch (e) {} if (c.lost) c.lost(); continue; }
-        if (c.open) try { c.send({ t: 'hb', ts: now }); } catch (e) {}
-      }
-    }, HB_MS);
-    history.replaceState(null, '', location.pathname + location.search + '#room=' + code);
-    $('bNew').textContent = '🚪';
-    enterLobby(); syncVoiceUi();
-  });
-  peer.on('call', vcIncoming);
-  peer.on('connection', c => {
-    if (net !== n) return c.close();
-    n.seen.set(c, Date.now());
-    // đếm số tin gửi theo kênh chính: ảnh chụp kênh nhanh mang số này để khách bỏ ảnh cũ hơn tin đã nhận
-    const send0 = c.send.bind(c); c.send = m => { c._n = (c._n || 0) + 1; return send0(m); };
-    c.on('data', d => {
-      if (net !== n) return;
-      if (n.seen.has(c)) n.seen.set(c, Date.now());
-      if (d && d.t === 'hb') { c.hb = true; try { c.send({ t: 'hbr', ts: d.ts }); } catch (e) {} return; }
-      if (d && d.t === 'hbr') { const r = Date.now() - d.ts; if (r >= 0 && r < 30000) c._rtt = smooth(c._rtt, r); return; }
-      hostMsg(c, d);
-    });
-    const fastIn = d => {
-      if (net !== n || d.t !== 'pos') return;
-      if (n.seen.has(c)) n.seen.set(c, Date.now()); hostMsg(c, d);
-    };
-    const lost = c.lost = () => {
-      n.seen.delete(c);
-      if (net !== n || !n.conns.has(c)) return;
-      const cid = n.conns.get(c); n.conns.delete(c);
-      if ([...n.conns.values()].includes(cid)) return;
-      memberLost(cid);
-    };
-    c.on('close', lost); c.on('error', lost);
-    c.on('open', () => { fastOpen(c, fastIn); watchIce(c, () => { try { c.close(); } catch (e) {} lost(); }); });
-  });
-  peer.on('disconnected', () => { setTimeout(() => { if (net === n && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
-  peer.on('error', err => {
-    if (net !== n) return;
-    if (err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
-    if (opened) return;
-    netFail('Không tạo được phòng', err.type === 'browser-incompatible' ? 'Trình duyệt này không hỗ trợ chơi online. Thử Chrome, Safari hoặc Firefox bản mới nhé.' : 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline());
-  });
-}
-// khách mất kết nối: phòng chờ giữ chỗ một lúc; trong ván thì máy chơi thay
-function memberLost(cid) {
-  const m = M.find(x => x.cid === cid); if (!m) return;
-  Object.assign(m, { online: false, vc: false, mic: false });
-  const p = P.find(q => q.cid === cid && q.remote);
-  if (phase === 'lobby') {
-    const n = net;
-    setTimeout(() => { if (net === n && phase === 'lobby' && m.online === false) { M = M.filter(x => x !== m); roomChanged(); } }, LOBBY_GRACE);
-  } else if (p && !p.bot) {
-    Object.assign(p, { bot: true, path: [], state: 'idle', target: null, vx: 0, vy: 0, vent: -1, voteAt: meeting ? meeting.t + 4 : 0 });
-    if (phase === 'play') toast(`📴 ${p.name} mất kết nối — máy chơi thay`);
-  }
-  roomChanged();
-}
-// chủ phòng mời một người ra: chặn luôn mã máy đó để không tự vào lại;
-// đang trong ván thì như khách mất kết nối — máy chơi thay tới hết ván
-function hostKick(cid) {
-  if (!isHost() || !cid || cid === myCid) return;
-  const m = M.find(x => x.cid === cid); if (!m || m.host) return;
-  net.banned.add(cid); delete board[cid];
-  for (const [c, id] of net.conns) if (id === cid) {
-    net.conns.delete(c); net.seen.delete(c);
-    try { c.send({ t: 'kicked' }); } catch (e) {}
-    setTimeout(() => { try { c.close(); } catch (e) {} }, 500);
-  }
-  if (m.pid) { const vc = VC.calls.get(m.pid); if (vc) { try { vc.close(); } catch (e) {} vcDrop(m.pid, vc); } }
-  M = M.filter(x => x !== m);
-  const p = P.find(q => q.cid === cid && q.remote);
-  if (phase !== 'lobby' && p && !p.bot) {
-    Object.assign(p, { bot: true, path: [], state: 'idle', target: null, vx: 0, vy: 0, vent: -1, voteAt: meeting ? meeting.t + 4 : 0 });
-    if (phase === 'play' || phase === 'meeting') toast(`🚪 ${p.name} đã bị mời ra — máy chơi thay`);
-  }
-  fixS(); roomChanged();
-}
-function freeColor(want, cid) {
-  const taken = M.filter(m => m.cid !== cid).map(m => m.ci);
-  if (okColor(want) && !taken.includes(want)) return want;
-  return COLORS.map((c, k) => k).find(k => !taken.includes(k)) ?? 0;
-}
-const actLast = {};
-function hostMsg(c, d) {
-  if (!d || typeof d !== 'object') return;
-  if (d.t === 'hello') {
-    const cid = String(d.cid || '').slice(0, 40); if (!cid) return;
-    if (net.banned.has(cid)) { try { c.send({ t: 'kicked' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 500); return; }
-    for (const [oc, ocid] of net.conns) if (ocid === cid && oc !== c) { net.conns.delete(oc); try { oc.send({ t: 'dup' }); } catch (e) {} setTimeout(() => { try { oc.close(); } catch (e) {} }, 500); }
-    let m = M.find(x => x.cid === cid);
-    if (!m) {
-      const busy = M.filter(x => x.online !== false && !x.wait).length;
-      if (phase === 'lobby' && busy >= MAX_P) { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => c.close(), 500); return; }
-      m = { cid, name: cleanName(d.name) || 'Phi hành gia ' + (M.length + 1), ci: freeColor(d.ci, cid), ready: false, wait: phase !== 'lobby' };
-      M.push(m);
-    }
-    net.conns.set(c, cid);
-    Object.assign(m, { online: true, pid: c.peer, vc: false, mic: false });
-    try { c.send({ t: 'welcome' }); } catch (e) {}
-    const p = P.find(q => q.cid === cid && q.remote);
-    if (phase !== 'lobby' && p) {
-      if (p.bot) { p.bot = false; p.path = []; p.state = 'idle'; p.target = null; if (phase === 'play') toast(`📶 ${p.name} đã vào lại`); }
-      try { c.send(roomMsg()); c.send(fullFor(p)); if (phase === 'over' && lastOver) c.send(lastOver); } catch (e) {}
-    }
-    fixS(); roomChanged();
-    return;
-  }
-  const cid = net.conns.get(c); if (!cid) return;
-  const m = M.find(x => x.cid === cid); if (!m) return;
-  const p = P.find(q => q.cid === cid && q.remote && !q.bot);
-  switch (d.t) {
-    case 'name': if (phase === 'lobby') { const nm = cleanName(d.name); if (nm) { m.name = nm; roomChanged(); } } return;
-    case 'color': if (phase === 'lobby' && okColor(d.c) && freeColor(d.c, cid) === d.c) { m.ci = d.c; } roomChanged(); return;
-    case 'ready': if (phase === 'lobby') { m.ready = !!d.v; roomChanged(); } return;
-    case 'vc': Object.assign(m, { vc: !!d.on, mic: !!d.mic, pid: c.peer }); roomChanged(); return;
-    case 'nr': m.nr = { rtt: d.rtt | 0, relay: d.relay === 'relay' || d.relay === 'direct' ? d.relay : null, vc: Array.isArray(d.vc) ? d.vc.slice(0, 2).map(v => v | 0) : null, fps: clamp(d.fps | 0, -1, 240), loss: d.loss | 0, hear: Array.isArray(d.hear) ? d.hear.filter(x => typeof x === 'string').slice(0, 12) : [] }; return;
-    case 'bye': if (phase === 'lobby') { net.conns.delete(c); M = M.filter(x => x !== m); roomChanged(); } else { net.conns.delete(c); memberLost(cid); } return;
-  }
-  if (!p) return;
-  const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
-  if (d.t === 'pos') {
-    if (d.sq) { if (!(d.sq > (c._psq || 0))) return; c._psq = d.sq; } // kênh nhanh không theo thứ tự: bỏ gói cũ
-    if (phase !== 'play') return;
-    const x = num(d.x), y = num(d.y); if (x === null || y === null) return;
-    p.tx = clamp(x, 0, MAP_W); p.ty = clamp(y, 0, MAP_H); p.dir = d.d < 0 ? -1 : 1; p.vx = d.m ? SPEED : 0; p.vy = 0;
-    p.rvx = clamp(num(d.vx) || 0, -SPEED * 1.3, SPEED * 1.3); p.rvy = clamp(num(d.vy) || 0, -SPEED * 1.3, SPEED * 1.3); p.rAt = performance.now();
-    p.z = clamp(num(d.z) || 0, 0, FLY_MAX); p.cr = d.c ? 1 : 0; p.la = num(d.a) === null ? undefined : clamp(num(d.a), -4, 4);
-    const v = p.imp && !p.dead && Number.isInteger(d.v) && d.v >= 0 && d.v < VENTS.length ? d.v : -1;
-    if ((v >= 0) !== (p.vent >= 0)) { p.vent = v; if (v >= 0) place(p, VENTS[v][0], VENTS[v][1]); witnessVent(p); } else p.vent = v;
-    return;
-  }
-  // chống bấm dồn: mỗi người một hành động / 300ms
-  if (Date.now() - (actLast[cid] || 0) < 300 && d.t !== 'vote' && d.t !== 'task' && d.t !== 'grip') return; // nhả van không được rớt
-  actLast[cid] = Date.now();
-  const ps = p.tx !== undefined ? { x: p.tx, y: p.ty } : p; // vị trí mới nhất khách báo
-  switch (d.t) {
-    case 'kill': { const v = P[d.v]; if (phase === 'play' && p.imp && !p.dead && p.killCd <= 0 && p.vent < 0 && v && !v.dead && !v.imp && !inBunk(v) && !inBunk(p) && dist(ps, v) < KILL_RANGE + 60) { kill(p, v); } return; }
-    case 'report': { const b = bodies.find(x => x.id === d.b); if (phase === 'play' && !p.dead && b && dist(ps, b) < 170) startMeeting(p, b); return; }
-    case 'emerg': if (phase === 'play' && !p.dead && !sabo && p.emergency > 0 && dist(ps, BUTTON) < 160) { p.emergency--; startMeeting(p, null); } return;
-    case 'sabo': if (phase === 'play' && p.imp && !p.dead && SABO_KINDS.includes(d.kind)) doSabotage(d.kind, p); return;
-    case 'grip': p.grip = d.s === 'o2a' || d.s === 'o2b' ? d.s : null; return;
-    case 'fix': { if (d.s === 'o2a' || d.s === 'o2b') return; const id = saboLeft().includes(d.s) ? d.s : saboLeft().length === 1 ? saboLeft()[0] : null; if (phase === 'play' && id && !p.dead && dist(ps, FIX[id]) < USE_RANGE + 70) { idleReset(p); fixSabotage(id); } return; }
-    case 'shoot': { const v = P[d.v]; if (phase === 'play' && p.sheriff && p.ammo > 0 && !p.dead && p.shootCd <= 1 && p.vent < 0 && v && v !== p && !v.dead && !inBunk(v) && !inBunk(p) && dist(ps, v) < SHOOT_RANGE + 60 && losClear(ps, v)) shoot(p, v); return; }
-    case 'task': { const t = p.tasks.find(x => x.id === d.id); if (t && !p.imp && !p.jester && !p.dead && (phase === 'play' || phase === 'meeting')) { t.done = true; idleReset(p); syncHud(); checkWin(); } return; }
-    case 'vote': if (phase === 'meeting' && meeting && meeting.phaseV !== 'done') { if (d.p === -2) { cancelVote(p); return; } const t = d.p === -1 ? null : P[d.p]; if (d.p === -1 || (t && !t.dead)) castVote(p, t); } return;
-    case 'acc': { const t = P[d.p]; if (phase === 'meeting' && t && t !== p) accuse(p, t); return; }
-    case 'say': { const tx = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (phase === 'meeting' && meeting && !p.dead && tx) addChat(p, tx); return; }
-  }
-}
-function hostStartGame() {
-  if (!net.host || phase !== 'lobby') return;
-  fixS();
-  const humans = M.filter(m => m.online !== false);
-  const total = humans.length + S.bots; if (total < 4 || humans.some(m => !m.host && !m.ready)) return;
-  M = humans; M.forEach(m => { m.wait = false; });
-  useMap(pickMap(S.map));
-  P = humans.map((m, k) => Object.assign(newPlayer(k, m.name, m.ci, false), { cid: m.cid, remote: k > 0 }));
-  const cols = shuffle(COLORS.map((c, k) => k).filter(k => !humans.some(m => m.ci === k)));
-  const names = shuffle(BOT_NAMES.filter(n => !humans.some(m => m.name.toLowerCase() === n.toLowerCase())));
-  for (let k = 0; k < S.bots; k++) P.push(newPlayer(P.length, names[k] || 'Máy ' + (k + 1), cols[k], true));
-  const imps = Math.max(1, Math.min(S.imps, Math.floor((P.length - 1) / 2)));
-  for (const id of shuffle(P.map(p => p.id)).slice(0, imps)) P[id].imp = true;
-  if (S.jester) pickJester(null, null);
-  if (S.sheriff) pickSheriff(null);
-  me = P[0]; lastOver = null;
-  for (const p of P) p.emergency = 1;
-  beginRound();
-  netBroadcast(roomMsg());
-  for (const p of P) if (p.remote) sendTo(p.cid, fullFor(p));
-}
-// ── bảng xếp hạng online: chủ phòng cộng điểm cho người thật (theo cid) sau mỗi ván, gửi kèm gói room / over ──
-const PTS = { win: 3, jester: 4, kill: 1, vote: 1, tasks: 1 };
-function scoreGame(side) {
-  const add = {};
-  for (const p of P) {
-    if (!p.cid) continue; // máy chơi không lên bảng
-    const won = side === 'jester' ? !!p.jester : side === 'imp' ? !!p.imp : !p.imp && !p.jester;
-    let pts = won ? (p.jester ? PTS.jester : PTS.win) : 0;
-    pts += (p.kills | 0) * PTS.kill + (p.votesOk | 0) * PTS.vote;
-    if (!p.imp && !p.jester && p.tasks.length && p.tasks.every(t => t.done)) pts += PTS.tasks;
-    const m = memOf(p), b = board[p.cid] || (board[p.cid] = { g: 0, w: 0, k: 0, pts: 0 });
-    b.name = m ? m.name : p.name; b.ci = m ? m.ci : p.ci;
-    b.g++; if (won) b.w++; b.k += p.kills | 0; b.pts += pts; add[p.cid] = pts;
-  }
-  return add;
-}
+// ── tạo phòng / vào phòng: ai cũng là khách của máy chủ; người tạo chỉ là người đầu tiên vào (và đặt luật ban đầu) ──
+function hostOnline(tries = 0) { return joinOnline(randCode(), 0, true, tries); }
+const setS = (k, v) => netSend({ t: 'set', k, v }); // chủ phòng chỉnh luật: máy chủ lưu và gửi lại cho cả phòng
+
+// ── bảng xếp hạng online: máy chủ cộng điểm sau mỗi ván và gửi kèm gói room / over ──
 function renderBoard(el, add) {
   const rows = Object.entries(board).filter(([, b]) => b && typeof b === 'object').map(([cid, b]) => ({ cid, name: String(b.name || '?').slice(0, 14), ci: COLORS[b.ci] ? b.ci : 0, g: b.g | 0, w: b.w | 0, k: b.k | 0, pts: b.pts | 0 }))
     .sort((a, b) => b.pts - a.pts || b.w - a.w || a.g - b.g || a.name.localeCompare(b.name));
@@ -3841,45 +3194,17 @@ function renderBoard(el, add) {
   });
   const how = document.createElement('p'); how.className = 'how'; how.textContent = 'Thắng +3 (Kẻ Pha Trò +4) · giết / bắn trúng +1 · bỏ phiếu đúng Kẻ Giả Mạo +1 · xong hết nhiệm vụ +1'; el.appendChild(how);
 }
-function hostToLobby() {
-  M = M.filter(m => m.online !== false);
-  M.forEach(m => { m.wait = false; if (!m.host) m.ready = false; });
-  lastOver = null; enterLobby(); roomChanged();
-}
-// toàn bộ ván cho một khách (lúc bắt đầu hoặc khi vào lại)
-function fullFor(p) {
-  const see = p.imp || p.dead || phase === 'over', m = meeting;
-  return {
-    t: 'full', id: p.id, ph: phase, S, impN, mp: MAP_I,
-    P: P.map(q => ({ id: q.id, name: q.name, ci: q.ci, cid: q.cid, imp: see && q.imp, dead: q.dead, ej: q.ejected, x: Math.round(q.x), y: Math.round(q.y), dir: q.dir })),
-    tasks: p.tasks, em: p.emergency, kc: p.killCd, sh: p.sheriff ? 1 : 0, jt: p.jester ? 1 : 0, am: p.ammo, scd: p.shootCd, sabo: sabo ? { kind: sabo.kind, t: sabo.t, left: saboLeft() } : null, sc: saboCd,
-    b: bodies.map(b => [b.id, Math.round(b.x), Math.round(b.y)]), pr: hostPct(), gl: gameLeft,
-    ev: evt ? { st: evt.st, t: evt.t, sp: evt.sp.map(x => [x.x, x.y, x.by]) } : null, st: p.stun || 0,
-    m: m ? { pr: progShown, r: m.reporter.id, v: m.victim ? m.victim.id : -1, room: m.room, bx: m.body ? Math.round(m.body.x) : -1, by: m.body ? Math.round(m.body.y) : -1, t: m.t, phaseV: m.phaseV === 'done' ? 'vote' : m.phaseV, talkT: m.talkT, voteT: m.voteT, voted: Object.keys(m.votes).map(Number), my: m.votes[p.id] } : null,
-  };
-}
 const realPct = () => (taskTotal() ? Math.round(taskDone() / taskTotal() * 100) : 0);
 const hostPct = () => (phase === 'over' ? realPct() : progShown);
-function hostSnap() {
-  const imps = P.filter(q => q.imp).map(q => q.id);
-  net.snapSq++;
-  const base = { t: 's', sq: net.snapSq, p: P.map(q => { const [vx, vy] = netVel(q); return [Math.round(q.x), Math.round(q.y), q.dir, Math.hypot(q.vx, q.vy) > 5 ? 1 : 0, q.dead ? 1 : 0, q.vent >= 0 ? 1 : 0, Math.round(vx), Math.round(vy), Math.round(q.z || 0), q.cr > .5 ? 1 : 0, q === me ? (fpOn() ? fpLookNet() : null) : q.la === undefined ? null : q.la]; }),
-    b: bodies.map(b => [b.id, Math.round(b.x), Math.round(b.y)]), sb: sabo ? [sabo.kind, Math.round(sabo.t * 10) / 10, saboLeft(), sabo.kind === 'o2' ? (o2Held('o2a') ? 1 : 0) | (o2Held('o2b') ? 2 : 0) : 0, Math.round((sabo.both || 0) * 10) / 10] : 0, pr: hostPct(), gl: Math.round(gameLeft * 10) / 10, ev: evt ? [evt.st === 'hit' ? 1 : 0, Math.round(evt.t * 10) / 10, evt.sp.map(x => x.by)] : 0 };
-  for (const [c, cid] of net.conns) {
-    const p = P.find(q => q.cid === cid); if (!p || !c.open) continue;
-    fastSend(c, Object.assign({}, base, { n: c._n || 0, kc: Math.round(p.killCd * 10) / 10, em: p.emergency, sc: Math.round(saboCd), im: p.imp || p.dead ? imps : undefined }));
-  }
-}
-
 // ── khách ──
-async function joinOnline(code, again = 0) {
-  const n = startNet(false, code); n.again = again;
+async function joinOnline(code, again = 0, create = false, tries = 0) {
+  const n = startNet(code); n.again = again; n.created = create;
   if (!again) { M = []; myId = -1; }
-  netSheet('🌐', again ? 'Mất kết nối' : 'Vào phòng', again ? `Đang nối lại với chủ phòng (lần ${again})${DOTS}` : `Đang kết nối với chủ phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  const retry = () => joinOnline(code);
+  netSheet('🌐', create ? 'Tạo phòng' : again ? 'Mất kết nối' : 'Vào phòng', create ? `Đang tạo phòng${DOTS}` : again ? `Đang nối lại với phòng (lần ${again})${DOTS}` : `Đang kết nối với phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
+  const retry = () => (create ? hostOnline() : joinOnline(code));
   const rejoin = () => {
     if (net !== n || n.left || again >= REJOIN_MAX) return false;
-    netSheet('🌐', 'Mất kết nối', `Đang nối lại với chủ phòng (lần ${again + 1})${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
+    netSheet('🌐', 'Mất kết nối', `Đang nối lại với phòng (lần ${again + 1})${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
     clearTimeout(n.timer);
     n.timer = setTimeout(() => { if (net === n) joinOnline(code, again + 1); }, again ? REJOIN_MS : 800);
     return true;
@@ -3887,22 +3212,18 @@ async function joinOnline(code, again = 0) {
   try { await loadPeerJs(); } catch (e) { if (net === n && !rejoin()) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', retry); return; }
   if (net !== n) return;
   const peer = n.peer = new Peer(PEER_OPTS);
-  n.timer = setTimeout(() => { if (net === n && !n.conn && !rejoin()) netFail('Không nối được', 'Không nối được với chủ phòng. Có thể mạng chặn kết nối trực tiếp — thử đổi wifi khác hoặc 4G nhé.', retry); }, 20000);
-  peer.on('call', vcIncoming);
+  peer.on('call', vcIncoming); // voice chat: WebRTC giữa các máy, tín hiệu qua máy chủ
+  n.timer = setTimeout(() => { if (net === n && !n.conn && !rejoin()) netFail('Không nối được', 'Không nối được với máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry); }, 20000);
   peer.on('open', () => {
     if (net !== n) return;
-    const c = peer.connect(ROOM_PREFIX + code, { reliable: true });
+    const c = peer.connect(ROOM_PREFIX + code, { reliable: true, create });
     c.on('open', () => {
       if (net !== n) return c.close();
       clearTimeout(n.timer);
       n.conn = c;
-      c.send({ t: 'hello', cid: myCid, name: myName(), ci: setup.ci });
-      fastOpen(c, d => {
-        if (net !== n || n.conn !== c || d.t !== 's' || !(d.sq > n.snapSq)) return;
-        n.rx++; if (!n.rxLo) n.rxLo = d.sq; n.rxHi = d.sq; n.snapSq = d.sq;
-        if ((d.n | 0) < n.rn) return; // chụp trước một tin kênh chính mình đã nhận → cũ, bỏ
-        n.heard = Date.now(); guestMsg(d);
-      });
+      // người tạo phòng gửi luật ban đầu; máy chủ chỉ nhận của người đầu tiên vào phòng
+      const S0 = create ? { imps: setup.imps, confirm: !!setup.confirm, sheriff: setup.sheriff !== false, jester: setup.jester !== false, bots: Math.min(setup.bots, 3), time: TIME_OPTS.some(o => o[0] === setup.time) ? setup.time : TIME_DEF, map: mapChoice(setup.map), view: setup.view === '1' ? '1' : '3' } : undefined;
+      c.send({ t: 'hello', cid: myCid, name: myName(), ci: setup.ci, S0 });
       n.heard = n.hbAt = Date.now();
       n.hbT = setInterval(() => {
         if (net !== n || n.conn !== c) return clearInterval(n.hbT);
@@ -3912,23 +3233,21 @@ async function joinOnline(code, again = 0) {
         if (n.hbOk && now - n.heard > HB_DEAD) { try { c.close(); } catch (e) {} lost(); return; }
         netSend({ t: 'hb', ts: now });
       }, HB_MS);
-      watchIce(c, () => { try { c.close(); } catch (e) {} lost(); });
     });
     c.on('data', d => {
       if (net !== n || n.conn !== c) return;
       n.heard = Date.now(); n.rn++;
-      if (d && d.t === 'hb') { netSend({ t: 'hbr', ts: d.ts }); return; }
       if (d && d.t === 'hbr') { n.hbOk = true; const r = Date.now() - d.ts; if (r >= 0 && r < 30000) n.rtt = smooth(n.rtt, r); return; }
-      if (d && d.t === 's') { if (d.sq < n.snapSq) return; n.snapSq = d.sq; } // ảnh chụp đi đường kênh chính (kênh nhanh chưa mở)
+      if (d && d.t === 's') { if (d.sq < n.snapSq) return; n.snapSq = d.sq; n.rx++; if (!n.rxLo) n.rxLo = d.sq; n.rxHi = d.sq; }
       guestMsg(d);
     });
     const lost = () => {
       if (net !== n || n.conn !== c || n.kicked) return;
       n.conn = null;
-      if (n.left) { netFail('Phòng đã đóng', 'Chủ phòng đã rời đi nên phòng đóng lại.', null); return; }
+      if (n.left) { netFail('Phòng đã đóng', 'Phòng đã đóng lại.', null); return; }
       if (n.dup) { netFail('Đã vào từ nơi khác', 'Bạn vừa vào phòng này từ một tab khác, nên tab này dừng lại.', retry); return; }
       again = 0;
-      if (!rejoin()) netFail('Mất kết nối', 'Mất kết nối với chủ phòng.', retry);
+      if (!rejoin()) netFail('Mất kết nối', 'Mất kết nối với máy chủ.', retry);
     };
     c.on('close', lost); c.on('error', lost);
   });
@@ -3936,17 +3255,18 @@ async function joinOnline(code, again = 0) {
   peer.on('error', err => {
     if (net !== n || n.conn || n.kicked) return;
     clearTimeout(n.timer);
+    if (create && err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
     if (again && rejoin()) return;
-    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc chủ phòng đã thoát.`,
+    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc phòng đã đóng.`,
       [[{ label: 'Chơi với máy', fn: () => leaveOnline() }, { label: 'Nhập lại mã', go: true, fn: () => { leaveOnline(); onlineMenu(showCode(code)); } }]]);
-    else netFail('Không vào được phòng', 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', retry);
+    else netFail(create ? 'Không tạo được phòng' : 'Không vào được phòng', 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry);
   });
 }
 function netWake() {
   if (!net.on) return;
   const p = net.peer;
   if (p && !p.destroyed && p.disconnected) try { p.reconnect(); } catch (e) {}
-  if (net.host || !net.conn) return;
+  if (!net.conn) return;
   const now = Date.now(); net.hbAt = now; net.heard = Math.max(net.heard, now - HB_DEAD + 4000);
   netSend({ t: 'hb', ts: now });
 }
@@ -3959,12 +3279,14 @@ function guestMsg(d) {
   switch (d.t) {
     case 'welcome': {
       const was = net.again > 0; net.again = 0; $('bNew').textContent = '🚪';
+      if (net.created) history.replaceState(null, '', location.pathname + location.search + '#room=' + net.code);
       if (was) toast('✅ Đã nối lại với phòng');
       if (VC.wantMic) { VC.wantMic = false; voiceJoin(true); }
       return;
     }
     case 'full': hideNetSheet(); applyFull(d); voiceFlag(); return;
     case 'dup': net.dup = true; return;
+    case 'roomfull': { net.kicked = true; net.conn = null; clearTimeout(net.timer); clearInterval(net.hbT); const c = net.code; netFail('Phòng đã đủ người', `Phòng này đã có ${MAX_P} người chơi rồi.`, () => joinOnline(c)); return; }
     case 'kicked': {
       const n = net; n.kicked = true; n.conn = null;
       clearTimeout(n.timer); clearInterval(n.hbT);
@@ -3982,6 +3304,8 @@ function guestMsg(d) {
       if (!Array.isArray(d.M)) return;
       M = d.M; if (d.S) S = d.S; if (d.B && typeof d.B === 'object') board = d.B;
       const mine = myMem();
+      const wasOwner = net.owner; net.owner = !!(mine && mine.host);
+      if (net.owner !== wasOwner && phase === 'over') onlineOverUi();
       if (d.ph === 'lobby') { if (phase !== 'lobby') enterLobby(); else { hideNetSheet(); lobbyBeans(); renderLobby(); } }
       else if (mine && mine.wait) {
         if (phase === 'wait') { syncVoice(); syncVoiceUi(); return; }
@@ -4116,8 +3440,7 @@ function netTick(dt, now) {
     if (d > 160) { q.x = ax; q.y = ay; } else { const k = Math.min(1, dt * 14); q.x += (ax - q.x) * k; q.y += (ay - q.y) * k; }
     if (Math.hypot(q.vx, q.vy) > 5) q.anim += dt * 10;
   }
-  if (isHost()) { if (now - net.snapAt > 66) { net.snapAt = now; hostSnap(); } }
-  else if (now - net.posAt > 50) {
+  if (now - net.posAt > 50) {
     const key = `${Math.round(me.x)},${Math.round(me.y)},${me.dir},${me.vent},${Math.round(me.z / 4)},${me.cr > .5 ? 1 : 0},${fpOn() ? Math.round(fpA * 12) : 0}`, moving = Math.hypot(me.vx, me.vy) > 5;
     if (key !== net.posKey) net.moveAt = now;
     // kênh nhanh có thể rớt gói → vừa đổi gì thì gửi lại thêm nửa giây cho chắc
@@ -4131,7 +3454,7 @@ function netTick(dt, now) {
 }
 function onlineOverUi() {
   const b = $('bAgain');
-  if (net.host) { b.disabled = false; b.textContent = 'Về phòng chờ'; }
+  if (net.owner) { b.disabled = false; b.textContent = 'Về phòng chờ'; }
   else { b.disabled = true; b.innerHTML = `Chờ chủ phòng${DOTS}`; }
 }
 $('mtSay').onsubmit = e => {
@@ -4194,7 +3517,7 @@ function voiceToggle() {
 function voiceFlag() {
   const m = myMem(); if (!net.on || !m) return;
   const f = { vc: VC.joined, mic: VC.joined && VC.mic, pid: myPid() };
-  if (net.host) { Object.assign(m, f); roomChanged(); } else { Object.assign(m, f); netSend({ t: 'vc', on: f.vc, mic: f.mic }); if (phase === 'lobby') renderLobby(); }
+  Object.assign(m, f); netSend({ t: 'vc', on: f.vc, mic: f.mic }); if (phase === 'lobby') renderLobby();
 }
 function syncVoice() {
   if (!net.on || !net.peer) return;
@@ -4246,7 +3569,7 @@ function voiceUnblock() {
 // ai nghe được ai (máy mình tự quyết, theo luật ở trên)
 function playerOfPid(pid) { const m = M.find(x => x.pid === pid); return m ? P.find(p => p.cid === m.cid) : null; }
 function vcGain(pid) {
-  if (!P.length || phase === 'lobby' || phase === 'over' || phase === 'setup' || phase === 'wait' || myId < 0 && !net.host) return 1;
+  if (!P.length || phase === 'lobby' || phase === 'over' || phase === 'setup' || phase === 'wait' || myId < 0) return 1;
   const s = playerOfPid(pid);
   if (!s) return me.dead ? 1 : 0; // người chờ ván sau: như hồn ma
   if (me.dead) return 1;
@@ -4352,18 +3675,7 @@ function fpsTick(now) { const d = now - (fpsAt || now); fpsAt = now; if (d > 0 &
 function netStatTick() {
   if (!net.on || !net.peer) return;
   const fps = document.hidden ? -1 : Math.round(fpsS); // -1: đang ẩn tab (trình duyệt hãm máy → giật)
-  if (net.host) {
-    for (const [c, cid] of net.conns) { const m = M.find(x => x.cid === cid); if (!m) continue; m.rtt = c._rtt || 0; pathType(c.peerConnection).then(t => { if (t) m.relay = t; }); }
-    const L = {};
-    for (const m of M) {
-      if (m.online === false) continue;
-      if (m.host) { L[m.cid] = { r: 0, p: null, v: voiceLinks(), f: fps, l: 0, h: heardCids() }; continue; }
-      const r = m.nr || {};
-      L[m.cid] = { r: m.rtt || r.rtt || 0, p: m.relay || r.relay || null, v: r.vc || null, f: r.fps, l: r.loss || 0, h: r.hear || [] };
-    }
-    net.ns = L;
-    if (net.conns.size) netBroadcast({ t: 'ns', L });
-  } else if (net.conn) {
+  if (net.conn) {
     const span = net.rxHi - net.rxLo + 1;
     if (span >= 10) { net.loss = Math.round(clamp(1 - net.rx / span, 0, 1) * 100); net.rx = 0; net.rxLo = 0; net.rxHi = 0; }
     pathType(net.conn.peerConnection).then(t => { if (t) net.relay = t; });
@@ -4379,7 +3691,7 @@ function renderNet() {
   let rows = '';
   for (const m of live) {
     const e = Object.assign({}, net.ns[m.cid] || {});
-    if (m.cid === myCid) { e.v = voiceLinks(); e.h = heardCids(); e.f = document.hidden ? -1 : Math.round(fpsS); if (!net.host) { e.r = net.rtt || e.r; e.p = net.relay || e.p; e.l = net.loss; } }
+    if (m.cid === myCid) { e.v = voiceLinks(); e.h = heardCids(); e.f = document.hidden ? -1 : Math.round(fpsS); e.r = net.rtt || e.r; e.p = net.relay || e.p; e.l = net.loss; }
     const ping = m.host ? '<span class="dim">chủ phòng</span>' : e.r ? `<span class="${e.r < 120 ? 'ok' : e.r < 250 ? 'mid' : 'bad'}">${e.r} ms</span>` : '<span class="dim">…</span>';
     const path = m.host ? '<span class="dim">—</span>' : e.p === 'direct' ? '<span class="ok">Trực tiếp</span>' : e.p === 'relay' ? '<span class="mid">Qua máy chủ</span>' : '<span class="dim">…</span>';
     const loss = m.host ? '<span class="dim">—</span>' : `<span class="${e.l < 3 ? 'ok' : e.l < 10 ? 'mid' : 'bad'}">${e.l | 0}%</span>`;

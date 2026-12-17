@@ -20,6 +20,14 @@ const httpServer = http.createServer((req, res) => {
   for (const g of GAMES) {
     if (p === '/' + g || p === '/' + g + '/') { p = '/' + g + '/index.html'; break; }
   }
+  // ICE server cho voice chat (WebRTC). Muốn có TURN: đặt biến môi trường ICE_SERVERS = JSON mảng RTCIceServer.
+  if (p === '/ice.json') {
+    let list = [];
+    try { list = JSON.parse(process.env.ICE_SERVERS || '[]'); } catch (e) { console.error('ICE_SERVERS không phải JSON hợp lệ'); }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(Array.isArray(list) ? list : []));
+    return;
+  }
   const file = path.join(STATIC_DIR, p);
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
@@ -28,104 +36,136 @@ const httpServer = http.createServer((req, res) => {
   });
 });
 
-// rooms[code] = { host: ws|null, hostCid: string|null, clients: Map<cid, ws>, _closeTimer: timeout|null }
-const rooms = new Map();
-const HOST_GONE_TTL = 30_000; // keep room 30s after host disconnects so host can reconnect
-const scheduleRoomClose = code => {
+// Server-authoritative rooms. Each game has an engine in engines/<game>.js:
+//   module.exports = { prefix: 'caro-vibe-', create(ctx) { return { onJoin(cid, info), onLeave(cid), onMsg(cid, msg), destroy() }; } };
+// ctx = { code, send(cid, payload), bcast(payload), connected(), isConnected(cid), kick(cid),
+//         setTimeout, clearTimeout, setInterval, clearInterval, close() }   (timers are cleared on room close)
+// A room lives until every participant has left (or stayed disconnected for ROOM_IDLE_TTL); the creator has no special lifetime role.
+const ENGINES = [];
+for (const g of GAMES) {
+  try { ENGINES.push(require('./engines/' + g + '.js')); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }
+}
+const engineFor = code => ENGINES.find(e => typeof code === 'string' && code.startsWith(e.prefix));
+
+const ROOM_IDLE_TTL = 5 * 60_000; // keep an empty room so participants can reconnect after a network drop
+const rooms = new Map(); // code -> { engine, clients: Map<cid, ws>, timers: Set, idleTimer }
+const send = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+
+function closeRoom(code) {
   const room = rooms.get(code);
   if (!room) return;
-  clearTimeout(room._closeTimer);
-  room._closeTimer = setTimeout(() => {
-    const r = rooms.get(code);
-    if (r && !r.host && r.clients.size === 0) rooms.delete(code);
-  }, HOST_GONE_TTL);
-};
-const getRoom = code => {
-  if (!rooms.has(code)) rooms.set(code, { host: null, hostCid: null, clients: new Map(), _closeTimer: null });
-  return rooms.get(code);
-};
-const send = (ws, obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+  rooms.delete(code);
+  clearTimeout(room.idleTimer);
+  for (const t of room.timers) { clearTimeout(t); clearInterval(t); }
+  try { room.engine.destroy && room.engine.destroy(); } catch (e) { console.error(e); }
+  for (const ws of room.clients.values()) { ws._room = null; try { ws.close(); } catch (e) {} }
+}
+
+function touchIdle(code) {
+  const room = rooms.get(code);
+  if (!room) return;
+  clearTimeout(room.idleTimer);
+  if (room.clients.size === 0) room.idleTimer = setTimeout(() => closeRoom(code), ROOM_IDLE_TTL);
+}
+
+function createRoom(code, def) {
+  const room = { engine: null, clients: new Map(), timers: new Set(), idleTimer: null };
+  const guard = fn => (...a) => { try { return fn(...a); } catch (e) { console.error('[engine ' + def.prefix + ']', e); } };
+  const ctx = {
+    code,
+    send: (cid, payload) => send(room.clients.get(cid), payload),
+    bcast: payload => { for (const ws of room.clients.values()) send(ws, payload); },
+    connected: () => [...room.clients.keys()],
+    isConnected: cid => room.clients.has(cid),
+    kick: cid => { const ws = room.clients.get(cid); if (ws) { send(ws, { _t: 'kicked' }); ws._room = null; room.clients.delete(cid); try { ws.close(); } catch (e) {} touchIdle(code); } },
+    setTimeout: (fn, ms) => { const t = setTimeout(guard(() => { room.timers.delete(t); fn(); }), ms); room.timers.add(t); return t; },
+    clearTimeout: t => { clearTimeout(t); room.timers.delete(t); },
+    setInterval: (fn, ms) => { const t = setInterval(guard(fn), ms); room.timers.add(t); return t; },
+    clearInterval: t => { clearInterval(t); room.timers.delete(t); },
+    close: () => closeRoom(code),
+  };
+  room.engine = def.create(ctx);
+  rooms.set(code, room);
+  return room;
+}
+
+function enter(ws, room, code, cid, info) {
+  const old = room.clients.get(cid);
+  if (old && old !== ws) { old._room = null; try { old.close(); } catch (e) {} }
+  room.clients.set(cid, ws);
+  ws._room = code; ws._cid = cid;
+  clearTimeout(room.idleTimer);
+  send(ws, { _t: 'joined', code, hostOnline: true });
+  try { room.engine.onJoin(cid, info || {}); } catch (e) { console.error(e); }
+}
+
+function leave(ws) {
+  const code = ws._room;
+  const room = code && rooms.get(code);
+  ws._room = null;
+  if (!room || room.clients.get(ws._cid) !== ws) return;
+  room.clients.delete(ws._cid);
+  try { room.engine.onLeave(ws._cid); } catch (e) { console.error(e); }
+  touchIdle(code);
+}
 
 const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 wss.on('connection', ws => {
-  ws._room = null; ws._role = null; ws._cid = null;
+  ws._room = null; ws._cid = null; ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('message', raw => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
 
-    // Host registers room
-    if (msg._t === 'host') {
-      const room = getRoom(msg.code);
-      if (room.host && room.host !== ws && room.host.readyState === 1) {
-        send(ws, { _t: 'err', reason: 'taken' }); return;
+    if (msg._t === 'create' || msg._t === 'join') {
+      if (ws._room) leave(ws);
+      const code = String(msg.code || ''), cid = String(msg.cid || '').slice(0, 64);
+      if (!cid) return;
+      const def = engineFor(code);
+      if (!def || code.length > 64) { send(ws, { _t: 'err', reason: 'noroom' }); return; }
+      let room = rooms.get(code);
+      if (msg._t === 'create') {
+        if (room) { send(ws, { _t: 'err', reason: 'taken' }); return; }
+        room = createRoom(code, def);
+        enter(ws, room, code, cid, { creator: true });
+      } else {
+        if (!room) { send(ws, { _t: 'err', reason: 'noroom' }); return; }
+        enter(ws, room, code, cid, { creator: false });
       }
-      room.host = ws; room.hostCid = msg.cid;
-      ws._room = msg.code; ws._role = 'host'; ws._cid = msg.cid;
-      clearTimeout(room._closeTimer); room._closeTimer = null;
-      send(ws, { _t: 'hosted', code: msg.code });
-      // re-notify host about existing clients, then notify clients host is back
-      for (const [cid, c] of room.clients.entries()) {
-        send(ws, { _t: 'client_conn', cid });
-        send(c, { _t: 'host_back' });
-      }
       return;
     }
 
-    // Client joins room
-    if (msg._t === 'join') {
-      const room = getRoom(msg.code);
-      room.clients.set(msg.cid, ws);
-      ws._room = msg.code; ws._role = 'client'; ws._cid = msg.cid;
-      const hostOnline = !!(room.host && room.host.readyState === 1);
-      send(ws, { _t: 'joined', code: msg.code, hostOnline });
-      if (room.host) send(room.host, { _t: 'client_conn', cid: msg.cid });
-      return;
-    }
-
-    // Host broadcasts to all clients
-    if (msg._t === 'bcast') {
-      const room = rooms.get(ws._room);
-      if (!room || ws._role !== 'host') return;
-      for (const c of room.clients.values()) send(c, msg.payload);
-      return;
-    }
-
-    // Host sends to specific client (poker/thirteen per-seat state)
-    if (msg._t === 'to') {
-      const room = rooms.get(ws._room);
-      if (!room || ws._role !== 'host') return;
-      const c = room.clients.get(msg.cid);
-      if (c) send(c, msg.payload);
-      return;
-    }
-
-    // Client sends to host
     if (msg._t === 'up') {
       const room = rooms.get(ws._room);
-      if (!room || ws._role !== 'client') return;
-      send(room.host, Object.assign({}, msg.payload, { _cid: ws._cid }));
+      if (!room || room.clients.get(ws._cid) !== ws) return;
+      try { room.engine.onMsg(ws._cid, msg.payload); } catch (e) { console.error(e); }
       return;
     }
 
+    // voice (WebRTC): chuyển offer/answer/ICE giữa hai người trong cùng phòng, server không đọc nội dung
+    if (msg._t === 'rtc') {
+      const room = rooms.get(ws._room);
+      if (!room || room.clients.get(ws._cid) !== ws || typeof msg.to !== 'string' || !msg.d || typeof msg.d !== 'object') return;
+      if (JSON.stringify(msg.d).length > 20000) return;
+      send(room.clients.get(msg.to), { _t: 'rtc', from: ws._cid, d: msg.d });
+      return;
+    }
+
+    if (msg._t === 'leave') { leave(ws); return; }
     if (msg._t === 'ping') { send(ws, { _t: 'pong' }); return; }
   });
 
-  ws.on('close', () => {
-    const room = rooms.get(ws._room);
-    if (!room) return;
-    if (ws._role === 'host') {
-      room.host = null;
-      for (const c of room.clients.values()) send(c, { _t: 'host_gone' });
-      if (room.clients.size === 0) scheduleRoomClose(ws._room);
-    } else if (ws._cid) {
-      room.clients.delete(ws._cid);
-      if (room.host) send(room.host, { _t: 'client_left', cid: ws._cid });
-      if (!room.host && room.clients.size === 0) scheduleRoomClose(ws._room);
-    }
-  });
-
+  ws.on('close', () => leave(ws));
   ws.on('error', () => {});
 });
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false; try { ws.ping(); } catch (e) {}
+  }
+}, 30_000);
 
 httpServer.listen(PORT, () => console.log(`Server on port ${PORT}`));
 setInterval(() => { if (rooms.size) console.log(`Active rooms: ${rooms.size}`); }, 60_000);

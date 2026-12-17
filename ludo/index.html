@@ -334,6 +334,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 </style>
 <script src="../ws-adapter.js"></script>
+<script src="engine.js"></script>
 </head>
 <body>
 
@@ -481,121 +482,12 @@ for (let k = 0; k < 4; k++) for (const p of TOP_SEG) TRACK.push(rotK(p, k));
 const HOME = [0, 1, 2, 3].map(k => [1, 2, 3, 4, 5, 6].map(r => rotK([r, 8], k)));
 const CORNER = [0, 1, 2, 3].map(k => rotK([3, 13], k));
 const SLOTS = CORNER.map(([r, c]) => [[r - 1, c - 1], [r - 1, c + 1], [r + 1, c - 1], [r + 1, c + 1]]);
-const START = s => s * 15 + 8, GATE = 59;
-const absOf = (s, p) => (START(s) + p) % 60;
+// luật chơi nằm trong engine.js (dùng chung với máy chủ)
+const { START, GATE, absOf, occupant, isBonus, legalMoves, hasWon, homeCount, botPick, validState,
+  STEP_MS, KICK_MS, ENTER_MS, animMs } = LudoEngine;
 const cellOf = (s, h, p) => (p < 0 ? SLOTS[s][h] : p <= GATE ? TRACK[absOf(s, p)] : HOME[s][p - 60]);
 const pxOf = ([r, c]) => [c * CELL + CELL / 2, r * CELL + CELL / 2];
 
-function occupant(G, abs) {
-  for (let s = 0; s < 4; s++) for (let h = 0; h < 4; h++) {
-    const p = G.horses[s][h];
-    if (p >= 0 && p <= GATE && absOf(s, p) === abs) return { s, h };
-  }
-  return null;
-}
-// hai xúc xắc: tung 1 và 6 hoặc một đôi thì được ra quân và được tung thêm
-const isBonus = d => Array.isArray(d) && (d[0] === d[1] || (d[0] + d[1] === 7 && (d[0] === 1 || d[0] === 6)));
-// các nước đi hợp lệ của bên s với hai xúc xắc [a, b]: trên đường đi theo
-// tổng (vào đúng cửa đích thì được dùng một xúc xắc); ở cửa đích và trong
-// đích dùng số của một xúc xắc hoặc tổng
-function legalMoves(G, s, dice) {
-  const out = [], mine = G.horses[s];
-  if (!Array.isArray(dice)) return out;
-  const sum = dice[0] + dice[1], homeVals = [...new Set([dice[0], dice[1], sum])].filter(v => v <= 6);
-  let exit = false;
-  for (let h = 0; h < 4; h++) {
-    const p = mine[h];
-    if (p < 0) {
-      if (!isBonus(dice) || exit) continue;
-      exit = true;
-      const o = occupant(G, START(s));
-      if (!o || o.s !== s) out.push({ h, to: 0, kick: o, kicks: o ? [{ ...o, at: 0 }] : [] });
-    } else if (p === GATE) {
-      for (const v of homeVals) {
-        let ok = true;
-        for (let q = 60; q <= GATE + v; q++) if (mine.includes(q)) ok = false;
-        if (ok) out.push({ h, to: GATE + v, kick: null, kicks: [] });
-      }
-    } else if (p < GATE) {
-      // Đi theo tổng, không được nhảy qua ngựa nào. Dừng trúng ngựa đối thủ thì đá rồi được
-      // đi tiếp thêm đúng chừng ấy bước, cứ thế (tổng 3: đá được ngựa ở 3, 6, 9, 12…).
-      // Ra đôi thì được chọn đi cả tổng hoặc chỉ một nửa; mỗi cách đều đá nối tiếp theo chặng của nó
-      // (đôi 3: chặng 3 đá ngựa ở 3, 6…; chặng 6 đá ngựa ở 6, 12…).
-      // Nước vừa đúng tới cửa đích thì dùng một xúc xắc cũng được (không thì ngựa cách
-      // cửa 1 ô sẽ kẹt mãi vì tổng nhỏ nhất là 2).
-      const [a, b] = dice, cand = chainMoves(G, s, p, sum);
-      if (a === b) cand.push(...chainMoves(G, s, p, a));
-      for (const d of new Set([a, b])) if (p + d === GATE) cand.push(...chainMoves(G, s, p, d, true));
-      const best = new Map(); // to → nước đá được nhiều ngựa nhất
-      for (const m of cand) if (!best.has(m.to) || m.kicks.length > best.get(m.to).kicks.length) best.set(m.to, m);
-      for (const m of best.values()) out.push({ h, ...m });
-    } else {
-      const step = p - GATE; // bậc hiện tại 1..6
-      if (step < 6 && homeVals.includes(step + 1) && !mine.includes(p + 1)) out.push({ h, to: p + 1, kick: null, kicks: [] });
-    }
-  }
-  return out;
-}
-// từ ô p đi từng chặng k ô: không nhảy qua ngựa nào, không dừng vào ô ngựa mình; dừng trúng
-// ngựa đối thủ thì đá; chặng kế tiếp còn trúng ngựa đối thủ thì đi tiếp đá luôn, không thì
-// dừng ở ô con vừa đá. once: chỉ đi một chặng, không đá nối tiếp.
-// Trả về [{ to, kick, kicks }], rỗng nếu chặng đầu đã không đi được.
-function chainMoves(G, s, p, k, once = false) {
-  const kicks = [];
-  let last = null;
-  for (let cur = p; cur + k <= GATE; cur += k) {
-    let free = true;
-    for (let i = 1; i < k; i++) if (occupant(G, absOf(s, cur + i))) free = false;
-    const o = free ? occupant(G, absOf(s, cur + k)) : null;
-    if (!free || (o && o.s === s) || (!o && kicks.length)) break; // đá xong mà chặng sau trống thì dừng ở con vừa đá
-    if (o) kicks.push({ ...o, at: cur + k });
-    last = { to: cur + k, kick: o, kicks: kicks.slice() };
-    if (!o || once) break;
-  }
-  return last ? [last] : [];
-}
-const hasWon = hs => hs.slice().sort((a, b) => a - b).join() === '62,63,64,65';
-const homeCount = hs => hs.filter(p => p > GATE).length;
-
-// máy chọn nước: ưu tiên đá, lên đích, ra quân; tránh đứng ngay trước mũi ngựa đối thủ
-function inDanger(G, s, abs) {
-  for (let o = 0; o < 4; o++) {
-    if (o === s || !G.seats[o]) continue;
-    const hs = G.horses[o];
-    if (abs === START(o) && hs.some(p => p < 0)) return true;
-    for (const p of hs) {
-      if (p < 0 || p >= GATE) continue;
-      const a = absOf(o, p), dist = (abs - a + 60) % 60;
-      if (dist < 2 || dist > 12 || p + dist > GATE) continue;
-      let free = true;
-      for (let i = 1; i < dist && free; i++) if (occupant(G, (a + i) % 60)) free = false;
-      if (free) return true;
-    }
-  }
-  return false;
-}
-function botPick(G, s, moves) {
-  let best = moves[0], bv = -Infinity;
-  for (const m of moves) {
-    const p = G.horses[s][m.h];
-    let v = Math.random() * 4;
-    for (const k of m.kicks) v += 70 + Math.max(0, G.horses[k.s][k.h]) * 0.6;
-    if (p < 0) v += 45;
-    if (m.to > GATE) v += 55 + m.to - GATE;
-    else if (m.to === GATE) v += 35;
-    else {
-      v += m.to * 0.2;
-      const was = p >= 0 && inDanger(G, s, absOf(s, p));
-      G.horses[s][m.h] = m.to;
-      const now = inDanger(G, s, absOf(s, m.to));
-      G.horses[s][m.h] = p;
-      if (now) v -= 30 + m.to * 0.4;
-      if (was && !now) v += 25;
-    }
-    if (v > bv) { bv = v; best = m; }
-  }
-  return best;
-}
 </script>
 
 <script>
@@ -607,37 +499,12 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const rand6 = () => 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6);
-const randIdx = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
-// 36 cặp xúc xắc chia làm hai nhóm: 8 cặp ra quân (6 đôi + 1-6, 6-1) và 28 cặp còn lại
-const ALL_PAIRS = []; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) ALL_PAIRS.push([a, b]);
-const BONUS_PAIRS = ALL_PAIRS.filter(isBonus), PLAIN_PAIRS = ALL_PAIRS.filter(d => !isBonus(d));
-const FIRST_TRIES = 3;                      // lượt đầu được tung tối đa 3 lần cho tới khi ra quân
-const BOOST_BASE = 0.8, BOOST_STEP = 0.1;   // không có ngựa trên đường: 80% ra quân, mỗi lần trượt +10%
-const onTrack = hs => hs.some(p => p >= 0 && p <= GATE);
-const boostOn = (G, s) => !onTrack(G.horses[s]) && G.horses[s].includes(-1);
-const exitChance = (G, s) => Math.min(1, BOOST_BASE + BOOST_STEP * ((G.boost || [])[s] || 0));
-// lượt đầu: còn chưa ra con nào và chưa tung đủ 3 lần thì được tung lại
-const firstRetry = (G, s) => !!(G.first || [])[s] && G.horses[s].every(p => p < 0) && (G.tries || 0) < FIRST_TRIES;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const STEP_MS = 130;
-const KICK_MS = 1150; // thời gian hiệu ứng đá ngựa sau bước cuối
-const ENTER_MS = 1050; // thời gian hiệu ứng ra quân
-
 let G = null;
 let setup = store.get('cangua.setup', ['you', 'bot', 'bot', 'bot']);
 let localNames = store.get('cangua.names', ['', '', '', '']); // tên người chơi chung máy (ghế 1–3)
 const nameOf = k => (k === 0 ? (store.get('cangua.name', '') || '').trim() || 'Bạn' : (localNames[k] || '').trim() || 'Người ' + COLORS[k].name);
 
-function freshGame(seats) {
-  return { phase: 'play', seats, horses: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]),
-    turn: firstTurn(seats), dice: 0, rolled: false, winner: null, seq: 0,
-    first: seats.map(x => !!x), tries: 0, boost: [0, 0, 0, 0], retry: false };
-}
-function firstTurn(seats) {
-  const act = [0, 1, 2, 3].filter(s => seats[s]);
-  return act[Math.floor(Math.random() * act.length)];
-}
 function seatsFromSetup() {
   return setup.map((t, k) => t === 'you' ? { type: 'human', name: nameOf(0), me: true }
     : t === 'human' ? { type: 'human', name: nameOf(k) }
@@ -645,7 +512,6 @@ function seatsFromSetup() {
 }
 
 // ── ai được đi ──
-const isController = () => !net.on || net.host;
 const seatAuto = s => { const x = G.seats[s]; return !!x && (x.type === 'bot' || (x.remote && !x.online)); };
 const mySeat = () => (net.on ? net.seat : -1);
 function canAct(s) {
@@ -658,86 +524,38 @@ function who(s) {
   return G.seats[s] ? G.seats[s].name : COLORS[s] ? COLORS[s].name : '';
 }
 
-// ── hành động (chỉ bộ điều khiển chạy) ──
-function doRoll(s) {
-  if (G.phase !== 'play' || G.turn !== s || G.rolled) return;
-  if (!G.boost) G.boost = [0, 0, 0, 0];
-  const boosted = boostOn(G, s), chance = boosted ? exitChance(G, s) : 0;
-  if (boosted) { const pool = randIdx(1000) < chance * 1000 ? BONUS_PAIRS : PLAIN_PAIRS; G.dice = pool[randIdx(pool.length)].slice(); }
-  else G.dice = [rand6(), rand6()];
-  G.rolled = true;
-  const bonus = isBonus(G.dice);
-  G.boost[s] = boosted && !bonus ? G.boost[s] + 1 : 0;
-  if (firstRetry(G, s)) G.tries = (G.tries || 0) + 1;
-  G.retry = !bonus && firstRetry(G, s);
-  commit({ type: 'roll', s, d: G.dice.slice(), none: !legalMoves(G, s, G.dice).length, chance, retry: G.retry ? FIRST_TRIES - G.tries : 0 });
-}
-function doMove(s, h, to) {
-  if (G.phase !== 'play' || G.turn !== s || !G.rolled) return;
-  const m = legalMoves(G, s, G.dice).find(x => x.h === h && (to === undefined || x.to === to));
-  if (!m) return;
-  const from = G.horses[s][h];
-  G.horses[s][h] = m.to;
-  const kicks = m.kicks.map(k => ({ s: k.s, h: k.h, at: k.at, from: G.horses[k.s][k.h] }));
-  for (const k of kicks) G.horses[k.s][k.h] = -1;
-  const won = hasWon(G.horses[s]), again = isBonus(G.dice) && !won;
-  if (won) { G.phase = 'over'; G.winner = s; G.rolled = false; } else nextTurn(again);
-  commit({ type: 'move', s, h, from, to: m.to, kicks, again, won });
-}
-function doPass() {
-  if (G.phase !== 'play' || !G.rolled) return;
-  const s = G.turn, again = isBonus(G.dice) || !!G.retry;
-  nextTurn(again);
-  commit({ type: 'pass', s, again });
-}
-function nextTurn(again) {
-  G.rolled = false; G.retry = false;
-  if (again) return;
-  if (G.first) G.first[G.turn] = false;
-  G.tries = 0;
-  let t = G.turn;
-  do t = (t + 1) % 4; while (!G.seats[t]);
-  G.turn = t;
-}
-
+// chơi trên máy này: chạy luật bằng LudoEngine; online thì máy chủ giữ ván và gửi G về
+const freshGame = LudoEngine.freshGame;
+function act(ev) { if (ev) commit(ev); }
+const doRoll = s => act(LudoEngine.roll(G, s));
+const doMove = (s, h, to) => act(LudoEngine.move(G, s, h, to));
+const doPass = () => act(LudoEngine.pass(G));
 function commit(ev) {
   G.seq++;
-  if (net.on && net.host) netBroadcast({ t: 'state', G: Object.assign({}, G, { seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) }), ev });
-  if (!net.on) store.set('cangua.game', G.phase === 'play' ? G : null);
+  store.set('cangua.game', G.phase === 'play' ? G : null);
   show(G, ev);
   drive(ev);
 }
-
 // chạy lượt máy, tự bỏ lượt khi không đi được, tự đi khi chỉ có một cách
 let driveT = 0;
 function drive(ev) {
   clearTimeout(driveT);
-  if (!isController() || !G || G.phase !== 'play') return;
-  const s = G.turn, auto = seatAuto(s), wait = animMs(ev);
-  if (!G.rolled) { if (auto) driveT = setTimeout(() => doRoll(s), wait + 700); return; }
-  const ms = legalMoves(G, s, G.dice);
-  if (!ms.length) driveT = setTimeout(doPass, wait + 900);
-  else if (auto) driveT = setTimeout(() => { const m = botPick(G, s, ms); doMove(s, m.h, m.to); }, wait + 600);
-  else if (ms.length === 1) driveT = setTimeout(() => doMove(s, ms[0].h, ms[0].to), wait + 650);
-}
-function animMs(ev) {
-  if (!ev) return 0;
-  if (ev.type === 'roll') return 1050;
-  if (ev.type === 'move') return (ev.from < 0 ? ENTER_MS : (ev.to - ev.from) * STEP_MS) + (Array.isArray(ev.kicks) ? ev.kicks.length * KICK_MS : 0);
-  return 0;
+  if (net.on || !G) return;
+  const p = LudoEngine.plan(G, ev, seatAuto);
+  if (p) driveT = setTimeout(() => act(p.run()), p.delay);
 }
 
 // ── thao tác của người chơi trên máy này ──
-let pending = false; // khách đã gửi ý định, chờ chủ phòng trả lời
+let pending = false; // đã gửi ý định lên máy chủ, chờ trả lời
 function uiRoll() {
   if (!G || busy() || pending || G.rolled || !canAct(G.turn)) return;
-  if (net.on && !net.host) { sendIntent({ t: 'roll' }); } else doRoll(G.turn);
+  if (net.on) sendIntent({ t: 'roll' }); else doRoll(G.turn);
 }
 function uiMove(h, to) {
   if (!G || busy() || pending || !G.rolled || !canAct(G.turn)) return;
   if (!legalMoves(G, G.turn, G.dice).some(m => m.h === h && m.to === to)) return;
   clearTimeout(driveT);
-  if (net.on && !net.host) { sendIntent({ t: 'move', h, to }); } else doMove(G.turn, h, to);
+  if (net.on) sendIntent({ t: 'move', h, to }); else doMove(G.turn, h, to);
 }
 let pendingT = 0;
 function sendIntent(msg) {
@@ -1344,8 +1162,8 @@ function paint(skipHorses) {
   if (!rolling) { setDie(0, dv[0], false); setDie(1, dv[1], false); }
   dice.classList.toggle('bonus', G.rolled && isBonus(G.dice) && !rolling);
   // nút
-  const host = net.on && net.host;
-  $('bNew').hidden = net.on && !net.host;
+  const host = net.on && net.owner;
+  $('bNew').hidden = net.on && !net.owner;
   $('bOnline').hidden = net.on; $('bInvite').hidden = !net.on; $('bLeave').hidden = !net.on;
   $('bEmo').hidden = emoteSeat() < 0;
   $('roomTag').hidden = !net.on;
@@ -1358,8 +1176,8 @@ function showResult() {
   const s = G.winner, meWon = s === mySeat() || (!net.on && solo && G.seats[s].me);
   $('rEmoji').textContent = meWon ? '🏆' : G.seats[s].type === 'bot' ? '🤖' : '🐴';
   $('rTitle').textContent = meWon ? 'Bạn thắng!' : `${who(s)} thắng!`;
-  $('rMsg').textContent = (meWon ? 'Cả 4 chú ngựa đã về đích. Giỏi quá!' : 'Ván sau cố lên nhé!') + (net.on && !net.host ? ' Chờ chủ phòng mở ván mới.' : '');
-  $('bAgain').hidden = net.on && !net.host;
+  $('rMsg').textContent = (meWon ? 'Cả 4 chú ngựa đã về đích. Giỏi quá!' : 'Ván sau cố lên nhé!') + (net.on && !net.owner ? ' Chờ chủ phòng mở ván mới.' : '');
+  $('bAgain').hidden = net.on && !net.owner;
   $('resultSheet').hidden = false;
 }
 
@@ -1401,16 +1219,15 @@ window.addEventListener('resize', fit);
 </script>
 
 <script>
-// ═══════════════════════════ chơi online (PeerJS) ═══════════════════════════
-// Hình sao: chủ phòng nối với từng khách. Chủ phòng giữ G, chạy luật, tung
-// xúc xắc và gửi {t:'state', G, ev} cho mọi người sau mỗi thay đổi. Khách
-// gửi hello {cid, name} khi vào, roll / move {h} khi tới lượt, name khi đổi
-// tên. cid lưu trong sessionStorage nên tải lại trang vẫn giành lại được ghế
-// của mình; khách rớt mạng giữa ván thì máy đánh thay cho tới khi vào lại.
+// ═══════════════════════════ chơi online ═══════════════════════════
+// Máy chủ giữ ván (engines/ludo.js); ai cũng chỉ là khách nối vào phòng, kể cả người tạo phòng.
+// Khách gửi hello {cid, name} khi vào, roll / move {h, to} khi tới lượt, name, emo; chủ phòng (người đầu
+// tiên còn trong phòng) gửi thêm start {fill}, new, kick {s}. Máy chủ gửi {t:'state', G, ev, seat, owner}
+// sau mỗi thay đổi. cid lưu trong sessionStorage nên tải lại trang vẫn giành lại được ghế của mình;
+// khách rớt mạng giữa ván thì máy đánh thay cho tới khi vào lại. Người tạo phòng thoát thì phòng vẫn còn.
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
 const ROOM_PREFIX = 'cangua-vibe-';
-const JOIN_ORDER = [2, 1, 3]; // khách thứ nhất ngồi đối diện chủ phòng
-const freshNet = () => ({ on: false, host: false, code: null, peer: null, conn: null, conns: new Map(), seat: -1, timer: 0, left: false, banned: new Set() });
+const freshNet = () => ({ on: false, created: false, owner: false, code: null, peer: null, conn: null, seat: -1, timer: 0, dead: false });
 let net = freshNet();
 const myCid = (() => {
   try { let v = sessionStorage.getItem('cangua.cid'); if (!v) { v = randCode() + randCode(); sessionStorage.setItem('cangua.cid', v); } return v; }
@@ -1437,7 +1254,6 @@ function parseCode(s) {
   return /^[a-z0-9]{4,16}$/.test(s) ? s : null;
 }
 function netSend(msg) { if (net.conn && net.conn.open) try { net.conn.send(msg); } catch (e) {} }
-function netBroadcast(msg) { for (const c of net.conns.keys()) if (c.open) try { c.send(msg); } catch (e) {} }
 const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
 
 // bảng thông báo kết nối: rows là các hàng nút [{ label, go, fn }]
@@ -1489,130 +1305,33 @@ function netFail(title, msg, retry) {
 
 function closeNet() {
   clearTimeout(net.timer);
-  const bye = { t: 'bye' };
-  if (net.conn) { netSend(bye); try { net.conn.close(); } catch (e) {} }
-  for (const c of net.conns.keys()) { try { c.send(bye); c.close(); } catch (e) {} }
+  net.dead = true;
   if (net.peer) try { net.peer.destroy(); } catch (e) {}
 }
-function startNet(host, code) {
+function startNet(created, code) {
   clearTimeout(driveT);
   closeNet();
-  net = freshNet(); net.on = true; net.host = host; net.code = code;
+  net = freshNet(); net.on = true; net.created = created; net.code = code;
   $('resultSheet').hidden = true; $('setupSheet').hidden = true;
   return net;
 }
 function leaveOnline() {
   closeNet();
   net = freshNet();
+  G = null;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   hideNetSheet(); $('lobbySheet').hidden = true;
   resumeLocal();
 }
 
-// ── chủ phòng ──
-async function hostOnline(tries = 0) {
-  const n = startNet(true, randCode());
-  net.seat = 0;
-  G = { phase: 'lobby', seats: [{ type: 'human', name: myName() || 'Chủ phòng', cid: myCid, online: true }, null, null, null],
-    horses: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]), turn: 0, dice: 0, rolled: false, winner: null, seq: 0 };
-  paint();
-  netSheet('🌐', 'Tạo phòng', `Đang tạo phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  try { await loadPeerJs(); } catch (e) {
-    if (net === n) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline());
-    return;
-  }
-  if (net !== n) return;
-  const peer = n.peer = new Peer(ROOM_PREFIX + n.code, { debug: 0 });
-  let opened = false;
-  peer.on('open', () => { if (net !== n) return; opened = true; hideNetSheet(); openLobby(); });
-  peer.on('connection', c => {
-    if (net !== n) return c.close();
-    c.on('data', d => { if (net === n) hostMsg(c, d); });
-    const lost = () => {
-      if (net !== n || !n.conns.has(c)) return;
-      const cid = n.conns.get(c);
-      n.conns.delete(c);
-      const s = G.seats.findIndex(x => x && x.cid === cid);
-      if (s < 0) return;
-      if ([...n.conns.values()].includes(cid)) return; // đã vào lại bằng kết nối khác
-      if (G.phase === 'lobby') G.seats[s] = null; else G.seats[s].online = false;
-      commit({ type: 'lobby' });
-    };
-    c.on('close', lost); c.on('error', lost);
-  });
-  peer.on('disconnected', () => { setTimeout(() => { if (net === n && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
-  peer.on('error', err => {
-    if (net !== n) return;
-    if (err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
-    if (opened) return;
-    netFail('Không tạo được phòng', err.type === 'browser-incompatible'
-      ? 'Trình duyệt này không hỗ trợ chơi online. Thử Chrome, Safari hoặc Firefox bản mới nhé.'
-      : 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline());
-  });
-}
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
-function hostMsg(c, d) {
-  if (!d || typeof d !== 'object') return;
-  if (d.t === 'hello') {
-    const cid = String(d.cid || '').slice(0, 40), name = cleanName(d.name);
-    if (!cid) return;
-    if (net.banned.has(cid)) { try { c.send({ t: 'kicked' }); } catch (e) {} setTimeout(() => c.close(), 500); return; }
-    // đóng kết nối cũ của cùng người (tải lại trang)
-    for (const [oc, ocid] of net.conns) if (ocid === cid && oc !== c) { net.conns.delete(oc); try { oc.close(); } catch (e) {} }
-    net.conns.set(c, cid);
-    let s = G.seats.findIndex(x => x && x.cid === cid);
-    if (s >= 0) { G.seats[s].online = true; if (name && G.phase === 'lobby') G.seats[s].name = name; }
-    else if (G.phase === 'lobby') {
-      s = JOIN_ORDER.find(k => !G.seats[k]);
-      if (s === undefined) { try { c.send({ t: 'full' }); } catch (e) {} net.conns.delete(c); setTimeout(() => c.close(), 500); return; }
-      G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid, online: true, remote: true };
-    } else s = -1; // ván đã bắt đầu: vào xem
-    try { c.send({ t: 'welcome', seat: s }); } catch (e) {}
-    commit({ type: 'lobby' });
-    return;
-  }
-  const s = G.seats.findIndex(x => x && x.cid === net.conns.get(c));
-  if (s < 0) return;
-  if (d.t === 'emo') { if (EMOJIS.includes(d.e) && emoteOk(s)) { showEmote(s, d.e); netBroadcast({ t: 'emo', s, e: d.e }); } }
-  else if (d.t === 'roll') doRoll(s);
-  else if (d.t === 'move' && Number.isInteger(d.h)) doMove(s, d.h, Number.isInteger(d.to) ? d.to : undefined);
-  else if (d.t === 'name' && G.phase === 'lobby') { const nm = cleanName(d.name); if (nm) { G.seats[s].name = nm; commit({ type: 'lobby' }); } }
-  else if (d.t === 'bye') { G.seats[s].online = false; }
-}
-// chủ phòng mời một người ra: chặn luôn mã máy đó để không tự vào lại;
-// đang chơi thì máy đánh thay ghế đó tới hết ván
-function hostKick(s) {
-  const x = G && G.seats[s];
-  if (!net.on || !net.host || s === net.seat || !x || x.type !== 'human' || !x.remote) return;
-  net.banned.add(x.cid);
-  for (const [c, cid] of net.conns) if (cid === x.cid) {
-    net.conns.delete(c);
-    try { c.send({ t: 'kicked' }); } catch (e) {}
-    setTimeout(() => { try { c.close(); } catch (e) {} }, 500);
-  }
-  G.seats[s] = G.phase === 'lobby' ? null : { type: 'bot', name: 'Máy ' + COLORS[s].name };
-  commit({ type: 'lobby' });
-}
-function hostStart() {
-  const fill = $('lbFill').checked;
-  const seats = G.seats.map((x, k) => x ? Object.assign({}, x) : fill ? { type: 'bot', name: 'Máy ' + COLORS[k].name } : null);
-  if (seats.filter(Boolean).length < 2) return;
-  Object.assign(G, freshGame(seats), { seq: G.seq });
-  $('lobbySheet').hidden = true;
-  commit({ type: 'start' });
-}
-function hostRestart() {
-  const seats = G.seats;
-  Object.assign(G, freshGame(seats), { seq: G.seq });
-  commit({ type: 'start' });
-}
-
-// ── khách ──
-async function joinOnline(code) {
-  const n = startNet(false, code);
+function hostOnline(tries = 0) { return joinOnline(randCode(), true, tries); }
+// ai cũng là khách của máy chủ; create = true thì tạo phòng mới với mã này
+async function joinOnline(code, create = false, tries = 0) {
+  const n = startNet(create, code);
   G = null;
-  netSheet('🌐', 'Vào phòng', `Đang kết nối với chủ phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  const retry = () => joinOnline(code);
+  netSheet('🌐', create ? 'Tạo phòng' : 'Vào phòng', create ? `Đang tạo phòng${DOTS}` : `Đang kết nối với phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
+  const retry = () => (create && !n.conn ? hostOnline() : joinOnline(code));
   try { await loadPeerJs(); } catch (e) {
     if (net === n) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', retry);
     return;
@@ -1620,73 +1339,78 @@ async function joinOnline(code) {
   if (net !== n) return;
   const peer = n.peer = new Peer({ debug: 0 });
   n.timer = setTimeout(() => {
-    if (net === n && !n.conn) netFail('Không nối được', 'Không nối được với máy chủ phòng. Có thể mạng của một trong hai bên chặn kết nối trực tiếp — thử đổi sang wifi khác hoặc 4G nhé.', retry);
+    if (net === n && !n.conn) netFail('Không nối được', 'Không nối được với máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry);
   }, 20000);
   peer.on('open', () => {
     if (net !== n) return;
-    const c = peer.connect(ROOM_PREFIX + code, { reliable: true });
+    const c = peer.connect(ROOM_PREFIX + code, { reliable: true, create });
     c.on('open', () => {
-      if (net !== n) return c.close();
+      if (net !== n) return;
       clearTimeout(n.timer);
       n.conn = c;
       c.send({ t: 'hello', cid: myCid, name: myName() });
     });
     c.on('data', d => { if (net === n && n.conn === c) guestMsg(d); });
     const lost = () => {
-      if (net !== n || n.conn !== c) return;
+      if (net !== n || n.dead || n.conn !== c) return;
       n.conn = null;
       if (G) paint();
-      netFail('Mất kết nối', n.left ? 'Chủ phòng đã đóng phòng.' : 'Mất kết nối với chủ phòng. Có thể chủ phòng đã tắt game hoặc mạng bị ngắt.', n.left ? null : retry);
+      netFail('Mất kết nối', 'Mất kết nối với phòng. Ván vẫn được giữ trên máy chủ, thử vào lại nhé.', () => joinOnline(code));
     };
     c.on('close', lost); c.on('error', lost);
   });
   peer.on('error', err => {
     if (net !== n || n.conn) return;
     clearTimeout(n.timer);
-    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc có thể chủ phòng đã thoát.`,
+    if (create && err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
+    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc phòng đã đóng.`,
       [[{ label: 'Chơi với máy', fn: () => leaveOnline() }, { label: 'Nhập lại mã', go: true, fn: () => { leaveOnline(); onlineMenu(showCode(code)); } }]]);
-    else netFail('Không vào được phòng', 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', retry);
+    else netFail(create ? 'Không tạo được phòng' : 'Không vào được phòng', 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry);
   });
 }
-function validState(g) {
-  return g && typeof g === 'object' && Array.isArray(g.seats) && g.seats.length === 4 && Array.isArray(g.horses) && g.horses.length === 4 &&
-    g.horses.every(hs => Array.isArray(hs) && hs.length === 4 && hs.every(p => Number.isInteger(p) && p >= -1 && p <= 65)) &&
-    Number.isInteger(g.turn) && g.turn >= 0 && g.turn < 4 &&
-    (g.dice === 0 || (Array.isArray(g.dice) && g.dice.length === 2 && g.dice.every(v => Number.isInteger(v) && v >= 1 && v <= 6)));
+// chủ phòng mời một người ra / bắt đầu / chơi lại: máy chủ kiểm tra quyền rồi mới làm
+function hostKick(s) {
+  const x = G && G.seats[s];
+  if (!net.on || !net.owner || s === net.seat || !x || x.type !== 'human' || !x.remote) return;
+  netSend({ t: 'kick', s });
 }
+function hostStart() {
+  if (!net.on || !net.owner || !G || G.phase !== 'lobby') return;
+  netSend({ t: 'start', fill: $('lbFill').checked });
+  $('lobbySheet').hidden = true;
+}
+function hostRestart() { if (net.on && net.owner) netSend({ t: 'new' }); }
 function guestMsg(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'welcome') { net.seat = Number.isInteger(d.seat) ? d.seat : -1; if (G) { paint(); syncLobby(); } }
-  else if (d.t === 'state') {
+  if (d.t === 'state') {
     if (!validState(d.G) || (G && d.G.seq <= G.seq)) return;
     const first = !G;
     const ev = d.ev && typeof d.ev === 'object' ? d.ev : null;
+    net.seat = Number.isInteger(d.seat) ? d.seat : -1;
+    net.owner = !!d.owner;
     if (first) hideNetSheet();
     show(d.G, first ? null : ev);
     if (first && G.phase === 'lobby') openLobby();
     if (first && G.phase === 'over') showResult();
+    else syncLobby();
   }
   else if (d.t === 'kicked') {
-    net.conn = null;
+    net.dead = true; net.conn = null;
     netSheet('🚪', 'Bạn đã bị mời ra', 'Chủ phòng đã mời bạn ra khỏi phòng.', [[{ label: 'Chơi với máy', go: true, fn: () => leaveOnline() }]]);
   }
-  else if (d.t === 'full') { const c = net.code; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 4 người chơi rồi.', () => joinOnline(c)); }
-  else if (d.t === 'bye') net.left = true;
+  else if (d.t === 'full') { const c = net.code; net.dead = true; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 4 người chơi rồi.', () => joinOnline(c)); }
   else if (d.t === 'emo' && Number.isInteger(d.s)) showEmote(d.s, d.e);
 }
 
 // ── phòng chờ ──
 function openLobby() {
   if (!net.on) return;
-  $('lbHostBox').hidden = !net.host; $('lbHostCtl').hidden = !net.host; $('lbGuestCtl').hidden = net.host;
-  if (net.host) {
-    $('lbLink').value = inviteUrl();
-    $('lbCodeTxt').textContent = showCode(net.code);
-    $('lbNote').hidden = location.protocol !== 'file:';
-    $('lbShare').hidden = !navigator.share;
-  }
+  $('lbLink').value = inviteUrl();
+  $('lbCodeTxt').textContent = showCode(net.code);
+  $('lbNote').hidden = location.protocol !== 'file:';
+  $('lbShare').hidden = !navigator.share;
   $('lbName').value = myName();
-  $('lbName').placeholder = net.host ? 'Chủ phòng' : 'Người chơi';
+  $('lbName').placeholder = net.created ? 'Chủ phòng' : 'Người chơi';
   syncLobby(true);
 }
 function syncLobby(force) {
@@ -1694,8 +1418,8 @@ function syncLobby(force) {
   const sheet = $('lobbySheet');
   if (force || (G.phase === 'lobby' && $('netSheet').hidden)) sheet.hidden = false;
   if (sheet.hidden) return;
-  $('lbHostBox').hidden = !net.host; $('lbHostCtl').hidden = !net.host; $('lbGuestCtl').hidden = net.host || G.phase !== 'lobby';
-  const box = $('lbSeats');
+  $('lbHostBox').hidden = !net.owner; $('lbHostCtl').hidden = !net.owner; $('lbGuestCtl').hidden = net.owner || G.phase !== 'lobby';
+  const box = $('lbSeats'), ownerSeat = net.owner ? net.seat : -1;
   box.innerHTML = '';
   const fill = $('lbFill').checked;
   for (let k = 0; k < 4; k++) {
@@ -1705,19 +1429,19 @@ function syncLobby(force) {
     const nm = row.querySelector('.nm');
     if (x) {
       nm.textContent = (k === net.seat ? x.name + ' (bạn)' : x.name);
-      const tag = x.type === 'bot' ? 'máy' : k === 0 ? 'chủ phòng' : x.online === false ? 'mất kết nối' : '';
+      const tag = x.type === 'bot' ? 'máy' : k === ownerSeat ? 'chủ phòng' : x.online === false ? 'mất kết nối' : '';
       if (tag) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = tag; row.appendChild(t); }
-      if (net.host && k !== net.seat && x.type === 'human' && x.remote) row.appendChild(kickBtn(k));
-    } else { nm.textContent = G.phase === 'lobby' ? (fill && net.host ? 'Máy sẽ chơi' : 'Đang chờ…') : 'Trống'; nm.classList.add('empty'); }
+      if (net.owner && k !== net.seat && x.type === 'human' && x.remote) row.appendChild(kickBtn(k));
+    } else { nm.textContent = G.phase === 'lobby' ? (fill && net.owner ? 'Máy sẽ chơi' : 'Đang chờ…') : 'Trống'; nm.classList.add('empty'); }
     box.appendChild(row);
   }
-  if (net.host) {
+  if (net.owner) {
     const humans = G.seats.filter(x => x && x.type === 'human').length;
     $('lbStart').hidden = G.phase !== 'lobby';
     $('lbFill').parentElement.hidden = G.phase !== 'lobby';
     $('lbStart').disabled = humans < 2;
     $('lbHint').textContent = G.phase !== 'lobby' ? 'Ván đang chơi. Người vào sau sẽ được xem.' : humans < 2 ? 'Cần ít nhất 2 người để bắt đầu.' : `${humans} người đã sẵn sàng.`;
-    $('lbCancel').textContent = G.phase === 'lobby' ? 'Huỷ phòng' : 'Đóng';
+    $('lbCancel').textContent = G.phase === 'lobby' ? 'Rời phòng' : 'Đóng';
   }
 }
 // nút mời ra: bấm một lần để hỏi lại, bấm lần nữa trong 4 giây mới mời ra
@@ -1758,7 +1482,7 @@ $('lbName').oninput = () => {
     const nm = cleanName($('lbName').value);
     store.set('cangua.name', nm);
     if (!nm || !net.on || !G || G.phase !== 'lobby') return;
-    if (net.host) { G.seats[0].name = nm; commit({ type: 'lobby' }); } else netSend({ t: 'name', name: nm });
+    netSend({ t: 'name', name: nm });
   }, 400);
 };
 $('lobbySheet').onclick = e => { if (e.target === $('lobbySheet') && G && G.phase !== 'lobby') $('lobbySheet').hidden = true; };
@@ -1772,7 +1496,6 @@ $('lobbySheet').onclick = e => { if (e.target === $('lobbySheet') && G && G.phas
 // thoáng qua, người vào sau không cần thấy.
 const EMOJIS = ['😀', '😂', '😍', '😎', '😮', '😢', '😭', '😡', '🤔', '😴', '🤣', '😜', '👍', '👏', '🔥', '🐴'];
 const emoteEls = [null, null, null, null], emoteLast = [0, 0, 0, 0];
-const emoteOk = s => { const now = Date.now(); if (now - emoteLast[s] < 1000) return false; emoteLast[s] = now; return true; };
 // ghế gửi cảm xúc từ máy này: online là ghế của mình; chơi chung máy thì là
 // người đang tới lượt (nếu là người), không thì người chơi chính
 function emoteSeat() {
@@ -1795,10 +1518,9 @@ function showEmote(s, e) {
 function sendEmote(e) {
   const s = emoteSeat();
   if (s < 0) return;
-  if (net.on && !net.host) { if (Date.now() - emoteLast[s] >= 1000) { emoteLast[s] = Date.now(); netSend({ t: 'emo', e }); } return; }
-  if (!emoteOk(s)) return;
-  showEmote(s, e);
-  if (net.on) netBroadcast({ t: 'emo', s, e });
+  if (Date.now() - emoteLast[s] < 1000) return;
+  emoteLast[s] = Date.now();
+  if (net.on) netSend({ t: 'emo', e }); else showEmote(s, e); // online: máy chủ phát lại cho cả phòng
 }
 (function buildEmoPop() {
   const pop = $('emoPop');
@@ -1885,7 +1607,7 @@ function resumeLocal() {
 let newArmed = 0;
 $('bNew').onclick = () => {
   if (!net.on) { renderSetup(); $('setupSheet').hidden = false; return; }
-  if (!net.host || !G || G.phase === 'lobby') return;
+  if (!net.owner || !G || G.phase === 'lobby') return;
   // đang giữa ván thì bấm hai lần mới tính
   if (G.phase === 'play' && !newArmed) {
     $('bNew').textContent = 'Bấm lần nữa để chơi lại';
@@ -1904,7 +1626,7 @@ $('bRules').onclick = () => { $('rulesSheet').hidden = false; };
 $('bRulesOk').onclick = () => { $('rulesSheet').hidden = true; };
 $('rulesSheet').onclick = e => { if (e.target === $('rulesSheet')) $('rulesSheet').hidden = true; };
 $('bView').onclick = () => { $('resultSheet').hidden = true; };
-$('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) { if (net.host) hostRestart(); } else newLocalGame(); };
+$('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) hostRestart(); else newLocalGame(); };
 
 fit();
 const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };

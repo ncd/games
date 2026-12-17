@@ -1,0 +1,36 @@
+const WebSocket=require('ws');const {spawn}=require('child_process');
+const PORT='3460';
+const sv=spawn('node',['server.js'],{env:{...process.env,PORT}});sv.stderr.on('data',d=>process.stderr.write(d));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function cl(code,dev,create,cfg){return new Promise(res=>{const w=new WebSocket('ws://localhost:'+PORT+'/ws');const c={w,log:[],cid:'c-'+Math.random()};
+w.on('open',()=>{w.send(JSON.stringify({_t:create?'create':'join',code,cid:c.cid}));});
+w.on('message',m=>{const d=JSON.parse(m);c.log.push(d);if(d._t==='joined'){c.send({t:'hello',cid:dev,name:dev,cfg});res(c);} if(d._t==='err')res(c);});
+c.send=p=>w.send(JSON.stringify({_t:'up',payload:p}));c.last=t=>[...c.log].reverse().find(x=>x.t===t);c.G=()=>c.last('state').G;});}
+let bad=0;const ok=(c,m)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',m);};
+(async()=>{await sleep(500);const code='xito-vibe-abc123';
+let A=await cl(code,'devA',true,{start:2000,blind:50,timer:false}),B=await cl(code,'devB');
+await sleep(100);
+ok(A.last('welcome').seat===0&&B.last('welcome').seat===3,'seats 0 and 3');
+ok(A.G().phase==='lobby'&&A.G().ownerSeat===0&&A.G().cfg.start===2000&&A.G().cfg.blind===50,'lobby, owner, creator cfg applied');
+B.send({t:'start',fill:false});await sleep(50);ok(B.G().phase==='lobby','non-owner start ignored');
+B.send({t:'cfg',blind:100});await sleep(50);ok(B.G().cfg.blind===50,'non-owner cfg ignored');
+A.send({t:'cfg',blind:20});await sleep(50);ok(B.G().cfg.blind===20,'owner cfg');
+A.send({t:'start',fill:true});await sleep(2500);
+let g=A.G();ok(g.phase==='play'&&g.hand&&g.hand.cards[0]&&g.hand.cards[0][0].c>=0,'game started, A sees own cards');
+ok(g.hand.cards[3][0].c===-1&&B.G().hand.cards[0][0].c===-1&&B.G().hand.cards[3][0].c>=0,'hidden opponents cards');
+ok(!g.hand.deck,'deck hidden');
+let acts=0;
+for(let i=0;i<60&&acts<8;i++){await sleep(400);for(const [c,s] of [[A,0],[B,3]]){const H=c.G().hand;if(H&&H.stage==='bet'&&H.toAct===s){c.send({t:'act',a:H.curBet>H.bet[s]?'call':'check'});acts++;}}}
+ok(acts>=4,'humans acted '+acts+' times');
+ok(A.G().seq>5,'state progressing seq='+A.G().seq);
+B.send({t:'emo',e:'😀'});await sleep(60);ok(A.last('emo')&&A.last('emo').s===3,'emote relayed');
+B.w.close();await sleep(200);
+ok(A.G().seats[3].online===false,'B offline flagged');
+let B2=await cl(code,'devB');await sleep(200);
+ok(B2.last('welcome').seat===3&&B2.G().seats[3].online,'B regains seat');
+let C=await cl(code,'devC');await sleep(150);ok(C.last('started'),'late joiner rejected');
+A.send({t:'kick',s:3});await sleep(200);ok(B2.last('kicked'),'kick delivered');
+ok(A.G().seats[3].type==='bot','kicked seat -> bot');
+A.send({t:'restart'});await sleep(100);ok(A.G().phase==='play','restart ok');
+A.w.close();await sleep(100);
+sv.kill();process.exit(bad?1:0)})();

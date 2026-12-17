@@ -297,6 +297,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 </style>
 <script src="../ws-adapter.js"></script>
+<script src="engine.js"></script>
 </head>
 <body>
 
@@ -402,191 +403,19 @@ button:disabled { opacity: .4; cursor: default; }
 
 <script>
 // ═══════════════════════════ lá bài & luật ═══════════════════════════
-// Lá bài là số nguyên c = số * 4 + chất, số 0..12 là 3 4 … K A 2, chất 0 ♠, 1 ♣,
-// 2 ♦, 3 ♥. Như vậy so lá chỉ cần so số nguyên: 0 là 3♠, 51 là 2♥.
-// Một bộ bài (combo) là { t, n, top }: t là loại, n số lá, top lá lớn nhất.
+// Luật chơi nằm trong engine.js (dùng chung với máy chủ). Lá bài là số nguyên c = số * 4 + chất,
+// số 0..12 là 3 4 … K A 2, chất 0 ♠, 1 ♣, 2 ♦, 3 ♥.
 const $ = id => document.getElementById(id);
-const NSEAT = 4;
-const RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
-const SUITS = ['♠', '♣', '♦', '♥'];
-const HEO = 12;
-const rk = c => c >> 2, su = c => c & 3;
-const cardName = c => RANKS[rk(c)] + SUITS[su(c)];
-const byVal = (a, b) => a - b;
-const SEAT_COLORS = ['#e8323c', '#1e6fd8', '#f5a300', '#2e9d4f'];
-const AVATARS = ['🐯', '🦊', '🐼', '🐸'];
-const ANIMALS = ['Hổ', 'Cáo', 'Gấu Trúc', 'Ếch'];
-const DECK = [...Array(52).keys()];
-const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const heoPts = c => (su(c) >= 2 ? 2 : 1); // heo đỏ 2 điểm, heo đen 1 điểm
-// điểm theo thứ hạng (nhất → bét) tuỳ số người chơi
-const RANK_PTS = { 2: [1, -1], 3: [1, 0, -1], 4: [2, 1, -1, -2] };
-const placeName = (i, n) => (i === n - 1 ? 'Bét' : ['Nhất', 'Nhì', 'Ba'][i]);
-
-function comboOf(cards) {
-  const cs = cards.slice().sort(byVal), n = cs.length;
-  if (!n) return null;
-  const top = cs[n - 1], rs = cs.map(rk);
-  if (n === 1) return { t: 'single', n, top };
-  if (rs.every(r => r === rs[0])) return n <= 4 ? { t: ['', '', 'pair', 'triple', 'quad'][n], n, top } : null;
-  if (n >= 3 && rs[n - 1] < HEO && rs.every((r, i) => i === 0 || r === rs[i - 1] + 1)) return { t: 'seq', n, top };
-  if (n >= 6 && n % 2 === 0 && rs[n - 1] < HEO) {
-    for (let i = 0; i < n; i += 2) if (rs[i] !== rs[i + 1] || (i && rs[i] !== rs[i - 2] + 1)) return null;
-    return { t: 'dseq', n, top };
-  }
-  return null;
-}
-const isBomb = k => !!k && (k.t === 'quad' || k.t === 'dseq');
-const isHeo = k => !!k && (k.t === 'single' || k.t === 'pair') && rk(k.top) === HEO;
-// bộ a có đè được bộ b đang nằm trên bàn không
-function beats(a, b) {
-  if (!a) return false;
-  if (!b) return true;
-  if (a.t === b.t && a.n === b.n) return a.top > b.top;
-  const ds = a.t === 'dseq' ? a.n / 2 : 0;
-  if (b.t === 'single' && rk(b.top) === HEO) return ds >= 3 || a.t === 'quad';
-  if (b.t === 'pair' && rk(b.top) === HEO) return ds >= 4 || a.t === 'quad';
-  if (b.t === 'dseq' && b.n === 6) return ds >= 4 || a.t === 'quad';
-  if (b.t === 'quad') return ds >= 4;
-  if (b.t === 'dseq') return ds > b.n / 2;
-  return false;
-}
-function comboName(k) {
-  if (!k) return '';
-  const r = rk(k.top);
-  switch (k.t) {
-    case 'single': return r === HEO ? 'heo ' + SUITS[su(k.top)] : cardName(k.top);
-    case 'pair': return r === HEO ? 'đôi heo' : 'đôi ' + RANKS[r];
-    case 'triple': return 'sám cô ' + RANKS[r];
-    case 'quad': return 'tứ quý ' + RANKS[r];
-    case 'seq': return `sảnh ${k.n} lá`;
-    default: return `${k.n / 2} đôi thông`;
-  }
-}
-// giá trị bị chặt: heo theo màu, hàng chặt bị chặt chồng thì theo độ lớn
-function cutValue(last) {
-  if (isHeo(last.k)) return last.cards.reduce((a, c) => a + heoPts(c), 0);
-  if (last.k.t === 'quad') return 2;
-  if (last.k.t === 'dseq') return last.k.n / 2 - 2;
-  return 0;
-}
-// tới trắng: thắng ngay khi vừa chia
-function toiTrang(hand) {
-  const cnt = Array(13).fill(0);
-  for (const c of hand) cnt[rk(c)]++;
-  if (cnt[HEO] === 4) return 'tứ quý heo';
-  if (cnt.slice(0, HEO).every(x => x > 0)) return 'sảnh rồng';
-  for (let r = 0; r + 4 < HEO; r++) if ([0, 1, 2, 3, 4].every(i => cnt[r + i] >= 2)) return '5 đôi thông';
-  if (cnt.reduce((a, x) => a + (x >> 1), 0) >= 6) return '6 đôi';
-  return null;
-}
-
-// mọi bộ có thể đánh từ một tay bài (sảnh và đôi thông chỉ lấy lá nhỏ nhất ở các số dưới,
-// thử mọi lá ở số trên cùng — đủ để tìm cách đè với lá cao nhất nhỏ nhất)
-function genCombos(hand) {
-  const hs = hand.slice().sort(byVal), by = Array.from({ length: 13 }, () => []), out = [];
-  for (const c of hs) by[rk(c)].push(c);
-  const add = cs => { const k = comboOf(cs); if (k) out.push({ cards: cs.slice().sort(byVal), k }); };
-  for (const c of hs) add([c]);
-  for (const g of by) {
-    const m = g.length;
-    for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) {
-      add([g[i], g[j]]);
-      for (let l = j + 1; l < m; l++) add([g[i], g[j], g[l]]);
-    }
-    if (m === 4) add(g);
-  }
-  for (let r = 0; r < 10; r++) {
-    if (!by[r].length) continue;
-    const base = [by[r][0]];
-    for (let e = r + 1; e < HEO && by[e].length; e++) {
-      if (e - r >= 2) for (const top of by[e]) add(base.concat(top));
-      base.push(by[e][0]);
-    }
-  }
-  for (let r = 0; r < 10; r++) {
-    if (by[r].length < 2) continue;
-    const base = by[r].slice(0, 2);
-    for (let e = r + 1; e < HEO && by[e].length >= 2; e++) {
-      const g = by[e];
-      if (e - r >= 2) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) add(base.concat(g[i], g[j]));
-      base.push(g[0], g[1]);
-    }
-  }
-  return out;
-}
-const active = (H, p) => !!H.cards[p] && H.cards[p].length > 0 && !H.cong[p];
-// 4 đôi thông trở lên chặt heo bất cứ lúc nào, không cần tới lượt (kể cả đã bỏ lượt)
-const cutAnytime = (H, s, k) => !!H.last && H.last.s !== s && active(H, s) && !!k && k.t === 'dseq' && k.n >= 8
-  && (isHeo(H.last.k) || (isBomb(H.last.k) && H.stake > 0)) && beats(k, H.last.k);
-function anytimeCut(H, s) {
-  return genCombos(H.cards[s]).filter(o => cutAnytime(H, s, o.k)).sort((a, b) => a.k.n - b.k.n || a.k.top - b.k.top)[0] || null;
-}
-function legalPlays(H, s) {
-  const last = H.last && H.last.k;
-  let cs = genCombos(H.cards[s]).filter(o => beats(o.k, last));
-  if (H.must >= 0) cs = cs.filter(o => o.cards.includes(H.must));
-  return cs;
-}
-// ── máy đánh: xếp các nước theo "giá", nước rẻ nhất là nước nên đánh ──
-function rankPlays(H, s) {
-  const hand = H.cards[s], all = legalPlays(H, s), lead = !H.last;
-  if (!all.length) return { list: [], pass: true };
-  const fin = all.find(o => o.cards.length === hand.length);
-  if (fin) return { list: [fin], pass: false }; // đánh một lần là hết bài
-  const opps = [...Array(NSEAT).keys()].filter(p => p !== s && active(H, p));
-  const oppMin = Math.min(99, ...opps.map(p => H.cards[p].length));
-  const cnt = Array(13).fill(0);
-  for (const c of hand) cnt[rk(c)]++;
-  const low = hand.slice().sort(byVal)[0];
-  const cost = o => {
-    const k = o.k;
-    let v = k.top;
-    v += 40 * o.cards.filter(c => rk(c) === HEO).length;
-    if (isBomb(k)) v += 140;
-    if (k.t !== 'seq' && k.t !== 'dseq') for (const c of o.cards) if (cnt[rk(c)] > o.cards.filter(x => rk(x) === rk(c)).length) v += 9;
-    if (lead) v -= o.cards.length * 7;
-    return v;
-  };
-  let pool = all.slice();
-  if (lead) {
-    const noBomb = pool.filter(o => !isBomb(o.k));
-    if (noBomb.length) pool = noBomb;
-    if (oppMin === 1) {
-      const multi = pool.filter(o => o.k.n > 1);
-      if (multi.length) pool = multi;
-      else return { list: pool.sort((a, b) => b.k.top - a.k.top), pass: false };
-    } else if (rk(low) !== HEO && H.must < 0) {
-      const withLow = pool.filter(o => o.cards.includes(low));
-      if (withLow.length) pool = withLow;
-    }
-    return { list: pool.sort((a, b) => cost(a) - cost(b)), pass: false };
-  }
-  const bombs = pool.filter(o => isBomb(o.k)), plain = pool.filter(o => !isBomb(o.k));
-  if (bombs.length && (isHeo(H.last.k) || isBomb(H.last.k))) return { list: bombs.sort((a, b) => cost(a) - cost(b)).concat(plain.sort((a, b) => cost(a) - cost(b))), pass: false };
-  plain.sort((a, b) => cost(a) - cost(b));
-  const list = plain.concat(bombs.sort((a, b) => cost(a) - cost(b)));
-  const best = list[0];
-  let pass = false;
-  if (isBomb(best.k)) pass = oppMin > 3;
-  else if (best.cards.some(c => rk(c) === HEO)) pass = !(oppMin <= 5 || hand.length <= 5 || Math.random() < 0.4);
-  else if (rk(best.k.top) >= 11 && hand.length > 8 && rk(H.last.k.top) < 6 && oppMin > 6) pass = Math.random() < 0.5;
-  return { list, pass };
-}
-function botPick(H, s) {
-  const r = rankPlays(H, s);
-  if (!r.list.length || (r.pass && H.last)) return null;
-  return r.list[0].cards;
-}
+const { NSEAT, RANKS, SUITS, HEO, rk, su, cardName, byVal, SEAT_COLORS, AVATARS, ANIMALS, heoPts, RANK_PTS, placeName,
+  comboOf, isBomb, isHeo, beats, comboName, cutValue, active, cutAnytime, anytimeCut, legalPlays, seatIdx, freshSession, validState, animMs } = TienLen;
 </script>
 
 <script>
 // ═══════════════════════════ ván bài ═══════════════════════════
-// G là toàn bộ trạng thái, kể cả bài trên tay của mọi người. Chơi với máy hoặc
-// làm chủ phòng thì máy này giữ G và chạy luật (bộ điều khiển). Màn hình nào cũng
-// chỉ vẽ theo V = viewFor(ghế của mình): bài người khác bị giấu thành -1 (chỉ còn
-// số lá), nên khách online không bao giờ nhận được bài của người khác.
+// Chơi với máy: trình duyệt giữ G (toàn bộ trạng thái, kể cả bài của mọi người) và chạy luật bằng TienLen.
+// Chơi online: máy chủ giữ G và chạy luật, trình duyệt chỉ nhận V = TienLen.viewFor(G, ghế của mình):
+// bài người khác bị giấu thành -1 (chỉ còn số lá), nên không bao giờ nhận được bài của người khác.
+// Màn hình nào cũng chỉ vẽ theo V.
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -596,24 +425,20 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
 const sgn = v => (v > 0 ? '+' + v : v < 0 ? '−' + -v : '0');
 
-let G = null, V = null;
+let G = null, V = null; // G: chỉ có khi chơi với máy
 let cfg = Object.assign({ bots: 3 }, store.get('tienlen.cfg', {}));
 const myName = () => (store.get('tienlen.name', '') || '').trim();
-const seatIdx = () => [...Array(NSEAT).keys()];
 
-function freshSession(seats) {
-  return { phase: 'play', seats, score: Array(NSEAT).fill(0), hand: null, handNo: 0, lastWin: -1, seq: 0 };
-}
 function localSeats() {
   const seats = Array(NSEAT).fill(null);
   seats[0] = { type: 'human', name: myName() || 'Bạn', me: true };
-  for (const k of { 1: [2], 2: [1, 3], 3: [1, 2, 3] }[cfg.bots] || [1, 2, 3]) seats[k] = { type: 'bot', name: 'Máy ' + ANIMALS[k] };
+  for (const k of { 1: [2], 2: [1, 3], 3: [1, 2, 3] }[cfg.bots] || [1, 2, 3]) seats[k] = { type: 'bot', name: TienLen.botName(k) };
   return seats;
 }
 
 // ── ai được làm gì ──
-const isController = () => !net.on || net.host;
-const seatAuto = s => { const x = G.seats[s]; return !!x && (x.type === 'bot' || (x.remote && !x.online)); };
+const seatAuto = s => TienLen.seatAuto(G, s);
+const viewFor = v => TienLen.viewFor(G, v, true);
 const mySeat = () => (net.on ? net.seat : G ? G.seats.findIndex(x => x && x.me) : -1);
 const viewerSeat = () => (net.on ? net.seat : V ? V.seats.findIndex(x => x && x.me) : -1);
 function who(s) {
@@ -621,182 +446,27 @@ function who(s) {
   return V && V.seats[s] ? V.seats[s].name : '';
 }
 
-// ── hành động (chỉ bộ điều khiển chạy) ──
-function startHand() {
-  if (!G || G.phase !== 'play') return;
-  const parts = seatIdx().filter(s => G.seats[s]);
-  if (parts.length < 2) return;
-  G.handNo++;
-  const deck = shuffle(DECK.slice());
-  const H = { no: G.handNo, stage: 'play', cards: Array(NSEAT).fill(null), passed: Array(NSEAT).fill(false), cong: Array(NSEAT).fill(false),
-    played: Array(NSEAT).fill(0), gain: Array(NSEAT).fill(0), finish: [], last: null, pile: [], stake: 0, turn: -1, must: -1, result: null };
-  for (const s of parts) H.cards[s] = deck.splice(0, 13).sort(byVal);
-  G.hand = H;
-  if (G.lastWin >= 0 && H.cards[G.lastWin]) H.turn = G.lastWin;
-  else {
-    // ván đầu: ai cầm lá nhỏ nhất (thường là 3♠) đi trước và phải đánh kèm lá đó
-    let lo = 99;
-    for (const s of parts) if (H.cards[s][0] < lo) { lo = H.cards[s][0]; H.turn = s; }
-    H.must = lo;
-  }
-  const ev = { type: 'deal', parts };
-  // tới trắng: xét từ người đi trước
-  for (let i = 0; i < NSEAT; i++) {
-    const s = (H.turn + i) % NSEAT;
-    const t = H.cards[s] && toiTrang(H.cards[s]);
-    if (t) { settle(s, t); ev.toi = s; ev.toiName = t; break; }
-  }
-  commit(ev);
-}
-function newRound(p) {
-  const H = G.hand;
-  H.last = null; H.pile = []; H.stake = 0; H.passed.fill(false); H.turn = p;
-}
-// chuyển lượt sau người vừa đánh / bỏ; hết vòng thì người đánh cuối ra bài mới
-// (người đó đã hết bài thì người kế tiếp sau họ được ra)
-function advance(from, ev) {
-  const H = G.hand;
-  for (let i = 1; i <= NSEAT; i++) {
-    const p = (from + i) % NSEAT;
-    if (p === H.last.s) { if (active(H, p)) { newRound(p); ev.round = true; return; } continue; }
-    if (active(H, p) && !H.passed[p]) { H.turn = p; return; }
-  }
-  for (let i = 1; i <= NSEAT; i++) {
-    const p = (H.last.s + i) % NSEAT;
-    if (active(H, p)) { newRound(p); ev.round = true; return; }
-  }
-}
-function doPlay(s, cards) {
-  const H = G && G.hand;
-  if (!H || G.phase !== 'play' || H.stage !== 'play' || !Array.isArray(cards) || !H.cards[s]) return;
-  const hand = H.cards[s], cs = [...new Set(cards)];
-  if (cs.length !== cards.length || !cs.every(c => hand.includes(c))) return;
-  const k = comboOf(cs);
-  if (H.turn !== s) { if (!cutAnytime(H, s, k)) return; }
-  else if (!k || !beats(k, H.last && H.last.k) || (H.must >= 0 && !cs.includes(H.must))) return;
-  cs.sort(byVal);
-  const ev = { type: 'play', s, cards: cs, name: comboName(k) };
-  // chặt: hàng (tứ quý / đôi thông) đè heo hoặc đè hàng khác
-  if (H.last && isBomb(k) && (isHeo(H.last.k) || isBomb(H.last.k))) {
-    const amt = cutValue(H.last) + H.stake, from = H.last.s;
-    if (amt > 0) { G.score[from] -= amt; G.score[s] += amt; H.gain[from] -= amt; H.gain[s] += amt; }
-    H.stake = amt;
-    ev.cut = { from, amt, over: comboName(H.last.k) };
-  } else H.stake = 0;
-  H.must = -1;
-  H.cards[s] = hand.filter(c => !cs.includes(c));
-  H.played[s] += cs.length;
-  H.last = { s, cards: cs, k };
-  H.pile.push({ s, cards: cs });
-  if (H.pile.length > 3) H.pile.shift();
-  if (!H.cards[s].length) {
-    H.finish.push(s);
-    ev.out = H.finish.length;
-    if (H.finish.length === 1) {
-      const cong = seatIdx().filter(p => p !== s && H.cards[p] && H.played[p] === 0);
-      for (const p of cong) H.cong[p] = true;
-      if (cong.length) ev.cong = cong;
-    }
-  }
-  const left = seatIdx().filter(p => active(H, p));
-  if (left.length <= 1) {
-    if (left.length) H.finish.push(left[0]);
-    settle();
-    ev.end = true;
-  } else advance(s, ev);
-  commit(ev);
-}
-function doPass(s) {
-  const H = G && G.hand;
-  if (!H || G.phase !== 'play' || H.stage !== 'play' || H.turn !== s || !H.last) return;
-  H.passed[s] = true;
-  const ev = { type: 'pass', s };
-  advance(s, ev);
-  commit(ev);
-}
-// tính điểm cuối ván. toi: ghế tới trắng (nếu có)
-function settle(toi, toiName) {
-  const H = G.hand, parts = seatIdx().filter(p => H.cards[p]), n = parts.length;
-  const delta = Array(NSEAT).fill(0), notes = Array(NSEAT).fill('');
-  let order;
-  if (toi !== undefined) {
-    order = [toi].concat(parts.filter(p => p !== toi).sort((a, b) => ((a - toi + NSEAT) % NSEAT) - ((b - toi + NSEAT) % NSEAT)));
-    for (const p of order.slice(1)) { delta[p] -= 3; delta[toi] += 3; }
-    notes[toi] = 'Tới trắng · ' + toiName;
-  } else {
-    order = H.finish.concat(parts.filter(p => H.cong[p] && !H.finish.includes(p)));
-    const pts = RANK_PTS[n], win = order[0];
-    order.forEach((p, i) => { delta[p] += pts[i]; });
-    for (const p of parts) {
-      const add = [];
-      if (H.cong[p]) { delta[p] -= 2; delta[win] += 2; add.push('cóng −2'); }
-      const heo = H.cards[p].filter(c => rk(c) === HEO).reduce((a, c) => a + heoPts(c), 0);
-      if (heo && p !== win) { delta[p] -= heo; delta[win] += heo; add.push('thối heo −' + heo); }
-      notes[p] = add.join(' · ');
-    }
-  }
-  for (const p of parts) { G.score[p] += delta[p]; H.gain[p] += delta[p]; }
-  H.stage = 'done'; H.turn = -1; H.must = -1;
-  H.result = { order, notes, toi: toi !== undefined ? toi : -1 };
-  G.lastWin = order[0];
-}
-
-// màn hình của ghế v: giấu bài người khác (trừ khi hết ván thì lật hết)
-function viewFor(v) {
-  const W = JSON.parse(JSON.stringify(G));
-  W.seats = W.seats.map(x => x && { type: x.type, name: x.name, online: x.online, remote: x.remote, me: !net.on && !!x.me });
-  const H = W.hand;
-  if (H && H.stage !== 'done') for (const s of seatIdx()) if (s !== v && H.cards[s]) H.cards[s] = H.cards[s].map(() => -1);
-  return W;
-}
+// ── chơi với máy: chạy luật ngay trên máy này ──
+function act(ev) { if (ev) commit(ev); }
+const doPlay = (s, cards) => act(TienLen.doPlay(G, s, cards));
+const doPass = s => act(TienLen.doPass(G, s));
 function commit(ev) {
   G.seq++;
-  if (net.on && net.host) {
-    for (const [c, cid] of net.conns) {
-      if (!c.open) continue;
-      const s = G.seats.findIndex(x => x && x.cid === cid);
-      try { c.send({ t: 'state', G: viewFor(s), ev }); } catch (e) {}
-    }
-  }
-  if (!net.on) store.set(GAME_KEY, G.phase === 'play' ? G : null);
+  store.set(GAME_KEY, G.phase === 'play' ? G : null);
   show(viewFor(mySeat()), ev);
   drive(ev);
 }
-
-// chạy lượt máy / người rớt mạng, chia ván mới
+// chạy lượt máy, chặt heo, chia ván mới
 let driveT = 0;
 function drive(ev) {
   clearTimeout(driveT);
-  if (!isController() || !G || G.phase !== 'play') return;
-  const H = G.hand, wait = animMs(ev);
-  if (!H) { driveT = setTimeout(startHand, wait + 400); return; }
-  // còn bài lật ra thì chờ lâu hơn cho mọi người kịp xem
-  if (H.stage === 'done') { driveT = setTimeout(startHand, wait + (H.cards.some(c => c && c.length) ? 8000 : 5500)); return; }
-  const s = H.turn;
-  // máy có 4 đôi thông thì chặt heo ngay, không chờ lượt
-  const cutter = seatIdx().find(p => p !== s && seatAuto(p) && anytimeCut(H, p));
-  if (cutter !== undefined) {
-    driveT = setTimeout(() => { const o = anytimeCut(G.hand, cutter); if (o) doPlay(cutter, o.cards); else drive(); }, wait + 700 + Math.random() * 500);
-    return;
-  }
-  if (!seatAuto(s)) return;
-  driveT = setTimeout(() => {
-    const cs = botPick(G.hand, s);
-    if (cs) doPlay(s, cs); else doPass(s);
-  }, wait + 550 + Math.random() * 650);
-}
-function animMs(ev) {
-  if (!ev) return 0;
-  switch (ev.type) {
-    case 'deal': return 350 + 13 * 55 + 400 + (ev.toi !== undefined ? 1200 : 0);
-    case 'play': return 480 + (ev.cut ? 900 : 0) + (ev.end ? 1500 : 0);
-    case 'pass': return 260;
-    default: return 0;
-  }
+  if (net.on || !G) return;
+  const p = TienLen.plan(G, ev);
+  if (p) driveT = setTimeout(() => { const e = p.run(); if (e) commit(e); else drive(); }, p.delay);
 }
 
 // ── thao tác của người trên máy này ──
-let pending = false, pendingT = 0;
+let pending = false, pendingT = 0; // pending: đã gửi ý định lên máy chủ, chờ trả lời
 function sendIntent(msg) {
   pending = true; netSend(msg); paint();
   clearTimeout(pendingT);
@@ -819,13 +489,13 @@ function uiPlay() {
   if (!canPlaySel()) return;
   const me = viewerSeat(), { cs } = selCombo();
   sel.clear();
-  if (net.on && !net.host) sendIntent({ t: 'play', cards: cs }); else doPlay(me, cs);
+  if (net.on) sendIntent({ t: 'play', cards: cs }); else doPlay(me, cs);
 }
 function uiPass() {
   const H = V && V.hand;
   if (!myTurn() || !uiReady() || !H.last) return;
   sel.clear();
-  if (net.on && !net.host) sendIntent({ t: 'pass' }); else doPass(viewerSeat());
+  if (net.on) sendIntent({ t: 'pass' }); else doPass(viewerSeat());
 }
 </script>
 
@@ -1050,8 +720,7 @@ function paint() {
           // lật bài còn lại trên tay (người bét, bị cóng, thối heo…)
           + (H.cards[p] && H.cards[p].length ? `<div class="lf">${H.cards[p].map(c => cardEl(c).outerHTML).join('')}</div>` : '') + '</div>';
       });
-      if (V.phase === 'play' && isControllerView()) h += '<div class="next">Ván mới sắp chia…</div>';
-      else if (V.phase === 'play') h += '<div class="next">Chờ chia ván mới…</div>';
+      if (V.phase === 'play') h += '<div class="next">Ván mới sắp chia…</div>';
       rb.innerHTML = h;
       rb.hidden = false;
     }
@@ -1059,11 +728,10 @@ function paint() {
   paintHand();
   renderActs();
   $('bOnline').hidden = net.on; $('bInvite').hidden = !net.on; $('bLeave').hidden = !net.on;
-  $('bNew').hidden = net.on && !net.host;
+  $('bNew').hidden = net.on && !net.owner;
   $('roomTag').hidden = !net.on;
-  $('roomTag').textContent = net.on ? (net.host ? 'Chủ phòng' : net.seat < 0 ? 'Đang xem' : 'Online') : '';
+  $('roomTag').textContent = net.on ? (net.owner ? 'Chủ phòng' : net.seat < 0 ? 'Đang xem' : 'Online') : '';
 }
-const isControllerView = () => !net.on || net.host;
 // đặt ghế theo toạ độ phần trăm rồi kéo vào trong bàn
 function layoutSeats() {
   const T = $('table'), W = T.clientWidth, Ht = T.clientHeight;
@@ -1350,15 +1018,15 @@ function show(v, ev) {
 </script>
 
 <script>
-// ═══════════════════════════ chơi online (PeerJS) ═══════════════════════════
-// Hình sao: chủ phòng nối với từng khách, giữ G, chạy luật và gửi cho mỗi người
-// {t:'state', G: màn hình của người đó, ev}. Khách gửi hello {cid, name} khi vào,
-// play {cards} / pass khi tới lượt, name khi đổi tên. Khách rớt mạng thì máy đánh
-// thay cho tới khi vào lại (cid lưu trong sessionStorage).
+// ═══════════════════════════ chơi online ═══════════════════════════
+// Máy chủ giữ ván và chạy luật; ai cũng chỉ là khách nối vào phòng (người tạo phòng cũng vậy, chỉ khác là
+// được làm chủ phòng: bắt đầu ván, mời người ra). Thoát ra thì ván vẫn còn, vào lại bằng cùng mã máy (cid
+// lưu trong sessionStorage) là lấy lại ghế; rớt mạng giữa ván thì máy đánh thay cho tới khi vào lại.
+// client → server: hello {cid, name} · play {cards} · pass · name {name} · start {fill} · new · kick {s}
+// server → client: state {G: màn hình của riêng bạn, ev, seat, owner, ownerSeat} · nack · full · kicked
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
 const ROOM_PREFIX = 'tienlen-vibe-';
-const JOIN_ORDER = [2, 1, 3]; // khách đầu tiên ngồi đối diện chủ phòng
-const freshNet = () => ({ on: false, host: false, code: null, peer: null, conn: null, conns: new Map(), seat: -1, timer: 0, left: false, banned: new Set() });
+const freshNet = () => ({ on: false, created: false, owner: false, ownerSeat: -1, seat: -1, code: null, peer: null, conn: null, dead: false, timer: 0 });
 let net = freshNet();
 function randCode() { return Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); }
 const myCid = (() => {
@@ -1384,6 +1052,7 @@ function parseCode(s) {
 }
 function netSend(msg) { if (net.conn && net.conn.open) try { net.conn.send(msg); } catch (e) {} }
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function netSheet(emoji, title, msg, rows = []) {
   const p = $('netPanel');
@@ -1432,133 +1101,33 @@ function netFail(title, msg, retry) {
 }
 function closeNet() {
   clearTimeout(net.timer);
-  const bye = { t: 'bye' };
-  if (net.conn) { netSend(bye); try { net.conn.close(); } catch (e) {} }
-  for (const c of net.conns.keys()) { try { c.send(bye); c.close(); } catch (e) {} }
+  net.dead = true;
   if (net.peer) try { net.peer.destroy(); } catch (e) {}
 }
-function startNet(host, code) {
+function startNet(created, code) {
   clearTimeout(driveT);
   closeNet();
-  net = freshNet(); net.on = true; net.host = host; net.code = code;
+  net = freshNet(); net.on = true; net.created = created; net.code = code;
   $('setupSheet').hidden = true;
   return net;
 }
 function leaveOnline() {
   closeNet();
   net = freshNet();
+  pending = false;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   hideNetSheet(); $('lobbySheet').hidden = true;
   resumeLocal();
 }
 
-// ── chủ phòng ──
-async function hostOnline(tries = 0) {
-  const n = startNet(true, randCode());
-  net.seat = 0;
-  const seats = Array(NSEAT).fill(null);
-  seats[0] = { type: 'human', name: myName() || 'Chủ phòng', cid: myCid, online: true };
-  G = Object.assign(freshSession(seats), { phase: 'lobby' });
-  statusEv = '';
-  show(viewFor(0), null);
-  netSheet('🌐', 'Tạo phòng', `Đang tạo phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  try { await loadPeerJs(); } catch (e) {
-    if (net === n) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline());
-    return;
-  }
-  if (net !== n) return;
-  const peer = n.peer = new Peer(ROOM_PREFIX + n.code, { debug: 0 });
-  let opened = false;
-  peer.on('open', () => { if (net !== n) return; opened = true; hideNetSheet(); openLobby(); });
-  peer.on('connection', c => {
-    if (net !== n) return c.close();
-    c.on('data', d => { if (net === n) hostMsg(c, d); });
-    const lost = () => {
-      if (net !== n || !n.conns.has(c)) return;
-      const cid = n.conns.get(c);
-      n.conns.delete(c);
-      const s = G.seats.findIndex(x => x && x.cid === cid);
-      if (s < 0 || [...n.conns.values()].includes(cid)) return;
-      if (G.phase === 'lobby') G.seats[s] = null; else G.seats[s].online = false;
-      commit({ type: 'lobby' });
-    };
-    c.on('close', lost); c.on('error', lost);
-  });
-  peer.on('disconnected', () => { setTimeout(() => { if (net === n && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
-  peer.on('error', err => {
-    if (net !== n) return;
-    if (err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
-    if (opened) return;
-    netFail('Không tạo được phòng', err.type === 'browser-incompatible'
-      ? 'Trình duyệt này không hỗ trợ chơi online. Thử Chrome, Safari hoặc Firefox bản mới nhé.'
-      : 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', () => hostOnline());
-  });
-}
-function hostMsg(c, d) {
-  if (!d || typeof d !== 'object') return;
-  if (d.t === 'hello') {
-    const cid = String(d.cid || '').slice(0, 40), name = cleanName(d.name);
-    if (!cid) return;
-    if (net.banned.has(cid)) { try { c.send({ t: 'kicked' }); } catch (e) {} setTimeout(() => c.close(), 500); return; }
-    for (const [oc, ocid] of net.conns) if (ocid === cid && oc !== c) { net.conns.delete(oc); try { oc.close(); } catch (e) {} }
-    net.conns.set(c, cid);
-    let s = G.seats.findIndex(x => x && x.cid === cid);
-    if (s >= 0) { G.seats[s].online = true; if (name && G.phase === 'lobby') G.seats[s].name = name; }
-    else {
-      s = JOIN_ORDER.find(k => !G.seats[k]);
-      if (s === undefined) {
-        if (G.phase === 'lobby') { try { c.send({ t: 'full' }); } catch (e) {} net.conns.delete(c); setTimeout(() => c.close(), 500); return; }
-        s = -1; // hết ghế giữa ván: vào xem
-      } else {
-        G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid, online: true, remote: true };
-        G.score[s] = 0; // vào giữa chừng: chơi từ ván sau
-      }
-    }
-    try { c.send({ t: 'welcome', seat: s }); } catch (e) {}
-    commit({ type: 'lobby' });
-    return;
-  }
-  const s = G.seats.findIndex(x => x && x.cid === net.conns.get(c));
-  if (s < 0) return;
-  if (d.t === 'play' && Array.isArray(d.cards) && d.cards.length <= 13) doPlay(s, d.cards.map(Number));
-  else if (d.t === 'pass') doPass(s);
-  else if (d.t === 'name' && G.phase === 'lobby') { const nm = cleanName(d.name); if (nm) { G.seats[s].name = nm; commit({ type: 'lobby' }); } }
-  else if (d.t === 'bye') { G.seats[s].online = false; commit({ type: 'lobby' }); }
-}
-// chủ phòng mời một người ra: chặn luôn mã máy đó để không tự vào lại;
-// đang chơi thì máy đánh thay ghế đó (giữ nguyên tiền/bài của ghế)
-function hostKick(s) {
-  const x = G && G.seats[s];
-  if (!net.on || !net.host || s === net.seat || !x || x.type !== 'human' || !x.remote) return;
-  net.banned.add(x.cid);
-  for (const [c, cid] of net.conns) if (cid === x.cid) {
-    net.conns.delete(c);
-    try { c.send({ t: 'kicked' }); } catch (e) {}
-    setTimeout(() => { try { c.close(); } catch (e) {} }, 500);
-  }
-  G.seats[s] = G.phase === 'lobby' ? null : { type: 'bot', name: 'Máy ' + ANIMALS[s] };
-  commit({ type: 'lobby' });
-}
-function hostStart() {
-  const fill = $('lbFill').checked;
-  const seats = G.seats.map((x, k) => (x ? Object.assign({}, x) : fill ? { type: 'bot', name: 'Máy ' + ANIMALS[k] } : null));
-  if (seats.filter(Boolean).length < 2) return;
-  G = Object.assign(freshSession(seats), { seq: G.seq });
-  $('lobbySheet').hidden = true;
-  commit({ type: 'start' });
-}
-function hostRestart() {
-  // bỏ ghế máy trống người, giữ người thật
-  G = Object.assign(freshSession(G.seats), { seq: G.seq });
-  commit({ type: 'start' });
-}
+function hostOnline(tries = 0) { return joinOnline(randCode(), true, tries); }
 
-// ── khách ──
-async function joinOnline(code) {
-  const n = startNet(false, code);
+// create = true: tạo phòng mới với mã này; false: vào phòng đã có
+async function joinOnline(code, create = false, tries = 0) {
+  const n = startNet(create, code);
   G = null; V = null;
-  netSheet('🌐', 'Vào phòng', `Đang kết nối với chủ phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
-  const retry = () => joinOnline(code);
+  netSheet('🌐', create ? 'Tạo phòng' : 'Vào phòng', create ? `Đang tạo phòng${DOTS}` : `Đang kết nối với phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
+  const retry = () => (create ? hostOnline() : joinOnline(code));
   try { await loadPeerJs(); } catch (e) {
     if (net === n) netFail('Không tải được', 'Không tải được phần chơi online. Kiểm tra mạng rồi thử lại nhé.', retry);
     return;
@@ -1566,83 +1135,71 @@ async function joinOnline(code) {
   if (net !== n) return;
   const peer = n.peer = new Peer({ debug: 0 });
   n.timer = setTimeout(() => {
-    if (net === n && !n.conn) netFail('Không nối được', 'Không nối được với máy chủ phòng. Có thể mạng của một trong hai bên chặn kết nối trực tiếp — thử đổi sang wifi khác hoặc 4G nhé.', retry);
+    if (net === n && !n.conn) netFail('Không nối được', 'Không nối được với máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry);
   }, 20000);
-  peer.on('open', () => {
-    if (net !== n) return;
-    const c = peer.connect(ROOM_PREFIX + code, { reliable: true });
-    c.on('open', () => {
-      if (net !== n) return c.close();
-      clearTimeout(n.timer);
-      n.conn = c;
-      c.send({ t: 'hello', cid: myCid, name: myName() });
-    });
-    c.on('data', d => { if (net === n && n.conn === c) guestMsg(d); });
-    const lost = () => {
-      if (net !== n || n.conn !== c) return;
-      n.conn = null;
-      if (V) paint();
-      netFail('Mất kết nối', n.left ? 'Chủ phòng đã đóng phòng.' : 'Mất kết nối với chủ phòng. Có thể chủ phòng đã tắt game hoặc mạng bị ngắt.', n.left ? null : retry);
-    };
-    c.on('close', lost); c.on('error', lost);
-  });
+  let first = true;
+  // mở lại kết nối (mạng chập chờn) thì chỉ vào phòng, không tạo lại
+  peer.on('open', () => { if (net === n && !n.dead) { bindConn(n, peer.connect(ROOM_PREFIX + code, { reliable: true, create: create && first })); first = false; } });
+  peer.on('disconnected', () => { setTimeout(() => { if (net === n && !n.dead && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
   peer.on('error', err => {
     if (net !== n || n.conn) return;
     clearTimeout(n.timer);
-    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc có thể chủ phòng đã thoát.`,
+    if (create && err.type === 'unavailable-id' && tries < 3) return hostOnline(tries + 1);
+    if (err.type === 'peer-unavailable') netSheet('😕', 'Không tìm thấy phòng', `Không có phòng nào mang mã <b>${showCode(code)}</b>. Kiểm tra lại mã, hoặc phòng đã đóng.`,
       [[{ label: 'Chơi với máy', fn: () => leaveOnline() }, { label: 'Nhập lại mã', go: true, fn: () => { leaveOnline(); onlineMenu(showCode(code)); } }]]);
-    else netFail('Không vào được phòng', 'Không kết nối được máy chủ tìm bạn. Kiểm tra mạng rồi thử lại nhé.', retry);
+    else netFail(create ? 'Không tạo được phòng' : 'Không vào được phòng', 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.', retry);
   });
 }
-const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-const arr4 = (a, ok) => Array.isArray(a) && a.length === NSEAT && a.every(ok);
-const isCards = (a, lo) => Array.isArray(a) && a.length <= 13 && a.every(c => isInt(c, lo, 51));
-function validState(g) {
-  if (!g || typeof g !== 'object' || !arr4(g.seats, x => x === null || (x && typeof x === 'object')) || !arr4(g.score, v => isInt(v, -1e6, 1e6))) return false;
-  const H = g.hand;
-  if (H === null || H === undefined) return true;
-  return typeof H === 'object' && isInt(H.no, 1, 1e9) && (H.stage === 'play' || H.stage === 'done') &&
-    arr4(H.cards, cs => cs === null || isCards(cs, -1)) &&
-    arr4(H.passed, v => typeof v === 'boolean') && arr4(H.cong, v => typeof v === 'boolean') &&
-    arr4(H.gain, v => isInt(v, -1e6, 1e6)) && isInt(H.turn, -1, NSEAT - 1) && isInt(H.must, -1, 51) &&
-    Array.isArray(H.finish) && H.finish.every(p => isInt(p, 0, NSEAT - 1)) &&
-    Array.isArray(H.pile) && H.pile.every(p => p && isInt(p.s, 0, NSEAT - 1) && isCards(p.cards, 0)) &&
-    (H.last === null || (H.last && isInt(H.last.s, 0, NSEAT - 1) && isCards(H.last.cards, 0) && !!comboOf(H.last.cards))) &&
-    (H.stage === 'play' || (H.result && Array.isArray(H.result.order) && H.result.order.every(p => isInt(p, 0, NSEAT - 1)) && Array.isArray(H.result.notes)));
+function bindConn(n, c) {
+  c.on('open', () => {
+    if (net !== n || n.dead) return;
+    clearTimeout(n.timer);
+    n.conn = c;
+    c.send({ t: 'hello', cid: myCid, name: myName() });
+  });
+  c.on('data', d => { if (net === n && n.conn === c) onNetMsg(d); });
+  const lost = () => {
+    if (net !== n || n.dead || n.conn !== c) return;
+    n.conn = null; pending = false;
+    if (V) paint();
+    netFail('Mất kết nối', 'Mất kết nối với phòng. Ván vẫn được giữ trên máy chủ, thử vào lại nhé.', () => joinOnline(n.code));
+  };
+  c.on('close', lost); c.on('error', lost);
 }
-function guestMsg(d) {
+function onNetMsg(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'welcome') { net.seat = isInt(d.seat, -1, NSEAT - 1) ? d.seat : -1; if (V) { paint(); syncLobby(); } }
-  else if (d.t === 'state') {
+  if (d.t === 'state') {
     if (!validState(d.G) || (V && d.G.seq <= V.seq)) return;
-    // lá bài khách nhận về đã được kiểm tra; dựng lại bộ (k) cho chắc
-    if (d.G.hand && d.G.hand.last) d.G.hand.last.k = comboOf(d.G.hand.last.cards);
-    const first = !V;
     const ev = d.ev && typeof d.ev === 'object' && typeof d.ev.type === 'string' ? d.ev : null;
     if (ev && ev.type === 'play' && !(Array.isArray(ev.cards) && ev.cards.every(c => isInt(c, 0, 51)))) return;
-    if (first) { statusEv = ''; hideNetSheet(); }
+    // lá bài nhận về đã được kiểm tra; dựng lại bộ (k) cho chắc
+    if (d.G.hand && d.G.hand.last) d.G.hand.last.k = comboOf(d.G.hand.last.cards);
+    net.seat = isInt(d.seat, -1, NSEAT - 1) ? d.seat : -1;
+    net.owner = !!d.owner;
+    net.ownerSeat = isInt(d.ownerSeat, -1, NSEAT - 1) ? d.ownerSeat : -1;
+    const first = !V;
+    if (!$('netSheet').hidden) hideNetSheet();
+    if (first) statusEv = '';
     show(d.G, first ? null : ev);
     if (first && V.phase === 'lobby') openLobby();
   }
+  else if (d.t === 'nack') { pending = false; if (V) paint(); }
   else if (d.t === 'kicked') {
-    net.conn = null;
+    net.dead = true; net.conn = null; net.owner = false;
     netSheet('🚪', 'Bạn đã bị mời ra', 'Chủ phòng đã mời bạn ra khỏi phòng.', [[{ label: 'Chơi với máy', go: true, fn: () => leaveOnline() }]]);
   }
-  else if (d.t === 'full') { const c = net.code; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 4 người chơi rồi.', () => joinOnline(c)); }
-  else if (d.t === 'bye') net.left = true;
+  else if (d.t === 'full') { net.dead = true; const c = net.code; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 4 người chơi rồi.', () => joinOnline(c)); }
 }
 
 // ── phòng chờ ──
 function openLobby() {
   if (!net.on) return;
-  if (net.host) {
-    $('lbLink').value = inviteUrl();
-    $('lbCodeTxt').textContent = showCode(net.code);
-    $('lbNote').hidden = location.protocol !== 'file:';
-    $('lbShare').hidden = !navigator.share;
-  }
+  $('lbLink').value = inviteUrl();
+  $('lbCodeTxt').textContent = showCode(net.code);
+  $('lbNote').hidden = location.protocol !== 'file:';
+  $('lbShare').hidden = !navigator.share;
   $('lbName').value = myName();
-  $('lbName').placeholder = net.host ? 'Chủ phòng' : 'Người chơi';
+  $('lbName').placeholder = 'Người chơi';
   syncLobby(true);
 }
 function syncLobby(force) {
@@ -1651,7 +1208,7 @@ function syncLobby(force) {
   if (force || (V.phase === 'lobby' && $('netSheet').hidden)) sheet.hidden = false;
   if (sheet.hidden) return;
   const lobby = V.phase === 'lobby';
-  $('lbHostBox').hidden = !net.host; $('lbHostCtl').hidden = !net.host; $('lbGuestCtl').hidden = net.host;
+  $('lbHostBox').hidden = !net.owner; $('lbHostCtl').hidden = !net.owner; $('lbGuestCtl').hidden = net.owner;
   $('lbGuestMsg').innerHTML = lobby ? 'Đang chờ chủ phòng bắt đầu' + DOTS : net.seat < 0 ? 'Bàn đã đủ người, bạn đang xem.' : 'Ván đang chơi.';
   $('lbClose').hidden = lobby;
   const box = $('lbSeats');
@@ -1664,20 +1221,26 @@ function syncLobby(force) {
     const nm = row.querySelector('.nm');
     if (x) {
       nm.textContent = k === net.seat ? x.name + ' (bạn)' : x.name;
-      const tag = x.type === 'bot' ? 'máy' : k === 0 ? 'chủ phòng' : x.online === false ? 'mất kết nối' : '';
+      const tag = x.type === 'bot' ? 'máy' : k === net.ownerSeat ? 'chủ phòng' : x.online === false ? 'mất kết nối' : '';
       if (tag) { const t = document.createElement('span'); t.className = 'tg'; t.textContent = tag; row.appendChild(t); }
-      if (net.host && k !== net.seat && x.type === 'human' && x.remote) row.appendChild(kickBtn(k));
-    } else { nm.textContent = lobby ? (fill && net.host ? 'Máy sẽ chơi' : 'Đang chờ…') : 'Trống'; nm.classList.add('empty'); }
+      if (net.owner && k !== net.seat && x.type === 'human' && x.remote) row.appendChild(kickBtn(k));
+    } else { nm.textContent = lobby ? (fill && net.owner ? 'Máy sẽ chơi' : 'Đang chờ…') : 'Trống'; nm.classList.add('empty'); }
     box.appendChild(row);
   }
-  if (net.host) {
+  if (net.owner) {
     const humans = V.seats.filter(x => x && x.type === 'human').length;
     $('lbStart').hidden = !lobby; $('lbFillBox').hidden = !lobby;
     $('lbStart').disabled = humans < 2 && !fill;
     $('lbHint').textContent = !lobby ? 'Ván đang chơi. Người vào sau sẽ được chơi từ ván tiếp theo (nếu còn ghế).'
       : humans < 2 && !fill ? 'Cần ít nhất 2 người (hoặc cho máy chơi cùng) để bắt đầu.' : `${humans} người đã sẵn sàng.`;
-    $('lbCancel').textContent = lobby ? 'Huỷ phòng' : 'Đóng';
+    $('lbCancel').textContent = lobby ? 'Rời phòng' : 'Đóng';
   }
+}
+// chủ phòng mời một người ra: máy chủ chặn luôn mã máy đó để không tự vào lại;
+// đang chơi thì máy đánh thay ghế đó (giữ nguyên điểm của ghế)
+function hostKick(s) {
+  if (!net.on || !net.owner || s === net.seat) return;
+  netSend({ t: 'kick', s });
 }
 // nút mời ra: bấm một lần để hỏi lại, bấm lần nữa trong 4 giây mới mời ra
 let kickArmed = -1, kickT = 0;
@@ -1707,8 +1270,8 @@ $('lbCopy').onclick = async () => {
 $('lbLink').onclick = () => $('lbLink').select();
 $('lbShare').onclick = () => navigator.share({ title: 'Tiến Lên Miền Nam', text: 'Vào đánh tiến lên với mình nhé!', url: inviteUrl() }).catch(() => {});
 $('lbFill').onchange = () => syncLobby();
-$('lbStart').onclick = hostStart;
-$('lbCancel').onclick = () => { if (G && G.phase === 'lobby') leaveOnline(); else $('lobbySheet').hidden = true; };
+$('lbStart').onclick = () => netSend({ t: 'start', fill: $('lbFill').checked });
+$('lbCancel').onclick = () => { if (V && V.phase === 'lobby') leaveOnline(); else $('lobbySheet').hidden = true; };
 $('lbLeave').onclick = () => leaveOnline();
 $('lbClose').onclick = () => { $('lobbySheet').hidden = true; };
 let nameT = 0;
@@ -1718,7 +1281,7 @@ $('lbName').oninput = () => {
     const nm = cleanName($('lbName').value);
     store.set('tienlen.name', nm);
     if (!nm || !net.on || !V || V.phase !== 'lobby') return;
-    if (net.host) { G.seats[0].name = nm; commit({ type: 'lobby' }); } else netSend({ t: 'name', name: nm });
+    netSend({ t: 'name', name: nm });
   }, 400);
 };
 $('lobbySheet').onclick = e => { if (e.target === $('lobbySheet') && V && V.phase !== 'lobby') $('lobbySheet').hidden = true; };
@@ -1762,14 +1325,14 @@ function resumeLocal() {
 let newArmed = 0;
 $('bNew').onclick = () => {
   if (!net.on) { renderSetup(); $('setupSheet').hidden = false; return; }
-  if (!net.host || !G || G.phase === 'lobby') return;
+  if (!net.owner || !V || V.phase === 'lobby') return;
   if (!newArmed) {
     $('bNew').textContent = 'Bấm lần nữa để làm lại';
     newArmed = setTimeout(() => { newArmed = 0; $('bNew').textContent = '＋ Ván mới'; }, 2500);
     return;
   }
   clearTimeout(newArmed); newArmed = 0; $('bNew').textContent = '＋ Ván mới';
-  hostRestart();
+  netSend({ t: 'new' });
 };
 $('bStart').onclick = () => { saveCfg(); $('setupSheet').hidden = true; newLocalGame(); };
 // chưa có ván nào thì phải bấm Chia bài, không cho đóng bảng rồi nhìn bàn trống

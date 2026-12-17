@@ -1,6 +1,7 @@
 /**
  * ws-adapter.js
- * Drop-in replacement for PeerJS using WebSocket relay server.
+ * Drop-in replacement for PeerJS: every participant is a client of the server, which runs the game engine.
+ * peer.connect(code) joins a room; peer.connect(code, { create: true }) creates it.
  * Exposes window.Peer (and window.WsPeer) with the same API surface games use.
  */
 (function () {
@@ -22,11 +23,7 @@
 
     send(data) {
       if (!this._ws || this._ws.readyState !== 1) return;
-      if (this._isHost) {
-        this._ws.send(JSON.stringify({ _t: 'to', cid: this._cid, payload: data }));
-      } else {
-        this._ws.send(JSON.stringify({ _t: 'up', payload: data }));
-      }
+      this._ws.send(JSON.stringify({ _t: 'up', payload: data }));
     }
 
     close() {
@@ -52,6 +49,86 @@
     }
   }
 
+  // ── Voice: WebRTC mesh, tín hiệu (offer/answer/ICE) chuyển qua server (_t:'rtc') ──
+  // peer.call(pid, stream) → MediaConn giống PeerJS MediaConnection: on('stream'|'close'|'error'), answer(stream), close(), peerConnection.
+  // ICE server lấy từ /ice.json (server đọc biến môi trường ICE_SERVERS để thêm TURN); không có thì dùng STUN công cộng.
+  const DEFAULT_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+  let icePromise = null;
+  const iceServers = () => icePromise || (icePromise = fetch('/ice.json', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : DEFAULT_ICE)).then(a => (Array.isArray(a) && a.length ? a : DEFAULT_ICE)).catch(() => DEFAULT_ICE));
+
+  class MediaConn {
+    constructor(peer, remote, id, offer) {
+      this._peer = peer; this.peer = remote; this._id = id; this._offer = offer || null;
+      this._handlers = {}; this._ice = []; this._remoteSet = false;
+      this.open = false; this.closed = false; this.peerConnection = null; this._gotStream = false;
+    }
+    _sig(d) {
+      const ws = this._peer._ws;
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ _t: 'rtc', to: this.peer, d: Object.assign({ id: this._id }, d) }));
+    }
+    async _init(stream) {
+      const servers = await iceServers();
+      if (this.closed) return null;
+      const pc = this.peerConnection = new RTCPeerConnection({ iceServers: servers });
+      pc.onicecandidate = e => { if (e.candidate) this._sig({ k: 'ice', c: e.candidate }); };
+      pc.ontrack = e => {
+        if (this._gotStream) return;
+        this._gotStream = true; this.open = true;
+        this._emit('stream', e.streams[0] || new MediaStream([e.track]));
+      };
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this._end(false); };
+      if (stream) for (const t of stream.getTracks()) pc.addTrack(t, stream);
+      return pc;
+    }
+    async _flushIce() {
+      this._remoteSet = true;
+      for (const c of this._ice.splice(0)) { try { await this.peerConnection.addIceCandidate(c); } catch (e) {} }
+    }
+    async start(stream) { // bên gọi
+      try {
+        const pc = await this._init(stream); if (!pc) return;
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        this._sig({ k: 'offer', sdp: pc.localDescription });
+      } catch (e) { this._emit('error', e); this._end(true); }
+    }
+    async answer(stream) { // bên nghe
+      if (this._answered || this.closed) return;
+      this._answered = true;
+      try {
+        const pc = await this._init(stream); if (!pc) return;
+        await pc.setRemoteDescription(this._offer);
+        await this._flushIce();
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        this._sig({ k: 'answer', sdp: pc.localDescription });
+      } catch (e) { this._emit('error', e); this._end(true); }
+    }
+    async _signal(d) {
+      try {
+        if (d.k === 'answer' && this.peerConnection && !this._remoteSet) {
+          await this.peerConnection.setRemoteDescription(d.sdp);
+          await this._flushIce();
+        } else if (d.k === 'ice' && d.c) {
+          if (this._remoteSet && this.peerConnection) await this.peerConnection.addIceCandidate(d.c);
+          else this._ice.push(d.c);
+        } else if (d.k === 'close') this._end(false);
+      } catch (e) {}
+    }
+    _end(notify) {
+      if (this.closed) return;
+      this.closed = true; this.open = false;
+      if (notify) this._sig({ k: 'close' });
+      try { if (this.peerConnection) this.peerConnection.close(); } catch (e) {}
+      this._peer._media.delete(this.peer + ':' + this._id);
+      this._emit('close');
+    }
+    close() { this._end(true); }
+    _emit(evt, data) { (this._handlers[evt] || []).forEach(fn => fn(data)); }
+    on(evt, fn) { (this._handlers[evt] || (this._handlers[evt] = [])).push(fn); return this; }
+  }
+
   // ── WsPeer — emulates PeerJS Peer ────────────────────────────────────────
   class WsPeer {
     constructor(id, opts) {
@@ -62,8 +139,8 @@
       this._opts = opts || {};
       this._handlers = {};
       this._ws = null;
-      this._conns = new Map();   // cid → WsConn  (host side)
-      this._clientConn = null;   // WsConn         (client side)
+      this._clientConn = null;   // WsConn
+      this._media = new Map();   // 'pid:id' → MediaConn (voice)
       this._myCid = null;        // our own cid on server
 
       this.id = id || null;
@@ -78,16 +155,9 @@
 
       ws.onopen = () => {
         if (this.destroyed) return;
-        if (this._id) {
-          // HOST — register room
-          this._myCid = this._id;
-          ws.send(JSON.stringify({ _t: 'host', code: this._id, cid: this._id }));
-        } else {
-          // CLIENT — just fire 'open'; connect() called separately
-          this._myCid = 'c-' + Math.random().toString(36).slice(2, 10);
-          this.id = this._myCid;
-          this._emit('open', this._myCid);
-        }
+        this._myCid = 'c-' + Math.random().toString(36).slice(2, 10);
+        this.id = this._myCid;
+        this._emit('open', this._myCid);
       };
 
       ws.onmessage = ({ data }) => {
@@ -99,6 +169,7 @@
       ws.onclose = () => {
         if (this.destroyed) return;
         this.disconnected = true;
+        if (this._clientConn) this._clientConn.close();
         this._emit('disconnected');
       };
 
@@ -106,80 +177,49 @@
     }
 
     _handle(msg) {
-      // ── server control messages ──
-      if (msg._t === 'hosted') {
-        this.disconnected = false;
-        this.id = this._id;
-        this._emit('open', this._id);
-        return;
-      }
       if (msg._t === 'joined') {
-        // client successfully joined room — open event was already fired in ws.onopen
-        // if host was online, trigger the connection immediately
-        if (msg.hostOnline && this._clientConn) {
-          this._clientConn.open = true;
-          this._clientConn._emit('open');
-        }
+        if (this._clientConn) { this._clientConn.open = true; this._clientConn._emit('open'); }
         return;
       }
       if (msg._t === 'err') {
-        const err = { type: msg.reason === 'taken' ? 'unavailable-id' : 'server-error', message: msg.reason };
-        this._emit('error', err);
+        const type = msg.reason === 'noroom' ? 'peer-unavailable' : msg.reason === 'taken' ? 'unavailable-id' : 'server-error';
+        this._emit('error', { type, message: msg.reason });
         return;
       }
-      if (msg._t === 'client_conn') {
-        // HOST: new client connected
-        const conn = new WsConn(this._ws, msg.cid, true);
-        conn.open = true;
-        this._conns.set(msg.cid, conn);
-        this._emit('connection', conn);
-        return;
-      }
-      if (msg._t === 'client_left') {
-        const conn = this._conns.get(msg.cid);
-        if (conn) { conn.open = false; conn._emit('close'); this._conns.delete(msg.cid); }
-        return;
-      }
-      if (msg._t === 'host_back') {
-        // CLIENT: host reconnected
-        if (this._clientConn) {
-          this._clientConn.open = true;
-          this._clientConn._emit('open');
-        }
-        return;
-      }
-      if (msg._t === 'host_gone') {
-        // CLIENT: host disconnected
-        if (this._clientConn) {
-          this._clientConn.open = false;
-          this._clientConn._emit('close');
-        }
+      if (msg._t === 'kicked') {
+        if (this._clientConn) this._clientConn.close();
         return;
       }
       if (msg._t === 'pong') return;
-
-      // ── data messages ──
-      if (msg._cid) {
-        // HOST receives data from a client
-        const conn = this._conns.get(msg._cid);
-        if (conn) {
-          const d = Object.assign({}, msg);
-          delete d._cid;
-          conn._recv(d);
-        }
-        return;
-      }
-      // CLIENT receives data from host (no _t, no _cid)
-      if (this._clientConn) {
-        this._clientConn._recv(msg);
-      }
+      if (msg._t === 'rtc') { this._rtcIn(msg.from, msg.d); return; }
+      if (this._clientConn) this._clientConn._recv(msg);
     }
 
-    // CLIENT calls this after peer.on('open')
+    // voice: gọi một người trong phòng (remoteId = peer.id của họ) bằng stream của mình
+    call(remoteId, stream) {
+      const id = 'm' + Math.random().toString(36).slice(2, 10);
+      const c = new MediaConn(this, String(remoteId), id);
+      this._media.set(c.peer + ':' + id, c);
+      c.start(stream);
+      return c;
+    }
+
+    _rtcIn(from, d) {
+      if (!from || !d || typeof d !== 'object' || typeof d.id !== 'string') return;
+      const key = from + ':' + d.id;
+      let c = this._media.get(key);
+      if (!c && d.k === 'offer' && d.sdp) {
+        c = new MediaConn(this, from, d.id, d.sdp);
+        this._media.set(key, c);
+        this._emit('call', c);
+        return;
+      }
+      if (c) c._signal(d);
+    }
+
     connect(remoteId, opts) {
       const conn = this._clientConn = new WsConn(this._ws, remoteId, false);
-      // remoteId = ROOM_PREFIX + code = the room code on server
-      this._ws.send(JSON.stringify({ _t: 'join', code: remoteId, cid: this._myCid }));
+      this._ws.send(JSON.stringify({ _t: (opts && opts.create) ? 'create' : 'join', code: remoteId, cid: this._myCid }));
       return conn;
     }
 
@@ -192,7 +232,11 @@
 
     destroy() {
       this.destroyed = true;
-      if (this._ws) this._ws.close();
+      for (const c of [...this._media.values()]) c._end(false);
+      if (this._ws) {
+        try { if (this._ws.readyState === 1) this._ws.send(JSON.stringify({ _t: 'leave' })); } catch (e) {}
+        this._ws.close();
+      }
     }
 
     _emit(evt, data) {

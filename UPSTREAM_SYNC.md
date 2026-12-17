@@ -15,7 +15,7 @@ Repo này là bản rút gọn (7 game + WebSocket relay) của repo gốc. Mỗ
 - Upstream commit: `7fe2f718faaa7ee22f75f83dda3b854ea8e98755` (Cờ Tỷ Phú & Cờ Tỷ Phú Lục Giác: thống kê nhân vật qua Google Analytics)
 - Phạm vi: chỉ 7 game `amongus gomoku ludo poker thirteen tycoon tycoon-hex`. Các game khác của upstream không lấy.
 - Kết quả: 11 commit mới chỉ chạm `tycoon` (thống kê GA nhân vật) và `tycoon-hex` (vay ngân hàng, thẻ người chơi dạng cột, chỉnh Cảnh Sát/Phi Công/Nàng Thơ…). Merge sạch, không conflict; 5 game còn lại không đổi.
-- Phần chỉ có ở repo này (không có ở upstream, phải giữ khi merge): `server.js`, `ws-adapter.js`, `railway.toml`, modal "ván đang dở" / nút online-offline trong `index.html` từng game, `index.html` trang chủ.
+- Phần chỉ có ở repo này (không có ở upstream, phải giữ khi merge): `server.js`, `ws-adapter.js`, `engines/*.js` (logic game chạy trên server), `<game>/engine.js` (luật dùng chung trình duyệt + server; được tách ra từ `index.html` của upstream nên khi merge thay đổi luật của upstream phải áp tay vào `engine.js`, không merge được vào `index.html`), phần chơi online trong `index.html` từng game (mọi người là client của server, không còn host PeerJS), `railway.toml`, modal "ván đang dở" / nút online-offline trong `index.html` từng game, `index.html` trang chủ.
 
 ## Mốc base theo từng game (commit upstream gần nhất với bản snapshot ban đầu)
 
@@ -38,3 +38,11 @@ git merge-file <file> /tmp/base /tmp/theirs
 ```
 
 Hai repo không có lịch sử chung (unrelated histories), nên không dùng được `git merge` trực tiếp.
+
+## Kiến trúc online (server giữ ván)
+
+- Mọi người chơi, kể cả người tạo phòng, chỉ là client của `server.js`. Mỗi game có `engines/<game>.js` (tycoon và tycoon-hex dùng chung `engines/_tycoon_room.js`) và `<game>/engine.js` (luật dùng chung trình duyệt + server).
+- `tycoon/engine.js` và `tycoon-hex/engine.js` được cắt tự động từ `index.html` bằng `tests/split_tycoon.js` (đọc `git show HEAD:<game>/index.html`, nên chỉ chạy được trên bản trước khi tách). Từ nay sync upstream cho hai game này phải áp tay phần thay đổi luật vào `engine.js`.
+- Voice chat (amongus, tycoon, tycoon-hex): WebRTC mesh, `ws-adapter.js` cài `peer.call()`; server chỉ chuyển tín hiệu (`_t:'rtc'`). Mặc định chỉ dùng STUN của Google; muốn có TURN cho mạng chặn NAT thì đặt biến môi trường `ICE_SERVERS` (JSON mảng RTCIceServer, ví dụ `[{"urls":"turn:host:3478","username":"u","credential":"p"}]`), server trả qua `/ice.json`.
+- Amongus: chế độ chơi với máy (offline) vẫn chạy bản sim cũ trong `index.html`, còn online dùng `amongus/engine.js`, nên luật/bot có hai bản.
+- Test server: `tests/*.js` (cần `NODE_PATH=<repo gốc>/node_modules`).

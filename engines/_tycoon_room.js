@@ -1,0 +1,207 @@
+// Phòng chơi Cờ Tỷ Phú (cả bản vuông và lục giác) chạy trên máy chủ. Luật nằm trong <game>/engine.js (dùng chung với trình duyệt).
+// Mọi người chơi đều là khách nối vào phòng; máy chủ giữ G, chạy luật, đánh thay máy / người vắng mặt và gửi
+// {t:'state', G, ev, seat, owner} cho từng người sau mỗi thay đổi. Chủ phòng = người thật đang online sớm nhất (chuyển
+// sang người khác khi họ thoát); chỉ chủ phòng được cài đặt, bắt đầu, mời ra, chơi lại.
+const LOBBY_GRACE = 15000; // phòng chờ: giữ ghế cho khách rớt mạng chừng này ms
+
+const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+
+module.exports = function makeRoom({ prefix, engine: T, joinOrder, cfgKeys, extraIntents = {} }) {
+  const { NS, N, SEATS, CHARS, COLORS, EMOJIS, LENS, CASHES, GIFTS } = T;
+  const cleanChar = v => (CHARS.some(x => x.id === v) ? v : null);
+  const cleanColor = v => (Number.isInteger(v) && COLORS[v] ? v : null);
+  const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
+  const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
+
+  return {
+    prefix,
+    create(ctx) {
+      const conns = new Map(); // ws cid -> mã máy của người chơi (cid trong hello)
+      const banned = new Set();
+      const lastEmo = Array(NS).fill(0), lastPing = Array(NS).fill(0);
+      let ownerDev = null, creatorWs = null;
+
+      const G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' });
+      const ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0 });
+      ctl.setG(G);
+
+      const online = dev => [...conns.values()].includes(dev);
+      const seatOfDev = dev => G.seats.findIndex(x => x && x.cid === dev);
+      const flags = () => ({ noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn, loanOn: !!G.loanOn });
+      function fixOwner() {
+        const s = ownerDev ? seatOfDev(ownerDev) : -1;
+        if (s >= 0 && G.seats[s].type === 'human' && online(ownerDev)) return;
+        const x = G.seats.find(q => q && q.type === 'human' && q.cid && online(q.cid));
+        ownerDev = x ? x.cid : null;
+      }
+      const isOwner = dev => { fixOwner(); return !!dev && dev === ownerDev; };
+      const view = () => Object.assign({}, G, { deck: [], seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) });
+      function broadcast(ev) {
+        fixOwner();
+        const g = view();
+        for (const [wc, dev] of conns) {
+          const s = seatOfDev(dev);
+          ctx.send(wc, { t: 'state', G: g, ev: ev || null, seat: s, owner: s >= 0 && dev === ownerDev });
+        }
+      }
+      const commitLobby = () => ctl.commit({ type: 'lobby' });
+      function dropConn(wc, why) { // kết nối bị đuổi / thay thế: báo rồi đóng
+        conns.delete(wc);
+        if (why) ctx.send(wc, { t: why });
+        ctx.setTimeout(() => ctx.kick(wc), 400);
+      }
+      // màu / nhân vật còn trống trong phòng (không trùng người khác)
+      function freeColor(want, seat) {
+        const taken = G.seats.map((x, k) => (x && k !== seat ? x.color : null));
+        if (want !== null && !taken.includes(want)) return want;
+        return [seat, ...COLORS.keys()].find(c => !taken.includes(c));
+      }
+      function freeChar(want, seat) {
+        const taken = G.seats.map((x, k) => (x && k !== seat ? x.char : null));
+        if (want && !taken.includes(want)) return want;
+        return CHARS.map(c => c.id).find(id => !taken.includes(id)) || 'mc';
+      }
+      // phòng chờ: khách mất kết nối thì giữ ghế LOBBY_GRACE cho họ nối lại, quá hạn mà chưa quay lại thì trả ghế
+      function lobbyHold(s) {
+        const dev = G.seats[s].cid;
+        ctx.setTimeout(() => {
+          const x = G.seats[s];
+          if (G.phase !== 'lobby' || !x || x.cid !== dev || x.online !== false || online(dev)) return;
+          G.seats[s] = null; commitLobby();
+        }, LOBBY_GRACE);
+      }
+      function applyCfg(c) {
+        if (!c || typeof c !== 'object') return;
+        for (const k of cfgKeys) if (typeof c[k] === 'boolean') G[k] = c[k];
+      }
+
+      function hello(wc, d) {
+        const dev = String(d.cid || '').slice(0, 40), name = cleanName(d.name);
+        if (!dev) return;
+        if (banned.has(dev)) { conns.delete(wc); ctx.send(wc, { t: 'kicked' }); ctx.setTimeout(() => ctx.kick(wc), 400); return; }
+        for (const [ow, odev] of [...conns]) if (odev === dev && ow !== wc) dropConn(ow, 'dup');
+        conns.set(wc, dev);
+        let s = seatOfDev(dev), joined = null;
+        // giữa ván mà mở link trong tab mới (cid khác): trùng tên với ghế đang mất kết nối thì nhận lại ghế đó
+        if (s < 0 && G.phase !== 'lobby' && name) s = G.seats.findIndex(x => x && x.type === 'human' && x.remote && !x.online && cleanName(x.name).toLowerCase() === name.toLowerCase());
+        if (s >= 0) {
+          Object.assign(G.seats[s], { cid: dev, online: true }); delete G.seats[s].lostAt;
+          if (name && G.phase === 'lobby') G.seats[s].name = name;
+        } else if (G.phase === 'lobby') {
+          s = joinOrder.find(k => !G.seats[k]);
+          if (s === undefined) { conns.delete(wc); ctx.send(wc, { t: 'full' }); ctx.setTimeout(() => ctx.kick(wc), 500); return; }
+          G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: freeChar(cleanChar(d.char), s), color: null, ready: false };
+          G.seats[s].color = freeColor(cleanColor(d.color), s);
+          G.pl[s].char = G.seats[s].char;
+        } else {
+          // ván đang chơi (hoặc vừa xong): người vào sau ngồi vào ghế máy còn trong ván, nhận luôn tiền và đất của máy; hết ghế máy thì xem
+          s = joinOrder.find(k => G.seats[k] && G.seats[k].type === 'bot' && (G.phase !== 'play' || !G.pl[k].out));
+          if (s === undefined) s = -1;
+          if (s >= 0) {
+            const bot = G.seats[s];
+            G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: G.pl[s].char, color: bot.color };
+            joined = { s, bot: bot.name };
+          }
+        }
+        fixOwner();
+        if (wc === creatorWs) { creatorWs = null; if (G.phase === 'lobby' && s >= 0 && isOwner(dev)) applyCfg(d.cfg); }
+        if (joined && G.phase === 'play') ctl.commit({ type: 'turn', s: joined.s, steps: [{ k: 'join', s: joined.s, bot: joined.bot }] });
+        else commitLobby();
+      }
+
+      function startGame(restart, d) {
+        const len = LENS.some(x => x.key === d.len) ? d.len : 'mid', cash = CASHES.some(x => x.key === d.cash) ? d.cash : 'luck', f = flags();
+        const owner = ownerDev ? seatOfDev(ownerDev) : -1;
+        if (restart) {
+          Object.assign(G, T.freshGame(G.seats, roundsOf(len), cash, f), { seq: G.seq }, f);
+        } else {
+          const seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
+          if (seats.filter(Boolean).length < 2) return;
+          if (seats.some((x, k) => x && x.remote && k !== owner && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)
+          if (G.charRand) for (const x of seats) if (x) x.char = null; // nhân vật ngẫu nhiên: freshGame chia lại, không trùng nhau
+          Object.assign(G, T.freshGame(seats, roundsOf(len), cash, f), { seq: G.seq }, f);
+        }
+        ctl.commit({ type: 'start', steps: T.startSteps(G) });
+      }
+
+      function kick(k) {
+        const x = G.seats[k];
+        if (!x || x.type !== 'human' || !x.remote) return;
+        banned.add(x.cid);
+        for (const [wc, dev] of [...conns]) if (dev === x.cid) { conns.delete(wc); ctx.send(wc, { t: 'kicked' }); ctx.setTimeout(() => ctx.kick(wc), 400); }
+        if (G.phase === 'lobby') G.seats[k] = null;
+        else G.seats[k] = { type: 'bot', name: T.botName(G.seats, k), char: G.pl[k].char || x.char || null, color: x.color };
+        commitLobby();
+      }
+
+      function onMsg(wc, d) {
+        if (!d || typeof d !== 'object') return;
+        if (d.t === 'hello') return hello(wc, d);
+        const dev = conns.get(wc);
+        if (!dev) return;
+        const s = seatOfDev(dev);
+        if (d.t === 'bye') {
+          conns.delete(wc);
+          if (s >= 0) {
+            // khách bấm rời phòng: ở phòng chờ thì trả ghế ngay, không giữ chỗ
+            if (G.phase === 'lobby') G.seats[s] = null;
+            else Object.assign(G.seats[s], { online: false, lostAt: Date.now(), vc: false, mic: false });
+            commitLobby();
+          }
+          return;
+        }
+        if (s < 0) return;
+        const x = G.seats[s], play = G.phase === 'play';
+        switch (d.t) {
+          case 'name': if (G.phase === 'lobby') { const nm = cleanName(d.name); if (nm) { x.name = nm; commitLobby(); } } return;
+          case 'char': if (G.phase === 'lobby' && !G.charRand) { const ch = cleanChar(d.c); if (ch && freeChar(ch, s) === ch) { x.char = ch; G.pl[s].char = ch; commitLobby(); } } return;
+          case 'color': if (G.phase === 'lobby') { const c = cleanColor(d.c); if (c !== null && freeColor(c, s) === c) { x.color = c; commitLobby(); } } return;
+          case 'ready': if (G.phase === 'lobby') { x.ready = !!d.v; commitLobby(); } return;
+          case 'cfg': if (G.phase === 'lobby' && isOwner(dev)) { applyCfg(d); commitLobby(); } return;
+          case 'start': if (G.phase === 'lobby' && isOwner(dev)) startGame(false, d); return;
+          case 'restart': if (G.phase !== 'lobby' && isOwner(dev)) startGame(true, d); return;
+          case 'kick': if (isOwner(dev) && Number.isInteger(d.s) && d.s >= 0 && d.s < NS && d.s !== s) kick(d.s); return;
+          case 'vc': Object.assign(x, { vc: !!d.on, mic: !!d.on && !!d.mic, pid: wc }); commitLobby(); return; // voice chat: pid = mã kết nối ws, các máy tự nối WebRTC với nhau
+          case 'back': return ctl.doBack(s);
+          case 'away': return ctl.doAway(s);
+          case 'bid': if (Number.isInteger(d.id) && Number.isInteger(d.amt)) ctl.doBid(s, d.id, d.amt); return;
+          case 'gift': if (Number.isInteger(d.to) && Number.isInteger(d.amt)) ctl.doGift(s, d.to, d.amt); return;
+          case 'ping':
+            if (!Number.isInteger(d.i) || d.i < 0 || d.i >= N || Date.now() - lastPing[s] < 800) return;
+            lastPing[s] = Date.now(); ctx.bcast({ t: 'ping', s, i: d.i }); return;
+          case 'emo':
+            if (!EMOJIS.includes(d.e) || Date.now() - lastEmo[s] < 500) return;
+            lastEmo[s] = Date.now(); ctx.bcast({ t: 'emo', s, e: d.e }); return;
+        }
+        if (INTENTS.includes(d.t) && play && G.turn === s) {
+          const i = Number.isInteger(d.i) ? d.i : -1;
+          switch (d.t) {
+            case 'roll': return ctl.doRoll(s, d.par, d.power); case 'buy': return ctl.doBuy(s, d.lv); case 'buyTour': return ctl.doBuyTour(s); case 'takeover': return ctl.doTakeover(s);
+            case 'skip': return ctl.doSkip(s); case 'pick': return ctl.doPick(s, i); case 'pickSkip': return ctl.doPickSkip(s); case 'casino': return ctl.doCasino(s, d.choice); case 'spy': return ctl.doSpy(s, d.k);
+            case 'end': return ctl.doEnd(s); case 'pay': return ctl.doPayDebt(s); case 'sell': return ctl.doSell(s, i); case 'bankrupt': return ctl.doBankrupt(s);
+            case 'jailpay': return ctl.doJailPay(s); case 'jailcard': return ctl.doJailCard(s);
+            case 'mortgage': return ctl.doMortgage(s, i); case 'redeem': return ctl.doRedeem(s, i); case 'auction': return ctl.doAuction(s, i);
+          }
+        }
+        if (extraIntents[d.t] && play && G.turn === s) extraIntents[d.t](ctl, s, d);
+      }
+
+      function onLeave(wc) {
+        const dev = conns.get(wc);
+        conns.delete(wc);
+        if (dev === undefined || online(dev)) return; // đã bye, hoặc còn tab khác của cùng người
+        const s = seatOfDev(dev);
+        if (s < 0) return;
+        Object.assign(G.seats[s], { online: false, lostAt: Date.now(), vc: false, mic: false }); // chờ OFF_GRACE cho họ nối lại rồi máy mới đánh thay
+        if (G.phase === 'lobby') lobbyHold(s);
+        commitLobby();
+      }
+
+      return {
+        onJoin(wc, info) { if (info && info.creator) creatorWs = wc; },
+        onLeave, onMsg,
+        destroy() { ctl.stop(); },
+      };
+    },
+  };
+};
