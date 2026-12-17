@@ -4462,6 +4462,7 @@ function closeNet() {
 }
 function startNet(created, code) {
   ctl.stop();
+  animTok++; animating = false; // dừng hoạt hoạ của ván chơi với máy đang dở (G sắp bị thay)
   closeNet();
   net = freshNet(); net.on = true; net.created = created; net.owner = created; net.code = code;
   $('resultSheet').hidden = true; $('setupSheet').hidden = true;
