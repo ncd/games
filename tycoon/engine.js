@@ -87,10 +87,10 @@ const lenHint = k => { const L = LENS.find(x => x.key === k) || LENS[1]; return 
 
 // ── nhân vật: mỗi người một kỹ năng (nhóm giảm tiền / tăng tiền / di chuyển / phá đối thủ / phòng thủ / may mắn) ──
 // số liệu kỹ năng của Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
-const BANKER_RATE = 0.02, BANKER_CAP = 50, PARTIER_CHANCE = 0.8;
-const ROB_RATE = 0.12, ROBIN_RATE = 0.06, CHARM_CHANCE = 0.12, GAMBLER_CHANCE = 0.15, AVENGER_CHANCE = 0.4, WIZARD_CHANCE = 0.75, FAIRY_OFF = 0.15, CHEF_BONUS = 0.3, RACER_ROLLS = 7, INVESTOR_TOP = 4;
+const BANKER_RATE = 0.05, BANKER_CAP = Infinity, PARTIER_CHANCE = 0.5;
+const ROB_RATE = 0.2, ROBIN_RATE = 0.1, CHARM_CHANCE = 0.15, GAMBLER_CHANCE = 0.2, AVENGER_CHANCE = 0.5, WIZARD_CHANCE = 0.75, FAIRY_OFF = 0.25, CHEF_BONUS = 0.4, RACER_ROLLS = 7, INVESTOR_TOP = 4;
 // tỉ lệ / số tiền các kỹ năng khác (chỉnh theo mô phỏng máy đấu máy cho cân bằng)
-const MC_MULT = 1.5, BOSS_OFF = 0.15, RICH_BONUS = 0.2, DIVA_MULT = 4, TOURIST_OFF = 0.3, MONKEY_DBL = 0.15, MONKEY_PAY = 75, DANCER_CHANCE = 0.6, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.08, PILOT_LAPS = 3, PHOENIX_MULT = 2, AVENGER_BACK = 0.5;
+const MC_MULT = 2, BOSS_OFF = 0.25, RICH_BONUS = 0.25, DIVA_MULT = 4, TOURIST_OFF = 0.3, MONKEY_DBL = 0.25, MONKEY_PAY = 75, DANCER_CHANCE = 1, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.15, PILOT_LAPS = 2, PHOENIX_MULT = 2, AVENGER_BACK = 0.5;
 const pct = x => Math.round(x * 100), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
 const INVESTOR_RATE = 0.9, CASHIER_CUT = 0.8, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 100, LAWYER_FINE = 400, INSURE_CASH = 2000, POLICE_CHANCE = 0.45, SCOOP_PAY = 400, MAGNET_RANGE = 2;
 const CHARS = [
@@ -98,7 +98,7 @@ const CHARS = [
   { id: 'boss', name: 'Ông Trùm', skill: `Mua và xây nhà rẻ hơn ${pct(BOSS_OFF)}%`, group: 'giảm tiền', skin: '#f3c9a3', hair: '#6b4a2a', style: 'short', acc: 'glasses', outfit: '#23324a', bg: '#e5e7eb' },
   { id: 'fairy', name: 'Cô Tiên', skill: `Phí tham quan phải trả giảm ${pct(FAIRY_OFF)}%`, group: 'giảm tiền', skin: '#ffe3cc', hair: '#f4a6c8', style: 'long', acc: 'wand', outfit: '#e0509a', bg: '#fce7f3' },
   { id: 'racer', name: 'Tay Đua', skill: `${RACER_ROLLS} lần tung đầu tiên đi gấp đôi số nút`, group: 'di chuyển', skin: '#f6d1b0', hair: '#e8323c', style: 'cap', acc: 'goggles', outfit: '#e8323c', bg: '#fee2e2' },
-  { id: 'dancer', name: 'Vũ Công', skill: `Lần tung đầu tiên của ván: ${pct(DANCER_CHANCE)}% đi lùi (lùi qua Bắt Đầu vẫn nhận lương)`, group: 'di chuyển', skin: '#f6d1b0', hair: '#1f1a17', style: 'fringe', acc: 'glove', outfit: '#a21caf', bg: '#fae8ff' },
+  { id: 'dancer', name: 'Vũ Công', skill: `Lần tung đầu tiên của ván: ${DANCER_CHANCE >= 1 ? 'luôn' : pct(DANCER_CHANCE) + '%'} đi lùi (lùi qua Bắt Đầu vẫn nhận lương)`, group: 'di chuyển', skin: '#f6d1b0', hair: '#1f1a17', style: 'fringe', acc: 'glove', outfit: '#a21caf', bg: '#fae8ff' },
   { id: 'partier', name: 'Dân Chơi', skill: `Trả phí tham quan rồi mua lại / nâng cấp nhà xong: ${pct(PARTIER_CHANCE)}% bay tới Đại Nhạc Hội`, group: 'di chuyển', skin: '#f3cfae', hair: '#f97316', style: 'party', acc: 'horn', outfit: '#0ea5e9', bg: '#e0f2fe' },
   { id: 'monkey', name: 'Ngộ Không', skill: `Dễ ra đôi hơn (thêm ${pct(MONKEY_DBL)}%), mỗi đôi nhận $${MONKEY_PAY}, ra 3 đôi không bị đi đảo`, group: 'di chuyển', skin: '#f5c89e', hair: '#8b5a2b', style: 'spiky', acc: 'band', outfit: '#f5b700', bg: '#fef3c7' },
   { id: 'diva', name: 'Nàng Thơ', skill: `Lễ hội miễn phí và mỗi lần ×${DIVA_MULT} thay vì ×2`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#4a2c6b', style: 'bun', acc: 'flower', outfit: '#8e44ad', bg: '#ede9fe' },
@@ -106,7 +106,7 @@ const CHARS = [
   { id: 'tourist', name: 'Du Khách', skill: `Bến Xe, ra tù miễn phí; điểm du lịch rẻ hơn ${pct(TOURIST_OFF)}%, phí tham quan ở đó giảm một nửa`, group: 'giảm tiền', skin: '#e9b98a', hair: '#1f1a17', style: 'short', acc: 'hat', outfit: '#f39c12', bg: '#ffedd5' },
   { id: 'detective', name: 'Thám Tử', skill: 'Miễn thuế, có sẵn 2 khiên chống thẻ xấu', group: 'giảm tiền', skin: '#f3cfae', hair: '#3b3b3b', style: 'fedora', acc: 'monocle', outfit: '#6b4a2a', bg: '#f5efe0' },
   { id: 'robber', name: 'Kẻ Cướp', skill: `Dừng đúng ô có người đứng sẵn thì cướp ${pct(ROB_RATE)}% tiền của họ`, group: 'tăng tiền', skin: '#f1c7a0', hair: '#1f1a17', style: 'beanie', acc: 'mask', outfit: '#2f2f2f', bg: '#e2e8f0' },
-  { id: 'landlord', name: 'Chủ Đất', skill: `Về ô đất của mình: ${pct(LANDLORD_CHANCE)}% được ngân hàng trả bằng phí tham quan`, group: 'tăng tiền', skin: '#eec39a', hair: '#d1d5db', style: 'bald', acc: 'key', outfit: '#8b5a2b', bg: '#f3e8d8' },
+  { id: 'landlord', name: 'Chủ Đất', skill: `Về ô đất của mình: ${pct(LANDLORD_CHANCE)}% được ngân hàng trả bằng giá vốn của ô`, group: 'tăng tiền', skin: '#eec39a', hair: '#d1d5db', style: 'bald', acc: 'key', outfit: '#8b5a2b', bg: '#f3e8d8' },
   { id: 'gambler', name: 'Thần Bài', skill: `Khách vào đất của mình: ${pct(GAMBLER_CHANCE)}% phải trả phí ×2`, group: 'tăng tiền', skin: '#f6d1b0', hair: '#111827', style: 'slick', acc: 'card', outfit: '#f8fafc', bg: '#e0e7ff' },
   { id: 'charmer', name: 'Lãng Tử', skill: `Vào đất người khác: ${pct(CHARM_CHANCE)}% được miễn phí tham quan`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#3b2a1e', style: 'part', acc: 'rose', outfit: '#0f766e', bg: '#ccfbf1' },
   { id: 'wizard', name: 'Pháp Sư', skill: `Qua Bắt Đầu: ${pct(WIZARD_CHANCE)}% gây dịch bệnh ở một thành phố đối thủ ngẫu nhiên`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#e5e7eb', style: 'wizard', acc: 'staff', outfit: '#4338ca', bg: '#e0e7ff' },
@@ -114,7 +114,7 @@ const CHARS = [
   { id: 'avenger', name: 'Kẻ Báo Thù', skill: `Trả phí tham quan xong: ${AVENGER_CHANCE >= 1 ? 'luôn' : pct(AVENGER_CHANCE) + '%'} đập một cấp nhà và đòi lại ${AVENGER_BACK >= 1 ? 'toàn bộ' : AVENGER_BACK === 0.5 ? 'nửa' : pct(AVENGER_BACK) + '%'} phí`, group: 'phá đối thủ', skin: '#eec39a', hair: '#7f1d1d', style: 'bandana', acc: 'hammer', outfit: '#111827', bg: '#fee2e2' },
   { id: 'robin', name: 'Hiệp Đạo', skill: `Qua Bắt Đầu: lấy ${pct(ROBIN_RATE)}% tiền mặt của đối thủ giàu nhất (nếu họ giàu hơn mình)`, group: 'phá đối thủ', skin: '#f6d1b0', hair: '#92400e', style: 'feather', acc: 'bow', outfit: '#15803d', bg: '#ecfccb' },
   { id: 'spy', name: 'Gián Điệp', skill: 'Rút thẻ Cơ Hội được xem 2 thẻ và chọn 1', group: 'may mắn', skin: '#f1c7a0', hair: '#1f1a17', style: 'spy', acc: 'shades', outfit: '#1f2937', bg: '#e2e8f0' },
-  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${pct(BANKER_RATE)}% tiền mặt đang có (tối đa $${BANKER_CAP}); sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
+  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${pct(BANKER_RATE)}% tiền mặt đang có${BANKER_CAP === Infinity ? ', không giới hạn' : ` (tối đa $${BANKER_CAP})`}; sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
   { id: 'chef', name: 'Vua Bếp', skill: `Bắt đầu ván với thêm ${pct(CHEF_BONUS)}% tiền khởi đầu`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#4b3621', style: 'toque', acc: 'spoon', outfit: '#ffffff', bg: '#fff1f2' },
   { id: 'investor', name: 'Nhà Đầu Tư', skill: `Mua lại thành phố đối thủ chỉ trả ${pct(INVESTOR_RATE)}% giá, mua xong được lên ngay 1 cấp miễn phí (tối đa ${LEVELS[INVESTOR_TOP].name})`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#2b2118', style: 'investor', acc: 'chart', outfit: '#334155', bg: '#e0f2fe' },
   { id: 'cashier', name: 'Thu Ngân', skill: `Đối thủ nộp thuế: nhận ngay ${pct(CASHIER_CUT)}% số thuế đó (phần còn lại vào Quỹ Thuế)`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#7c2d12', style: 'cashier', acc: 'register', outfit: '#dc2626', bg: '#fee2e2' },
@@ -730,10 +730,10 @@ function land(s, steps) {
     }
   }
 }
-// Chủ Đất về ô của mình: 50% được ngân hàng trả bằng phí tham quan của ô đó
+// Chủ Đất về ô của mình: 50% được ngân hàng trả bằng giá vốn của ô đó (số tiền đã đầu tư: giá đất + các cấp nhà đã xây)
 function homePay(s, i, steps) {
   if (!hasSkill(G, s, 'landlord') || Math.random() >= LANDLORD_CHANCE) return;
-  const amt = rentBase(G, i);
+  const amt = invested(G, i);
   if (amt > 0) { G.pl[s].cash += amt; steps.push({ k: 'homePay', s, i, amt }); }
 }
 // trả phí tham quan ở ô i; dùng vé miễn phí / phiếu giảm giá nếu có
@@ -1204,7 +1204,7 @@ function nextTurn(steps) {
   const P = G.pl[t];
   // thế chấp quá hạn chưa chuộc: ngân hàng thu lại Biểu tượng
   for (const i of CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === t && G.round >= m.due) foreclose(i, steps); }
-  // Chủ Ngân Hàng: đầu lượt nhận lãi BANKER_RATE tiền mặt, tối đa BANKER_CAP
+  // Chủ Ngân Hàng: đầu lượt nhận lãi BANKER_RATE tiền mặt (BANKER_CAP = Infinity: không giới hạn)
   if (hasSkill(G, t, 'banker')) { const amt = Math.min(BANKER_CAP, r10(P.cash * BANKER_RATE)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt }); } }
   // sự kiện Ngân Hàng Chia Lãi (Chủ Ngân Hàng nhận gấp đôi)
   if (evOn(G, 'bank')) { const amt = r10(P.cash * EV_INTEREST * (hasSkill(G, t, 'banker') ? 2 : 1)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt, ev: true }); } }

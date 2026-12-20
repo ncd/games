@@ -358,6 +358,15 @@ button:disabled { opacity: .4; cursor: default; }
 /* lời nhắc đang chọn ô để làm gì (dòng trạng thái đã ẩn nên nhắc ngay trên nút) */
 .actions .act-break { flex: 0 0 100%; height: 0; }
 .actions .act-hint { flex: 0 0 100%; text-align: center; font-weight: 800; font-size: 14px; line-height: 1.3; color: #fff; background: rgba(15,23,42,.82); border: 2px solid #ffd23f; border-radius: 12px; padding: 5px 12px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+/* bước nợ: hai nút chức năng Thế chấp / Đấu giá; bấm một nút mở hàng chọn Biểu tượng (chip nhỏ) ngay bên dưới */
+.actions button.debt-tab { min-width: 150px; }
+.actions button.debt-tab.on { background: #ffe58a; border-color: #ffd23f; }
+.actions .debt-opts { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; background: rgba(15,23,42,.86); border: 2px solid #f87171; border-radius: 14px; padding: 5px 8px 7px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.actions .debt-opts.opt-auc { border-color: #fbbf24; }
+.actions .debt-opts .debt-cap { flex: 0 0 100%; text-align: center; color: #e2e8f0; font-weight: 700; font-size: 12.5px; }
+.actions .debt-opts button.opt { min-height: 32px; padding: 3px 12px; font-size: 13.5px; gap: 6px; box-shadow: 0 2px 0 rgba(0,0,0,.28), 0 4px 8px rgba(0,0,0,.3); }
+.actions .debt-opts button.opt small { font-size: 12.5px; font-weight: 800; opacity: 1; color: #15803d; }
+.actions .debt-opts.opt-auc button.opt small { color: #b45309; }
 
 .dock { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 6px 8px 10px; }
 .dock button {
@@ -815,16 +824,22 @@ button:disabled { opacity: .4; cursor: default; }
     <div id="lbHostCtl">
       <div class="label">Thời lượng ván</div>
       <div class="seg" id="lbLen"></div>
+      <p class="rule" id="lbLenHint"></p>
       <div class="label">Tiền khởi đầu</div>
       <div class="seg" id="lbCash"></div>
+      <p class="rule" id="lbCashHint"></p>
       <div class="label">Sự kiện chung</div>
       <div class="seg" id="lbEv"></div>
+      <p class="rule" id="lbEvHint"></p>
       <div class="label">Thế chấp Biểu tượng</div>
       <div class="seg" id="lbMort"></div>
+      <p class="rule" id="lbMortHint"></p>
       <div class="label">Đấu giá Biểu tượng</div>
       <div class="seg" id="lbAuc"></div>
+      <p class="rule" id="lbAucHint"></p>
       <div class="label">Nhân vật</div>
       <div class="seg" id="lbCharMode"></div>
+      <p class="rule" id="lbCharModeHint"></p>
       <label class="check"><input type="checkbox" id="lbFill"> Cho máy chơi các ghế còn trống</label>
       <div class="row"><button id="lbCancel">Huỷ phòng</button><button class="go" id="lbStart">Bắt đầu</button></div>
       <p class="rule center" id="lbHint"></p>
@@ -1075,7 +1090,7 @@ const aucHint = k => (AUC_MODES.find(x => x.key === k) || AUC_MODES[1]).hint;
 const mortHint = k => (MORT_MODES.find(x => x.key === k) || MORT_MODES[1]).hint;
 // chơi online: chủ phòng cho mỗi người tự chọn nhân vật, hoặc chia ngẫu nhiên (G.charRand) — vào ván mới biết mình là ai
 let charMode = store.get('typhu.charmode', 'pick');
-const CHAR_MODES = [{ key: 'pick', label: 'Tự chọn' }, { key: 'rand', label: '🎲 Ngẫu nhiên' }];
+const CHAR_MODES = [{ key: 'pick', label: 'Tự chọn', hint: 'Mỗi người tự chọn nhân vật của mình ở mục Nhân vật của bạn; không ai trùng ai.' }, { key: 'rand', label: '🎲 Ngẫu nhiên', hint: 'Bắt đầu ván thì chia nhân vật ngẫu nhiên cho mọi người, không ai trùng ai; trong phòng chờ chưa ai biết mình là nhân vật nào.' }];
 const nameOf = k => (k === 0 ? (store.get('typhu.name', '') || '').trim() || 'Bạn' : (localNames[k] || '').trim() || 'Người ' + COLORS[k].name);
 const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
 
@@ -1766,6 +1781,7 @@ function drawOwnership() {
       el('rect', { x: r.x + TI + 2, y: r.y + TI + 2, width: r.w - 2 * TI - 4, height: r.h - 2 * TI - 4, fill: 'none', stroke: C.main, 'stroke-width': 4 }, tg);
       if (mono) drawMonopoly(tg, i, p.owner);
       if (q.t === 'tour') drawTourOwned(tg, i, p.owner);
+      else if (p.lv > 0) drawCityRent(i, p.owner, G);
     } else bg.style.fill = '';
     // đang thế chấp: phủ đỏ nhạt + viền đỏ nét đứt chạy quanh ô
     if (p.mort) el('rect', { class: 'mort-edge', x: r.x + TI + 7, y: r.y + TI + 7, width: r.w - 2 * TI - 14, height: r.h - 2 * TI - 14, rx: 4, fill: 'rgba(232,50,60,.16)', stroke: '#e8323c', 'stroke-width': 3.5, 'stroke-dasharray': '9 6' }, tg);
@@ -1887,6 +1903,35 @@ function drawTourOwned(g, i, owner) {
   // phí hiện tại (tăng theo số điểm chủ đang có và số lượt khách đã ghé)
   el('rect', { x: -18, y: 9, width: 36, height: 14, rx: 7, fill: C.main, stroke: '#fff', 'stroke-width': 1.5 }, t);
   txt(0, 16.5, 'fest-ribbon', fmt(rentBase(G, i)), t, { style: 'font-size:10px;letter-spacing:0' });
+}
+// thành phố đã có chủ: phí tham quan hiện tại sơn lên thành nổi của ô — mặt bên ngắn nhìn thấy được (hàng gần: thành ngoài,
+// hàng xa: thành phía trong bàn) tô màu chủ, số trắng chạy dọc theo thành; nằm dưới chân ô nên quân đứng trên ô không che.
+// Bàn phẳng (điện thoại) không thấy thành ô: viên phí màu chủ đứng thẳng ở mép ngoài ô. Ô được nhắc lên thì dời theo.
+function drawCityRent(i, owner, G) {
+  const C = col(owner), label = fmt(rentBase(G, i)), dz = G.lift === i ? -LIFT_H : 0, gb = $('gOwnB');
+  let t;
+  if (MODE === 'flat') {
+    const w = Math.max(30, label.length * 6.2 + 10), [X, Y] = proj(...toB(i, 0, CORNER / 2 - 5), dz);
+    t = el('g', { transform: `translate(${X.toFixed(1)} ${Y.toFixed(1)})`, class: 'rent-pill' }, gb);
+    el('rect', { x: -w / 2, y: -7, width: w, height: 14, rx: 7, fill: C.main, stroke: '#fff', 'stroke-width': 1.5 }, t);
+    txt(0, .5, 'fest-ribbon', label, t, { style: 'font-size:10px;letter-spacing:0' });
+  } else {
+    // cạnh ngắn trong các cạnh quay về phía người xem (cùng phép chọn mặt với prismSides): thành ngoài / thành phía trong bàn,
+    // không phải thành dài giáp ô kế bên (chữ sẽ đè lên ô đó)
+    const P = tilePts(i, TI).map(p => proj(p[0], p[1], dz));
+    let a = null, b = null, L = Infinity;
+    P.forEach((p, k) => { const q = P[(k + 1) % P.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (q[0] < p[0] && d < L) { a = p; b = q; L = d; } });
+    if (!a) return;
+    const pts = [a, b, [b[0], b[1] + SLAB], [a[0], a[1] + SLAB]].map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+    t = el('g', { class: 'rent-pill' }, gb);
+    el('polygon', { points: pts, fill: C.main }, t);
+    if (b[1] > a[1]) el('polygon', { points: pts, fill: 'rgba(0,0,0,.14)' }, t); // mặt quay trái tối hơn như thành ô thường
+    // chữ chạy từ trái sang phải dọc theo cạnh (b ở bên trái a), nét dọc giữ thẳng đứng như sơn lên thành
+    const ux = (a[0] - b[0]) / L, uy = (a[1] - b[1]) / L, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + SLAB / 2;
+    const tg = el('g', { transform: `matrix(${ux.toFixed(4)} ${uy.toFixed(4)} 0 1 ${mx.toFixed(1)} ${my.toFixed(1)})` }, t);
+    txt(0, .5, 'fest-ribbon', label, tg, { style: 'font-size:10.5px;letter-spacing:.2px' });
+  }
+  el('title', {}, t).textContent = `Phí tham quan ${SQ[i].name}: ${label}`;
 }
 // ô đang mở lễ hội: nền vàng (tô ở drawOwnership), viền vàng và nhãn ×N trên dải nhà
 function drawFestival(g, i) {
@@ -3015,6 +3060,7 @@ const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 // khói xả sau đuôi xe: chấm xám phồng to, bay lên rồi tan
 function exhaust(x, y, bus) {
   const r = 3.5 + Math.random() * 2, c = el('circle', { cx: x, cy: y, r, fill: Math.random() < 0.5 ? '#c9ced4' : '#9aa3ad', class: 'fx' });
+  if (bus.parentNode !== $('gFx')) return; // xe đã bị gỡ
   $('gFx').insertBefore(c, bus);
   const dx = (Math.random() - 0.5) * 8;
   c.animate([{ transform: 'translate(0,0) scale(.6)', opacity: .85 }, { transform: `translate(${dx}px,-14px) scale(2.6)`, opacity: 0 }], { duration: 650 + Math.random() * 250, easing: 'ease-out', fill: 'forwards' });
@@ -3073,8 +3119,10 @@ async function rideBus(s, from, n, tok, onStart) {
     if (now - lastPuff > 60 && t < 0.97) { lastPuff = now; exhaust(x + face * 17, y + 4 + bob, bus); }
   };
   await new Promise(res => {
-    const t0 = performance.now(), stop = setTimeout(res, ms + 300);
+    const t0 = performance.now(), stop = setTimeout(() => { over = true; res(); }, ms + 300);
+    let over = false; // hẹn giờ dự phòng đã kết thúc trước (vd. tab chạy nền): dừng vẽ, xe / máy bay đã được gỡ
     const frame = now => {
+      if (over) return;
       if (tok !== animTok) { clearTimeout(stop); return res(); }
       const t = Math.min(1, (now - t0) / ms);
       put(now, t);
@@ -3131,8 +3179,10 @@ async function ridePlane(s, from, to, tok, onMid) {
     }
   };
   await new Promise(res => {
-    const t0 = performance.now(), stop = setTimeout(res, PLANE_MS + 300);
+    const t0 = performance.now(), stop = setTimeout(() => { over = true; res(); }, PLANE_MS + 300);
+    let over = false; // hẹn giờ dự phòng đã kết thúc trước (vd. tab chạy nền): dừng vẽ, xe / máy bay đã được gỡ
     const frame = now => {
+      if (over) return;
       if (tok !== animTok) { clearTimeout(stop); return res(); }
       const t = Math.min(1, (now - t0) / PLANE_MS);
       put(now, t);
@@ -3540,10 +3590,10 @@ function stepText(st) {
     case 'charmFree': return `🌹 Lãng Tử ${w} được ${who(st.o)} mời vào chơi, khỏi trả ${fmt(st.amt)} ở ${nm(st.i)}`;
     case 'useFree': return `🎫 ${w} dùng vé miễn phí, khỏi trả ${fmt(st.amt)} ở ${nm(st.i)}`;
     case 'hack': return `💻 Hacker ${w} chiếm luôn ${nm(st.i)} của ${other(st.o)} — không mất đồng nào!`;
-    case 'rob': if (st.robin) return `🏹 Hiệp Đạo ${w} lấy ${fmt(st.amt)} (8%) của ${other(st.v)} — người giàu nhất!`; return `🦹 ${w} cướp ${fmt(st.amt)} (15%) của ${other(st.v)}!`;
+    case 'rob': if (st.robin) return `🏹 Hiệp Đạo ${w} lấy ${fmt(st.amt)} (${pct(ROBIN_RATE)}%) của ${other(st.v)} — người giàu nhất!`; return `🦹 ${w} cướp ${fmt(st.amt)} (${pct(ROB_RATE)}%) của ${other(st.v)}!`;
     case 'bonus': return `🐒 Ngộ Không ${w} ra đôi, nhận thưởng ${fmt(st.amt)}`;
     case 'interest': return st.ev ? `🏦 Ngân Hàng Chia Lãi: ${w} nhận ${fmt(st.amt)}` : `🏦 Chủ Ngân Hàng ${w} nhận lãi ${fmt(st.amt)}`;
-    case 'homePay': return `🔑 ${w} về ${nm(st.i)} của mình, ngân hàng trả ${fmt(st.amt)}`;
+    case 'homePay': return `🔑 ${w} về ${nm(st.i)} của mình, ngân hàng trả giá vốn ${fmt(st.amt)}`;
     case 'phoenix': return st.why === 'rent' ? `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: ${who(st.payer)} phải trả phí ×${String(PHOENIX_MULT).replace('.', ',')} ở ${nm(st.i)}` : `🔥 Phượng Hoàng ${w} đang nghèo nhất bàn: lương qua Bắt Đầu ×${String(PHOENIX_MULT).replace('.', ',')}`;
     case 'rentX2': return `🃏 Thần Bài ${w} gặp may: ${who(st.payer)} phải trả phí gấp đôi ở ${nm(st.i)}`;
     case 'useHalf': return `🏷️ ${w} dùng phiếu giảm nửa phí ở ${nm(st.i)}`;
@@ -3926,9 +3976,19 @@ function btn(label, cls, fn, disabled, sub) {
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); b.classList.add('lv'); }
   return b;
 }
+// bước nợ: đang mở hàng chọn nào (mort / auc / null), chỉ ở máy này; đổi khoản nợ (lượt khác) thì đóng
+let debtTab = { key: -1, tab: null };
+// khung nút treo trên bàn mà dài quá (bước nợ mở hàng chọn): nhích lên cho khỏi đè thanh dưới, nhưng không vượt mép trên màn hình
+function liftActions(box) {
+  if (getComputedStyle(box).position !== 'absolute') return;
+  const dock = document.querySelector('.dock'), r = box.getBoundingClientRect();
+  const limit = dock && dock.offsetParent ? dock.getBoundingClientRect().top - 6 : innerHeight - 6;
+  const over = Math.min(r.bottom - limit, r.top - 60);
+  if (over > 0) box.style.marginTop = (parseFloat(getComputedStyle(box).marginTop) || 0) - over + 'px';
+}
 function renderActions() {
   const box = $('actions');
-  box.innerHTML = ''; $('parL').innerHTML = ''; $('parR').innerHTML = '';
+  box.innerHTML = ''; box.style.marginTop = ''; $('parL').innerHTML = ''; $('parR').innerHTML = '';
   if (G.phase !== 'play' || busy() || pending) return;
   const t = G.turn, P = G.pl[t];
   if (!canAct(t)) return;
@@ -3975,7 +4035,7 @@ function renderActions() {
     if (short > 0) {
       const alt = [CITIES.some(i => canMortgage(G, t, i)) && 'thế chấp', CITIES.some(i => canAuction(G, t, i)) && 'đấu giá'].filter(Boolean).join(' / ');
       const h = document.createElement('div'); h.className = 'act-hint';
-      h.textContent = `💸 Thiếu ${fmt(short)} để trả ${G.debt.to >= 0 ? who(G.debt.to) : 'ngân hàng'} — bấm vào ô đang sáng để bán đất${alt ? ` hoặc ${alt} Biểu tượng` : ''}`;
+      h.textContent = `💸 Thiếu ${fmt(short)} để trả ${G.debt.to >= 0 ? who(G.debt.to) : 'ngân hàng'} — bấm ô đang sáng để bán đất${alt ? `, hoặc ${alt} bên dưới` : ''}`;
       box.appendChild(h);
     }
     box.appendChild(btn(`💸 Trả ${fmt(G.debt.amt)}`, 'primary', () => act('pay'), P.cash < G.debt.amt));
@@ -3985,11 +4045,36 @@ function renderActions() {
       act('bankrupt');
     });
     box.appendChild(b);
-    // dòng 2: thế chấp Biểu tượng cho ngân hàng
-    const loanBtns = [];
-    for (const i of CITIES) if (canMortgage(G, t, i)) { const a = mortAmt(G, i); loanBtns.push(btn(`🔒 Thế chấp ${SQ[i].name}`, '', () => act('mortgage', { i }), false, `+${fmt(a)}`)); }
-    for (const i of CITIES) if (canAuction(G, t, i)) loanBtns.push(btn(`🔨 Đấu giá ${SQ[i].name}`, '', () => act('auction', { i }), false, `sàn ${fmt(aucFloor(G, i))}`));
-    if (loanBtns.length) { const br = document.createElement('div'); br.className = 'act-break'; box.append(br, ...loanBtns); }
+    // dòng 2: hai chức năng riêng — Thế chấp / Đấu giá Biểu tượng; bấm một nút mới mở hàng chọn Biểu tượng bên dưới
+    const mortList = CITIES.filter(i => canMortgage(G, t, i)), aucList = CITIES.filter(i => canAuction(G, t, i));
+    if (debtTab.key !== G.turnNo) debtTab = { key: G.turnNo, tab: null }; // khoản nợ mới: đóng hết
+    if (debtTab.tab === 'mort' && !mortList.length || debtTab.tab === 'auc' && !aucList.length) debtTab.tab = null;
+    const tabs = [
+      mortList.length && { k: 'mort', label: '🔒 Thế chấp', sub: `nhận ${MORT_RATE * 100}% vốn · chuộc lại sau` },
+      aucList.length && { k: 'auc', label: '🔨 Đấu giá', sub: `sàn ${AUC_FLOOR * 100}% vốn · ${AUC_MS / 1000} giây` },
+    ].filter(Boolean);
+    if (tabs.length) {
+      const br = document.createElement('div'); br.className = 'act-break'; box.appendChild(br);
+      for (const x of tabs) {
+        const on = debtTab.tab === x.k;
+        const b = btn(`${x.label} ${on ? '▴' : '▾'}`, 'debt-tab' + (on ? ' on' : ''), () => { debtTab.tab = on ? null : x.k; renderActions(); }, false, x.sub);
+        box.appendChild(b);
+      }
+      if (debtTab.tab) {
+        const mort = debtTab.tab === 'mort', row = document.createElement('div');
+        row.className = 'debt-opts ' + (mort ? 'opt-mort' : 'opt-auc'); // không dùng .mort: lớp đó (dấu thế chấp trên bàn) tắt pointer-events
+        const cap = document.createElement('div'); cap.className = 'debt-cap';
+        cap.textContent = mort ? 'Chọn Biểu tượng để thế chấp — tiền nhận ngay:' : 'Chọn Biểu tượng để đem ra đấu giá — giá sàn:';
+        row.appendChild(cap);
+        for (const i of mort ? mortList : aucList) {
+          const b = btn(SQ[i].name, 'opt', () => act(mort ? 'mortgage' : 'auction', { i }));
+          const sm = document.createElement('small'); sm.textContent = mort ? `+${fmt(mortAmt(G, i))}` : fmt(aucFloor(G, i)); b.appendChild(sm);
+          row.appendChild(b);
+        }
+        box.appendChild(row);
+      }
+      liftActions(box);
+    }
   }
 }
 function renderButtons() {
@@ -4588,13 +4673,17 @@ function guestMsg(d) {
 
 
 // ── phòng chờ ──
+// dòng giải thích dưới mỗi lựa chọn: ván mới (suXxx → suXxxHint) và phòng chờ online (lbXxx → lbXxxHint)
+const segHint = (box, text) => { const h = $(box.id + 'Hint'); if (h) h.textContent = text; };
 function renderLenSeg(box) {
   box.innerHTML = '';
-  for (const L of LENS) box.appendChild(btn(L.label + ` · ${L.rounds} vòng`, gameLen === L.key ? 'on' : '', () => { gameLen = L.key; store.set('typhu.len', gameLen); renderLenSeg(box); if (box.id === 'suLen') $('suLenHint').textContent = lenHint(gameLen); }));
+  for (const L of LENS) box.appendChild(btn(L.label + ` · ${L.rounds} vòng`, gameLen === L.key ? 'on' : '', () => { gameLen = L.key; store.set('typhu.len', gameLen); renderLenSeg(box); }));
+  segHint(box, lenHint(gameLen));
 }
 function renderCashSeg(box) {
   box.innerHTML = '';
-  for (const C of CASHES) box.appendChild(btn(C.label, cashMode === C.key ? 'on' : '', () => { cashMode = C.key; store.set('typhu.cash', cashMode); renderCashSeg(box); if (box.id === 'suCash') $('suCashHint').textContent = C.hint; }));
+  for (const C of CASHES) box.appendChild(btn(C.label, cashMode === C.key ? 'on' : '', () => { cashMode = C.key; store.set('typhu.cash', cashMode); renderCashSeg(box); }));
+  segHint(box, cashHint(cashMode));
 }
 function renderCharModeSeg(box) {
   box.innerHTML = '';
@@ -4604,6 +4693,7 @@ function renderCharModeSeg(box) {
     if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', charRand: M.key === 'rand' });
     renderCharModeSeg(box);
   }));
+  segHint(box, (CHAR_MODES.find(M => M.key === cur) || CHAR_MODES[0]).hint);
 }
 function renderEvSeg(box) {
   box.innerHTML = '';
@@ -4612,8 +4702,8 @@ function renderEvSeg(box) {
     evMode = M.key; store.set('typhu.events', evMode);
     if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', noEv: M.key === 'off' });
     renderEvSeg(box);
-    if (box.id === 'suEv') $('suEvHint').textContent = M.hint;
   }));
+  segHint(box, (EV_MODES.find(M => M.key === cur) || EV_MODES[0]).hint);
 }
 function renderMortSeg(box) {
   box.innerHTML = '';
@@ -4622,8 +4712,8 @@ function renderMortSeg(box) {
     mortMode = M.key; store.set('typhu.mort', mortMode);
     if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', mortOn: M.key === 'on' });
     renderMortSeg(box);
-    if (box.id === 'suMort') $('suMortHint').textContent = M.hint;
   }));
+  segHint(box, (MORT_MODES.find(M => M.key === cur) || MORT_MODES[0]).hint);
 }
 function renderAucSeg(box) {
   box.innerHTML = '';
@@ -4632,8 +4722,8 @@ function renderAucSeg(box) {
     aucMode = M.key; store.set('typhu.auc', aucMode);
     if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', aucOn: M.key === 'on' });
     renderAucSeg(box);
-    if (box.id === 'suAuc') $('suAucHint').textContent = M.hint;
   }));
+  segHint(box, (AUC_MODES.find(M => M.key === cur) || AUC_MODES[0]).hint);
 }
 const cashHint = k => (CASHES.find(x => x.key === k) || CASHES[2]).hint;
 function openLobby() {

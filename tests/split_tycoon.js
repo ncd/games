@@ -1,12 +1,15 @@
-// One-shot refactor tool: splits <game>/index.html (read from git HEAD) into <game>/engine.js (rules + controller)
-// and a slimmer, server-driven index.html.   usage: node tests/split_tycoon.js tycoon|tycoon-hex
+// Splits a pre-split <game>/index.html into engine.js (rules + controller) and a slimmer, server-driven index.html.
+// usage: node tests/split_tycoon.js tycoon|tycoon-hex [src.html out-dir]
+//   không có src/out: đọc git HEAD:<game>/index.html, ghi đè <game>/ (chỉ dùng lúc tách lần đầu)
+//   có src/out: dùng khi đồng bộ upstream (xem UPSTREAM_SYNC.md)
 const fs = require('fs'), cp = require('child_process'), path = require('path');
 const game = process.argv[2];
 const HEX = game === 'tycoon-hex';
 const KP = HEX ? 'typhu6' : 'typhu';
 const GLOBAL = HEX ? 'TycoonHexEngine' : 'TycoonEngine';
 const root = path.join(__dirname, '..');
-const src = cp.execSync(`git show HEAD:${game}/index.html`, { cwd: root, maxBuffer: 1 << 28 }).toString();
+const src = process.argv[3] ? fs.readFileSync(process.argv[3], 'utf8') : cp.execSync(`git show HEAD:${game}/index.html`, { cwd: root, maxBuffer: 1 << 28 }).toString();
+const OUT = process.argv[4] || path.join(root, game);
 const L = src.split('\n');
 const fail = m => { console.error('FAIL: ' + m); process.exit(1); };
 const idx = (marker, from = 0) => { for (let i = from; i < L.length; i++) if (L[i].startsWith(marker)) return i; fail('marker not found: ' + marker); };
@@ -135,7 +138,7 @@ return { createController, freshGame, ${exportNames.join(', ')} };
 });
 `;
 if (HEX && !/function doBorrow/.test(engine)) console.warn('note: hex controller has no doBorrow; adjust export list');
-fs.writeFileSync(path.join(root, game, 'engine.js'), engine);
+fs.writeFileSync(path.join(OUT, 'engine.js'), engine);
 
 // ═══ page ═══
 // ops are applied bottom-up on the original line array
@@ -371,5 +374,5 @@ page = page.replace(/\/\/ chủ phòng tải lại trang: link còn #room=mã v�
 // voice needs WebRTC calls (not available through the relay): hide the button
 R("b.hidden = !(net.on && net.seat >= 0 && net.peer && !net.peer.destroyed);", "b.hidden = !(net.on && net.seat >= 0 && net.peer && !net.peer.destroyed && typeof net.peer.call === 'function');");
 R("const EV_SCALE = 1.6, EV_MS = 5000, EV_PEEK_MS = 8000;", "const EV_SCALE = 1.6, EV_PEEK_MS = 8000;");
-fs.writeFileSync(path.join(root, game, 'index.html'), page);
+fs.writeFileSync(path.join(OUT, 'index.html'), page);
 console.log(game, 'engine', engine.split('\n').length, 'lines, exports', exportNames.length, '; page', L.length, '->', page.split('\n').length);
