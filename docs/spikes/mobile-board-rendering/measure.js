@@ -1,8 +1,9 @@
+// run: PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node measure.js
 // Spike helper: measure on-screen label sizes of the tycoon boards on phone viewports.
 // Usage: node measure.js <baseUrl> <outDir> [variant] [game...]
 // variant: "before" (current UI) or "proposed" (injects mobile-proto.js). Env Z=<zoom> overrides the zoom,
 // ORIENT=portrait|landscape|both, VPS=375x667,390x844, WAIT=<ms of bot play before measuring>.
-const { chromium } = require('/private/tmp/sftest/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const [, , BASE = 'http://localhost:3620', OUT = '.', VARIANT = 'before', ...GAMES] = process.argv;
 const games = GAMES.length ? GAMES : ['tycoon', 'tycoon-hex'];
 const VPS = (process.env.VPS || '375x667,390x844').split(',').map(v => v.split('x').map(Number));
