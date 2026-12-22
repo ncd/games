@@ -1,4 +1,4 @@
-// Browser checks for Team Mode setup (roadmap T2): "Ván mới" (play with computers on this device) and the online
+// Browser checks for Team Mode setup (roadmap T2) and the computer level Thường / Khó (roadmap V7): "Ván mới" (play with computers on this device) and the online
 // lobby, on tycoon-hex, tycoon2 (both boards) and tycoon. Starts the server itself.
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/team_ui.js [PORT]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
@@ -33,8 +33,14 @@ const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
       ok(await p.$eval('#bStart', e => e.disabled) && /cần/.test(await p.$eval('#suTeamHint', e => e.textContent)), 'setup: odd player count blocked with a hint');
       await p.evaluate(`setup[${n - 1}] = 'bot'; renderSetup();`);
     }
+    // computer level: Khó (Bot v2)
+    await p.click('#suBot button:has-text("Khó")');
     await p.click('#bStart');
     await p.waitForTimeout(1200);
+    await p.evaluate('ctl.doAway(0)'); // my seat too: only computers play now
+    const seq0 = await p.evaluate('G.seq');
+    await p.waitForTimeout(5000);
+    ok(await p.evaluate('G.botHard === true && !!hardBot') && (await p.evaluate('G.seq')) > seq0, 'local game with Khó computers runs (G.botHard)');
     const g = await p.evaluate(`({ mode: G.mode, teams: ${teamsOf}, chips: document.querySelectorAll('#players .pl .team-chip').length })`);
     const cnt = g.teams.reduce((m, t) => (m[t] = (m[t] || 0) + 1, m), {});
     ok(g.mode === 'team' && g.teams.length === n && Object.values(cnt).every(v => v === 2) && g.chips === n, `local game in team mode: teams ${g.teams.join('')}, ${g.chips} chips on player cards`);
@@ -65,9 +71,12 @@ const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
     await p.evaluate("$('lbFill').checked = false; syncLobby()");
     ok(await p.$eval('#lbStart', e => e.disabled), 'lobby: 2 people without computers cannot start a team game');
     await p.evaluate("$('lbFill').checked = true; syncLobby()");
+    await p.click('#lbBot button:has-text("Khó")');
+    await p.waitForFunction('G.botHard === true');
     await p.click('#lbStart');
     await p.waitForFunction("G && G.phase === 'play'");
     const og = await p.evaluate(`({ mode: G.mode, teams: ${teamsOf}, me: G.seats[net.seat].team })`);
+    ok(await p.evaluate('G.botHard === true'), 'online game keeps Khó computers (server decides with Bot v2)');
     ok(og.mode === 'team' && og.teams.length === 4 && og.me === t1, `online game: team mode, 4 players (teams ${og.teams.join('')}), owner kept the chosen team ${t1}`);
     const gg = await gp.evaluate("({ mode: G.mode, chips: document.querySelectorAll('#players .pl .team-chip').length })").catch(() => ({}));
     ok(gg.mode === 'team' && gg.chips === 4, `guest sees the team game (${gg.chips} chips)`);

@@ -622,7 +622,7 @@ browser and the server, plugs in through `decide`, and every change must beat th
 | V4 | Character-aware play (Hacker, Kiến Trúc Sư, Thần Bài, Phú Bà, Phi Công, …) and Team Mode cooperation (support a teammate in danger, no group competition with the teammate) | M | V3, T3 |
 | V5 | Skill use by expected value with one-step lookahead | M | V3, S5–S9 |
 | V6 | Optional for Khó: short Monte Carlo rollouts on copies of the rules for big decisions (takeover, Landmark, auction), with a time budget per decision | M | V3 |
-| V7 | Difficulty setting in "Ván mới" and the lobby: Thường (today's computer) / Khó (Bot v2); no easier level; server and offline | M | V3 |
+| V7 ✅ | Difficulty setting in "Ván mới" and the lobby: Thường (today's computer) / Khó (Bot v2, `G.botHard`); no easier level; server and offline; Khó also plays seats taken over for absent players | M | V3 |
 | V8 | Weight tuning by batch simulation (local search over the bot's weights, results reviewed like balance candidates) | M | V1, V3 |
 
 Order: after L4–L7 (needs the Lab to measure), in parallel with phase S. Estimate: V1–V5 + V7 ≈ 12–18 h, V6 ≈ 4–6 h.

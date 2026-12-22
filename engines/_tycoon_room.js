@@ -8,6 +8,8 @@ const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 // maps (Tycoon 2): { key: { engine, joinOrder } } — the room starts on mapKey and the owner can switch board in the lobby
 // ({t:'cfg', map}); G.map tells clients which board to show. Without maps the room uses engine / joinOrder.
+const Strategic = require('../tycoon-bots/strategic.js');
+
 module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = null, mapKey: firstMap = null, cfgKeys, extraIntents = {} }) {
   const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
 
@@ -28,7 +30,10 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         ({ NS, N, CHARS, COLORS, EMOJIS, LENS, CASHES } = T);
         lastEmo = Array(NS).fill(0); lastPing = Array(NS).fill(0);
         if (ctl) ctl.stop();
-        ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0 });
+        // máy chơi Khó (G.botHard, chủ phòng chọn): Bot v2 quyết định thay cho máy có sẵn ở những bước nó biết làm
+        const hard = Strategic.make(T);
+        ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0,
+          decide: (g, s, legal) => (g.botHard ? hard(g, s, legal) : null) });
         G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' }, maps ? { map: key } : {});
         ctl.setG(G);
       }

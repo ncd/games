@@ -720,6 +720,8 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 }
 </style>
 <script src="../ws-adapter.js"></script>
+<script src="../tycoon-bots/board-model.js"></script>
+<script src="../tycoon-bots/strategic.js"></script>
 <script src="engine.js"></script>
 </head>
 <body>
@@ -834,6 +836,9 @@ html.is-phone body{overflow:hidden}
     <div class="label">Chế độ chơi</div>
     <div class="seg" id="suTeam"></div>
     <p class="rule" id="suTeamHint"></p>
+    <div class="label">Máy chơi</div>
+    <div class="seg" id="suBot"></div>
+    <p class="rule" id="suBotHint"></p>
     <div class="label">Thời lượng ván</div>
     <div class="seg" id="suLen"></div>
     <p class="rule" id="suLenHint"></p>
@@ -889,6 +894,9 @@ html.is-phone body{overflow:hidden}
       <div class="label">Chế độ chơi</div>
       <div class="seg" id="lbTeam"></div>
       <p class="rule" id="lbTeamHint"></p>
+      <div class="label">Máy chơi</div>
+      <div class="seg" id="lbBot"></div>
+      <p class="rule" id="lbBotHint"></p>
       <div class="label">Thời lượng ván</div>
       <div class="seg" id="lbLen"></div>
       <p class="rule" id="lbLenHint"></p>
@@ -1179,6 +1187,9 @@ const mortHint = k => (MORT_MODES.find(x => x.key === k) || MORT_MODES[1]).hint;
 // chơi online: chủ phòng cho mỗi người tự chọn nhân vật, hoặc chia ngẫu nhiên (G.charRand) — vào ván mới biết mình là ai
 let charMode = store.get('typhu6.charmode', 'pick');
 const CHAR_MODES = [{ key: 'pick', label: 'Tự chọn', hint: 'Mỗi người tự chọn nhân vật của mình ở mục Nhân vật của bạn; không ai trùng ai.' }, { key: 'rand', label: '🎲 Ngẫu nhiên', hint: 'Bắt đầu ván thì chia nhân vật ngẫu nhiên cho mọi người, không ai trùng ai; trong phòng chờ chưa ai biết mình là nhân vật nào.' }];
+// độ khó của máy: Thường (máy có sẵn) / Khó (Bot v2) — G.botHard
+let botMode = store.get('typhu6.bot', 'normal');
+const BOT_MODES = [{ key: 'normal', label: 'Thường', hint: 'Máy chơi như trước giờ.' }, { key: 'hard', label: '🧠 Khó', hint: 'Máy tính toán ô đất theo nơi đối thủ hay dừng, xây và mua lại mạnh tay hơn.' }];
 // Team Mode: một mình / theo đội 2 người (G.mode); setupTeams[k] = đội chọn tay cho ghế k ở Ván mới (null = tự chia)
 let teamMode = store.get('typhu6.team', 'off');
 let setupTeams = toNS(store.get('typhu6.teams', null), null, null);
@@ -1196,7 +1207,7 @@ function teamChip(t, onClick) {
 const nameOf = k => (k === 0 ? (store.get('typhu6.name', '') || '').trim() || 'Bạn' : (localNames[k] || '').trim() || 'Người ' + COLORS[k].name);
 const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
 
-const freshGame = (seats, maxRound, cash = 'luck') => TycoonHexEngine.freshGame(seats, maxRound, cash, { noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', mode: teamMode === 'on' ? 'team' : 'solo' });
+const freshGame = (seats, maxRound, cash = 'luck') => Object.assign(TycoonHexEngine.freshGame(seats, maxRound, cash, { noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', mode: teamMode === 'on' ? 'team' : 'solo' }), { botHard: botMode === 'hard' });
 function seatsFromSetup() {
   const seats = setupSeatsRaw();
   if (teamMode === 'on') seats.forEach((x, k) => { if (x && Number.isInteger(setupTeams[k])) x.team = setupTeams[k]; });
@@ -1231,7 +1242,10 @@ const busFee = s => (hasSkill(G, s, 'tourist') ? 0 : BUS_FEE);
 const casinoX = x => x * (evOn(G, 'casino') ? 2 : 1); // Đêm Hội Sòng Bài: tiền trả thưởng gấp đôi
 const festFee = s => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 : FEST_FEE);
 // luật chạy trong engine.js; chơi với máy thì bộ điều khiển chạy ngay trên máy này, online thì máy chủ giữ ván (engines/tycoon-hex.js)
-const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) store.set('typhu6.game', G.phase === 'play' ? G : null); safeShow(G, ev); } });
+// máy chơi Khó (Bot v2): quyết định thay cho máy có sẵn ở những bước nó biết làm; Thường = máy có sẵn
+const hardBot = typeof TycoonStrategicBot !== 'undefined' ? TycoonStrategicBot.make(TycoonHexEngine) : null;
+const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) store.set('typhu6.game', G.phase === 'play' ? G : null); safeShow(G, ev); },
+  decide: (g, s, legal) => (hardBot && g.botHard ? hardBot(g, s, legal) : null) });
 const { commit, drive, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay } = ctl;
 function safeShow(ng, ev) {
   try { show(ng, ev); }
@@ -4788,7 +4802,7 @@ function leaveOnline() {
 
 // ── chủ phòng: chỉ gửi lệnh, máy chủ kiểm tra quyền và làm ──
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
-const lobbyCfg = () => ({ charRand: charMode === 'rand', noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', teamMode: teamMode === 'on' });
+const lobbyCfg = () => ({ charRand: charMode === 'rand', noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', teamMode: teamMode === 'on', botHard: botMode === 'hard' });
 const hostKick = s => { if (net.on && net.owner) netSend({ t: 'kick', s }); };
 function hostStart() { if (net.on && net.owner) netSend({ t: 'start', fill: $('lbFill').checked, len: gameLen, cash: cashMode }); }
 function hostRestart() { if (net.on && net.owner) netSend({ t: 'restart', len: gameLen, cash: cashMode }); }
@@ -4923,6 +4937,16 @@ function renderCharModeSeg(box) {
   }));
   segHint(box, (CHAR_MODES.find(M => M.key === cur) || CHAR_MODES[0]).hint);
 }
+function renderBotSeg(box) {
+  box.innerHTML = '';
+  const cur = net.on && G && G.phase === 'lobby' ? (G.botHard ? 'hard' : 'normal') : botMode;
+  for (const M of BOT_MODES) box.appendChild(btn(M.label, cur === M.key ? 'on' : '', () => {
+    botMode = M.key; store.set('typhu6.bot', botMode);
+    if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', botHard: M.key === 'hard' });
+    renderBotSeg(box);
+  }));
+  segHint(box, (BOT_MODES.find(M => M.key === cur) || BOT_MODES[0]).hint);
+}
 function renderTeamSeg(box) {
   box.innerHTML = '';
   const cur = net.on && G && G.phase === 'lobby' ? (G.teamMode ? 'on' : 'off') : teamMode;
@@ -4982,7 +5006,7 @@ function openLobby() {
     $('lbCodeTxt').textContent = showCode(net.code);
     $('lbNote').hidden = location.protocol !== 'file:';
     $('lbShare').hidden = !navigator.share;
-    renderTeamSeg($('lbTeam')); renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderMortSeg($('lbMort')); renderAucSeg($('lbAuc')); renderLoanSeg($('lbLoan')); renderCharModeSeg($('lbCharMode'));
+    renderTeamSeg($('lbTeam')); renderBotSeg($('lbBot')); renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderMortSeg($('lbMort')); renderAucSeg($('lbAuc')); renderLoanSeg($('lbLoan')); renderCharModeSeg($('lbCharMode'));
   }
   $('lbName').value = myName();
   $('lbName').placeholder = net.owner ? 'Chủ phòng' : 'Người chơi';
@@ -5044,7 +5068,7 @@ function syncLobby(force) {
     const guests = G.seats.filter((x, k) => x && x.remote && k !== net.seat), readyN = guests.filter(x => x.ready).length, allReady = readyN === guests.length;
     $('lbStart').hidden = G.phase !== 'lobby';
     $('lbFill').parentElement.hidden = G.phase !== 'lobby';
-    for (const id of ['lbTeam', 'lbLen', 'lbCash', 'lbCharMode']) { $(id).hidden = G.phase !== 'lobby'; $(id).previousElementSibling.hidden = G.phase !== 'lobby'; }
+    for (const id of ['lbTeam', 'lbBot', 'lbLen', 'lbCash', 'lbCharMode']) { $(id).hidden = G.phase !== 'lobby'; $(id).previousElementSibling.hidden = G.phase !== 'lobby'; }
     const offN = guests.filter(x => x.online === false).length;
     $('lbStart').disabled = humans < 2 || !allReady || offN > 0 || !teamOk;
     $('lbHint').textContent = G.phase !== 'lobby' ? 'Ván đang chơi. Người vào sau sẽ ngồi vào ghế máy (nếu còn), không thì xem.'
@@ -5341,7 +5365,7 @@ function renderSetup() {
       cs.appendChild(pick); box.appendChild(cs);
     }
   });
-  renderTeamSeg($('suTeam'));
+  renderTeamSeg($('suTeam')); renderBotSeg($('suBot'));
   if (teamMode === 'on') $('suTeamHint').textContent = teamOk ? (TEAM_MODES[1].hint) : `Chơi theo đội cần ${teamSizesText()} người (đang có ${nPlay}).`;
   renderLenSeg($('suLen')); $('suLenHint').textContent = lenHint(gameLen);
   renderCashSeg($('suCash')); $('suCashHint').textContent = cashHint(cashMode);
