@@ -72,7 +72,8 @@ html.tm-rows #players { display: none !important; }
 .tm-row { display: none; flex: 0 0 auto; height: 96px; box-sizing: border-box; gap: 6px; padding: 6px; }
 html.tm-rows .tm-row { display: flex; }
 #tmTop { margin-top: 8px; }
-.tm-scroll { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
+/* cards spread to both edges (first left, last right) when they fit; a row that overflows scrolls from the left */
+.tm-scroll { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: stretch; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
 .tm-scroll::-webkit-scrollbar { display: none; }
 .tm-c { position: relative; flex: 0 0 auto; box-sizing: border-box; cursor: pointer; color: #fff; font: 700 12px 'Baloo 2', system-ui, sans-serif;
   background: linear-gradient(160deg, rgba(30,62,82,.94), rgba(8,24,34,.96)); border: 2px solid rgba(255,255,255,.14); border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
