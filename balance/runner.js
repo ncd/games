@@ -1,15 +1,17 @@
 // Runs one all-computer game of the real rules on a virtual clock (no browser, no timers, no AI).
-// runGame(T, { seed, seats, maxRound, cash, opts }) → { phase, winner, how, round, turns, ms, steps, hash, G }
+// runGame(T, { seed, seats, maxRound, cash, opts, decide, onReject, onCommit }) → { phase, winner, how, round, turns, ms, steps, hash, G }
 //   T      engine of one board (tycoon-hex/engine.js, or tycoon2 forMap(key[, balance overrides]))
 //   seed   seeded random source (balance/rng.js); null = the game's default random source
 //   seats  array of NS entries: null or { type: 'bot', name, char }
+//   decide (G, s, legal) → action | null: plays the computer seats (personalities); omitted = the built-in computer
+//   onReject (s, action): decide returned an action the rules refused (the built-in computer then plays that move)
 'use strict';
 const crypto = require('crypto');
 const { makeRng } = require('./rng.js');
 
 const MAX_EVENTS = 200000; // safety stop for a game that never ends (reported, not thrown)
 
-function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, onCommit = null } = {}) {
+function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, decide = null, onReject = null, onCommit = null } = {}) {
   let now = 0, q = [], id = 1, turns = 0;
   const steps = {};
   const sT = (fn, ms) => { const t = { id: id++, at: now + ms, fn }; q.push(t); return t.id; };
@@ -18,7 +20,7 @@ function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {
   T.setRng(seed === null ? null : makeRng(seed));
   try {
     const ctl = T.createController({
-      setTimeout: sT, clearTimeout: cT, now: () => now,
+      setTimeout: sT, clearTimeout: cT, now: () => now, decide, onReject,
       onCommit: (ev, G) => {
         const st = ev.steps || [];
         log.update(JSON.stringify(st));

@@ -23,7 +23,7 @@ Skill and character names are game content and stay in Vietnamese.
   may rescue once). Win: last player standing, monopoly (`monopolyWin`: colour groups, a whole side,
   all tours, Landmarks), or richest when the round limit is reached.
 - **Animation.** Every effect is a step `{k: ...}` with a duration in `stepMs`.
-- **Existing per-player effects:** 33 characters, one passive ability each (`hasSkill(G, s, id)`);
+- **Existing per-player effects:** 32 characters, one passive ability each (`hasSkill(G, s, id)`);
   held cards `P.hold` (free ticket, half ticket, city shield, jail card, even/odd); free money gifts
   between players (`doGift`, 50–500, any time, no limit).
 
@@ -33,7 +33,7 @@ The decision log is in [§10](#10-decision-log). Summary:
 
 1. Repo is independent (no upstream sync). `tycoon-hex/engine.js` is the rule source; run
    `node tycoon2/build.js` to build the three games.
-2. Each player has **1 Fixed Skill = the character ability** (unchanged, 33 characters) and
+2. Each player has **1 Fixed Skill = the character ability** (unchanged, 32 characters) and
    **2 Selected Skills** from the skill list below (25 skills: 13 kept, 12 new).
 3. Character abilities and skills run in parallel and independently (exceptions in §5.3).
 4. Team Mode: teammates pay no rent on each other's land and cannot take over each other's cities.
@@ -554,14 +554,14 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 
 Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 
-### Phase L – Balance Lab core (first, works with the 33 characters)
+### Phase L – Balance Lab core (first, works with the 32 characters)
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
 | L0 ✅ | Replace `UPSTREAM_SYNC.md` with a short "how to change rules and build" note (`DEVELOPMENT.md`) | S | — |
 | L1 ✅ | Pluggable `RNG` in the engine (default = today's sources) + test: same seed ⇒ same game (`balance/rng.js`, `tests/tycoon_rng.js`) | S | — |
 | L2 ✅ | Balance numbers as data: `BALANCE` in the engine, `withBalance(overrides)` / `forMap(key, overrides)`; test that the default game is unchanged (`tests/tycoon_balance.js`) | M | — |
-| L3 | `decide` option + `legalActions(G, s)` | M | — |
+| L3 ✅ | `decide` option + `legalActions(G, s)` (`tests/tycoon_legal.js`) | M | — |
 | L4 | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay | M | L1 |
 | L5 | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies | M | L4 |
 | L6 | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical | M | L3 |

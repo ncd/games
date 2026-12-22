@@ -1,6 +1,8 @@
 // Luật & bộ điều khiển ván Cờ Tỷ Phú Lục Giác, dùng chung cho trình duyệt (chơi với máy) và máy chủ (engines/tycoon-hex.js).
 // Không đụng tới DOM. Tách ra từ tycoon-hex/index.html (tests/split_tycoon.js); sửa luật thì sửa ở đây.
-// createController(o): o = { onCommit(ev, G), setTimeout, clearTimeout, now, canDrive() } — giữ G, chạy luật, đánh thay máy / người vắng mặt.
+// createController(o): o = { onCommit(ev, G), setTimeout, clearTimeout, now, canDrive(), decide, onReject }
+//   decide(G, s, legal) (optional, Balance Lab): chooses the action of a computer-played seat among legalActions;
+//   null / undefined = the built-in computer (botAct). onReject(s, action): decide returned an action the rules refused — giữ G, chạy luật, đánh thay máy / người vắng mặt.
 // withBalance(overrides): the same rules with other balance numbers (BALANCE below), for the Balance Lab.
 (function (root, factory) {
   const make = ovr => Object.assign(factory(ovr), { withBalance: o => make(o) });
@@ -535,6 +537,60 @@ function firstTurn(seats) {
 const OFF_GRACE = 25000;
 const seatAutoOf = (G, s, now = Date.now()) => { const x = G.seats[s]; return !!x && (x.type === 'bot' || (x.remote && !x.online && !(x.lostAt > now - OFF_GRACE)) || !!x.afk); };
 
+const jailFeeOf = (G, s) => (hasSkill(G, s, 'tourist') || evOn(G, 'amnesty') ? 0 : JAIL_FEE);
+const busFeeOf = (G, s) => (hasSkill(G, s, 'tourist') ? 0 : BUS_FEE);
+const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 : FEST_FEE);
+
+// ── legal actions ──
+// legalActions(G, s): every action seat s may take right now on its own turn, in the intent format of the online room
+// ({ t: 'roll' }, { t: 'buy', lv }, { t: 'pick', i }, …; see apply() in the controller). It mirrors the checks of the
+// doX() functions, which stay the authority (an action not listed here is rejected by them too). Actions outside the
+// turn (gift, bid, back, away) are not listed. roll: even / odd only with an even/odd card; throw power is free.
+function legalActions(G, s) {
+  const out = [];
+  if (!G || G.phase !== 'play' || G.turn !== s || G.auc || !G.seats[s] || G.pl[s].out) return out;
+  const P = G.pl[s], st = G.step, at = (...steps) => steps.includes(st);
+  if (at('roll', 'jail')) { out.push({ t: 'roll' }); if (P.hold.parity > 0) out.push({ t: 'roll', par: 'even' }, { t: 'roll', par: 'odd' }); }
+  if (st === 'jail') {
+    if (P.cash >= jailFeeOf(G, s)) out.push({ t: 'jailpay' });
+    if (P.hold.jail >= 1) out.push({ t: 'jailcard' });
+  }
+  if (st === 'visit' && G.visit) {
+    const { i, mode } = G.visit, p = G.props[i];
+    if (mode === 'buy' || mode === 'upgrade') {
+      const from = mode === 'buy' ? 0 : p.lv;
+      if (mode === 'buy' ? p.owner < 0 : p.owner === s) for (let lv = from + 1; lv <= maxLevel(G, s, i); lv++) if (P.cash >= cumCost(i, from, lv, G, s)) out.push({ t: 'buy', lv });
+    } else if (mode === 'tour') { if (p.owner < 0 && P.cash >= tourPrice(G, s, i)) out.push({ t: 'buyTour' }); }
+    else if (mode === 'takeover') { if (canTakeover(G, s, i) && P.cash >= takeoverPrice(G, i, s)) out.push({ t: 'takeover' }); }
+    out.push({ t: 'skip' });
+  }
+  if (st === 'pick' && G.pick) {
+    const pk = G.pick;
+    for (const i of pk.opts) {
+      if (pk.kind === 'bus' && P.cash < busFeeOf(G, s)) continue;
+      if (pk.kind === 'festival' && P.cash < festFeeOf(G, s)) continue;
+      if (pk.kind === 'lift' && G.props[i].owner !== s) continue;
+      if (!['bus', 'fly', 'flyAny', 'upgradeFree', 'festival', 'festivalFree', 'upgrade', 'swapMine', 'swapTheirs', 'forceSell', 'destroy', 'plague', 'blackout', 'lift'].includes(pk.kind)) continue;
+      out.push({ t: 'pick', i });
+    }
+    if (pk.optional) out.push({ t: 'pickSkip' });
+  }
+  if (st === 'casino' && P.cash >= CASINO_BET) out.push({ t: 'casino', choice: 'even' }, { t: 'casino', choice: 'odd' }, { t: 'casino', choice: 'double' });
+  if (st === 'spy' && Array.isArray(G.spy)) out.push({ t: 'spy', k: 0 }, { t: 'spy', k: 1 });
+  if (st === 'debt' && G.debt) {
+    if (P.cash >= G.debt.amt) out.push({ t: 'pay' });
+    for (const i of PROPS) if (G.props[i].owner === s && !G.props[i].mort) out.push({ t: 'sell', i });
+    out.push({ t: 'bankrupt' });
+  }
+  if (st === 'end') out.push({ t: 'end' });
+  // money actions (mortgage / auction / redeem / loans) where the rules allow them
+  if (at('roll', 'end', 'debt')) for (const i of PROPS) { if (canMortgage(G, s, i)) out.push({ t: 'mortgage', i }); if (canAuction(G, s, i)) out.push({ t: 'auction', i }); }
+  if (at('roll', 'end')) for (const i of PROPS) { const m = G.props[i].mort; if (m && G.props[i].owner === s && P.cash >= mortBack(m, G.round)) out.push({ t: 'redeem', i }); }
+  if (at('roll', 'jail', 'end', 'debt') && canBorrow(G, s)) for (const amt of LOAN_PKGS) out.push({ t: 'borrow', amt });
+  if (at('roll', 'jail', 'end') && P.loan && P.cash >= loanOwed(P.loan, G.round)) out.push({ t: 'repay' });
+  return out;
+}
+
 // ═══ bộ điều khiển: giữ G và chạy luật ═══
 function createController(o) {
   o = o || {};
@@ -543,10 +599,10 @@ function createController(o) {
   const now = o.now || (() => Date.now()); // clock of the controller (the Balance Lab runs on a virtual clock)
   const seatAuto = s => seatAutoOf(G, s, now());
 const okTurn = (s, steps) => G && G.phase === 'play' && G.turn === s && !G.auc && steps.includes(G.step);
-const jailFee = s => (hasSkill(G, s, 'tourist') || evOn(G, 'amnesty') ? 0 : JAIL_FEE);
-const busFee = s => (hasSkill(G, s, 'tourist') ? 0 : BUS_FEE);
+const jailFee = s => jailFeeOf(G, s);
+const busFee = s => busFeeOf(G, s);
 const casinoX = x => x * (evOn(G, 'casino') ? 2 : 1); // Đêm Hội Sòng Bài: tiền trả thưởng gấp đôi
-const festFee = s => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 : FEST_FEE);
+const festFee = s => festFeeOf(G, s);
 // par: 'even' / 'odd' dùng một thẻ Chẵn/Lẻ, tung lại đến khi tổng đúng chẵn hoặc lẻ
 // tung theo lực (0..1, giữ nút ĐỔ): tổng điểm nghiêng về 2 + 10 × lực, vẫn còn may rủi
 // (mỗi cặp xúc xắc nặng theo hình chuông quanh tổng mong muốn); không có lực thì tung ngẫu nhiên
@@ -1368,7 +1424,7 @@ function drive(ev) {
   aucTick();
   if (!G || G.phase !== 'play' || (o.canDrive && !o.canDrive())) return;
   const s = G.turn;
-  if (seatAuto(s)) { driveT = setTimeout(() => botAct(s), animMs(ev) + 850); return; }
+  if (seatAuto(s)) { driveT = setTimeout(() => autoAct(s), animMs(ev) + 850); return; }
   // người tới lượt: hoạt hoạ xong mà quá AFK_MS không thao tác gì (không có thay đổi mới) thì máy đánh thay hết lượt
   const seq = G.seq;
   afkT = setTimeout(() => {
@@ -1390,6 +1446,30 @@ function doAway(s) {
   G.seats[s].afk = true;
   clearTimeout(afkT);
   commit({ type: 'turn', s, steps: [{ k: 'afk', s, self: true }] });
+}
+// one action of the seat at s: the rules accept it (G.seq moves) or ignore it, as for a message from a player
+function apply(s, a) {
+  if (!a || typeof a !== 'object') return;
+  const i = Number.isInteger(a.i) ? a.i : -1;
+  switch (a.t) {
+    case 'roll': return doRoll(s, a.par, a.power); case 'buy': return doBuy(s, a.lv); case 'buyTour': return doBuyTour(s); case 'takeover': return doTakeover(s);
+    case 'skip': return doSkip(s); case 'pick': return doPick(s, i); case 'pickSkip': return doPickSkip(s); case 'casino': return doCasino(s, a.choice); case 'spy': return doSpy(s, a.k);
+    case 'end': return doEnd(s); case 'pay': return doPayDebt(s); case 'sell': return doSell(s, i); case 'bankrupt': return doBankrupt(s);
+    case 'jailpay': return doJailPay(s); case 'jailcard': return doJailCard(s);
+    case 'mortgage': return doMortgage(s, i); case 'redeem': return doRedeem(s, i); case 'auction': return doAuction(s, i);
+    case 'borrow': return doBorrow(s, a.amt); case 'repay': return doRepay(s);
+  }
+}
+// computer-played seat: decide (Balance Lab personality) if given, else the built-in computer. A refused decision
+// falls back to the built-in computer so the game never stalls
+function autoAct(s) {
+  if (!o.decide) return botAct(s);
+  if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return;
+  const a = o.decide(G, s, legalActions(G, s));
+  if (a === null || a === undefined) return botAct(s);
+  const seq = G.seq;
+  apply(s, a);
+  if (G.seq === seq) { if (o.onReject) o.onReject(s, a); botAct(s); }
 }
 function botAct(s) {
   if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return; // đang đấu giá thì chờ
@@ -1433,10 +1513,10 @@ function botAct(s) {
 }
 
   const stop = () => { clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
-  return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct,
+  return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct, apply,
     doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { BALANCE, BAL, createController, freshGame, setRng, legalActions, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
 });
