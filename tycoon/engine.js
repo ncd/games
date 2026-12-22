@@ -87,12 +87,14 @@ const lenHint = k => { const L = LENS.find(x => x.key === k) || LENS[1]; return 
 
 // ── nhân vật: mỗi người một kỹ năng (nhóm giảm tiền / tăng tiền / di chuyển / phá đối thủ / phòng thủ / may mắn) ──
 // số liệu kỹ năng của Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
-const BANKER_RATE = 0.05, BANKER_CAP = Infinity, PARTIER_CHANCE = 0.5;
-const ROB_RATE = 0.2, ROBIN_RATE = 0.1, CHARM_CHANCE = 0.15, GAMBLER_CHANCE = 0.2, AVENGER_CHANCE = 0.5, WIZARD_CHANCE = 0.75, FAIRY_OFF = 0.25, CHEF_BONUS = 0.4, RACER_ROLLS = 7, INVESTOR_TOP = 4;
+const BANKER_RATE = 0.05, BANKER_CAP = Infinity;
+// tỉ lệ / số tiền của các kỹ năng cũ (chép từ bàn Lục Giác)
+const ROB_RATE = 0.15, ROBIN_RATE = 0.1, CHARM_CHANCE = 0.15, GAMBLER_CHANCE = 0.12, AVENGER_CHANCE = 1, PARTIER_CHANCE = 0.5, WIZARD_CHANCE = 1;
+const INSURE_PREMIUM = 50, INVESTOR_TOP = 3, NEWS_PAY = 100, WIZARD_HITS = 2, FAIRY_OFF = 0.25, CHEF_BONUS = 0.4, RACER_ROLLS = 7, PHOENIX_RANK = 2;
 // tỉ lệ / số tiền các kỹ năng khác (chỉnh theo mô phỏng máy đấu máy cho cân bằng)
-const MC_MULT = 2, BOSS_OFF = 0.25, RICH_BONUS = 0.25, DIVA_MULT = 4, TOURIST_OFF = 0.3, MONKEY_DBL = 0.25, MONKEY_PAY = 75, DANCER_CHANCE = 1, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.15, PILOT_LAPS = 2, PHOENIX_MULT = 2, AVENGER_BACK = 0.5;
+const MC_MULT = 2, BOSS_OFF = 0.25, RICH_BONUS = 0.2, DIVA_MULT = 3, TOURIST_OFF = 0.4, MONKEY_DBL = 0.2, MONKEY_PAY = 50, DANCER_CHANCE = 1, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.15, PILOT_LAPS = 2, PHOENIX_MULT = 2, AVENGER_BACK = 0.85;
 const pct = x => Math.round(x * 100), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
-const INVESTOR_RATE = 0.9, CASHIER_CUT = 0.8, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 100, LAWYER_FINE = 400, INSURE_CASH = 2000, POLICE_CHANCE = 0.45, SCOOP_PAY = 400, MAGNET_RANGE = 2;
+const INVESTOR_RATE = 0.8, CASHIER_CUT = 0.6, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 125, LAWYER_FINE = 300, INSURE_CASH = 1000, POLICE_CHANCE = 0.2, SCOOP_PAY = 300, MAGNET_RANGE = 3;
 const CHARS = [
   { id: 'mc', name: 'Siêu MC', skill: `Lương qua Bắt Đầu ${xTimes(MC_MULT)}`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#2b2118', style: 'quiff', acc: 'mic', outfit: '#1e6fd8', bg: '#dbeafe' },
   { id: 'boss', name: 'Ông Trùm', skill: `Mua và xây nhà rẻ hơn ${pct(BOSS_OFF)}%`, group: 'giảm tiền', skin: '#f3c9a3', hair: '#6b4a2a', style: 'short', acc: 'glasses', outfit: '#23324a', bg: '#e5e7eb' },
@@ -101,7 +103,7 @@ const CHARS = [
   { id: 'dancer', name: 'Vũ Công', skill: `Lần tung đầu tiên của ván: ${DANCER_CHANCE >= 1 ? 'luôn' : pct(DANCER_CHANCE) + '%'} đi lùi (lùi qua Bắt Đầu vẫn nhận lương)`, group: 'di chuyển', skin: '#f6d1b0', hair: '#1f1a17', style: 'fringe', acc: 'glove', outfit: '#a21caf', bg: '#fae8ff' },
   { id: 'partier', name: 'Dân Chơi', skill: `Trả phí tham quan rồi mua lại / nâng cấp nhà xong: ${pct(PARTIER_CHANCE)}% bay tới Đại Nhạc Hội`, group: 'di chuyển', skin: '#f3cfae', hair: '#f97316', style: 'party', acc: 'horn', outfit: '#0ea5e9', bg: '#e0f2fe' },
   { id: 'monkey', name: 'Ngộ Không', skill: `Dễ ra đôi hơn (thêm ${pct(MONKEY_DBL)}%), mỗi đôi nhận $${MONKEY_PAY}, ra 3 đôi không bị đi đảo`, group: 'di chuyển', skin: '#f5c89e', hair: '#8b5a2b', style: 'spiky', acc: 'band', outfit: '#f5b700', bg: '#fef3c7' },
-  { id: 'diva', name: 'Nàng Thơ', skill: `Lễ hội miễn phí và mỗi lần ×${DIVA_MULT} thay vì ×2`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#4a2c6b', style: 'bun', acc: 'flower', outfit: '#8e44ad', bg: '#ede9fe' },
+  { id: 'diva', name: 'Nàng Thơ', skill: `Lễ hội miễn phí, mỗi lần ×${DIVA_MULT} thay vì ×2`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#4a2c6b', style: 'bun', acc: 'flower', outfit: '#8e44ad', bg: '#ede9fe' },
   { id: 'rich', name: 'Phú Bà', skill: `Thu thêm ${pct(RICH_BONUS)}% phí tham quan`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#d4a017', style: 'wave', acc: 'crown', outfit: '#27ae60', bg: '#d1fae5' },
   { id: 'tourist', name: 'Du Khách', skill: `Bến Xe, ra tù miễn phí; điểm du lịch rẻ hơn ${pct(TOURIST_OFF)}%, phí tham quan ở đó giảm một nửa`, group: 'giảm tiền', skin: '#e9b98a', hair: '#1f1a17', style: 'short', acc: 'hat', outfit: '#f39c12', bg: '#ffedd5' },
   { id: 'detective', name: 'Thám Tử', skill: 'Miễn thuế, có sẵn 2 khiên chống thẻ xấu', group: 'giảm tiền', skin: '#f3cfae', hair: '#3b3b3b', style: 'fedora', acc: 'monocle', outfit: '#6b4a2a', bg: '#f5efe0' },
@@ -109,7 +111,7 @@ const CHARS = [
   { id: 'landlord', name: 'Chủ Đất', skill: `Về ô đất của mình: ${pct(LANDLORD_CHANCE)}% được ngân hàng trả bằng giá vốn của ô`, group: 'tăng tiền', skin: '#eec39a', hair: '#d1d5db', style: 'bald', acc: 'key', outfit: '#8b5a2b', bg: '#f3e8d8' },
   { id: 'gambler', name: 'Thần Bài', skill: `Khách vào đất của mình: ${pct(GAMBLER_CHANCE)}% phải trả phí ×2`, group: 'tăng tiền', skin: '#f6d1b0', hair: '#111827', style: 'slick', acc: 'card', outfit: '#f8fafc', bg: '#e0e7ff' },
   { id: 'charmer', name: 'Lãng Tử', skill: `Vào đất người khác: ${pct(CHARM_CHANCE)}% được miễn phí tham quan`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#3b2a1e', style: 'part', acc: 'rose', outfit: '#0f766e', bg: '#ccfbf1' },
-  { id: 'wizard', name: 'Pháp Sư', skill: `Qua Bắt Đầu: ${pct(WIZARD_CHANCE)}% gây dịch bệnh ở một thành phố đối thủ ngẫu nhiên`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#e5e7eb', style: 'wizard', acc: 'staff', outfit: '#4338ca', bg: '#e0e7ff' },
+  { id: 'wizard', name: 'Pháp Sư', skill: `Qua Bắt Đầu: ${WIZARD_CHANCE < 1 ? WIZARD_CHANCE * 100 + '% ' : ''}gây dịch bệnh ở ${WIZARD_HITS > 1 ? WIZARD_HITS + ' thành phố' : 'thành phố'} đối thủ đang thu phí cao nhất`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#e5e7eb', style: 'wizard', acc: 'staff', outfit: '#4338ca', bg: '#e0e7ff' },
   { id: 'hacker', name: 'Hacker', skill: `Vào thành phố đối thủ: ${pct(HACK_CHANCE)}% chiếm luôn, không mất đồng nào (trừ Biểu tượng)`, group: 'phá đối thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'hood', acc: 'laptop', outfit: '#14532d', bg: '#dcfce7' },
   { id: 'avenger', name: 'Kẻ Báo Thù', skill: `Trả phí tham quan xong: ${AVENGER_CHANCE >= 1 ? 'luôn' : pct(AVENGER_CHANCE) + '%'} đập một cấp nhà và đòi lại ${AVENGER_BACK >= 1 ? 'toàn bộ' : AVENGER_BACK === 0.5 ? 'nửa' : pct(AVENGER_BACK) + '%'} phí`, group: 'phá đối thủ', skin: '#eec39a', hair: '#7f1d1d', style: 'bandana', acc: 'hammer', outfit: '#111827', bg: '#fee2e2' },
   { id: 'robin', name: 'Hiệp Đạo', skill: `Qua Bắt Đầu: lấy ${pct(ROBIN_RATE)}% tiền mặt của đối thủ giàu nhất (nếu họ giàu hơn mình)`, group: 'phá đối thủ', skin: '#f6d1b0', hair: '#92400e', style: 'feather', acc: 'bow', outfit: '#15803d', bg: '#ecfccb' },
@@ -119,22 +121,23 @@ const CHARS = [
   { id: 'investor', name: 'Nhà Đầu Tư', skill: `Mua lại thành phố đối thủ chỉ trả ${pct(INVESTOR_RATE)}% giá, mua xong được lên ngay 1 cấp miễn phí (tối đa ${LEVELS[INVESTOR_TOP].name})`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#2b2118', style: 'investor', acc: 'chart', outfit: '#334155', bg: '#e0f2fe' },
   { id: 'cashier', name: 'Thu Ngân', skill: `Đối thủ nộp thuế: nhận ngay ${pct(CASHIER_CUT)}% số thuế đó (phần còn lại vào Quỹ Thuế)`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#7c2d12', style: 'cashier', acc: 'register', outfit: '#dc2626', bg: '#fee2e2' },
   { id: 'collector', name: 'Nhà Sưu Tầm', skill: `Lên Biểu tượng rẻ hơn ${pct(COLLECTOR_OFF)}%; qua Bắt Đầu nhận thêm $${COLLECTOR_BONUS} cho mỗi Biểu tượng đang có`, group: 'tăng tiền', skin: '#f3cfae', hair: '#9ca3af', style: 'collector', acc: 'vase', outfit: '#7c3aed', bg: '#f3e8ff' },
-  { id: 'lawyer', name: 'Luật Sư', skill: `Thành phố không bị ép bán hay đổi; ai dùng thẻ nhắm vào thì bị phạt $${LAWYER_FINE} trả cho mình`, group: 'phòng thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'lawyer', acc: 'scale', outfit: '#111827', bg: '#f1f5f9' },
-  { id: 'insurer', name: 'Người Bảo Hiểm', skill: `Phá sản lần đầu được bảo hiểm cứu: trả đủ nợ thay, giữ lại ô đất rẻ nhất và nhận $${INSURE_CASH} làm lại`, group: 'phòng thủ', skin: '#ffd9b3', hair: '#4b3621', style: 'insurer', acc: 'umbrella', outfit: '#0369a1', bg: '#e0f2fe' },
-  { id: 'pilot', name: 'Phi Công', skill: `Cứ ${PILOT_LAPS} lần qua Bắt Đầu: lượt sau được bay miễn phí tới một điểm du lịch bất kỳ`, group: 'di chuyển', skin: '#f6d1b0', hair: '#3b2a1e', style: 'pilot', acc: 'plane', outfit: '#1e3a8a', bg: '#dbeafe' },
-  { id: 'police', name: 'Cảnh Sát', skill: `Đi ngang qua hoặc dừng ở ô có đối thủ đứng: ${pct(POLICE_CHANCE)}% bắt họ ra Côn Đảo (mỗi vòng tối đa 1 lần)`, group: 'phá đối thủ', skin: '#eec39a', hair: '#1f1a17', style: 'police', acc: 'whistle', outfit: '#1d4ed8', bg: '#dbeafe' },
-  { id: 'journalist', name: 'Nhà Báo', skill: `Vào đất đối thủ đang mở lễ hội: hủy lễ hội đó trước khi trả phí và nhận $${SCOOP_PAY} nhuận bút`, group: 'phá đối thủ', skin: '#ffe3cc', hair: '#b45309', style: 'journalist', acc: 'camera', outfit: '#65a30d', bg: '#ecfccb' },
-  { id: 'phoenix', name: 'Phượng Hoàng', skill: `Khi tổng tài sản thấp nhất bàn: thu phí tham quan ×${String(PHOENIX_MULT).replace('.', ',')} và qua Bắt Đầu nhận lương ×${String(PHOENIX_MULT).replace('.', ',')}`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#ea580c', style: 'phoenix', acc: 'feather', outfit: '#dc2626', bg: '#ffedd5' },
+  { id: 'lawyer', name: 'Luật Sư', skill: `Thành phố miễn nhiễm thẻ xấu (ép bán, đổi, phá nhà, dịch bệnh, cắt điện); ai dùng thẻ nhắm vào thì bị phạt $${LAWYER_FINE} trả cho mình`, group: 'phòng thủ', skin: '#f1c7a0', hair: '#1f1a17', style: 'lawyer', acc: 'scale', outfit: '#111827', bg: '#f1f5f9' },
+  { id: 'insurer', name: 'Người Bảo Hiểm', skill: `Qua Bắt Đầu: mỗi đối thủ đóng $${INSURE_PREMIUM} phí bảo hiểm. Phá sản lần đầu được bảo hiểm cứu: trả đủ nợ thay, giữ lại ô đất rẻ nhất và nhận $${INSURE_CASH} làm lại`, group: 'phòng thủ', skin: '#ffd9b3', hair: '#4b3621', style: 'insurer', acc: 'umbrella', outfit: '#0369a1', bg: '#e0f2fe' },
+  { id: 'pilot', name: 'Phi Công', skill: `${PILOT_LAPS > 1 ? `Cứ ${PILOT_LAPS} lần` : "Mỗi lần"} qua Bắt Đầu: lượt sau được bay miễn phí tới một điểm du lịch bất kỳ`, group: 'di chuyển', skin: '#f6d1b0', hair: '#3b2a1e', style: 'pilot', acc: 'plane', outfit: '#1e3a8a', bg: '#dbeafe' },
+  { id: 'police', name: 'Cảnh Sát', skill: `Đi ngang qua hoặc dừng ở ô có đối thủ đứng: ${pct(POLICE_CHANCE)}% bắt họ ra Côn Đảo (mỗi người xét riêng, không giới hạn số người bị bắt)`, group: 'phá đối thủ', skin: '#eec39a', hair: '#1f1a17', style: 'police', acc: 'whistle', outfit: '#1d4ed8', bg: '#dbeafe' },
+  { id: 'journalist', name: 'Nhà Báo', skill: `Đối thủ mở lễ hội: nhận $${NEWS_PAY} đưa tin. Vào đất đối thủ đang mở lễ hội: hủy lễ hội đó trước khi trả phí và nhận $${SCOOP_PAY} nhuận bút`, group: 'phá đối thủ', skin: '#ffe3cc', hair: '#b45309', style: 'journalist', acc: 'camera', outfit: '#65a30d', bg: '#ecfccb' },
+  { id: 'phoenix', name: 'Phượng Hoàng', skill: `Khi tổng tài sản ${PHOENIX_RANK > 1 ? `thuộc ${PHOENIX_RANK} người ` : ''}thấp nhất bàn: thu phí tham quan ×${String(PHOENIX_MULT).replace('.', ',')} và qua Bắt Đầu nhận lương ×${String(PHOENIX_MULT).replace('.', ',')}`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#ea580c', style: 'phoenix', acc: 'feather', outfit: '#dc2626', bg: '#ffedd5' },
   { id: 'architect', name: 'Kiến Trúc Sư', skill: `Vừa lên Biểu tượng: khai trương hút mọi đối thủ đứng trong vòng ${MAGNET_RANGE} ô về Biểu tượng đó và thu phí tham quan (thiếu thì lấy hết tiền mặt)`, group: 'phá đối thủ', skin: '#f3cfae', hair: '#1f1a17', style: 'architect', acc: 'blueprint', outfit: '#ea580c', bg: '#ffedd5' },
 ];
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
 const hasSkill = (G, s, id) => !!G.seats[s] && G.pl[s].char === id;
-// Phượng Hoàng đang "cháy": tổng tài sản thấp nhất bàn (thấp hơn hẳn mọi người còn chơi; đầu ván bằng nhau thì chưa tính)
+// Phượng Hoàng đang "cháy": tổng tài sản thuộc PHOENIX_RANK người thấp nhất bàn (số người có tài sản bằng hoặc thấp hơn mình
+// ít hơn PHOENIX_RANK; đầu ván bằng nhau thì chưa tính)
 // worth: cách tính tài sản (giao diện đang hoạt hoạ thì truyền shownWorth)
 const phoenixOn = (G, s, worth = v => netWorth(G, v)) => {
   if (s < 0 || !hasSkill(G, s, 'phoenix') || G.pl[s].out) return false;
   const rest = active(G).filter(v => v !== s), w = worth(s);
-  return rest.length > 0 && rest.every(v => worth(v) > w);
+  return rest.length > 0 && rest.filter(v => worth(v) <= w).length < Math.min(PHOENIX_RANK, rest.length);
 };
 
 // ── thẻ Cơ Hội ──
@@ -228,6 +231,13 @@ const AUC_FLOOR = 0.8, AUC_MS = 15000, AUC_PCTS = [80, 90, 100, 110, 125, 150];
 const aucFloor = (G, i) => r10(invested(G, i) * AUC_FLOOR);
 const canAuction = (G, s, i) => !!G.aucOn && SQ[i].t === 'city' && G.props[i].owner === s && G.props[i].lv === 5 && !G.props[i].mort;
 const aucMin = A => (A.by >= 0 ? A.bid + 10 : A.floor); // giá thấp nhất được trả lúc này
+// vay ngân hàng (bật khi tạo ván: G.loanOn). P.loan = { amt: tiền gốc, from: vòng vay, due: vòng đến hạn }; mỗi lúc chỉ một khoản.
+// lãi bắt đầu LOAN_INT, mỗi vòng trôi qua tăng thêm LOAN_INT; đến hạn mà chưa trả thì ngân hàng tự thu (thiếu thì bán đất, rồi phá sản)
+const LOAN_PKGS = [500, 1000, 1500, 2000], LOAN_INT = 0.05, LOAN_ROUNDS = 8;
+const loanRate = (L, round) => LOAN_INT * (1 + Math.max(0, Math.min(LOAN_ROUNDS - 1, round - L.from)));
+const loanOwed = (L, round) => r10(L.amt * (1 + loanRate(L, round)));
+const loanNet = (G, s) => (G.pl[s].loan ? loanOwed(G.pl[s].loan, G.round) : 0);
+const canBorrow = (G, s) => !!G.loanOn && !G.pl[s].out && !G.pl[s].loan;
 const canMortgage = (G, s, i) => !!G.mortOn && SQ[i].t === 'city' && G.props[i].owner === s && G.props[i].lv === 5 && !G.props[i].mort;
 // điểm du lịch càng xa ô Bắt Đầu càng đắt, phí tham quan càng cao
 const tourPrice = (G, s, i) => r10(SQ[i].price * (hasSkill(G, s, 'tourist') ? 1 - TOURIST_OFF : 1) * (evOn(G, 'stimulus') ? 0.7 : 1));
@@ -236,6 +246,8 @@ const countOwned = (G, s, list) => list.filter(i => G.props[i].owner === s).leng
 const groupsOwned = (G, s) => GROUPS.filter((g, k) => ownsGroup(G, s, k)).length;
 const landmarks = (G, s) => CITIES.filter(i => G.props[i].owner === s && G.props[i].lv === 5).length; // Biểu tượng (cấp 5), mẫu chung cho mọi thành phố
 const effectOn = (G, i, key) => G.props[i][key] > G.turnNo; // dịch bệnh / mất điện còn hiệu lực
+// số vòng còn lại của dịch bệnh / mất điện (hạn tính theo lượt: mỗi vòng = mỗi người còn chơi đi một lượt)
+const effectLeft = (G, i, key) => Math.max(1, Math.ceil((G.props[i][key] - G.turnNo) / Math.max(1, active(G).length)));
 // phí tham quan cơ bản của ô i (chưa tính kỹ năng của người trả)
 const TOUR_UP = 0.5;
 function rentBase(G, i) {
@@ -270,7 +282,7 @@ function netWorth(G, s) {
   if (G.pl[s].out) return 0;
   let v = G.pl[s].cash;
   for (const i of PROPS) if (G.props[i].owner === s) v += invested(G, i);
-  return v + mortNet(G, s);
+  return v + mortNet(G, s) - loanNet(G, s);
 }
 // thế chấp: người vay còn nợ ngân hàng khoản vay
 function mortNet(G, s) {
@@ -327,8 +339,8 @@ function botPickTarget(G, s, kind, opts) {
       case 'upgrade': { const lv = p.lv, c = levelCost(i, lv + 1, G, s); return c <= P.cash - reserve(G) ? (SQ[i].base * (LEVELS[lv + 1].rent - LEVELS[lv].rent)) / c : -1; }
       case 'swapMine': return -invested(G, i);
       // thành phố của Luật Sư không ép bán / đổi được, còn bị phạt: chỉ chọn khi không còn chỗ nào khác
-      case 'swapTheirs': case 'forceSell': if (hasSkill(G, p.owner, 'lawyer')) return 0; // fallthrough
-      case 'destroy': case 'plague': case 'blackout': return rentBase(G, i) + invested(G, i) * 0.2 + netWorth(G, p.owner) * 0.05;
+      case 'swapTheirs': case 'forceSell': case 'destroy': case 'plague': case 'blackout': if (hasSkill(G, p.owner, 'lawyer')) return 0;
+        return rentBase(G, i) + invested(G, i) * 0.2 + netWorth(G, p.owner) * 0.05;
       case 'fly': return p.owner < 0 ? (P.cash >= tourPrice(G, s, i) + 150 ? 50 + 40 * countOwned(G, s, TOURS) : -1) : p.owner === s ? 10 : -1;
       case 'upgradeFree': return q.base * (LEVELS[p.lv + 1].rent - LEVELS[p.lv].rent) + 1;
       case 'flyAny': if (!isProp(i)) return q.t === 'chance' ? 5 : -1; // fallthrough: chấm ô đất như bắt xe
@@ -439,10 +451,10 @@ function stepMs(st) {
     case 'event': return EV_MS; case 'evEnd': return 700; case 'evGift': return 350;
     case 'chars': return 2600; case 'luck': return 1100; case 'pot': return 1300; case 'gift': return st.quick ? 550 : 1000;
     case 'aucStart': return 900; case 'bid': return 350; case 'aucWin': return 1300; case 'aucBank': return 1100;
-    case 'loan': return 1200; case 'redeem': return 1100; case 'foreclose': return 1400;
+    case 'loan': return 1200; case 'redeem': return 1100; case 'borrow': return 1100; case 'repay': return 1100; case 'loanDue': return 900; case 'foreclose': return 1400;
     case 'bday': case 'treat': return 900;
     case 'collect': return 900; case 'flyTicket': return 700; case 'flyGo': return 400; case 'arrest': return 1100; case 'pull': return 1500; case 'scoop': return 1100;
-    case 'lawyer': return 1100; case 'insure': return 1400; case 'taxCut': return 800;
+    case 'lawyer': return 1100; case 'insure': return 1400; case 'taxCut': return 800; case 'news': return 800; case 'premium': return 1000;
     default: return 0;
   }
 }
@@ -458,7 +470,7 @@ function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
   const G = { phase: 'play', lift: -1, seats, pl: seats.map((x, s) => ({ pos: 0, cash: START_CASH, jail: 0, bus: false, laps: 0, rolls: 0, hold: freshHold(), out: false, char: chars[s] })),
     props: freshProps(), turn: 0, dice: 0, doubles: 0, again: false, step: 'roll', visit: null, pick: null, debt: null, spy: null,
     gold: shuffled(CITIES.length).slice(0, GOLD_N).map(k => CITIES[k]), deck: shuffled(CARDS.length), deckPos: 0, turnNo: 0, pot: 0,
-    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, ev: null, evLast: null };
+    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, loanOn: !!opts.loanOn, ev: null, evLast: null };
   for (let s = 0; s < NS; s++) {
     if (!seats[s]) continue;
     const P = G.pl[s];
@@ -556,7 +568,8 @@ function moveBy(s, n, steps, how) {
   if (passGo) { P.laps++; salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1)); P.cash += salary; }
   steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
-  if (passGo && hasSkill(G, s, 'wizard') && Math.random() < WIZARD_CHANCE) hex(s, steps);
+  if (passGo && hasSkill(G, s, 'wizard') && Math.random() < WIZARD_CHANCE) for (let k = 0; k < WIZARD_HITS; k++) hex(s, steps);
+  if (passGo && hasSkill(G, s, 'insurer')) premium(s, steps);
   if (passGo && hasSkill(G, s, 'robin')) robin(s, steps);
   // Nhà Sưu Tầm: qua Bắt Đầu nhận thêm tiền cho mỗi Biểu tượng
   if (passGo && hasSkill(G, s, 'collector')) { const amt = COLLECTOR_BONUS * landmarks(G, s); if (amt > 0) { P.cash += amt; steps.push({ k: 'collect', s, amt, n: amt / COLLECTOR_BONUS }); } }
@@ -573,19 +586,16 @@ function flyTo(s, i, steps) {
   steps.push({ k: 'move', s, from, to: i, n: 0, passGo: false, salary: 0, how: 'fly', fly: true, plane: true });
   land(s, steps);
 }
-// Cảnh Sát: đối thủ đứng ở các ô vừa đi qua (kể cả ô dừng) có POLICE_CHANCE bị bắt ra Côn Đảo; mỗi vòng tối đa 1 lần
+// Cảnh Sát: mỗi đối thủ đứng ở các ô vừa đi qua (kể cả ô dừng) có POLICE_CHANCE bị bắt ra Côn Đảo; không giới hạn số người
 function police(s, from, n, steps) {
-  const P = G.pl[s];
-  if (P.copRound === G.round) return;
   const dir = n < 0 ? -1 : 1, passed = new Set();
   for (let k = 1; k <= Math.abs(n); k++) passed.add(((from + dir * k) % N + N) % N);
   const vs = active(G).filter(v => v !== s && !G.pl[v].jail && passed.has(G.pl[v].pos));
-  for (const v of vs.sort(() => Math.random() - 0.5)) {
+  for (const v of vs) {
     if (Math.random() >= POLICE_CHANCE) continue;
     const V = G.pl[v];
-    V.pos = ISLAND_POS; V.jail = 1; V.bus = false; P.copRound = G.round;
+    V.pos = ISLAND_POS; V.jail = 1; V.bus = false;
     steps.push({ k: 'arrest', s, v });
-    return;
   }
 }
 // Kiến Trúc Sư vừa lên Biểu tượng ở ô i: đối thủ đứng trong vòng MAGNET_RANGE ô (hai phía, không tính người ở Côn Đảo)
@@ -622,14 +632,25 @@ function taxIn(s, amt) {
   G.pot = (G.pot || 0) + amt - cut;
   return cut > 0 ? { k: 'taxCut', s: c, from: s, amt: cut } : null;
 }
-// Pháp Sư: gây dịch bệnh ở một thành phố đối thủ ngẫu nhiên (ưu tiên ô chưa bị dịch), khiên vẫn chặn được
+// Pháp Sư: gây dịch bệnh ở thành phố đối thủ đang thu phí cao nhất (ưu tiên ô chưa bị dịch), khiên vẫn chặn được
 function hex(s, steps) {
   const all = pickOpts(s, 'plague'), fresh = all.filter(i => !effectOn(G, i, 'plague')), opts = fresh.length ? fresh : all;
   if (!opts.length) return;
-  const i = opts[Math.floor(Math.random() * opts.length)], o = G.props[i].owner;
+  const i = opts.reduce((a, b) => (rentBase(G, b) > rentBase(G, a) ? b : a)), o = G.props[i].owner;
   if (shielded(o, i, steps)) return;
   G.props[i].plague = G.turnNo + 5 * active(G).length;
   steps.push({ k: 'plague', s, i, o, wiz: true });
+}
+// Người Bảo Hiểm qua Bắt Đầu: mỗi đối thủ đóng INSURE_PREMIUM (thiếu thì đóng hết tiền mặt đang có)
+function premium(s, steps) {
+  const from = [];
+  for (const v of active(G)) {
+    if (v === s) continue;
+    const amt = Math.min(INSURE_PREMIUM, G.pl[v].cash);
+    if (amt <= 0) continue;
+    G.pl[v].cash -= amt; G.pl[s].cash += amt; from.push([v, amt]);
+  }
+  if (from.length) steps.push({ k: 'premium', s, from, amt: from.reduce((t, x) => t + x[1], 0) });
 }
 // Kẻ Cướp: lấy 15% tiền mặt của từng người đang đứng ở ô vừa tới
 function rob(s, steps) {
@@ -721,7 +742,14 @@ function land(s, steps) {
       else steps.push({ k: 'festNone', s, why: opts.length ? 'cash' : 'none' });
       break;
     }
-    case 'bus': P.bus = true; G.again = false; steps.push({ k: 'busStop', s }); break;
+    case 'bus': {
+      P.bus = true;
+      // đổ đôi vào Bến Xe (đang được tung tiếp): đi xe ngay trong lượt này thay cho lần tung thêm;
+      // không đi thì bỏ vé và vẫn được tung tiếp. Không đủ tiền vé thì giữ vé cho lượt sau như thường
+      if (G.again && P.cash >= busFee(s)) { steps.push({ k: 'busStop', s, now: true }); setPick(s, 'bus', pickOpts(s, 'bus'), true); }
+      else { G.again = false; steps.push({ k: 'busStop', s }); }
+      break;
+    }
     case 'start': {
       if (P.laps < 1) break;
       const opts = CITIES.filter(j => G.props[j].owner === s && G.props[j].lv < maxLevel(G, s, j) && P.cash >= levelCost(j, G.props[j].lv + 1, G, s));
@@ -730,7 +758,7 @@ function land(s, steps) {
     }
   }
 }
-// Chủ Đất về ô của mình: 50% được ngân hàng trả bằng giá vốn của ô đó (số tiền đã đầu tư: giá đất + các cấp nhà đã xây)
+// Chủ Đất về ô của mình: LANDLORD_CHANCE được ngân hàng trả bằng giá vốn của ô đó (số tiền đã đầu tư: giá đất + các cấp nhà đã xây)
 function homePay(s, i, steps) {
   if (!hasSkill(G, s, 'landlord') || Math.random() >= LANDLORD_CHANCE) return;
   const amt = invested(G, i);
@@ -745,7 +773,7 @@ function payRent(s, i, steps) {
   if (hasSkill(G, s, 'charmer') && Math.random() < CHARM_CHANCE) { steps.push({ k: 'charmFree', s, i, o, amt }); return; }
   // Thần Bài: 25% khách phải trả gấp đôi
   if (hasSkill(G, o, 'gambler') && Math.random() < GAMBLER_CHANCE) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
-  // Phượng Hoàng đang nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
+  // Phượng Hoàng đang ở nhóm nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
   if (phoenixOn(G, o)) { amt = r10(amt * PHOENIX_MULT); steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' }); }
   // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền
   if (H.free > 0 && (amt >= 100 || amt > G.pl[s].cash)) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
@@ -763,8 +791,8 @@ function charge(s, to, amt, why, steps, i) {
     return;
   }
   steps.push({ k: 'debt', s, to, amt, why, i });
-  // bán hết đất cũng không đủ thì phá sản ngay, không bắt bán từng ô
-  if (liquid(G, s) < amt) { liquidate(s, to >= 0 ? to : -1, steps, amt, why, i); return; }
+  // bán hết đất (và vay ngân hàng nếu được) cũng không đủ thì phá sản ngay, không bắt bán từng ô
+  if (liquid(G, s) + (canBorrow(G, s) ? LOAN_PKGS[LOAN_PKGS.length - 1] : 0) < amt) { liquidate(s, to >= 0 ? to : -1, steps, amt, why, i); return; }
   G.step = 'debt'; G.debt = { to, amt, why, i };
 }
 // phá sản: bán từng ô đất cho ngân hàng (nửa vốn, mỗi ô một bước để hoạt hoạ lần lượt),
@@ -773,6 +801,7 @@ function liquidate(s, to, steps, amt, why, i) {
   const P = G.pl[s];
   if (hasSkill(G, s, 'insurer') && !P.insured && amt > 0) { insure(s, to, steps, amt, why, i); return; }
   mortSettle(s, steps);
+  P.loan = null; // phá sản thì ngân hàng mất khoản cho vay
   let sold = 0, n = 0;
   for (const i of PROPS) {
     if (G.props[i].owner !== s) continue;
@@ -964,6 +993,8 @@ function doPick(s, i) {
       for (const j of prev) G.props[j].fest = 0;
       P.cash -= fee; G.props[i].fest = (G.props[i].fest || 0) + 1; G.pick = null; G.step = 'roll';
       steps.push({ k: 'festival', s, i, fee, mult: festMult(G, i), prev });
+      // Nhà Báo (đối thủ) đưa tin lễ hội, ngân hàng trả nhuận bút
+      for (const j of active(G)) if (j !== s && hasSkill(G, j, 'journalist')) { G.pl[j].cash += NEWS_PAY; steps.push({ k: 'news', s: j, i, by: s, amt: NEWS_PAY }); }
       break;
     }
     case 'upgrade': G.pick = null; G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; steps.push({ k: 'pickCity', s, i }); break;
@@ -995,7 +1026,7 @@ function doPick(s, i) {
     case 'destroy': {
       const o = G.props[i].owner;
       G.pick = null; G.step = 'roll';
-      if (shielded(o, i, steps)) break;
+      if (lawyerBlock(s, o, i, steps) || shielded(o, i, steps)) break;
       G.props[i].lv--;
       steps.push({ k: 'destroy', s, i, o, lv: G.props[i].lv });
       break;
@@ -1003,7 +1034,7 @@ function doPick(s, i) {
     case 'plague': case 'blackout': {
       const o = G.props[i].owner;
       G.pick = null; G.step = 'roll';
-      if (shielded(o, i, steps)) break;
+      if (lawyerBlock(s, o, i, steps) || shielded(o, i, steps)) break;
       G.props[i][pk.kind] = G.turnNo + 5 * active(G).length;
       steps.push({ k: pk.kind, s, i, o });
       break;
@@ -1172,6 +1203,38 @@ function doRedeem(s, i) {
   delete p.mort;
   commit({ type: 'turn', s, steps: [{ k: 'redeem', s, i, amt }] });
 }
+// vay ngân hàng amt (một trong LOAN_PKGS), mỗi lúc một khoản
+function doBorrow(s, amt) {
+  if (!okTurn(s, ['roll', 'jail', 'end', 'debt']) || !LOAN_PKGS.includes(amt) || !canBorrow(G, s)) return;
+  G.pl[s].cash += amt;
+  G.pl[s].loan = { amt, from: G.round, due: G.round + LOAN_ROUNDS };
+  commit({ type: 'turn', s, steps: [{ k: 'borrow', s, amt }] });
+}
+// trả hết khoản vay: gốc + lãi
+function doRepay(s) {
+  if (!okTurn(s, ['roll', 'jail', 'end'])) return;
+  const P = G.pl[s];
+  if (!P.loan) return;
+  const amt = loanOwed(P.loan, G.round);
+  if (P.cash < amt) return;
+  P.cash -= amt; P.loan = null;
+  commit({ type: 'turn', s, steps: [{ k: 'repay', s, amt }] });
+}
+// khoản vay đến hạn: ngân hàng tự thu; thiếu tiền thì bán đất (rẻ nhất trước), bán hết vẫn thiếu thì phá sản
+function loanDue(s, steps) {
+  const P = G.pl[s], amt = loanOwed(P.loan, G.round);
+  P.loan = null;
+  steps.push({ k: 'loanDue', s, amt });
+  while (P.cash < amt) {
+    const own = PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort);
+    if (!own.length) break;
+    const i = own.reduce((a, b) => (invested(G, b) < invested(G, a) ? b : a)), v = sellValue(G, i);
+    steps.push({ k: 'sell', s, i, amt: v, auto: true, was: { ...G.props[i] } });
+    P.cash += v; resetProp(i);
+  }
+  if (P.cash >= amt) { P.cash -= amt; steps.push({ k: 'repay', s, amt, due: true }); }
+  else liquidate(s, -1, steps, amt, 'loan');
+}
 function doBankrupt(s) {
   // đang nợ thì được chọn phá sản bất cứ lúc nào, kể cả khi bán đất vẫn đủ trả
   if (!okTurn(s, ['debt'])) return;
@@ -1204,6 +1267,11 @@ function nextTurn(steps) {
   const P = G.pl[t];
   // thế chấp quá hạn chưa chuộc: ngân hàng thu lại Biểu tượng
   for (const i of CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === t && G.round >= m.due) foreclose(i, steps); }
+  // khoản vay đến hạn: ngân hàng tự thu; phá sản vì nợ thì chuyển lượt cho người kế
+  if (P.loan && G.round >= P.loan.due) {
+    loanDue(t, steps);
+    if (P.out) { if (G.phase === 'play') nextTurn(steps); return; }
+  }
   // Chủ Ngân Hàng: đầu lượt nhận lãi BANKER_RATE tiền mặt (BANKER_CAP = Infinity: không giới hạn)
   if (hasSkill(G, t, 'banker')) { const amt = Math.min(BANKER_CAP, r10(P.cash * BANKER_RATE)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt }); } }
   // sự kiện Ngân Hàng Chia Lãi (Chủ Ngân Hàng nhận gấp đôi)
@@ -1290,7 +1358,11 @@ function botAct(s) {
       if (P.hold.jail) return doJailCard(s);
       if (jailFee(s) === 0 || (P.cash >= jailFee(s) + 300 && G.round < 20)) return doJailPay(s);
       return doRoll(s);
-    case 'roll': { const r = botRedeemPick(G, s); return r >= 0 ? doRedeem(s, r) : doRoll(s, botParity(G, s)); }
+    case 'roll': {
+      // trả nợ ngân hàng khi dư tiền, hoặc sắp đến hạn mà đủ tiền
+      if (P.loan) { const owe = loanOwed(P.loan, G.round); if (P.cash >= owe + 800 || (P.loan.due - G.round <= 1 && P.cash >= owe)) return doRepay(s); }
+      const r = botRedeemPick(G, s); return r >= 0 ? doRedeem(s, r) : doRoll(s, botParity(G, s));
+    }
     case 'pick': {
       const pk = G.pick, t = botPickTarget(G, s, pk.kind, pk.opts);
       if (t >= 0) return doPick(s, t);
@@ -1308,7 +1380,8 @@ function botAct(s) {
     case 'spy': return doSpy(s, botCardScore(G, s, G.spy[1]) > botCardScore(G, s, G.spy[0]) ? 1 : 0);
     case 'debt': {
       if (P.cash >= G.debt.amt) return doPayDebt(s);
-      // thử thế chấp Biểu tượng một lần cho mỗi khoản nợ, rồi mới bán đất
+      // vay ngân hàng trước (gói nhỏ nhất đủ bù phần thiếu), rồi thử thế chấp Biểu tượng một lần cho mỗi khoản nợ, rồi mới bán đất
+      if (canBorrow(G, s)) { const short = G.debt.amt - P.cash; return doBorrow(s, LOAN_PKGS.find(a => a >= short) || LOAN_PKGS[LOAN_PKGS.length - 1]); }
       if (!G.debt.asked) { const m = botMortPick(G, s); if (m >= 0) { G.debt.asked = true; return doMortgage(s, m); } }
       const i = botSellPick(G, s);
       if (i >= 0 && canAuction(G, s, i)) return doAuction(s, i); // sắp phải bán Biểu tượng: đấu giá được ít nhất giá sàn, hơn bán cho ngân hàng
@@ -1321,8 +1394,8 @@ function botAct(s) {
   const stop = () => { clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
   return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct,
     doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
-    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway };
+    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { createController, freshGame, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, PARTIER_CHANCE, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, WIZARD_CHANCE, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, INVESTOR_TOP, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { createController, freshGame, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, INSURE_PREMIUM, NEWS_PAY, WIZARD_HITS, PHOENIX_RANK, PARTIER_CHANCE, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, WIZARD_CHANCE, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, INVESTOR_TOP, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
 });
