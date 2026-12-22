@@ -157,7 +157,7 @@ Safari and a low-end Android incl. 10-player hex games (0.5–1 day), sync notes
 Shipped as `mobile.js` (repo root, one `<script src="../mobile.js">` in `tycoon/`, `tycoon-hex/`, and `tycoon2/` via its build), based on `mobile-proto2.js` + `player-strip.js` after design review:
 
 - tilted 3D view on phones instead of the top-down flat view (K = 0.62 square, 0.72 hexagon), zoom ×1.7 / ×2.3, the camera keeps the active token in the centre of a board box that takes all the free height, 🔍 toggles the whole board
-- buy price pill just outside the outer edge of every unowned square
+- money on the board: buy price of unowned squares, and on hexagon pages also the rent of owned ones (the game's own rent pills are hidden on phones). Painted on the short wall facing the viewer like the square board does (owner colour / cream for unowned); on the left and right columns no wall faces the viewer, so the label is a pill outside the outer edge. Square `tycoon/` keeps the game's own wall rent and gets buy-price pills outside the edge
 - square `tycoon/`: keeps its four player cards
 - hexagon pages (`tycoon-hex`, `tycoon2` both maps): players split into a row above and a row below the board in play order; small chips for others (with a "1 bước nữa" flag), big cards for me (pinned bottom right) and for whoever's turn it is, with the four win goals
 - hexagon pages play on phones in portrait; landscape on a phone still shows the block, now asking to turn the phone
