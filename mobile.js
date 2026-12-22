@@ -14,7 +14,8 @@
 //   - hexagon pages (tycoon-hex, tycoon2): player cards in a row above and a row below the board, in play order;
 //     my card (pinned, bottom right) and the card of whoever's turn it is are big, with the four win goals; the
 //     others are small chips with a "1 bước nữa" flag when a goal is one step away
-//   - hexagon pages are no longer blocked on phones in portrait (landscape still is: the board is too small)
+//   - phone held sideways: same zoom / camera / prices in the space between the player card columns (cards stay at
+//     the sides as on the web); hexagon pages are no longer blocked on phones
 (function tycoonMobile() {
   'use strict';
   // the game's top-level const / let are not window properties: check each name directly
@@ -28,20 +29,18 @@
   const HEXPAGE = !!document.getElementById('mobile-block'); // tycoon-hex and tycoon2 (generated from it)
   const HEXBOARD = typeof N !== 'undefined' && N % 6 === 0 && N / 6 === PER;
   const TILT = HEXBOARD ? 0.72 : 0.62; // K of the tilted view on phones (1 = top-down)
-  const ZOOM = HEXBOARD ? 2.3 : 1.7;   // ~11 px square names on a 390 px wide phone
+  const ZOOM = HEXBOARD ? 2.3 : 1.7;   // ~11 px square names on a 390 px wide phone (portrait)
+  const ZOOM_SIDE = HEXBOARD ? 2.6 : 2.1; // same on a phone held sideways (the whole board would only be ~260 px tall)
   const OVER = 0.3;                    // the camera may pan this far (× box size) past the board edge
   const root = document.documentElement;
   const box = document.getElementById('boardBox'), svg = document.getElementById('board'), wrap = box.closest('.board-wrap');
   let phone = false; // the game asked for its phone ('flat') view
 
-  // ── phone block of the hexagon pages: portrait plays, landscape asks to turn the phone ──
+  // ── phones: hexagon pages used to block phones; this file makes both orientations playable ──
+  const PHONE = Math.min(screen.width, screen.height) < 600;
   if (HEXPAGE) {
-    const blocked = Math.min(screen.width, screen.height) < 600;
-    const mb = document.getElementById('mobile-block'), h = mb && mb.querySelector('h1'), p = mb && mb.querySelector('p');
-    if (h) h.textContent = 'Xoay dọc điện thoại để chơi';
-    if (p) p.textContent = 'Trên điện thoại, bàn cờ chỉ đủ lớn khi cầm dọc. Máy tính bảng và máy tính chơi được cả hai chiều.';
-    const sync = () => root.classList.toggle('is-phone', blocked && innerWidth > innerHeight);
-    sync(); addEventListener('resize', sync);
+    const mb = document.getElementById('mobile-block'); if (mb) mb.remove();
+    root.classList.remove('is-phone');
   }
 
   // ── tilted view instead of 'flat' ──
@@ -56,11 +55,13 @@
 
   const css = document.createElement('style');
   css.textContent = `
-html.tm-on .board-wrap { padding: 0 4px; }
+html.tm-on:not(.tm-side) .board-wrap { padding: 0 4px; }
 html.tm-on #boardBox { overflow: hidden; border-radius: 14px; }
 html.tm-on #board { position: absolute; left: 0; top: 0; will-change: transform; touch-action: none; overflow: visible; } /* price pills of the outer columns may sit past the viewBox */
 html.tm-on #mid { top: auto; bottom: 6px; transform: translateX(-50%) scale(.85); transform-origin: 50% 100%; }
 html.tm-on .mid .actions { top: auto; bottom: 100%; margin: 0 0 4px; }
+/* sideways the board box is only ~320 px tall: smaller dice / roll buttons so the followed token stays visible */
+html.tm-side #mid { transform: translateX(-50%) scale(.62); bottom: 2px; }
 #tmZoom { position: absolute; right: 6px; bottom: 6px; z-index: 7; width: 38px; height: 38px; border-radius: 50%; padding: 0;
   border: 1px solid rgba(255,255,255,.4); background: rgba(0,0,0,.5); color: #fff; font-size: 18px; display: none; }
 html.tm-on #tmZoom { display: block; }
@@ -108,8 +109,20 @@ html.tm-rows .tm-row { display: flex; }
 
   // ── board box, zoom and camera ──
   let overview = false, tx = 0, ty = 0, held = null, followTok = null;
-  const zoomNow = () => (overview ? 1 : ZOOM);
-  const boardSize = () => { const W = box.clientWidth, z = zoomNow(); return [W * z, W * z * VH / VW]; };
+  // phone held sideways: the game keeps its own tilted view and side card columns; we only zoom inside the board box
+  const sideways = () => !phone && PHONE && innerWidth > innerHeight && MODE === 'iso';
+  const zoomNow = () => (overview ? 1 : sideways() ? ZOOM_SIDE : ZOOM);
+  // zoom 1 = the whole board fits the box
+  const boardSize = () => {
+    const W = box.clientWidth, H = box.clientHeight, fitW = sideways() ? Math.min(W, H * VW / VH) : W, z = zoomNow();
+    return [fitW * z, fitW * z * VH / VW];
+  };
+  // sideways: the box takes everything between the card columns, like the game's own fit() but without the aspect
+  function sideSize() {
+    const w = document.getElementById('wrap') || wrap, cs = getComputedStyle(w);
+    const card = document.querySelector('#players .pl'), cardsW = card ? 2 * (card.offsetWidth + 14) : 0;
+    return [Math.floor(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - cardsW), Math.floor(w.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom))];
+  }
   // free height for the board: from the top of the board area down to the dock, minus what sits below the board
   // in between (player row / cards; cards side by side share a band)
   function freeHeight() {
@@ -129,11 +142,13 @@ html.tm-rows .tm-row { display: flex; }
     return Math.max(200, Math.floor(limit - top - used - 10));
   }
   function layout() {
-    const on = phone && MODE === 'iso';
+    const side = sideways(), on = (phone && MODE === 'iso') || side;
     root.classList.toggle('tm-on', on);
-    root.classList.toggle('tm-rows', on && HEXPAGE && !!G && G.phase !== 'lobby');
+    root.classList.toggle('tm-side', side);
+    root.classList.toggle('tm-rows', on && !side && HEXPAGE && !!G && G.phase !== 'lobby');
     if (!on) { svg.style.width = svg.style.height = svg.style.transform = ''; return; }
-    box.style.width = (wrap.clientWidth - 8) + 'px'; box.style.height = freeHeight() + 'px';
+    if (side) { const [w, h] = sideSize(); box.style.width = w + 'px'; box.style.height = h + 'px'; }
+    else { box.style.width = (wrap.clientWidth - 8) + 'px'; box.style.height = freeHeight() + 'px'; }
     const [w, h] = boardSize(); svg.style.width = w + 'px'; svg.style.height = h + 'px';
     pan();
   }
@@ -203,8 +218,11 @@ html.tm-rows .tm-row { display: flex; }
     const w = m.label.length * FONT * 0.56 + 12;
     const [ex, ey] = proj(...toB(i, 0, half), dz), [fx, fy] = proj(...toB(i, 0, half + 10), dz);
     const d = Math.hypot(fx - ex, fy - ey) || 1, ux = (fx - ex) / d, uy = (fy - ey) / d;
-    const off = 24 + Math.abs(ux) * w / 2 + Math.abs(uy) * WALL_H / 2 + (uy > 0 ? (typeof SLAB === 'number' ? SLAB : 14) : 0);
-    const x = ex + ux * off, y = ey + uy * off, t = mk('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+    // side columns (outward ≈ horizontal): far enough to clear the token standing on the square; elsewhere hug the edge
+    const off = (Math.abs(ux) > 0.85 ? 24 : 6) + Math.abs(ux) * w / 2 + Math.abs(uy) * WALL_H / 2 + (uy > 0 ? (typeof SLAB === 'number' ? SLAB : 14) : 0);
+    // square page (45° diamond): just past the outer edge, as the pushed-out position floats away from the square
+    const [x, y] = HEXPAGE ? [ex + ux * off, ey + uy * off] : proj(...toB(i, 0, half + 13), dz);
+    const t = mk('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
     t.append(mk('rect', { x: -w / 2, y: -WALL_H / 2, width: w, height: WALL_H, rx: WALL_H / 2, fill: m.fill, stroke: m.line, 'stroke-width': 1.4 }));
     const tx = mk('text', { class: 'tm-price', y: 1, fill: m.ink }); tx.textContent = m.label; t.append(tx);
     g.appendChild(t);
@@ -288,7 +306,7 @@ html.tm-rows .tm-row { display: flex; }
   }
   function rows() {
     if (!HEXPAGE) return;
-    const on = root.classList.contains('tm-on') && G && G.seats && G.phase !== 'lobby';
+    const on = root.classList.contains('tm-on') && !root.classList.contains('tm-side') && G && G.seats && G.phase !== 'lobby';
     if (root.classList.contains('tm-rows') !== !!on) { root.classList.toggle('tm-rows', !!on); origFit(); layout(); }
     if (!on) { rowKey = ''; return; }
     const turn = typeof shownTurn === 'function' ? shownTurn() : G.turn;
@@ -321,7 +339,11 @@ html.tm-rows .tm-row { display: flex; }
 
   // the game also calls its own fit() directly (event handlers bound before this file loaded), which resets the
   // box to the viewBox aspect: put it back whenever it drifts
-  const settle = () => { if (root.classList.contains('tm-on') && Math.abs(box.clientHeight - freeHeight()) > 4) layout(); };
+  const settle = () => {
+    if (!root.classList.contains('tm-on')) return;
+    const want = sideways() ? sideSize() : [box.clientWidth, freeHeight()];
+    if (Math.abs(box.clientHeight - want[1]) > 4 || Math.abs(box.clientWidth - want[0]) > 4) layout();
+  };
   setInterval(() => { try { prices(); rows(); settle(); } catch (e) { console.warn('mobile.js', e); } }, 300);
   addEventListener('resize', () => setTimeout(layout, 50));
   if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(wrap.parentElement);

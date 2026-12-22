@@ -78,14 +78,23 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
   }
   // other screens: the phone layout must stay off
   for (const [tag, vp, extra] of [['desktop', { width: 1440, height: 900 }, {}], ['ipad-portrait', { width: 820, height: 1180 }, { isMobile: true, hasTouch: true }], ['phone-landscape', { width: 844, height: 390 }, { isMobile: true, hasTouch: true, screen: { width: 844, height: 390 } }]]) {
-    for (const path of ['/tycoon/', '/tycoon-hex/', '/tycoon2/?map=hex']) {
+    for (const path of ['/tycoon/', '/tycoon-hex/', '/tycoon2/?map=square', '/tycoon2/?map=hex']) {
       const ctx = await b.newContext(Object.assign({ viewport: vp }, extra)), p = await ctx.newPage();
       const errs = []; p.on('pageerror', e => errs.push(e.message));
       await p.goto(base + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(600);
-      const s = await p.evaluate("({ on: document.documentElement.classList.contains('tm-on'), blocked: document.documentElement.classList.contains('is-phone') })");
-      const wantBlock = tag === 'phone-landscape' && path !== '/tycoon/';
-      ok(!s.on && s.blocked === wantBlock && !errs.length, `${tag} ${path}: phone layout off${wantBlock ? ', asked to turn the phone' : ''}${errs.length ? ' ERR ' + errs.join('|') : ''}`);
-      if (tag === 'phone-landscape' && path === '/tycoon-hex/') await p.screenshot({ path: `${out}/landscape-block.png` });
+      const s = await p.evaluate("({ on: document.documentElement.classList.contains('tm-on'), side: document.documentElement.classList.contains('tm-side'), rows: document.documentElement.classList.contains('tm-rows'), blocked: document.documentElement.classList.contains('is-phone') })");
+      if (tag === 'phone-landscape') {
+        // phone held sideways: zoomed board between the card columns, never blocked, no portrait player rows
+        await p.evaluate(`for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k < 4 ? 'bot' : 'off'; $('setupSheet').hidden = true; newLocalGame(); G.seats[0].type = 'bot'; drive(null);`);
+        await p.waitForTimeout(8000);
+        const m = await p.evaluate(`(() => { const names = [...$('board').querySelectorAll('.sq-name')].filter(e => { const r = e.getBoundingClientRect(), b = $('boardBox').getBoundingClientRect(); return r.left > b.left && r.right < b.right && r.top > b.top && r.bottom < b.bottom; })
+          .map(e => { const c = e.getScreenCTM(); return parseFloat(getComputedStyle(e).fontSize) * Math.sqrt(Math.abs(c.a * c.d - c.b * c.c)); }).sort((a, b) => a - b);
+          const b = $('boardBox').getBoundingClientRect(), cards = [...document.querySelectorAll('#players .pl')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect());
+          return { name: names.length ? +names[names.length >> 1].toFixed(1) : 0, box: [Math.round(b.width), Math.round(b.height)], overlap: cards.some(r => r.right > b.left + 2 && r.left < b.right - 2 && r.bottom > b.top + 2 && r.top < b.bottom - 2), prices: document.querySelectorAll('#tmPrice > g, #tmPrice > polygon').length, on: document.documentElement.classList.contains('tm-on') }; })()`);
+        ok(s.side && !s.rows && !s.blocked && m.on && m.name >= 9 && !m.overlap && m.prices > 0 && !errs.length,
+          `${tag} ${path}: zoomed sideways (names ${m.name}px, box ${m.box}, cards clear of the board: ${!m.overlap})${errs.length ? ' ERR ' + errs.join('|') : ''}`);
+        await p.screenshot({ path: `${out}/landscape-${path.replace(/[^a-z0-9]+/g, '-')}.png` });
+      } else ok(!s.on && !s.blocked && !errs.length, `${tag} ${path}: phone layout off${errs.length ? ' ERR ' + errs.join('|') : ''}`);
       await ctx.close();
     }
   }
