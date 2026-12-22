@@ -102,7 +102,15 @@ html.tm-rows .tm-row { display: flex; }
 .tm-c.turn { border-color: color-mix(in srgb, var(--c) 60%, #fff); box-shadow: 0 0 0 2px var(--c), 0 0 12px var(--c); }
 .tm-c.turn .tm-nm { color: #ffd23f; }
 .tm-c.me .tm-nm::after { content: ' · bạn'; color: rgba(255,255,255,.55); font-weight: 600; }
-.tm-c.out { opacity: .38; filter: grayscale(1); }`;
+.tm-c.out { opacity: .38; filter: grayscale(1); }
+/* seat played by the computer (player left or away) */
+.tm-ava.auto { position: relative; overflow: visible; opacity: .7; }
+.tm-ava.auto::after { content: '🤖'; position: absolute; right: -6px; bottom: -4px; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.tm-s.auto { border-style: dashed; border-color: rgba(255,255,255,.35); }
+.tm-s.auto .tm-nm, .tm-s.auto .cash { opacity: .75; }
+.tm-auto { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); white-space: nowrap; font-size: 9.5px; font-weight: 900; line-height: 13px; padding: 0 5px; border-radius: 7px; background: #475569; color: #fff; }
+.tm-bd span.auto { background: #475569; color: #fff; }
+#players .pl .badge.tm-off { background: #475569; color: #fff; }`;
   document.head.appendChild(css);
   const zoomBtn = document.createElement('button');
   zoomBtn.id = 'tmZoom'; zoomBtn.type = 'button'; zoomBtn.textContent = '🔍'; zoomBtn.title = 'Xem toàn bàn';
@@ -270,6 +278,37 @@ html.tm-rows .tm-row { display: flex; }
     });
   }
 
+  // ── who is playing for a seat ──
+  // A person who left (connection lost) or is away (💤) has their seat played by the computer. The game's own cards
+  // only add a small 📴 after the name for a lost connection; say it in words, on the phone cards and on the web cards
+  const AUTO_TEXT = { off: '📴 mất kết nối · máy đánh thay', afk: '⏳ vắng mặt · máy đánh thay' };
+  function autoState(s) {
+    const x = G && G.seats && G.seats[s];
+    if (!x || x.type !== 'human' || (G.pl[s] && G.pl[s].out)) return '';
+    if (x.remote && x.online === false) return 'off';
+    if (x.afk) return 'afk';
+    return '';
+  }
+  if (typeof renderPlayers === 'function') {
+    const origRender = renderPlayers;
+    window.renderPlayers = function () {
+      const r = origRender.apply(this, arguments);
+      try {
+        // web cards: the game already writes "vắng mặt · máy đánh thay" for 💤; add the lost-connection case
+        for (const s of SEATS) {
+          if (autoState(s) !== 'off') continue;
+          const card = document.querySelector('#players .pl.s' + s);
+          if (!card || card.querySelector('.tm-off')) continue;
+          // the game only adds the badge row when the player has a badge: make one if needed
+          let props = card.querySelector('.pl-props');
+          if (!props) { props = el('div', 'pl-props'); card.appendChild(props); }
+          props.prepend(el('span', 'badge tm-off', AUTO_TEXT.off));
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+
   // ── player rows (hexagon pages) ──
   let top = null, bot = null, botScroll = null, topScroll = null, rowKey = '', rowTurn = -1;
   if (HEXPAGE) {
@@ -279,10 +318,11 @@ html.tm-rows .tm-row { display: flex; }
   }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const worthOf = s => (typeof shownWorth === 'function' ? shownWorth(s) : netWorth(G, s));
-  const ava = s => { const a = el('div', 'tm-ava'); a.appendChild(chibiSvg(G.pl[s].char, true)); return a; };
+  const ava = (s, auto) => { const a = el('div', 'tm-ava' + (auto ? ' auto' : '')); a.appendChild(chibiSvg(G.pl[s].char, true)); return a; };
+  const nameOfSeat = s => (G.seats[s].type === 'bot' ? '🤖 ' : '') + (G.seats[s].name || '?');
   function bigCard(s, rank, cls) {
-    const P = G.pl[s], c = el('div', 'tm-c tm-b' + cls);
-    const r1 = el('div', 'r1'); r1.append(ava(s), el('span', 'tm-nm', G.seats[s].name || '?')); if (rank) r1.append(el('span', 'tm-rk r' + rank, rank));
+    const P = G.pl[s], c = el('div', 'tm-c tm-b' + cls), st = autoState(s);
+    const r1 = el('div', 'r1'); r1.append(ava(s, !!st), el('span', 'tm-nm', nameOfSeat(s))); if (rank) r1.append(el('span', 'tm-rk r' + rank, rank));
     const r2 = el('div', 'r2');
     if (P.out) r2.append(el('span', '', 'phá sản')); else r2.append(el('span', 'cash', fmt(P.cash)), el('span', 'worth', '🏠 ' + fmt(worthOf(s))));
     c.append(r1, r2);
@@ -290,6 +330,7 @@ html.tm-rows .tm-row { display: flex; }
       const gs = el('div', 'tm-goals');
       for (const g of goalsOf(G, s)) { const x = el('span', g.n >= g.max ? 'won' : g.max - g.n === 1 ? 'near' : '', `${g.ico}${g.n}/${g.max}`); x.title = g.name; gs.appendChild(x); }
       const bd = el('div', 'tm-bd');
+      if (st) bd.append(el('span', 'auto', AUTO_TEXT[st]));
       if (P.loan && typeof loanOwed === 'function') bd.append(el('span', 'loan', '🏦 nợ ' + fmt(loanOwed(P.loan, G.round))));
       if (P.jail) bd.append(el('span', '', '🏝️ Côn Đảo'));
       if (P.bus) bd.append(el('span', '', '🚌 đi xe'));
@@ -298,11 +339,12 @@ html.tm-rows .tm-row { display: flex; }
     return c;
   }
   function smallCard(s, rank, cls) {
-    const P = G.pl[s], c = el('div', 'tm-c tm-s' + cls);
-    c.append(ava(s), el('span', 'tm-nm', G.seats[s].name || '?'), el('span', 'cash', P.out ? 'phá sản' : fmt(P.cash)));
+    const P = G.pl[s], st = !P.out && autoState(s), c = el('div', 'tm-c tm-s' + cls + (st ? ' auto' : ''));
+    c.append(ava(s, !!st), el('span', 'tm-nm', nameOfSeat(s)), el('span', 'cash', P.out ? 'phá sản' : fmt(P.cash)));
     if (rank) c.append(el('span', 'tm-rk r' + rank, rank));
     const near = !P.out && goalsOf(G, s).find(g => g.max - g.n === 1);
-    if (near) c.append(el('span', 'tm-near', `${near.ico} 1 bước nữa`));
+    if (st) c.append(el('span', 'tm-auto', st === 'off' ? '📴 máy chơi thay' : '⏳ máy chơi thay'));
+    else if (near) c.append(el('span', 'tm-near', `${near.ico} 1 bước nữa`));
     return c;
   }
   function rows() {
@@ -312,7 +354,7 @@ html.tm-rows .tm-row { display: flex; }
     if (!on) { rowKey = ''; return; }
     const turn = typeof shownTurn === 'function' ? shownTurn() : G.turn;
     const me = SEATS.findIndex(k => G.seats[k] && isMine(k));
-    const key = JSON.stringify([turn, me, G.props.map(p => p && [p.owner, p.lv]), SEATS.map(s => G.seats[s] && [G.seats[s].name, G.pl[s].cash, G.pl[s].out, G.pl[s].jail, G.pl[s].bus, G.pl[s].char, colIdx(s), G.pl[s].loan && G.pl[s].loan.amt, worthOf(s)])]);
+    const key = JSON.stringify([turn, me, G.props.map(p => p && [p.owner, p.lv]), SEATS.map(s => G.seats[s] && [G.seats[s].name, G.seats[s].type, autoState(s), G.pl[s].cash, G.pl[s].out, G.pl[s].jail, G.pl[s].bus, G.pl[s].char, colIdx(s), G.pl[s].loan && G.pl[s].loan.amt, worthOf(s)])]);
     if (key === rowKey) return; rowKey = key;
     const live = SEATS.filter(s => G.seats[s] && !G.pl[s].out).sort((a, b) => worthOf(b) - worthOf(a));
     // play order starting after me; first half above the board, second half below; my card pinned bottom right
