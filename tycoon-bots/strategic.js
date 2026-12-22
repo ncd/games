@@ -20,7 +20,8 @@
     reserveExp: 0,       // × expected rent I pay during my next 2 turns
     reserveWorst: 0,     // × the highest rent I could land on next turn (squares with ≥ 2% chance)
     nearWinRelax: 0.5,   // reserve factor when the move completes a goal one step from a monopoly win
-    takeoverMin: 0.05,   // takeover when the income swing over the horizon ≥ this share of the price (or it completes / breaks a group)
+    takeoverMin: 0.05,
+    picks: true,         // choose festival / free upgrade / attack-card targets with the board model   // takeover when the income swing over the horizon ≥ this share of the price (or it completes / breaks a group)
   });
 
   function make(T, opts = {}) {
@@ -113,8 +114,31 @@
       return null;
     }
 
+    // landings of s and its teammates over the horizon (how much a foe's square costs my side)
+    function myLandings(G, s) {
+      const H = Math.max(1, Math.min(W.horizon, turnsLeft(G))), acc = new Float64Array(N);
+      for (const v of T.active(G)) { if (T.isFoe && T.isFoe(G, s, v)) continue; if (!T.isFoe && v !== s) continue; const f = M.fromPos(posOf(G, v), H); for (let i = 0; i < N; i++) acc[i] += f[i]; }
+      return acc;
+    }
+    // squares picked for a festival, a free upgrade or a hostile Cơ Hội card
+    function pick(G, s, legal) {
+      const kind = G.pick.kind, opts = legal.filter(a => a.t === 'pick').map(a => a.i);
+      if (!opts.length) return null;
+      let score;
+      if (kind === 'festival' || kind === 'festivalFree') { const land = foeLandings(G, s); score = i => T.rentBase(G, i) * land[i]; }
+      else if (kind === 'upgradeFree' || kind === 'upgrade') { const land = foeLandings(G, s); score = i => (G.props[i].lv < 5 ? income(G, land, i, s, G.props[i].lv + 1) : 0) - income(G, land, i, s, G.props[i].lv); }
+      else if (['forceSell', 'destroy', 'plague', 'blackout', 'swapTheirs'].includes(kind)) {
+        // hurt the foe square that costs my side most; a group it breaks counts too; Luật Sư's cities are a trap
+        const land = myLandings(G, s);
+        score = i => { const o = G.props[i].owner; if (T.hasSkill(G, o, 'lawyer')) return -1; return T.rentBase(G, i) * (land[i] + 0.2) * (T.ownsGroup(G, o, SQ[i].g) ? 1.5 : 1); };
+      } else return null;
+      const i = opts.reduce((a, b) => (score(b) > score(a) ? b : a));
+      if (score(i) < 0) return G.pick.optional ? { t: 'pickSkip' } : null;
+      return { t: 'pick', i };
+    }
     return function decide(G, s, legal) {
       if (G.step === 'visit' && G.visit) return visit(G, s, legal);
+      if (W.picks && G.step === 'pick' && G.pick) return pick(G, s, legal);
       return null; // the built-in computer plays every other decision
     };
   }
