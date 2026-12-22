@@ -265,10 +265,25 @@ function teamRanking(G) {
   SEATS.forEach(s => { if (!G.seats[s]) return; const t = teamOf(G, s), w = netWorth(G, s); const e = by.get(t) || { team: t, worth: 0, best: -Infinity, members: [] }; e.worth += w; e.best = Math.max(e.best, w); e.members.push(s); by.set(t, e); });
   return [...by.values()].sort((a, b) => b.worth - a.worth || b.best - a.best || a.team - b.team);
 }
-// default teams: interleaved in seat (turn) order, so teammates never play back to back (A B A B, A B C A B C …)
+// Team Mode: teams of 2, so 4 / 6 / 8 players (no more than the board's seats)
+const TEAM_SIZES = [4, 6, 8].filter(n => n <= NS);
+const TEAM_NAMES = ['Đội A', 'Đội B', 'Đội C', 'Đội D'];
+const teamName = t => TEAM_NAMES[t] || 'Đội ' + (t + 1);
+// teams for the seats in play: teams already chosen (seat.team, e.g. by the room owner) are kept when they fit (team
+// number < players / 2, at most 2 per team), otherwise all are redone; the others are interleaved in seat (turn)
+// order so teammates do not play back to back (A B A B, A B C A B C …). Mutates and returns seats
 function assignTeams(seats) {
   const act = seats.map((x, k) => (x ? k : -1)).filter(k => k >= 0), nTeams = Math.max(1, Math.floor(act.length / 2));
-  act.forEach((k, n) => { if (!Number.isInteger(seats[k].team)) seats[k].team = n % nTeams; });
+  const size = Array(nTeams).fill(0);
+  const fits = act.every(k => { const t = seats[k].team; if (!Number.isInteger(t)) return true; if (t < 0 || t >= nTeams || size[t] >= 2) return false; size[t]++; return true; });
+  if (!fits) { size.fill(0); for (const k of act) delete seats[k].team; }
+  act.forEach((k, n) => {
+    if (Number.isInteger(seats[k].team)) return;
+    let t = n % nTeams;
+    for (let j = 0; j < nTeams && size[t] >= 2; j++) t = (t + 1) % nTeams;
+    seats[k].team = t; size[t]++;
+  });
+  return seats;
 }
 
 // ── kinh tế ──
@@ -538,7 +553,7 @@ function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
   const G = { phase: 'play', lift: -1, seats, pl: seats.map((x, s) => ({ pos: 0, cash: START_CASH, jail: 0, bus: false, laps: 0, rolls: 0, hold: freshHold(), out: false, char: chars[s] })),
     props: freshProps(), turn: 0, dice: 0, doubles: 0, again: false, step: 'roll', visit: null, pick: null, debt: null, spy: null,
     gold: shuffled(CITIES.length).slice(0, GOLD_N).map(k => CITIES[k]), deck: shuffled(CARDS.length, 'deck'), deckPos: 0, turnNo: 0, pot: 0,
-    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, loanOn: !!opts.loanOn, ev: null, evLast: null, mode: opts.mode === 'team' ? 'team' : 'solo', cash };
+    round: 1, maxRound: maxRound || 0, winner: null, winTeam: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, loanOn: !!opts.loanOn, ev: null, evLast: null, mode: opts.mode === 'team' ? 'team' : 'solo', cash };
   for (let s = 0; s < NS; s++) {
     if (!seats[s]) continue;
     const P = G.pl[s];
@@ -1562,5 +1577,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { MAP, BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { MAP, BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
 });

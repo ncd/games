@@ -62,6 +62,7 @@ node tests/tycoon_legal.js                 # legalActions = what the rules accep
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
+PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
 ```
 
 Server tests may need `NODE_PATH=<repo>/node_modules`.

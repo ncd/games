@@ -36,7 +36,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
 
       const online = dev => [...conns.values()].includes(dev);
       const seatOfDev = dev => G.seats.findIndex(x => x && x.cid === dev);
-      const flags = () => ({ noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn, loanOn: !!G.loanOn });
+      const flags = () => ({ noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn, loanOn: !!G.loanOn, mode: G.teamMode ? 'team' : 'solo' });
       function fixOwner() {
         const s = ownerDev ? seatOfDev(ownerDev) : -1;
         if (s >= 0 && G.seats[s].type === 'human' && online(ownerDev)) return;
@@ -129,7 +129,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           if (s === undefined) s = -1;
           if (s >= 0) {
             const bot = G.seats[s];
-            G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: G.pl[s].char, color: bot.color };
+            G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: G.pl[s].char, color: bot.color, ...(Number.isInteger(bot.team) ? { team: bot.team } : {}) };
             joined = { s, bot: bot.name };
           }
         }
@@ -145,7 +145,14 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         if (restart) {
           Object.assign(G, T.freshGame(G.seats, roundsOf(len), cash, f), { seq: G.seq }, f);
         } else {
-          const seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
+          let seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
+          if (G.teamMode) {
+            // Team Mode: teams of 2 → 4 / 6 / 8 players; "fill with computers" only fills up to the next allowed size
+            const people = G.seats.filter(Boolean).length, want = d.fill ? T.TEAM_SIZES.find(n => n >= people) : people;
+            if (!T.TEAM_SIZES.includes(want)) return;
+            let extra = want - people;
+            seats = G.seats.map(x => (x ? Object.assign({}, x) : extra-- > 0 ? { type: 'bot', name: null, char: null } : null));
+          }
           if (seats.filter(Boolean).length < 2) return;
           if (seats.some((x, k) => x && x.remote && k !== owner && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)
           if (G.charRand) for (const x of seats) if (x) x.char = null; // nhân vật ngẫu nhiên: freshGame chia lại, không trùng nhau
@@ -160,7 +167,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         banned.add(x.cid);
         for (const [wc, dev] of [...conns]) if (dev === x.cid) { conns.delete(wc); ctx.send(wc, { t: 'kicked' }); ctx.setTimeout(() => ctx.kick(wc), 400); }
         if (G.phase === 'lobby') G.seats[k] = null;
-        else G.seats[k] = { type: 'bot', name: T.botName(G.seats, k), char: G.pl[k].char || x.char || null, color: x.color };
+        else G.seats[k] = { type: 'bot', name: T.botName(G.seats, k), char: G.pl[k].char || x.char || null, color: x.color, ...(Number.isInteger(x.team) ? { team: x.team } : {}) };
         commitLobby();
       }
 
@@ -188,6 +195,13 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           case 'color': if (G.phase === 'lobby') { const c = cleanColor(d.c); if (c !== null && freeColor(c, s) === c) { x.color = c; commitLobby(); } } return;
           case 'ready': if (G.phase === 'lobby') { x.ready = !!d.v; commitLobby(); } return;
           case 'cfg': if (G.phase === 'lobby' && isOwner(dev)) { applyCfg(d); commitLobby(); } return;
+          // Team Mode: the owner puts a player in a team (d.team 0..3, or null = automatic); checked again at start (assignTeams)
+          case 'team':
+            if (G.phase === 'lobby' && isOwner(dev) && G.teamMode && Number.isInteger(d.s) && G.seats[d.s] && (d.team === null || (Number.isInteger(d.team) && d.team >= 0 && d.team < T.TEAM_NAMES.length))) {
+              if (d.team === null) delete G.seats[d.s].team; else G.seats[d.s].team = d.team;
+              commitLobby();
+            }
+            return;
           case 'start': if (G.phase === 'lobby' && isOwner(dev)) startGame(false, d); return;
           case 'restart': if (G.phase !== 'lobby' && isOwner(dev)) startGame(true, d); return;
           case 'kick': if (isOwner(dev) && Number.isInteger(d.s) && d.s >= 0 && d.s < NS && d.s !== s) kick(d.s); return;
