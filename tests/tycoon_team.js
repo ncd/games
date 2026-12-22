@@ -1,6 +1,6 @@
-// Team Mode, ally / foe (roadmap T1): isFoe / teamOf / assignTeams, Cơ Hội targets and every character ability
-// that hits "đối thủ" never hit a teammate; solo games are unchanged (isFoe = a !== b).
-// Rent / takeover between teammates and team wins are T3 (not checked here).
+// Team Mode (roadmap T1 + T3): isFoe / teamOf / assignTeams; Cơ Hội targets and every character ability that hits
+// "đối thủ" never hit a teammate; no rent and no takeover between teammates; team wins (last team standing, richest
+// team at the round limit, per-player monopoly); gifts to a teammate capped per lap; solo games keep isFoe = a !== b.
 const { runGame, botSeats } = require('../balance/runner.js');
 const H = require('../tycoon-hex/engine.js'), E = require('../tycoon2/engine.js');
 let bad = 0;
@@ -40,7 +40,10 @@ const pairsOf = st => {
     case 'news': return [[st.s, st.by]];
     case 'scoop': return [[st.s, st.o]];
     case 'plague': case 'blackout': case 'swap': case 'forceSell': return [[st.s, st.o]];
-    case 'destroy': return st.rev ? [] : [[st.s, st.o]]; // Kẻ Báo Thù (rev) follows rent, which is T3
+    case 'destroy': return [[st.s, st.o]];
+    case 'pay': return st.why === 'rent' || st.why === 'revenge' ? [[st.s, st.to]] : [];
+    case 'takeover': case 'hack': case 'takeoverOffer': return st.o !== undefined ? [[st.s, st.o]] : [];
+    case 'rentX2': return [[st.s, st.payer]];
     case 'lawyer': return [[st.s, st.by]];
   }
   return [];
@@ -49,15 +52,19 @@ const cases = [['tycoon-hex', H, n => H.withBalance(n)], ['tycoon2:hex', E.forMa
 for (const [name, base, mk] of cases) {
   const T = mk({ POLICE_CHANCE: 1, WIZARD_CHANCE: 1 }); // more interactions to check
   const counts = [base.NS >= 8 ? 4 : null, base.NS >= 8 ? 6 : null, base.NS >= 8 ? 8 : null, 4].filter(Boolean);
-  let foeHits = 0, games = 0;
-  const kinds = {};
+  let foeHits = 0, games = 0, allyVisits = 0;
+  const kinds = {}, wins = {};
   for (let seed = 1; seed <= 12; seed++) {
     const n = counts[seed % counts.length], chars = [];
     for (let k = 0; k < n; k++) chars.push(HOSTILE[(seed + k) % HOSTILE.length]);
     const seats = botSeats(T, n, chars);
     let teamOf = null;
-    runGame(T, { seed, seats, opts: { mode: 'team', mortOn: true, aucOn: true }, onCommit: (ev, G) => {
+    const r = runGame(T, { seed, seats, opts: { mode: 'team', mortOn: true, aucOn: true }, onCommit: (ev, G) => {
       teamOf = teamOf || (s => G.seats[s].team);
+      for (const st of ev.steps || []) {
+        if (st.k === 'norent' && st.ally) { allyVisits++; if (teamOf(st.s) !== teamOf(st.o)) fail(`${name} seed ${seed}: ally visit between foes`); }
+        if (st.k === 'takeoverOffer' && teamOf(st.s) === teamOf(T.SQ[st.i] && G.props[st.i].owner)) fail(`${name} seed ${seed}: takeover offer on a teammate's city`);
+      }
       for (const st of ev.steps || []) for (const [a, b] of pairsOf(st)) {
         if (a === b) continue;
         if (teamOf(a) === teamOf(b)) fail(`${name} seed ${seed}: ${st.k} between teammates ${a} and ${b}`);
@@ -65,9 +72,36 @@ for (const [name, base, mk] of cases) {
       }
     } });
     games++;
+    // team win
+    const G = r.G;
+    if (r.phase !== 'over') { fail(`${name} seed ${seed}: team game did not finish`); continue; }
+    ok(Number.isInteger(G.winTeam) && G.winTeam === G.seats[G.winner].team, `${name} seed ${seed}: winTeam ${G.winTeam} / winner ${G.winner}`);
+    wins[G.winHow] = (wins[G.winHow] || 0) + 1;
+    if (G.winHow === 'last') ok(T.active(G).every(v => G.seats[v].team === G.winTeam), `${name} seed ${seed}: 'last' win but another team is still in`);
+    if (G.winHow === 'rich') { const rk = T.teamRanking(G); ok(rk[0].team === G.winTeam && rk[0].worth >= rk[1].worth, `${name} seed ${seed}: 'rich' win not the richest team`); }
   }
   ok(foeHits > 20, `${name}: only ${foeHits} foe interactions seen, test too weak`);
-  console.log(`${name}: ${games} team games, ${foeHits} hostile effects all on foes (${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
+  ok(allyVisits > 5, `${name}: only ${allyVisits} visits to a teammate's land seen, test too weak`);
+  console.log(`${name}: ${games} team games, ${foeHits} hostile effects / rents all on foes, ${allyVisits} free visits to teammates; wins ${JSON.stringify(wins)} (${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
+}
+// 3. gifts: capped between teammates (10% V0 per lap of the giver), free between foes and in solo
+for (const [name, T] of [['tycoon-hex', H], ['tycoon2:square', E.forMap('square')]]) {
+  const G = T.freshGame(botSeats(T, 4), 25, 'base', { mode: 'team' }), ctl = T.createController({ setTimeout: () => 0, clearTimeout: () => {}, now: () => 0 });
+  ctl.setG(G);
+  const cap = Math.round(T.START_CASH * T.TEAM_GIFT_CAP / 10) * 10, give = (s, to, amt) => { const q = G.seq; ctl.doGift(s, to, amt); return G.seq !== q; };
+  const small = T.GIFTS.filter(a => a <= cap);
+  let sent = 0;
+  for (const a of [...small].reverse()) while (sent + a <= cap && give(0, 2, a)) sent += a;
+  ok(sent > 0 && cap - sent < Math.min(...T.GIFTS), `${name}: gave ${sent} of the ${cap} cap`);
+  ok(!give(0, 2, Math.min(...T.GIFTS)), `${name}: a gift over the teammate cap was accepted`);
+  ok(give(0, 1, 500), `${name}: gift to a foe refused`);
+  G.pl[0].laps++;
+  ok(give(0, 2, Math.min(...T.GIFTS)), `${name}: cap did not reset on the next lap`);
+  const S = T.freshGame(botSeats(T, 4), 25, 'base', {}); ctl.setG(S);
+  let n = 0; for (let k = 0; k < 4; k++) { const q = S.seq; ctl.doGift(0, 2, 500); if (S.seq !== q) n++; }
+  ok(n === 4, `${name}: solo gifts limited (${n}/4)`);
+  ctl.stop();
+  console.log(`${name}: teammate gift cap ${cap} per lap OK`);
 }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');
 process.exit(bad ? 1 : 0);

@@ -574,7 +574,7 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 |---|---|---|---|
 | T1 ✅ | `isFoe`, team data (`G.mode`, `seats[s].team`, `assignTeams`), replace foe checks (cards, characters, computer targets via card options) (`tests/tycoon_team.js`); rent / takeover-related checks (`canTakeover`, Thần Bài, Kẻ Báo Thù, …) are part of T3 | M | — |
 | T2 | Lobby: mode toggle, team assignment, owner swap (server + web + phone) | M | T1 |
-| T3 | Rent / takeover between teammates, team win, round-limit win, ranking, gift limit | M | T1 |
+| T3 ✅ | Rent / takeover between teammates, team win (`G.winTeam`), round-limit win, ranking (`teamRanking`), gift limit (`giftRoom`, `TEAM_GIFT_CAP`); ranking UI comes with T2 | M | T1 |
 | T4 | Team Player personality + Lab team reports; tests 4 / 6 / 8 players | M | T3, L6 |
 
 ### Phase S – Skill engine and skills
