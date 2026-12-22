@@ -108,6 +108,16 @@ const { ${names.join(', ')} } = GEO;
 `;
     P.text = P.text.slice(0, a) + repl + P.text.slice(b);
   }
+  // square board (MAP.ROT45): turned 45° into a diamond before tilting, like the original square game's 3D view
+  P.rep('projection', `const proj = (x, y, dz = 0) => [CX + x - SIZE / 2, CY + (y - SIZE / 2) * KY() + dz];
+const unproj = (X, Y) => [SIZE / 2 + X - CX, SIZE / 2 + (Y - CY) / KY()];
+const ISO = (dz = 0) => \`matrix(1 0 0 \${KY()} \${CX - SIZE / 2} \${CY - SIZE / 2 * KY() + dz})\`;`, `// Tycoon 2: bàn vuông (MAP.ROT45) xoay 45° thành hình thoi rồi mới ép dẹt (góc nhìn 3D như Cờ Tỷ Phú gốc)
+const R45 = !!MAP.ROT45, S2 = Math.SQRT1_2;
+const proj = (x, y, dz = 0) => { const dx = x - SIZE / 2, dy = y - SIZE / 2; return R45 ? [CX + (dx - dy) * S2, CY + (dx + dy) * S2 * KY() + dz] : [CX + dx, CY + dy * KY() + dz]; };
+const unproj = (X, Y) => { const xp = X - CX, yp = (Y - CY) / KY(); return R45 ? [SIZE / 2 + (xp + yp) * S2, SIZE / 2 + (yp - xp) * S2] : [SIZE / 2 + xp, SIZE / 2 + yp]; };
+const ISO = (dz = 0) => (R45 ? \`matrix(\${S2} \${S2 * KY()} \${-S2} \${S2 * KY()} \${CX} \${CY - SIZE * S2 * KY() + dz})\` : \`matrix(1 0 0 \${KY()} \${CX - SIZE / 2} \${CY - SIZE / 2 * KY() + dz})\`);`);
+  // names read left to right on screen: on the diamond the board is turned 45° more than the square's frame says
+  P.rep('name direction', 'const a = norm(FRAMES[i].rot - 90);', 'const a = norm(FRAMES[i].rot - 90 + (R45 ? 45 : 0));');
   // view box width follows the board width (tycoon-hex: BW + 166 = 1260, its hard-coded value)
   P.rep('view width', 'else { VW = 1260; VH = Math.round(BH * K + 150); CX = 630;', 'else { VW = BW + 166; VH = Math.round(BH * K + 150); CX = (BW + 166) / 2;');
   P.rep('fit width', '* 1260 - 150) / BH', '* (BW + 166) - 150) / BH');

@@ -1055,9 +1055,11 @@ const { CORNER, CW, PAD_R, CSCALE, RAD, COS30, RM, BH, BW, SIZE, VERT, FRAMES, f
 let MODE = 'iso', K = 0.55, VW = 1260, VH = 845, CX = 630, CY = 413;
 const SLAB = 14, TI = 2.5, BANDW = 30;
 const KY = () => (MODE === 'flat' ? 1 : K);
-const proj = (x, y, dz = 0) => [CX + x - SIZE / 2, CY + (y - SIZE / 2) * KY() + dz];
-const unproj = (X, Y) => [SIZE / 2 + X - CX, SIZE / 2 + (Y - CY) / KY()];
-const ISO = (dz = 0) => `matrix(1 0 0 ${KY()} ${CX - SIZE / 2} ${CY - SIZE / 2 * KY() + dz})`;
+// Tycoon 2: bàn vuông (MAP.ROT45) xoay 45° thành hình thoi rồi mới ép dẹt (góc nhìn 3D như Cờ Tỷ Phú gốc)
+const R45 = !!MAP.ROT45, S2 = Math.SQRT1_2;
+const proj = (x, y, dz = 0) => { const dx = x - SIZE / 2, dy = y - SIZE / 2; return R45 ? [CX + (dx - dy) * S2, CY + (dx + dy) * S2 * KY() + dz] : [CX + dx, CY + dy * KY() + dz]; };
+const unproj = (X, Y) => { const xp = X - CX, yp = (Y - CY) / KY(); return R45 ? [SIZE / 2 + (xp + yp) * S2, SIZE / 2 + (yp - xp) * S2] : [SIZE / 2 + xp, SIZE / 2 + yp]; };
+const ISO = (dz = 0) => (R45 ? `matrix(${S2} ${S2 * KY()} ${-S2} ${S2 * KY()} ${CX} ${CY - SIZE * S2 * KY() + dz})` : `matrix(1 0 0 ${KY()} ${CX - SIZE / 2} ${CY - SIZE / 2 * KY() + dz})`);
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
 // màu của ghế s: người chơi tự chọn (seats[s].color), chưa có thì theo thứ tự ghế
@@ -1675,7 +1677,7 @@ function prismSides(g, pts, dz0, dz1, light, dark, cls) {
 // (khung chữ nằm trong khung riêng của ô: xoay −90° hoặc +90° tuỳ cạnh để sau khi cộng góc xoay của ô, chữ không bị lộn ngược)
 function local(i) {
   const norm = a => ((a % 360) + 540) % 360 - 180;
-  const a = norm(FRAMES[i].rot - 90);
+  const a = norm(FRAMES[i].rot - 90 + (R45 ? 45 : 0));
   return a > -90 && a <= 90 ? { cx: 0, cy: 0, rot: -90, inward: 1 } : { cx: 0, cy: 0, rot: 90, inward: -1 };
 }
 let boardBuilt = false, ownKey = '', buildKey = '';

@@ -50,8 +50,10 @@ html.t2-cover { background: #0b3d27; }`;
   // geometry block of tycoon-hex (see build.js) so the rest of the page works unchanged. Hex-only names are mapped
   // onto their square meaning: COS30 = cos(180° / sides), hexPts = the board polygon (4 vertices, apothem r·COS30),
   // RM = radius through the corner centres, PAD_R chosen so hexPts(RM + PAD_R + 6) is the board edge + 5 px.
-  function squareGeo(N, PER) {
-    const CORNER = 94, CW = 76, CSCALE = 1, RAD = Math.PI / 180, SIZE = CORNER * 2 + CW * (PER - 1), BW = SIZE, BH = SIZE;
+  function squareGeo(N, PER, rot45) {
+    const CORNER = 94, CW = 76, CSCALE = 1, RAD = Math.PI / 180, SIZE = CORNER * 2 + CW * (PER - 1);
+    // BW / BH = width / height of the board on screen before tilting: the diagonal when the board is turned 45°
+    const BW = rot45 ? Math.round(SIZE * Math.SQRT2) : SIZE, BH = BW;
     const COS30 = Math.SQRT1_2, RM = (SIZE / 2 - CORNER / 2) * Math.SQRT2, PAD_R = (SIZE / 2 + 5) * Math.SQRT2 - 6 - RM;
     const VERT = k => 45 + 90 * k;
     // start bottom-right, then left along the bottom row, up the left column, right along the top, down the right column
@@ -78,7 +80,7 @@ html.t2-cover { background: #0b3d27; }`;
   // geometry for the page: hexGeo is tycoon-hex's own block; every name it declares must exist for the square board too
   function geo(hexGeo, names) {
     const MAP = M.mapOf(key), E = Tycoon2Engine.forMap(key);
-    const g = MAP.key === 'hex' ? hexGeo() : squareGeo(E.N, E.PER);
+    const g = MAP.key === 'hex' ? hexGeo() : squareGeo(E.N, E.PER, !!MAP.ROT45);
     const miss = names.filter(n => !(n in g));
     if (miss.length) throw new Error('Tycoon 2: square board geometry lacks ' + miss.join(', ') + ' (tycoon-hex changed its geometry block: add them in tycoon2/t2.js)');
     return g;
