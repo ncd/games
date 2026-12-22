@@ -486,10 +486,12 @@ Headless simulation of thousands of games, no AI in the loop; AI only reads the 
      `crypto.getRandomValues` for dice and shuffles. These go through one `RNG` object: default =
      the same sources as today, simulation = a seeded generator with separate streams (dice, cards,
      chances, computer choices).
-  2. **Balance numbers as data.** Today the engine has `const ROB_RATE = 0.15` and similar
-     constants. These move to `balance/config/baseline.json`, and the factory becomes
-     `factory(MAP, BAL)` (the build already does this for board values). The game reads the
-     baseline file; a simulation candidate overrides only the values under test.
+  2. **Balance numbers as data.** The ability numbers (`ROB_RATE`, `HACK_CHANCE`, …) are one
+     `BALANCE` object in `tycoon-hex/engine.js`, the single source of the defaults (kept in the
+     engine rather than a JSON file so the browser needs no extra file). `withBalance(overrides)`
+     (Tycoon 2: `forMap(key, overrides)`) builds an engine with other values; unknown keys are
+     rejected. Candidates are JSON files of overrides (`balance/config/candidates/*.json`);
+     accepting one means editing `BALANCE`.
   3. **Pluggable computer policy.** `createController({ decide })`: if given, it is called instead
      of `botAct` for computer seats. The real game passes nothing, so the computer plays exactly as
      today.
@@ -546,7 +548,7 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D10 | 2026-12-22 | Fixed Skill = the character ability; players pick 2 skills (not 3) | Character abilities are fixed per character |
 | D11 | 2026-12-22 | Build the Balance Lab core first, then the Team/Skill engine | The Lab becomes the test harness for the skill work |
 | D12 | 2026-12-22 | Open points O1–O12 accepted as proposed (§9) | Simplest consistent rules; numbers are checked later by the Balance Lab |
-| D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers in `baseline.json`, `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
+| D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers as data (`BALANCE` + overrides), `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
 
 ## 11. Roadmap
 
@@ -558,7 +560,7 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 |---|---|---|---|
 | L0 ✅ | Replace `UPSTREAM_SYNC.md` with a short "how to change rules and build" note (`DEVELOPMENT.md`) | S | — |
 | L1 ✅ | Pluggable `RNG` in the engine (default = today's sources) + test: same seed ⇒ same game (`balance/rng.js`, `tests/tycoon_rng.js`) | S | — |
-| L2 | Balance numbers to `balance/config/baseline.json`, `factory(MAP, BAL)`; test that the default game is unchanged | M | — |
+| L2 ✅ | Balance numbers as data: `BALANCE` in the engine, `withBalance(overrides)` / `forMap(key, overrides)`; test that the default game is unchanged (`tests/tycoon_balance.js`) | M | — |
 | L3 | `decide` option + `legalActions(G, s)` | M | — |
 | L4 | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay | M | L1 |
 | L5 | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies | M | L4 |

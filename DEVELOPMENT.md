@@ -57,6 +57,7 @@ node tests/tycoon_sim.js tycoon2:square    # all-computer games on a virtual clo
 node tests/tycoon_srv.js tycoon2:hex       # server room
 node tests/tycoon2_map.js                  # lobby board switch
 node tests/tycoon_rng.js                   # seeded random: same seed replays the same game
+node tests/tycoon_balance.js               # balance numbers as data (BALANCE, withBalance / forMap overrides)
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 ```
@@ -67,6 +68,10 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 
 - `balance/rng.js`: seeded random streams; plug into the rules with `T.setRng(makeRng(seed))`
   (`T.setRng(null)` restores the default). The real game never calls `setRng`.
+- `balance/runner.js`: `runGame(T, { seed, seats, … })` plays one all-computer game of the real rules on
+  a virtual clock; `botSeats(T, n, chars)`.
+- Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
+  `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
 
 ## Design docs
 

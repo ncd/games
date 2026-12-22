@@ -2,11 +2,12 @@
 // Luật & bộ điều khiển ván Cờ Tỷ Phú 2 (bàn Tứ Phương / Lục Hợp): Tycoon2Engine.forMap(key) → engine của bàn đó.
 // Không đụng tới DOM. Tách ra từ tycoon-hex/index.html (tests/split_tycoon.js); sửa luật thì sửa ở đây.
 // createController(o): o = { onCommit(ev, G), setTimeout, clearTimeout, now, canDrive() } — giữ G, chạy luật, đánh thay máy / người vắng mặt.
+// forMap(key, overrides): engine of one board; with overrides (Balance Lab) a fresh engine using other balance numbers.
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports, M = node ? require('./maps.js') : root.Tycoon2Maps, cache = {};
-  const api = { maps: M, forMap: key => { const m = M.mapOf(key); return cache[m.key] || (cache[m.key] = factory(m)); } };
+  const api = { maps: M, forMap: (key, ovr) => { const m = M.mapOf(key); return ovr ? factory(m, ovr) : cache[m.key] || (cache[m.key] = factory(m)); } };
   if (node) module.exports = api; else root.Tycoon2Engine = api;
-})(typeof self !== 'undefined' ? self : this, function (MAP) {
+})(typeof self !== 'undefined' ? self : this, function (MAP, BAL_OVR) {
 'use strict';
 const crypto = (typeof globalThis !== 'undefined' && globalThis.crypto) || require('crypto').webcrypto;
 // random source of the rules. The real game always uses the default (crypto / Math.random); the Balance Lab
@@ -106,15 +107,35 @@ const LENS = MAP.LENS || [{ key: 'short', label: 'Ngắn', rounds: 15, time: '35
 const lenHint = k => { const L = LENS.find(x => x.key === k) || LENS[1]; return `Thắng ngay khi đối thủ phá sản hết, đủ ${GROUP_WIN} nhóm màu, cả một cạnh bàn, ${TOURS.length} điểm du lịch hoặc ${LANDMARK_WIN} Biểu tượng. Hết ${L.rounds} vòng thì ai giàu nhất thắng. Khoảng ${L.time}.`; };
 
 // ── nhân vật: mỗi người một kỹ năng (nhóm giảm tiền / tăng tiền / di chuyển / phá đối thủ / phòng thủ / may mắn) ──
-// số liệu kỹ năng của Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
-const BANKER_RATE = 0.05, BANKER_CAP = Infinity;
-// tỉ lệ / số tiền của các kỹ năng cũ (bàn 6 người: chỉnh riêng cho cân bằng, khác bản 4 người)
-const ROB_RATE = 0.15, ROBIN_RATE = 0.1, CHARM_CHANCE = 0.15, GAMBLER_CHANCE = 0.12, AVENGER_CHANCE = 1, PARTIER_CHANCE = 0.5, WIZARD_CHANCE = 1;
-const INSURE_PREMIUM = 50, INVESTOR_TOP = 3, NEWS_PAY = 100, WIZARD_HITS = 2, FAIRY_OFF = 0.25, CHEF_BONUS = 0.4, RACER_ROLLS = 7, PHOENIX_RANK = 2;
-// tỉ lệ / số tiền các kỹ năng khác (chỉnh theo mô phỏng máy đấu máy cho cân bằng)
-const MC_MULT = 2, BOSS_OFF = 0.25, RICH_BONUS = 0.2, DIVA_MULT = 3, TOURIST_OFF = 0.4, MONKEY_DBL = 0.2, MONKEY_PAY = 50, DANCER_CHANCE = 1, LANDLORD_CHANCE = 0.5, HACK_CHANCE = 0.15, PILOT_LAPS = 2, PHOENIX_MULT = 2, AVENGER_BACK = 0.85;
+// ── balance numbers of the character abilities ──
+// BALANCE is the single source of the default values (the real game always uses them). The Balance Lab tries other
+// values with withBalance({ ROB_RATE: 0.12, ... }) (Tycoon 2: forMap(key, overrides)); unknown keys are rejected.
+const BALANCE = Object.freeze({
+  // Chủ Ngân Hàng (BANKER_CAP: null = no cap)
+  BANKER_RATE: 0.05, BANKER_CAP: null,
+  // tỉ lệ / số tiền của các kỹ năng cũ (bàn 6 người: chỉnh riêng cho cân bằng, khác bản 4 người)
+  ROB_RATE: 0.15, ROBIN_RATE: 0.1, CHARM_CHANCE: 0.15, GAMBLER_CHANCE: 0.12, AVENGER_CHANCE: 1, PARTIER_CHANCE: 0.5, WIZARD_CHANCE: 1,
+  INSURE_PREMIUM: 50, INVESTOR_TOP: 3, NEWS_PAY: 100, WIZARD_HITS: 2, FAIRY_OFF: 0.25, CHEF_BONUS: 0.4, RACER_ROLLS: 7, PHOENIX_RANK: 2,
+  // tỉ lệ / số tiền các kỹ năng khác (chỉnh theo mô phỏng máy đấu máy cho cân bằng)
+  MC_MULT: 2, BOSS_OFF: 0.25, RICH_BONUS: 0.2, DIVA_MULT: 3, TOURIST_OFF: 0.4, MONKEY_DBL: 0.2, MONKEY_PAY: 50, DANCER_CHANCE: 1, LANDLORD_CHANCE: 0.5, HACK_CHANCE: 0.15, PILOT_LAPS: 2, PHOENIX_MULT: 2, AVENGER_BACK: 0.85,
+  // Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
+  INVESTOR_RATE: 0.8, CASHIER_CUT: 0.6, COLLECTOR_OFF: 0.3, COLLECTOR_BONUS: 125, LAWYER_FINE: 300, INSURE_CASH: 1000, POLICE_CHANCE: 0.2, SCOOP_PAY: 300, MAGNET_RANGE: 3,
+});
+const BAL = (() => {
+  const o = BAL_OVR || {}, out = Object.assign({}, BALANCE);
+  for (const k of Object.keys(o)) {
+    if (!(k in BALANCE)) throw new Error('withBalance: unknown balance key ' + k);
+    if (o[k] !== null && (typeof o[k] !== 'number' || !Number.isFinite(o[k]))) throw new Error('withBalance: ' + k + ' must be a finite number');
+    out[k] = o[k];
+  }
+  return Object.freeze(out);
+})();
+const BANKER_RATE = BAL.BANKER_RATE, BANKER_CAP = BAL.BANKER_CAP ?? Infinity;
+const ROB_RATE = BAL.ROB_RATE, ROBIN_RATE = BAL.ROBIN_RATE, CHARM_CHANCE = BAL.CHARM_CHANCE, GAMBLER_CHANCE = BAL.GAMBLER_CHANCE, AVENGER_CHANCE = BAL.AVENGER_CHANCE, PARTIER_CHANCE = BAL.PARTIER_CHANCE, WIZARD_CHANCE = BAL.WIZARD_CHANCE;
+const INSURE_PREMIUM = BAL.INSURE_PREMIUM, INVESTOR_TOP = BAL.INVESTOR_TOP, NEWS_PAY = BAL.NEWS_PAY, WIZARD_HITS = BAL.WIZARD_HITS, FAIRY_OFF = BAL.FAIRY_OFF, CHEF_BONUS = BAL.CHEF_BONUS, RACER_ROLLS = BAL.RACER_ROLLS, PHOENIX_RANK = BAL.PHOENIX_RANK;
+const MC_MULT = BAL.MC_MULT, BOSS_OFF = BAL.BOSS_OFF, RICH_BONUS = BAL.RICH_BONUS, DIVA_MULT = BAL.DIVA_MULT, TOURIST_OFF = BAL.TOURIST_OFF, MONKEY_DBL = BAL.MONKEY_DBL, MONKEY_PAY = BAL.MONKEY_PAY, DANCER_CHANCE = BAL.DANCER_CHANCE, LANDLORD_CHANCE = BAL.LANDLORD_CHANCE, HACK_CHANCE = BAL.HACK_CHANCE, PILOT_LAPS = BAL.PILOT_LAPS, PHOENIX_MULT = BAL.PHOENIX_MULT, AVENGER_BACK = BAL.AVENGER_BACK;
 const pct = x => Math.round(x * 100), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
-const INVESTOR_RATE = 0.8, CASHIER_CUT = 0.6, COLLECTOR_OFF = 0.3, COLLECTOR_BONUS = 125, LAWYER_FINE = 300, INSURE_CASH = 1000, POLICE_CHANCE = 0.2, SCOOP_PAY = 300, MAGNET_RANGE = 3;
+const INVESTOR_RATE = BAL.INVESTOR_RATE, CASHIER_CUT = BAL.CASHIER_CUT, COLLECTOR_OFF = BAL.COLLECTOR_OFF, COLLECTOR_BONUS = BAL.COLLECTOR_BONUS, LAWYER_FINE = BAL.LAWYER_FINE, INSURE_CASH = BAL.INSURE_CASH, POLICE_CHANCE = BAL.POLICE_CHANCE, SCOOP_PAY = BAL.SCOOP_PAY, MAGNET_RANGE = BAL.MAGNET_RANGE;
 const CHARS = [
   { id: 'mc', name: 'Siêu MC', skill: `Lương qua Bắt Đầu ${xTimes(MC_MULT)}`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#2b2118', style: 'quiff', acc: 'mic', outfit: '#1e6fd8', bg: '#dbeafe' },
   { id: 'boss', name: 'Ông Trùm', skill: `Mua và xây nhà rẻ hơn ${pct(BOSS_OFF)}%`, group: 'giảm tiền', skin: '#f3c9a3', hair: '#6b4a2a', style: 'short', acc: 'glasses', outfit: '#23324a', bg: '#e5e7eb' },
@@ -1418,5 +1439,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { MAP, createController, freshGame, setRng, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { MAP, BALANCE, BAL, createController, freshGame, setRng, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
 });
