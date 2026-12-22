@@ -12,7 +12,7 @@ const MIME = {
   '.json': 'application/json', '.mjs': 'application/javascript',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon',
 };
-const GAMES = ['tycoon', 'tycoon-hex', 'poker', 'thirteen', 'ludo', 'gomoku', 'amongus'];
+const GAMES = ['tycoon', 'tycoon-hex', 'tycoon2', 'poker', 'thirteen', 'ludo', 'gomoku', 'amongus'];
 
 const httpServer = http.createServer((req, res) => {
   let p = req.url.split('?')[0].split('#')[0];

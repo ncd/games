@@ -1,6 +1,6 @@
 # Đồng bộ với upstream
 
-Repo này là bản rút gọn (7 game + WebSocket relay) của repo gốc. Mỗi lần đồng bộ, cập nhật file này.
+Repo này là bản rút gọn (7 game + WebSocket relay) của repo gốc, thêm game `tycoon2` sinh từ `tycoon-hex`. Mỗi lần đồng bộ, cập nhật file này.
 
 ## Upstream
 
@@ -11,26 +11,26 @@ Repo này là bản rút gọn (7 game + WebSocket relay) của repo gốc. Mỗ
 
 ## Lần đồng bộ gần nhất
 
-- Ngày: 2026-12-20
-- Upstream commit: `3832ac6c17af5d77d59f044ea263adfd6b761639` (Thêm game Cờ Tỷ Phú Bát Giác (tycoon-oct))
-- Phạm vi: chỉ 7 game `amongus gomoku ludo poker thirteen tycoon tycoon-hex`. Các game khác của upstream không lấy (lần này upstream thêm `tycoon-oct` — bàn bát giác 8 người — cũng chưa lấy).
-- Kết quả: 21 commit chạm `tycoon` (chỉnh số liệu kỹ năng nhân vật, Chủ Đất nhận giá vốn, phí tham quan trên thành ô, gọn nút thế chấp/đấu giá khi thiếu tiền, sửa lỗi khói xe buýt/máy bay) và `tycoon-hex` (chỉnh số liệu kỹ năng, đổ đôi vào Bến Xe đi xe ngay, thẻ người chơi hiện nợ ngân hàng, nút 💲 ẩn/hiện phí, số vòng còn lại của dịch bệnh/mất điện, giảm lag hiệu ứng SVG). Merge 3 chiều theo cách tách (mục dưới), không conflict, cả `engine.js` lẫn `index.html`; test `tycoon_sim` và `tycoon_srv` đều qua.
+- Ngày: 2026-12-21
+- Upstream commit: `c4689568b1d0ea5908974c71b57d61637c48c37a` (Cờ Tỷ Phú Lục Giác: chơi tối đa 10 người)
+- Phạm vi: chỉ 7 game `amongus gomoku ludo poker thirteen tycoon tycoon-hex`. `tycoon-oct` (bàn bát giác) vẫn chưa lấy.
+- Kết quả: 1 commit chạm `tycoon-hex` — tối đa 10 người (thêm màu Nâu, Xám), thẻ người chơi chia hai cột trái / phải, cấu hình và ván lưu bản 6 ghế tự nới thêm ghế trống. Merge 3 chiều qua `split_tycoon.js`, không conflict. Phải sửa tay phần chỉ có ở repo này: `engines/tycoon-hex.js` (`joinOrder` 10 ghế theo `JOIN_ORDER` mới của upstream), câu "Phòng này đã có 10 người" trong `guestMsg`, thẻ trang chủ, `tests/tycoon_srv.js` (đếm ghế theo `NS`).
 - Phần chỉ có ở repo này (không có ở upstream, phải giữ khi merge): `server.js`, `ws-adapter.js`, `engines/*.js` (logic game chạy trên server), `<game>/engine.js` (luật dùng chung trình duyệt + server; được tách ra từ `index.html` của upstream nên khi merge thay đổi luật của upstream phải áp tay vào `engine.js`, không merge được vào `index.html`), phần chơi online trong `index.html` từng game (mọi người là client của server, không còn host PeerJS), `railway.toml`, modal "ván đang dở" / nút online-offline trong `index.html` từng game, `index.html` trang chủ.
 
 ## Mốc base theo từng game (commit upstream gần nhất với bản snapshot ban đầu)
 
 | Game | Base cũ | Đã đồng bộ tới |
 |---|---|---|
-| amongus | f95fd64 | 3832ac6c17af5d77d59f044ea263adfd6b761639 |
-| gomoku, ludo, poker, thirteen | efe3500 | 3832ac6c17af5d77d59f044ea263adfd6b761639 |
-| tycoon | 16b94a1 | 3832ac6c17af5d77d59f044ea263adfd6b761639 |
-| tycoon-hex | 154d151 | 3832ac6c17af5d77d59f044ea263adfd6b761639 |
+| amongus | f95fd64 | c4689568b1d0ea5908974c71b57d61637c48c37a |
+| gomoku, ludo, poker, thirteen | efe3500 | c4689568b1d0ea5908974c71b57d61637c48c37a |
+| tycoon | 16b94a1 | c4689568b1d0ea5908974c71b57d61637c48c37a |
+| tycoon-hex | 154d151 | c4689568b1d0ea5908974c71b57d61637c48c37a |
 
 ## Lần sau đồng bộ tiếp
 
 ```sh
 git fetch upstream
-B=3832ac6c17af5d77d59f044ea263adfd6b761639   # upstream đã đồng bộ tới
+B=c4689568b1d0ea5908974c71b57d61637c48c37a   # upstream đã đồng bộ tới
 git log --oneline $B..upstream/main -- amongus gomoku ludo poker thirteen tycoon tycoon-hex
 git diff --name-status $B upstream/main -- <game>
 ```
@@ -67,3 +67,20 @@ Hai repo không có lịch sử chung (unrelated histories), nên không dùng �
 - Voice chat (amongus, tycoon, tycoon-hex): WebRTC mesh, `ws-adapter.js` cài `peer.call()`; server chỉ chuyển tín hiệu (`_t:'rtc'`). Mặc định chỉ dùng STUN của Google; muốn có TURN cho mạng chặn NAT thì đặt biến môi trường `ICE_SERVERS` (JSON mảng RTCIceServer, ví dụ `[{"urls":"turn:host:3478","username":"u","credential":"p"}]`), server trả qua `/ice.json`.
 - Amongus: chế độ chơi với máy (offline) vẫn chạy bản sim cũ trong `index.html`, còn online dùng `amongus/engine.js`, nên luật/bot có hai bản.
 - Test server: `tests/*.js` (cần `NODE_PATH=<repo gốc>/node_modules`).
+
+## Cờ Tỷ Phú vuông (`tycoon/`) mang luật của bản Lục Giác
+
+- Từ 2026-12-21 `tycoon/engine.js` và `tycoon/index.html` đã chép tay cơ chế của `tycoon-hex`: vay ngân hàng, đổ đôi vào Bến Xe đi xe ngay, Người Bảo Hiểm thu phí, Nhà Báo đưa tin lễ hội, Luật Sư chặn mọi thẻ xấu, Cảnh Sát không giới hạn, Pháp Sư nhắm ô phí cao nhất, Phượng Hoàng theo `PHOENIX_RANK`, số vòng còn lại của dịch bệnh / mất điện, và toàn bộ số liệu nhân vật (khối `BANKER_RATE … MAGNET_RANGE`, mảng `CHARS`) giống hệt bản Lục Giác.
+- Khi sync `tycoon` từ upstream: thay đổi số liệu nhân vật của upstream `tycoon` sẽ xung đột với phần đã chép — giữ số liệu theo `tycoon-hex`, trừ khi muốn bỏ việc đồng bộ hai bàn.
+
+## Cờ Tỷ Phú 2 (`tycoon2/`) — sinh từ `tycoon-hex`
+
+- `tycoon2/engine.js` và `tycoon2/index.html` là file SINH RA, không sửa tay: `node tycoon2/build.js` đọc `tycoon-hex/engine.js` + `tycoon-hex/index.html`, vá vài điểm neo, chép `icon.png`, `sounds/`, `voice/`.
+- Phần viết tay: `tycoon2/maps.js` (hai bàn: Tứ Phương vuông 32 ô 2–4 người, Lục Hợp lục giác 42 ô 2–10 người), `tycoon2/t2.js` (chọn bàn theo `?map=`, hình học bàn vuông cho bộ vẽ lục giác), `tycoon2/t2-ui.js` (chọn bàn ở Ván mới / phòng chờ), `engines/tycoon2.js` (phòng online, chủ phòng đổi bàn trong phòng chờ).
+- **Sau mỗi lần sync `tycoon-hex`: chạy `node tycoon2/build.js` rồi chạy test** (`tests/tycoon2_map.js`, `tests/tycoon_srv.js tycoon2:square|tycoon2:hex`, `tests/tycoon_sim.js tycoon2:square|tycoon2:hex`). Build dừng và ghi tên điểm neo nếu upstream đổi đúng chỗ đó; neo "soft" (chữ hướng dẫn) chỉ cảnh báo.
+
+## Giao diện điện thoại dọc (`mobile.js`, chỉ có ở repo này)
+
+- `mobile.js` ở gốc repo, nạp bằng một dòng `<script src="../mobile.js"></script>` ngay trước `</body>` của `tycoon/index.html` và `tycoon-hex/index.html` (`tycoon2` lấy theo qua build). Khi merge upstream phải giữ dòng này.
+- Điện thoại dọc: bàn nhìn nghiêng (thay vì nhìn thẳng), phóng to và camera bám quân đang tới lượt, nút 🔍 xem toàn bàn, giá mua trên ô chưa có chủ. Bàn Lục Giác / Tycoon 2: hai hàng thẻ người chơi trên và dưới bàn (thẻ to cho mình và người đang tới lượt, có tiến độ 4 cách thắng), mở khoá chơi trên điện thoại dọc (màn ngang vẫn chặn, nhắc xoay dọc).
+- `mobile.js` chỉ gói các hàm toàn cục của game (`setView`, `fit`) và đọc `G`, `MODE`, `proj`, `toB`… Thiếu hàm nào thì tự tắt, game chạy như cũ. Nghiên cứu: `docs/spikes/mobile-board-rendering.md`.

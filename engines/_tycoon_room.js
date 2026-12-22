@@ -6,11 +6,9 @@ const LOBBY_GRACE = 15000; // phòng chờ: giữ ghế cho khách rớt mạng 
 
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
-module.exports = function makeRoom({ prefix, engine: T, joinOrder, cfgKeys, extraIntents = {} }) {
-  const { NS, N, SEATS, CHARS, COLORS, EMOJIS, LENS, CASHES, GIFTS } = T;
-  const cleanChar = v => (CHARS.some(x => x.id === v) ? v : null);
-  const cleanColor = v => (Number.isInteger(v) && COLORS[v] ? v : null);
-  const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
+// maps (Tycoon 2): { key: { engine, joinOrder } } — the room starts on mapKey and the owner can switch board in the lobby
+// ({t:'cfg', map}); G.map tells clients which board to show. Without maps the room uses engine / joinOrder.
+module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = null, mapKey: firstMap = null, cfgKeys, extraIntents = {} }) {
   const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
 
   return {
@@ -18,12 +16,23 @@ module.exports = function makeRoom({ prefix, engine: T, joinOrder, cfgKeys, extr
     create(ctx) {
       const conns = new Map(); // ws cid -> mã máy của người chơi (cid trong hello)
       const banned = new Set();
-      const lastEmo = Array(NS).fill(0), lastPing = Array(NS).fill(0);
-      let ownerDev = null, creatorWs = null;
-
-      const G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' });
-      const ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0 });
-      ctl.setG(G);
+      let ownerDev = null, creatorWs = null, switchedAt = 0;
+      // luật của bàn đang chơi (đổi được trong phòng chờ khi có maps)
+      let T, NS, N, CHARS, COLORS, EMOJIS, LENS, CASHES, joinOrder, lastEmo, lastPing, G = null, ctl = null;
+      const cleanChar = v => (CHARS.some(x => x.id === v) ? v : null);
+      const cleanColor = v => (Number.isInteger(v) && COLORS[v] ? v : null);
+      const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
+      function useMap(key) {
+        const m = maps ? maps[key] : { engine, joinOrder: order };
+        T = m.engine; joinOrder = m.joinOrder;
+        ({ NS, N, CHARS, COLORS, EMOJIS, LENS, CASHES } = T);
+        lastEmo = Array(NS).fill(0); lastPing = Array(NS).fill(0);
+        if (ctl) ctl.stop();
+        ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0 });
+        G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' }, maps ? { map: key } : {});
+        ctl.setG(G);
+      }
+      useMap(maps ? firstMap : null);
 
       const online = dev => [...conns.values()].includes(dev);
       const seatOfDev = dev => G.seats.findIndex(x => x && x.cid === dev);
@@ -31,6 +40,7 @@ module.exports = function makeRoom({ prefix, engine: T, joinOrder, cfgKeys, extr
       function fixOwner() {
         const s = ownerDev ? seatOfDev(ownerDev) : -1;
         if (s >= 0 && G.seats[s].type === 'human' && online(ownerDev)) return;
+        if (s >= 0 && G.phase === 'lobby' && Date.now() - switchedAt < LOBBY_GRACE) return; // vừa đổi bàn: chủ phòng đang tải lại trang
         const x = G.seats.find(q => q && q.type === 'human' && q.cid && online(q.cid));
         ownerDev = x ? x.cid : null;
       }
@@ -72,7 +82,27 @@ module.exports = function makeRoom({ prefix, engine: T, joinOrder, cfgKeys, extr
       }
       function applyCfg(c) {
         if (!c || typeof c !== 'object') return;
+        if (maps && typeof c.map === 'string') switchMap(c.map);
         for (const k of cfgKeys) if (typeof c[k] === 'boolean') G[k] = c[k];
+      }
+      // đổi bàn trong phòng chờ: tạo lại phòng chờ với số ghế của bàn mới, giữ người chơi (chủ phòng ngồi đầu) và cài đặt.
+      // Không đổi nếu số người trong phòng nhiều hơn số ghế của bàn mới. Mọi người tải lại trang sang bàn mới (G.map)
+      // và nhận lại ghế theo mã máy (trong lúc tải lại: onLeave giữ ghế LOBBY_GRACE như rớt mạng)
+      function switchMap(key) {
+        if (!maps || !maps[key] || key === G.map || G.phase !== 'lobby') return;
+        const old = G, people = old.seats.filter(x => x && x.type === 'human');
+        if (people.length > maps[key].engine.NS) return;
+        people.sort((a, b) => (b.cid === ownerDev) - (a.cid === ownerDev));
+        useMap(key);
+        G.seq = old.seq;
+        for (const k of cfgKeys) G[k] = old[k];
+        people.forEach((x, n) => {
+          const s = joinOrder[n];
+          G.seats[s] = Object.assign({}, x);
+          G.seats[s].color = freeColor(cleanColor(x.color), s);
+          G.seats[s].char = freeChar(cleanChar(x.char), s); G.pl[s].char = G.seats[s].char;
+        });
+        switchedAt = Date.now();
       }
 
       function hello(wc, d) {

@@ -1,7 +1,8 @@
 // server integration: node tests/tycoon_srv.js tycoon|tycoon-hex PORT
 const game = process.argv[2] || "tycoon", PORT = process.argv[3] || '3462';
-const TT = require('../' + game + '/engine.js');
-const prefix = game === 'tycoon' ? 'typhu2-vibe-' : 'typhu6-vibe-';
+// tycoon2:<map>: Tycoon 2 room, the creator picks that board (cfg.map)
+const [gameDir, mapKey] = game.split(':'), mod = require('../' + gameDir + '/engine.js'), TT = mod.forMap ? mod.forMap(mapKey) : mod;
+const prefix = { tycoon: 'typhu2-vibe-', 'tycoon-hex': 'typhu6-vibe-', tycoon2: 'tycoon2-' }[gameDir];
 const WebSocket = require('ws'), { spawn } = require('child_process');
 const sv = spawn('node', ['server.js'], { env: { ...process.env, PORT } }); sv.stderr.on('data', d => process.stderr.write('[srv] ' + d));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -19,7 +20,7 @@ function cl(code, dev, create, extra) {
 (async () => {
   await sleep(600);
   const code = prefix + 'abc123';
-  const A = await cl(code, 'devA', true, { cfg: { noEv: true, mortOn: true, aucOn: true, loanOn: true } });
+  const A = await cl(code, 'devA', true, { cfg: { noEv: true, mortOn: true, aucOn: true, loanOn: true, map: mapKey } });
   await sleep(150);
   let st = A.state();
   ok(st && st.G.phase === 'lobby' && st.seat === 0 && st.owner, 'creator gets seat 0 + owner, lobby');
@@ -35,12 +36,12 @@ function cl(code, dev, create, extra) {
   B.send({ t: 'name', name: 'Bob' }); await sleep(80); ok(A.state().G.seats[B.state().seat].name === 'Bob', 'rename');
   A.send({ t: 'start', fill: true, len: 'short', cash: 'base' }); await sleep(150);
   st = A.state(); ok(st.G.phase === 'play' && st.ev && st.ev.type === 'start' && st.G.maxRound === TT.LENS[0].rounds, 'game started, short = 15 rounds');
-  ok(st.G.seats.filter(Boolean).length === (game === 'tycoon' ? 4 : 6), 'bots fill the rest');
-  ok(st.G.pl.every(p => p.cash >= TT.START_CASH && p.cash <= TT.START_CASH * 1.31), "cash=base (+chef bonus)");
+  ok(st.G.seats.filter(Boolean).length === TT.NS, 'bots fill the rest');
+  ok(st.G.pl.every(p => p.cash >= TT.START_CASH && p.cash <= TT.START_CASH * (1 + TT.CHEF_BONUS) + 1), "cash=base (+chef bonus)");
   // play: whoever's turn it is (human) rolls; bots move on their own
   const humans = { [A.state().seat]: A, [B.state().seat]: B };
   let rolled = 0, turns = 0;
-  for (let i = 0; i < 1200 && rolled < 3; i++) {
+  for (let i = 0; i < 1200 * Math.ceil(TT.NS / 4) && rolled < 3; i++) {
     const g = A.state().G, t = g.turn;
     if (g.phase !== 'play') break;
     const h = humans[t];

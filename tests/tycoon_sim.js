@@ -1,6 +1,7 @@
 // engine-only simulation: all-bot games run to completion on a virtual clock
 const game = process.argv[2] || 'tycoon';
-const T = require('../' + game + '/engine.js');
+// tycoon2:<map> runs Tycoon 2 on one board (square / hex)
+const [gameDir, mapKey] = game.split(':'), mod = require('../' + gameDir + '/engine.js'), T = mod.forMap ? mod.forMap(mapKey) : mod;
 let now = 0, q = [], id = 1;
 const realNow = Date.now; Date.now = () => now;
 const sT = (fn, ms) => { const t = { id: id++, at: now + ms, fn }; q.push(t); return t.id; };
