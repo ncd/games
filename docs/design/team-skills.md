@@ -549,7 +549,7 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D11 | 2026-12-22 | Build the Balance Lab core first, then the Team/Skill engine | The Lab becomes the test harness for the skill work |
 | D12 | 2026-12-22 | Open points O1–O12 accepted as proposed (§9) | Simplest consistent rules; numbers are checked later by the Balance Lab |
 | D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers as data (`BALANCE` + overrides), `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
-| D14 | 2026-12-23 | Add Bot v2 (phase V): a stronger rule-based computer for the real game, measured and tuned with the Balance Lab, offered as a difficulty level (Dễ / Thường / Khó, Thường = today's computer) | Today's computer is one fixed-threshold policy for every character; Lab results are only as realistic as the computer players |
+| D14 | 2026-12-23 | Add Bot v2 (phase V): a stronger rule-based computer for the real game, measured and tuned with the Balance Lab, offered as a difficulty level (Thường = today's computer, Khó = Bot v2; no easier level, Thường is already easy) | Today's computer is one fixed-threshold policy for every character; Lab results are only as realistic as the computer players |
 
 ## 11. Roadmap
 
@@ -622,7 +622,7 @@ browser and the server, plugs in through `decide`, and every change must beat th
 | V4 | Character-aware play (Hacker, Kiến Trúc Sư, Thần Bài, Phú Bà, Phi Công, …) and Team Mode cooperation (support a teammate in danger, no group competition with the teammate) | M | V3, T3 |
 | V5 | Skill use by expected value with one-step lookahead | M | V3, S5–S9 |
 | V6 | Optional for Khó: short Monte Carlo rollouts on copies of the rules for big decisions (takeover, Landmark, auction), with a time budget per decision | M | V3 |
-| V7 | Difficulty setting in "Ván mới" and the lobby (Dễ = current + noise, Thường = current, Khó = Bot v2); server and offline | M | V3 |
+| V7 | Difficulty setting in "Ván mới" and the lobby: Thường (today's computer) / Khó (Bot v2); no easier level; server and offline | M | V3 |
 | V8 | Weight tuning by batch simulation (local search over the bot's weights, results reviewed like balance candidates) | M | V1, V3 |
 
 Order: after L4–L7 (needs the Lab to measure), in parallel with phase S. Estimate: V1–V5 + V7 ≈ 12–18 h, V6 ≈ 4–6 h.
