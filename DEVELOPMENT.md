@@ -76,6 +76,11 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
 
+## Computer players (Bot v2, in progress)
+
+- `tycoon-bots/board-model.js`: landing probabilities of the real board (`TycoonBoardModel.of(T)`), test
+  `node tycoon-bots/test/board-model.js`.
+
 ## Design docs
 
 - `docs/design/team-skills.md`: Team Mode, Skill System and Balance Lab (decisions and roadmap).

@@ -617,7 +617,7 @@ browser and the server, plugs in through `decide`, and every change must beat th
 | # | Task | Size | Depends on |
 |---|---|---|---|
 | V1 | Lab harness for bots: mixed tables (new vs current), paired seeds, win-rate lift with CI, game length, bankruptcies | S | L4, L5, L7 |
-| V2 | Board model: landing probabilities per square (Markov chain of dice, jail, bus, go-to cards) → expected income per round of each property and level | M | — |
+| V2 ✅ | Board model (`tycoon-bots/board-model.js`): Markov chain of dice, doubles, Côn Đảo, Bến Xe and go-to cards → long-run landing shares and `fromPos(pos, turns)` expected landings over the next turns (`tycoon-bots/test/board-model.js`: agrees with Monte Carlo; real games correlation 0.86 hex / 0.72 square) | M | — |
 | V3 | Strategic policy: ROI-based buy / build / takeover; dynamic cash reserve from the probable rent exposure of the next 1–2 turns; monopoly race (block a foe one step from a win, push own near-wins); end-of-game mode when few rounds are left | L | V2, L3 |
 | V4 | Character-aware play (Hacker, Kiến Trúc Sư, Thần Bài, Phú Bà, Phi Công, …) and Team Mode cooperation (support a teammate in danger, no group competition with the teammate) | M | V3, T3 |
 | V5 | Skill use by expected value with one-step lookahead | M | V3, S5–S9 |
