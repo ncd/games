@@ -219,7 +219,7 @@ button:disabled { opacity: .4; cursor: default; }
   box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: border-color .2s, box-shadow .2s; font-weight: 700; font-size: 13px;
 }
 .pl::before { content: ''; position: absolute; left: -2px; top: 12px; bottom: 12px; width: 5px; border-radius: 0 4px 4px 0; background: var(--c); }
-.pl.c1 { order: 1; } .pl.c2 { order: 2; } .pl.c3 { order: 3; } .pl.c4 { order: 4; } .pl.c5 { order: 5; } .pl.c0 { order: 6; }
+.pl.c1 { order: 1; } .pl.c2 { order: 2; } .pl.c3 { order: 3; } .pl.c4 { order: 4; } .pl.c5 { order: 5; } .pl.c6 { order: 6; } .pl.c7 { order: 7; } .pl.c8 { order: 8; } .pl.c9 { order: 9; } .pl.c0 { order: 10; }
 /* thẻ tới lượt: viền phát sáng nhấp nhịp theo màu người chơi, mặt viền vàng nhún nhẹ, tên vàng, lấp lánh */
 .pl.turn { border-color: color-mix(in srgb, var(--c) 60%, #fff); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 28%, rgba(30,62,82,.94)), rgba(8,24,34,.96)); animation: turnglow 1.6s ease-in-out 4; }
 @keyframes turnglow {
@@ -249,7 +249,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 .pl .rank.r2 { background: radial-gradient(circle at 35% 30%, #fff, #d9dee5 50%, #9aa5b4); color: #2d3645; }
 .pl .rank.r3 { background: radial-gradient(circle at 35% 30%, #ffd9b3, #d08a4a 50%, #8a5a2b); color: #3b2210; }
-.pl .rank.r4, .pl .rank.r5, .pl .rank.r6, .pl .rank.r9 { background: #3a4a58; color: #cfd9e5; }
+.pl .rank.r4, .pl .rank.r5, .pl .rank.r6, .pl .rank.r7, .pl .rank.r8, .pl .rank.r9, .pl .rank.r10 { background: #3a4a58; color: #cfd9e5; }
 .pl-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(0,0,0,.28); border-radius: 8px; padding: 2px 8px; font-size: 12px; min-height: 22px; }
 .pl-row .lbl { color: rgba(255,255,255,.65); font-weight: 600; white-space: nowrap; } .pl-row .lbl b { font-weight: inherit; }
 .pl-row .m { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
@@ -433,26 +433,17 @@ button:disabled { opacity: .4; cursor: default; }
   .hud { position: absolute; inset: 0; z-index: 5; display: block; padding: 0; pointer-events: none; }
   .pl { position: absolute; width: clamp(160px, 17vw, 224px); pointer-events: auto; padding: 6px 9px 6px 11px; gap: 3px; }
   .pl .ava { width: 36px; height: 36px; } .pl-row { min-height: 20px; }
-  /* 6 thẻ: ba thẻ mỗi bên; c0 luôn là thẻ của chính mình (góc dưới bên phải), các ghế khác xoay theo */
-  .pl.c1 { left: 10px; top: 8px; } .pl.c2 { right: 10px; top: 8px; }
-  .pl.c3 { left: 10px; top: 50%; transform: translateY(-50%); } .pl.c4 { right: 10px; top: 50%; transform: translateY(-50%); }
-  .pl.c5 { left: 10px; bottom: 8px; } .pl.c0 { right: 10px; bottom: 8px; }
+  /* thẻ chia hai cột: nửa đầu bên trái, nửa sau bên phải, mỗi cột từ trên xuống theo đúng thứ tự chơi (trái trên → trái dưới → phải trên → phải dưới);
+     thẻ của mình là thẻ cuối (dưới cùng bên phải). renderPlayers() gắn .L / .R, --q (hàng thứ mấy) và --n (số hàng mỗi cột) */
+  .pl { top: calc((var(--q, 0) + .5) / var(--n, 3) * (100% - 16px) + 8px); transform: translateY(-50%); }
+  .pl.L { left: 10px; } .pl.R { right: 10px; }
   .dock { position: absolute; left: 50%; bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%); z-index: 6; padding: 0 0 6px; flex-wrap: nowrap; }
   .dock button { padding: 5px 12px; min-height: 34px; font-size: 13.5px; white-space: nowrap; }
 }
-/* màn ngang rộng (máy tính, iPad ngang): thẻ người chơi xếp một cột dọc bên phải, bàn cờ và các nút dồn vào phần còn lại bên trái.
-   Điện thoại ngang (thấp) vẫn để thẻ ở bốn góc như cũ. fit() nhận ra cột này qua .hud display: flex */
+/* màn ngang rộng (máy tính, iPad ngang): thẻ gọn để 5 thẻ vừa một cột mỗi bên. fit() chừa chỗ hai cột thẻ hai bên bàn */
 @media (orientation: landscape) and (min-width: 600px) and (min-height: 501px) {
-  .stage { --pw: clamp(190px, 17vw, 236px); --bx: calc((100% - var(--pw) - 20px) / 2); }
-  .hud { inset: 8px 10px 8px auto; width: var(--pw); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; scrollbar-width: none; pointer-events: auto; padding: 4px 6px; margin: 0 -6px; box-sizing: content-box; }
-  .hud::-webkit-scrollbar { display: none; }
-  /* ít thẻ thì cột canh giữa theo chiều cao, khoảng cách giữa các thẻ luôn bằng gap; nhiều thẻ tràn thì vẫn cuộn từ thẻ đầu.
-     Thẻ xếp lại bằng order nên không dùng margin auto trên :first-child / :last-child (có thể rơi vào thẻ giữa cột):
-     hai miếng đệm giãn đều ở đầu (order -1) và cuối (order 99) */
-  .hud::before, .hud::after { content: ''; flex: 1 0 0; margin: -3px 0; }
-  .hud::before { order: -1; } .hud::after { order: 99; }
-  .pl, .pl.c1, .pl.c2, .pl.c3, .pl.c4, .pl.c5, .pl.c0 { position: relative; inset: auto; transform: none; width: auto; flex: 0 0 auto; }
-  /* thẻ gọn cho 6 thẻ vừa một cột: tên nằm cùng hàng với mặt (giữa mặt và huy hiệu), không xuống hàng riêng */
+  .pl { width: clamp(180px, 16vw, 236px); }
+  /* thẻ gọn cho 5 thẻ vừa một cột: tên nằm cùng hàng với mặt (giữa mặt và huy hiệu), không xuống hàng riêng */
   #players .pl { display: grid; grid-template-columns: minmax(0, 1fr); padding: 5px 9px 6px 11px; gap: 4px; }
   #players .pl-id, #players .pl-top { grid-area: 1 / 1; }
   #players .pl-id { align-self: center; padding: 0 60px 0 38px; pointer-events: none; }
@@ -460,11 +451,8 @@ button:disabled { opacity: .4; cursor: default; }
   #players .pl .ava { width: 32px; height: 32px; } #players .pl .rank { width: 22px; height: 22px; font-size: 12.5px; }
   #players .pl-row { min-height: 20px; padding: 1px 7px; font-size: 12px; }
   #players .pl .cash { font-size: 14px; } #players .pl .worth { font-size: 13px; }
-  .board-wrap { right: calc(var(--pw) + 20px); }
-  .top, .status, .dock { left: var(--bx); }
-  .actions { left: var(--bx); }
 }
-/* cột thẻ trên màn không cao (laptop): 4 cách thắng gộp một hàng, biểu tượng thay chữ */
+/* hai cột thẻ trên màn không cao (laptop): 4 cách thắng gộp một hàng, biểu tượng thay chữ */
 @media (orientation: landscape) and (min-width: 600px) and (min-height: 501px) and (max-height: 799px) {
   #players .pl-goals { grid-template-columns: repeat(4, 1fr); }
   #players .pl-goal { justify-content: center; gap: 3px; padding: 2px 3px; font-size: 10.5px; }
@@ -477,6 +465,8 @@ button:disabled { opacity: .4; cursor: default; }
   .pl { width: clamp(140px, 18vw, 180px); padding: 4px 7px 4px 9px; gap: 2px; } .pl .ava { width: 26px; height: 26px; } .pl .skill { display: none; } .pl .nm { font-size: 12.5px; } .pl-props { display: none; }
   .pl-row { font-size: 11px; min-height: 20px; padding: 1px 7px; } .pl .cash { font-size: 12.5px; } .pl .worth { font-size: 11.5px; } .pl-props { display: none; }
   .pl-goal { font-size: 9.5px; padding: 2px 5px; }
+  /* từ 4 thẻ mỗi cột (7–10 người): bỏ hàng cách thắng cho các thẻ vừa chiều cao màn */
+  #players.many .pl-goals { display: none; }
   .pl-row.money { padding: 1px 6px; } .pl-row .ic { display: none; } /* thẻ hẹp: bỏ biểu tượng, phân biệt bằng màu (xanh = tiền mặt, vàng = tài sản) */
   .status { font-size: 12px; padding: 2px 10px; top: calc(env(safe-area-inset-top, 0px) + 36px); }
   .actions button { min-height: 34px; padding: 4px 10px; font-size: 13px; } .actions button small { font-size: 10.5px; }
@@ -742,7 +732,7 @@ html.is-phone body{overflow:hidden}
 <div id="mobile-block" role="alert">
   <div class="mb-box">
     <img class="mb-icon" src="icon.png" alt="">
-    <h1>Cờ Tỷ Phú 6 người chưa chơi được trên điện thoại</h1>
+    <h1>Cờ Tỷ Phú 10 người chưa chơi được trên điện thoại</h1>
     <p>Bàn cờ cần màn hình lớn hơn. Hãy mở trò chơi này trên máy tính hoặc máy tính bảng (iPad) nhé!</p>
   </div>
 </div>
@@ -834,7 +824,7 @@ html.is-phone body{overflow:hidden}
 <div class="overlay" id="setupSheet" hidden>
   <div class="panel">
     <h2>Ván mới</h2>
-    <div class="label">Ai chơi? (2–6 bên) · chạm vào mặt để chọn nhân vật</div>
+    <div class="label">Ai chơi? (2–10 bên) · chạm vào mặt để chọn nhân vật</div>
     <div id="setupSeats"></div>
     <div class="label">Thời lượng ván</div>
     <div class="seg" id="suLen"></div>
@@ -874,7 +864,7 @@ html.is-phone body{overflow:hidden}
   <div class="panel">
     <h2>Phòng chơi</h2>
     <div id="lbHostBox">
-      <p class="result-msg">Gửi mã phòng hoặc link cho bạn bè (tối đa 5 người, phòng 6 người). Bạn bè bấm 🌐 Chơi online rồi nhập mã, hoặc mở link là vào phòng.</p>
+      <p class="result-msg">Gửi mã phòng hoặc link cho bạn bè (tối đa 9 người, phòng 10 người). Bạn bè bấm 🌐 Chơi online rồi nhập mã, hoặc mở link là vào phòng.</p>
       <button class="room-code" id="lbCode"><b id="lbCodeTxt"></b><small id="lbCodeTip">Mã phòng · bấm để copy</small></button>
       <input class="link" id="lbLink" readonly>
       <p class="note" id="lbNote" hidden>Bạn đang mở file trên máy nên link này chỉ dùng được trên máy này. Hãy gửi mã phòng cho bạn nhé.</p>
@@ -968,7 +958,7 @@ html.is-phone body{overflow:hidden}
     <h2>Luật chơi</h2>
     <div class="rules-grid">
       <section><h3>🎲 Cơ bản</h3><ul class="rules">
-        <li>2–6 người, <b>bàn lục giác 42 ô</b>, tung <b>2 xúc xắc</b>. Vốn <b>$3.000</b> (80% được ×2 thành $6.000).</li>
+        <li>2–10 người, <b>bàn lục giác 42 ô</b>, tung <b>2 xúc xắc</b>. Vốn <b>$3.000</b> (80% được ×2 thành $6.000).</li>
         <li>Qua <b>Bắt Đầu</b> +$300; dừng đúng ô (từ vòng 2) được nâng cấp 1 thành phố.</li>
         <li>Tung <b>đôi</b> đi tiếp; 3 lần liền thì vào Côn Đảo.</li>
         <li><b>3 thẻ Chẵn/Lẻ</b> 🎲 phát đầu ván (không rút thêm được): dùng trước khi tung để chắc ra chẵn/lẻ.</li>
@@ -1017,7 +1007,7 @@ html.is-phone body{overflow:hidden}
 
 <script>
 // ═══════════════════════════ bàn cờ & luật (kiểu Cờ Tỷ Phú ZingPlay) ═══════════════════════════
-// BẢN MỞ RỘNG: bàn LỤC GIÁC 6 góc, 42 ô, tối đa 6 người chơi (NS ghế).
+// BẢN MỞ RỘNG: bàn LỤC GIÁC 6 góc, 42 ô, tối đa 10 người chơi (NS ghế).
 // Ô 0 (Bắt Đầu) ở đỉnh dưới, đi theo chiều: dưới → trái dưới → trái trên → đỉnh trên → phải trên → phải dưới.
 // Mỗi cạnh PER = 7 ô (ô góc + 6 ô thường 76 × 94). Sáu góc: Bắt Đầu (0), Côn Đảo (7), Đại Nhạc Hội (14),
 // Bến Xe (21), Thuế (28), Sòng Bài (35). Ô góc là tấm đệm lục giác (bán kính PAD_R), hình vẽ ô góc phóng CSCALE.
@@ -1150,10 +1140,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let G = null;
 let potBox = null; // hòm Quỹ Thuế giữa bàn: { g, amt, coins }
-let setup = store.get('typhu6.setup', ['you', 'bot', 'bot', 'bot', 'bot', 'bot']);
-let localNames = store.get('typhu6.names', ['', '', '', '', '', '']);
-let setupChars = store.get('typhu6.chars', ['mc', '', '', '', '', '']);
-let setupColors = (c => (Array.isArray(c) && c.length === NS && c.every(v => Number.isInteger(v) && COLORS[v]) ? c : [...SEATS]))(store.get('typhu6.colors', null));
+// lưu từ bản 6 ghế: nới ra đủ NS ghế (ghế thêm để trống)
+const toNS = (a, fill, first) => { const r = Array.isArray(a) ? a.slice(0, NS) : [first]; while (r.length < NS) r.push(fill); return r; };
+let setup = toNS(store.get('typhu6.setup', null) || ['you', 'bot', 'bot', 'bot', 'bot', 'bot'], 'off', 'you');
+let localNames = toNS(store.get('typhu6.names', null), '', '');
+let setupChars = toNS(store.get('typhu6.chars', null), '', 'mc');
+let setupColors = (c => (Array.isArray(c) && c.length <= NS && c.every(v => Number.isInteger(v) && COLORS[v]) ? [...c, ...SEATS.filter(v => !c.includes(v))].slice(0, NS) : [...SEATS]))(store.get('typhu6.colors', null));
 const myColor = () => setupColors[0];
 let gameLen = store.get('typhu6.len', 'mid');
 let cashMode = store.get('typhu6.cash', 'luck');
@@ -3954,16 +3946,19 @@ function renderPlayers() {
   const live = SEATS.filter(s => G.seats[s] && !shownOut(s)).sort((a, b) => shownWorth(b) - shownWorth(a));
   // xoay chỗ ngồi để ghế của mình luôn ở góc c0 (dưới bên phải)
   const base = Math.max(0, SEATS.findIndex(k => G.seats[k] && isMine(k)));
+  // hai cột thẻ theo thứ tự chơi kể từ người đi ngay sau mình: nửa đầu bên trái, nửa sau bên phải (mình cuối cùng)
+  const seq = SEATS.map(k => (base + 1 + k) % NS).filter(k => G.seats[k]), nl = Math.ceil(seq.length / 2);
+  pl.classList.toggle('many', nl >= 4);
   for (let s = 0; s < NS; s++) {
     const x = G.seats[s];
     if (!x) continue;
-    const P = G.pl[s], out = shownOut(s), ch = charOf(P.char), d = document.createElement('div');
+    const P = G.pl[s], out = shownOut(s), ch = charOf(P.char), d = document.createElement('div'), qi = seq.indexOf(s);
     const mine = net.on ? s === net.seat : x.type === 'human' && !x.remote;
     const turn = G.phase === 'play' && shownTurn() === s;
     const talk = net.on && (s === net.seat ? VC.talk.has('me') : !!x.pid && VC.talk.has(x.pid));
-    d.className = 'pl s' + s + ' c' + ((s - base + NS) % NS) + (mine ? ' me' : '') + (turn ? ' turn' : '') + (x.remote && !x.online ? ' off' : '') + (out ? ' out' : '') + (talk ? ' talk' : '');
+    d.className = 'pl s' + s + ' c' + ((s - base + NS) % NS) + (qi < nl ? ' L' : ' R') + (mine ? ' me' : '') + (turn ? ' turn' : '') + (x.remote && !x.online ? ' off' : '') + (out ? ' out' : '') + (talk ? ' talk' : '');
     d.dataset.s = s;
-    d.style.setProperty('--c', col(s).main);
+    d.style.setProperty('--c', col(s).main); d.style.setProperty('--q', qi < nl ? qi : qi - nl); d.style.setProperty('--n', nl);
     const top = document.createElement('div'); top.className = 'pl-top';
     const ava = document.createElement('span'); ava.className = 'ava'; ava.appendChild(chibiSvg(P.char)); top.appendChild(ava);
     const id = document.createElement('div'); id.className = 'pl-id';
@@ -4596,9 +4591,8 @@ function fit() {
   const w = $('wrap'), cs = getComputedStyle(w), stage = $('stage');
   const landscape = cs.position === 'absolute'; // màn ngang: khung bàn chiếm trọn sân khấu; màn dọc: xếp dọc cùng các phần khác
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  // thẻ ở bốn góc: chừa chỗ hai bên; thẻ xếp cột bên phải: khung bàn đã chừa sẵn bằng CSS
-  const column = landscape && getComputedStyle($('players')).display === 'flex';
-  const card = landscape && !column ? $('players').querySelector('.pl') : null, cardsW = card ? 2 * (card.offsetWidth + 14) : 0;
+  // màn ngang: thẻ chia hai cột hai bên bàn → chừa chỗ hai bên
+  const card = landscape ? $('players').querySelector('.pl') : null, cardsW = card ? 2 * (card.offsetWidth + 14) : 0;
   const aw = w.clientWidth - padX - cardsW;
   // điện thoại dọc: khối nút hành động nằm trong bàn (dưới nút ĐỔ) nên không chiếm chiều cao; màn khác nằm dưới bàn
   const phone = !landscape && aw < 700, act = $('actions'), mid = $('mid');
@@ -4815,6 +4809,9 @@ async function joinOnline(code, again = 0, create = false, tries = 0) {
 
 // ván lưu từ bản có Hàng Rào / thẻ Rào chắn: đang chờ chọn ô dựng rào thì bỏ bước đó (tung tiếp nếu vừa ra đôi, không thì kết thúc lượt)
 function dropFence(g) {
+  // ván lưu từ bản 6 ghế: thêm ghế trống cho đủ NS
+  if (g && Array.isArray(g.seats) && Array.isArray(g.pl) && g.seats.length === 6 && g.pl.length === 6)
+    while (g.seats.length < NS) { g.seats.push(null); g.pl.push({ pos: 0, cash: 0, jail: 0, bus: false, laps: 0, rolls: 0, hold: freshHold(), out: false, char: null }); }
   if (g && g.step === 'pick' && g.pick && g.pick.kind === 'block') { g.pick = null; g.step = g.again ? 'roll' : 'end'; }
   return g;
 }
@@ -4846,7 +4843,7 @@ function guestMsg(d) {
     if (rejoined && VC.wantMic) { VC.wantMic = false; voiceJoin(true); } // trước khi rớt đang mở mic → mở lại
     else if (fresh) voiceFlag();
   }
-  else if (d.t === 'full') { const c = net.code; net.dead = true; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 6 người chơi rồi.', () => joinOnline(c)); }
+  else if (d.t === 'full') { const c = net.code; net.dead = true; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 10 người chơi rồi.', () => joinOnline(c)); }
   else if (d.t === 'kicked') {
     net.dead = true; net.conn = null; VC.wantMic = false; voiceLeave();
     netSheet('🚪', 'Bạn đã bị mời ra', 'Chủ phòng đã mời bạn ra khỏi phòng.', [[{ label: 'Chơi với máy', go: true, fn: () => leaveOnline() }]]);
@@ -5034,7 +5031,7 @@ $('lbCopy').onclick = async () => {
   b.textContent = '✓ Đã copy'; setTimeout(() => { b.textContent = 'Copy link'; }, 1600);
 };
 $('lbLink').onclick = () => $('lbLink').select();
-$('lbShare').onclick = () => navigator.share({ title: 'Cờ Tỷ Phú Mở Rộng', text: 'Vào chơi cờ tỷ phú 6 người với mình nhé!', url: inviteUrl() }).catch(() => {});
+$('lbShare').onclick = () => navigator.share({ title: 'Cờ Tỷ Phú Mở Rộng', text: 'Vào chơi cờ tỷ phú 10 người với mình nhé!', url: inviteUrl() }).catch(() => {});
 $('lbFill').onchange = () => syncLobby();
 $('lbStart').onclick = hostStart;
 $('lbCancel').onclick = () => { if (G && G.phase === 'lobby') leaveOnline(); else $('lobbySheet').hidden = true; };
@@ -5370,7 +5367,7 @@ fitSquareNames(); fitNames();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitSquareNames(); fitNames(); });
 const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };
 window.addEventListener('hashchange', () => { const c = roomInHash(); if (c && c !== net.code) joinOnline(c); });
-try { if (localStorage.getItem('typhu6.game') && !validState(JSON.parse(localStorage.getItem('typhu6.game')))) localStorage.removeItem('typhu6.game'); } catch (e) {} // ván lưu của bản luật cũ
+try { if (localStorage.getItem('typhu6.game') && !validState(dropFence(JSON.parse(localStorage.getItem('typhu6.game'))))) localStorage.removeItem('typhu6.game'); } catch (e) {} // ván lưu của bản luật cũ
 if (roomInHash()) joinOnline(roomInHash());
 else if (!store.get('typhu6.setup', null)) { G = freshGame(seatsFromSetup(), roundsOf(gameLen), cashMode); show(G, null); {renderSetup();$('setupSheet').hidden=false;} }
 else resumeLocal();

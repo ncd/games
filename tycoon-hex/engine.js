@@ -8,7 +8,7 @@
 'use strict';
 const crypto = (typeof globalThis !== 'undefined' && globalThis.crypto) || require('crypto').webcrypto;
 const PER = 7, N = PER * 6;
-const NS = 6, SEATS = [0, 1, 2, 3, 4, 5];
+const NS = 10, SEATS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const COLORS = [
   { name: 'Đỏ', main: '#e53935', soft: '#fde2e0', mid: '#f4a19c' },
   { name: 'Xanh dương', main: '#1e6fd8', soft: '#dce8fb', mid: '#94b9ee' },
@@ -18,6 +18,8 @@ const COLORS = [
   { name: 'Cam', main: '#f57c00', soft: '#fee8d2', mid: '#f9b77a' },
   { name: 'Hồng', main: '#e0509a', soft: '#fbe2ef', mid: '#efa3c8' },
   { name: 'Xanh ngọc', main: '#00a3a3', soft: '#d6f2f2', mid: '#7fd1d1' },
+  { name: 'Nâu', main: '#8d5524', soft: '#f1e3d6', mid: '#c9a27f' },
+  { name: 'Xám', main: '#546e7a', soft: '#e3e9ec', mid: '#a7b6bd' },
 ];
 // tên máy: tên người như Ma Sói, xáo một lần mỗi lần mở trang (xem trước và vào ván cùng tên), không trùng tên người chơi
 const BOT_NAMES = (a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })(
