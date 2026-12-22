@@ -245,6 +245,15 @@ function shuffled(n, tag = 'setup') {
   return a;
 }
 const active = G => SEATS.filter(s => G.seats[s] && !G.pl[s].out);
+// ── Team Mode ── G.mode 'team': G.seats[s].team = team number. Teammates are allies, never foes: every rule that says
+// "đối thủ" uses isFoe. Solo (default): everyone else is a foe, exactly as before
+const teamOf = (G, s) => (G && G.mode === 'team' && G.seats[s] && Number.isInteger(G.seats[s].team) ? G.seats[s].team : -1);
+const isFoe = (G, a, b) => a !== b && a >= 0 && b >= 0 && !(teamOf(G, a) >= 0 && teamOf(G, a) === teamOf(G, b));
+// default teams: interleaved in seat (turn) order, so teammates never play back to back (A B A B, A B C A B C …)
+function assignTeams(seats) {
+  const act = seats.map((x, k) => (x ? k : -1)).filter(k => k >= 0), nTeams = Math.max(1, Math.floor(act.length / 2));
+  act.forEach((k, n) => { if (!Number.isInteger(seats[k].team)) seats[k].team = n % nTeams; });
+}
 
 // ── kinh tế ──
 // chi phí lên cấp lv (từ lv-1) của thành phố i; s để tính kỹ năng giảm giá
@@ -446,7 +455,7 @@ function botParity(G, s) {
   return Math.max(ev, od) - base > (P.hold.parity > 1 ? 90 : 160) ? (ev >= od ? 'even' : 'odd') : null;
 }
 function pickOptsOf(G, s, kind) {
-  const P = G.pl[s], others = i => G.props[i].owner >= 0 && G.props[i].owner !== s && !G.pl[G.props[i].owner].out;
+  const P = G.pl[s], others = i => G.props[i].owner >= 0 && isFoe(G, s, G.props[i].owner) && !G.pl[G.props[i].owner].out;
   switch (kind) {
     case 'festival': case 'festivalFree': return PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort);
     case 'upgrade': return CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i) && P.cash >= levelCost(i, G.props[i].lv + 1, G, s));
@@ -505,6 +514,7 @@ const TAX_POS = ALL.find(i => SQ[i].t === 'tax');
 function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
   assignColors(seats);
   for (const x of seats) if (x) delete x.afk;
+  if (opts.mode === 'team') assignTeams(seats);
   // chia nhân vật: ai chưa chọn (máy) thì lấy ngẫu nhiên nhân vật chưa ai dùng
   const used = new Set(seats.filter(x => x && x.char).map(x => x.char));
   const pool = shuffled(CHARS.length).map(k => CHARS[k].id).filter(id => !used.has(id));
@@ -512,7 +522,7 @@ function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
   const G = { phase: 'play', lift: -1, seats, pl: seats.map((x, s) => ({ pos: 0, cash: START_CASH, jail: 0, bus: false, laps: 0, rolls: 0, hold: freshHold(), out: false, char: chars[s] })),
     props: freshProps(), turn: 0, dice: 0, doubles: 0, again: false, step: 'roll', visit: null, pick: null, debt: null, spy: null,
     gold: shuffled(CITIES.length).slice(0, GOLD_N).map(k => CITIES[k]), deck: shuffled(CARDS.length, 'deck'), deckPos: 0, turnNo: 0, pot: 0,
-    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, loanOn: !!opts.loanOn, ev: null, evLast: null };
+    round: 1, maxRound: maxRound || 0, winner: null, winHow: null, seq: 0, noEv: !!opts.noEv, mortOn: !!opts.mortOn, aucOn: !!opts.aucOn, loanOn: !!opts.loanOn, ev: null, evLast: null, mode: opts.mode === 'team' ? 'team' : 'solo' };
   for (let s = 0; s < NS; s++) {
     if (!seats[s]) continue;
     const P = G.pl[s];
@@ -687,7 +697,7 @@ function flyTo(s, i, steps) {
 function police(s, from, n, steps) {
   const dir = n < 0 ? -1 : 1, passed = new Set();
   for (let k = 1; k <= Math.abs(n); k++) passed.add(((from + dir * k) % N + N) % N);
-  const vs = active(G).filter(v => v !== s && !G.pl[v].jail && passed.has(G.pl[v].pos));
+  const vs = active(G).filter(v => isFoe(G, s, v) && !G.pl[v].jail && passed.has(G.pl[v].pos));
   for (const v of vs) {
     if (RNG.random('proc') >= POLICE_CHANCE) continue;
     const V = G.pl[v];
@@ -699,7 +709,7 @@ function police(s, from, n, steps) {
 // bị hút về ô đó và trả phí tham quan; không đủ tiền thì trả hết tiền mặt, không bị phá sản (họ đang không tới lượt)
 function magnet(s, i, steps) {
   const near = v => { const d = Math.abs(G.pl[v].pos - i); return Math.min(d, N - d) <= MAGNET_RANGE; };
-  const vs = active(G).filter(v => v !== s && !G.pl[v].jail && near(v)).sort((a, b) => Math.abs(G.pl[a].pos - i) - Math.abs(G.pl[b].pos - i));
+  const vs = active(G).filter(v => isFoe(G, s, v) && !G.pl[v].jail && near(v)).sort((a, b) => Math.abs(G.pl[a].pos - i) - Math.abs(G.pl[b].pos - i));
   for (const v of vs) {
     const V = G.pl[v], from = V.pos, amt = Math.min(V.cash, rentFor(G, i, v));
     V.pos = i; V.bus = false; V.cash -= amt; G.pl[s].cash += amt;
@@ -709,7 +719,7 @@ function magnet(s, i, steps) {
 // Nhà Báo vào đất đối thủ đang có lễ hội: hủy lễ hội trước khi tính phí, nhận nhuận bút từ ngân hàng
 function scoop(s, i, steps) {
   const p = G.props[i];
-  if (!hasSkill(G, s, 'journalist') || !p.fest || p.owner < 0 || p.owner === s) return;
+  if (!hasSkill(G, s, 'journalist') || !p.fest || p.owner < 0 || !isFoe(G, s, p.owner)) return;
   p.fest = 0; G.pl[s].cash += SCOOP_PAY;
   steps.push({ k: 'scoop', s, i, o: p.owner, amt: SCOOP_PAY });
 }
@@ -723,7 +733,7 @@ function lawyerBlock(s, o, i, steps) {
 }
 // thuế s vừa nộp amt: Thu Ngân (đối thủ) lấy CASHIER_CUT, phần còn lại vào Quỹ Thuế; trả về bước hoạt hoạ (nếu có)
 function taxIn(s, amt) {
-  const c = active(G).find(o => o !== s && hasSkill(G, o, 'cashier'));
+  const c = active(G).find(o => isFoe(G, o, s) && hasSkill(G, o, 'cashier'));
   const cut = c === undefined ? 0 : r10(amt * CASHIER_CUT);
   if (cut > 0) G.pl[c].cash += cut;
   G.pot = (G.pot || 0) + amt - cut;
@@ -738,10 +748,10 @@ function hex(s, steps) {
   G.props[i].plague = G.turnNo + 5 * active(G).length;
   steps.push({ k: 'plague', s, i, o, wiz: true });
 }
-// Kẻ Cướp: lấy 15% tiền mặt của từng người đang đứng ở ô vừa tới
+// Kẻ Cướp: lấy 15% tiền mặt của từng đối thủ đang đứng ở ô vừa tới
 function rob(s, steps) {
   for (const v of active(G)) {
-    if (v === s || G.pl[v].pos !== G.pl[s].pos) continue;
+    if (!isFoe(G, s, v) || G.pl[v].pos !== G.pl[s].pos) continue;
     const amt = r10(G.pl[v].cash * ROB_RATE);
     if (amt <= 0) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt;
@@ -752,7 +762,7 @@ function rob(s, steps) {
 function premium(s, steps) {
   const from = [];
   for (const v of active(G)) {
-    if (v === s) continue;
+    if (!isFoe(G, s, v)) continue;
     const amt = Math.min(INSURE_PREMIUM, G.pl[v].cash);
     if (amt <= 0) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt; from.push([v, amt]);
@@ -761,7 +771,7 @@ function premium(s, steps) {
 }
 // Hiệp Đạo: lấy 8% tiền mặt của đối thủ giàu nhất (theo tổng tài sản), chỉ khi họ giàu hơn mình
 function robin(s, steps) {
-  const v = active(G).filter(o => o !== s).sort((a, b) => netWorth(G, b) - netWorth(G, a))[0];
+  const v = active(G).filter(o => isFoe(G, s, o)).sort((a, b) => netWorth(G, b) - netWorth(G, a))[0];
   if (v === undefined || netWorth(G, v) <= netWorth(G, s)) return;
   const amt = r10(G.pl[v].cash * ROBIN_RATE);
   if (amt <= 0) return;
@@ -1091,7 +1101,7 @@ function doPick(s, i) {
       P.cash -= fee; G.props[i].fest = (G.props[i].fest || 0) + 1; G.pick = null; G.step = 'roll';
       steps.push({ k: 'festival', s, i, fee, mult: festMult(G, i), prev });
       // Nhà Báo (đối thủ) đưa tin lễ hội, ngân hàng trả nhuận bút
-      for (const j of active(G)) if (j !== s && hasSkill(G, j, 'journalist')) { G.pl[j].cash += NEWS_PAY; steps.push({ k: 'news', s: j, i, by: s, amt: NEWS_PAY }); }
+      for (const j of active(G)) if (isFoe(G, j, s) && hasSkill(G, j, 'journalist')) { G.pl[j].cash += NEWS_PAY; steps.push({ k: 'news', s: j, i, by: s, amt: NEWS_PAY }); }
       break;
     }
     case 'upgrade': G.pick = null; G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; steps.push({ k: 'pickCity', s, i }); break;
@@ -1518,5 +1528,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, legalActions, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
 });

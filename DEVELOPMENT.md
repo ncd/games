@@ -59,6 +59,7 @@ node tests/tycoon2_map.js                  # lobby board switch
 node tests/tycoon_rng.js                   # seeded random: same seed replays the same game
 node tests/tycoon_balance.js               # balance numbers as data (BALANCE, withBalance / forMap overrides)
 node tests/tycoon_legal.js                 # legalActions = what the rules accept; decide hook plays computer seats
+node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 ```
