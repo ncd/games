@@ -45,6 +45,16 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
     if (sq) { await p.touchscreen.tap(sq[0], sq[1]); await p.waitForTimeout(400); }
     ok(sq && !(await p.evaluate("$('propSheet').hidden")), 'tap on a square opens its info sheet');
     await p.evaluate("$('propSheet').hidden = true");
+    // a Cơ Hội card (drawn at the board centre) is moved into the visible box while zoomed
+    await p.evaluate("showCard(CARDS[4])"); await p.waitForTimeout(500);
+    const cardIn = await p.evaluate("(() => { const c = $('gCard').getBoundingClientRect(), b = $('boardBox').getBoundingClientRect(); return c.width > 50 && c.left >= b.left - 1 && c.right <= b.right + 1 && c.top >= b.top - 1 && c.bottom <= b.bottom + 1; })()");
+    ok(cardIn, 'Cơ Hội card shown inside the visible box');
+    await p.evaluate("$('gCard').innerHTML = ''");
+    // loan / repay pills (action buttons above ĐỔ) stay clear of the throw-power arc and the dice
+    await p.evaluate("G.pl[0].loan = null; const b = document.createElement('button'); b.className = 'lv'; b.textContent = 'test'; $('actions').appendChild(b);");
+    const clear = await p.evaluate("(() => { const a = $('actions').getBoundingClientRect(), arc = $('diceStage').querySelector('.powerArc, #powerArc') || $('diceStage'); const r = arc.getBoundingClientRect(); return a.height === 0 || a.bottom <= r.top + 1; })()");
+    ok(clear, 'action buttons clear of the dice / throw-power arc');
+    await p.evaluate("$('actions').lastChild && $('actions').lastChild.textContent === 'test' && $('actions').lastChild.remove()");
     // zoom button
     await p.tap('#tmZoom'); await p.waitForTimeout(300);
     const ov = await p.evaluate("[$('board').getBoundingClientRect().width, $('boardBox').clientWidth]");

@@ -29,7 +29,7 @@
   const HEXPAGE = !!document.getElementById('mobile-block'); // tycoon-hex and tycoon2 (generated from it)
   const HEXBOARD = typeof N !== 'undefined' && N % 6 === 0 && N / 6 === PER;
   const TILT = HEXBOARD ? 0.72 : 0.62; // K of the tilted view on phones (1 = top-down)
-  const ZOOM = HEXBOARD ? 2.3 : 1.7;   // ~11 px square names on a 390 px wide phone (portrait)
+  const ZOOM = HEXBOARD ? 2.7 : 2.4;   // bigger square names on a 390 px wide phone (portrait); was 2.3 / 1.7, text still felt small
   const ZOOM_SIDE = HEXBOARD ? 2.6 : 2.1; // same on a phone held sideways (the whole board would only be ~260 px tall)
   const OVER = 0.3;                    // the camera may pan this far (× box size) past the board edge
   const root = document.documentElement;
@@ -59,7 +59,9 @@ html.tm-on:not(.tm-side) .board-wrap { padding: 0 4px; }
 html.tm-on #boardBox { overflow: hidden; border-radius: 14px; }
 html.tm-on #board { position: absolute; left: 0; top: 0; will-change: transform; touch-action: none; overflow: visible; } /* price pills of the outer columns may sit past the viewBox */
 html.tm-on #mid { top: auto; bottom: 6px; transform: translateX(-50%) scale(.85); transform-origin: 50% 100%; }
-html.tm-on .mid .actions { top: auto; bottom: 100%; margin: 0 0 4px; }
+/* above the ĐỔ button, clear of the throw-power arc and the dice drawn over its top (~30px): loan / repay pills
+   used to sit on the dice */
+html.tm-on .mid .actions { top: auto; bottom: 100%; margin: 0 0 40px; }
 /* sideways the board box is only ~320 px tall: smaller dice / roll buttons so the followed token stays visible */
 html.tm-side #mid { transform: translateX(-50%) scale(.62); bottom: 2px; }
 #tmZoom { position: absolute; right: 6px; bottom: 6px; z-index: 7; width: 38px; height: 38px; border-radius: 50%; padding: 0;
@@ -169,8 +171,25 @@ html.tm-rows .tm-row { display: flex; }
     svg.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
   }
   // camera: ease the token whose turn it is towards the centre of the box (one bounding box read per frame)
+  // Cơ Hội / sự kiện / Gián Điệp cards are drawn at the board centre (#gCard, #gSpy): while zoomed the centre is
+  // often off screen, so move them to the middle of the visible box and shrink them to fit
+  const overlays = ['gCard', 'gSpy'].map(id => document.getElementById(id)).filter(Boolean);
+  function centerOverlays() {
+    const on = root.classList.contains('tm-on');
+    for (const g of overlays) {
+      if (!on || !g.firstChild || typeof CX !== 'number') { if (g.hasAttribute('transform')) g.removeAttribute('transform'); continue; }
+      const m = svg.getScreenCTM(), b = box.getBoundingClientRect();
+      if (!m || !m.a) continue;
+      // size measured once per new card (its pop-in animation must not make it pump), cards are drawn around CX, CY
+      if (g._tmCard !== g.firstChild) { const bb = g.getBBox(); g._tmCard = g.firstChild; g._tmSize = [Math.max(1, bb.width), Math.max(1, bb.height)]; }
+      const k = Math.min(1, (b.width * 0.94) / (g._tmSize[0] * m.a), (b.height * 0.9) / (g._tmSize[1] * m.d));
+      const c = new DOMPoint(b.left + b.width / 2, b.top + b.height / 2).matrixTransform(m.inverse());
+      g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${k.toFixed(3)}) translate(${-CX} ${-CY})`);
+    }
+  }
   function follow() {
     requestAnimationFrame(follow);
+    centerOverlays();
     if (!root.classList.contains('tm-on') || overview) return;
     const tok = svg.querySelector('.token.turn');
     if (tok !== followTok) { followTok = tok; held = null; }
