@@ -151,3 +151,15 @@ Safari and a low-end Android incl. 10-player hex games (0.5–1 day), sync notes
 - Feel of the camera during a fast token move, teleport cards and the bus/plane animation.
 - Pinch zoom (not built), and hex with 10 players (tested with 4 bots).
 - In the hex prototype the dice cluster still sits in the middle of the window (CSS override lost).
+
+## Decision (2026-12-22)
+
+Shipped as `mobile.js` (repo root, one `<script src="../mobile.js">` in `tycoon/`, `tycoon-hex/`, and `tycoon2/` via its build), based on `mobile-proto2.js` + `player-strip.js` after design review:
+
+- tilted 3D view on phones instead of the top-down flat view (K = 0.62 square, 0.72 hexagon), zoom ×1.7 / ×2.3, the camera keeps the active token in the centre of a board box that takes all the free height, 🔍 toggles the whole board
+- buy price pill just outside the outer edge of every unowned square
+- square `tycoon/`: keeps its four player cards
+- hexagon pages (`tycoon-hex`, `tycoon2` both maps): players split into a row above and a row below the board in play order; small chips for others (with a "1 bước nữa" flag), big cards for me (pinned bottom right) and for whoever's turn it is, with the four win goals
+- hexagon pages play on phones in portrait; landscape on a phone still shows the block, now asking to turn the phone
+
+Not verified on real devices yet (GPU memory of the zoomed SVG layer on iOS Safari); no pinch zoom.
