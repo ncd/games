@@ -26,13 +26,9 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
     ok(st.box[1] > 380, 'board box fills free height (' + st.box[1] + 'px)');
     ok(st.svgW > st.box[0] * 1.5, 'board zoomed');
     ok(st.prices > 10, 'buy prices drawn (' + st.prices + ')');
-    if (tag !== 'tycoon') {
-      const r = await p.evaluate("({ cards: document.querySelectorAll('.tm-c').length, me: !!document.querySelector('#tmBot > .tm-c.me.tm-b'), goals: document.querySelectorAll('#tmBot > .tm-c.me .tm-goals span').length, old: getComputedStyle($('players')).display })");
-      ok(st.rows && r.cards === n && r.me && r.goals === 4 && r.old === 'none', `player rows: ${r.cards} cards, my big card pinned with 4 goals`);
-    } else {
-      const r = await p.evaluate("[...document.querySelectorAll('#players .pl')].filter(e => e.offsetParent).length");
-      ok(!st.rows && r === 4, 'square tycoon keeps its 4 cards');
-    }
+    // every page (tycoon/ is generated from tycoon-hex too): player rows above / below the board
+    const r = await p.evaluate("({ cards: document.querySelectorAll('.tm-c').length, me: !!document.querySelector('#tmBot > .tm-c.me.tm-b'), goals: document.querySelectorAll('#tmBot > .tm-c.me .tm-goals span').length, old: getComputedStyle($('players')).display })");
+    ok(st.rows && r.cards === n && r.me && r.goals === 4 && r.old === 'none', `player rows: ${r.cards} cards, my big card pinned with 4 goals`);
     // drag pans and does not open a square
     const bb = await p.evaluate("(() => { const r = $('boardBox').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()");
     const t0 = await p.evaluate("$('board').style.transform");
@@ -74,6 +70,16 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
     ok(fin[0] > 380 && fin[2] - fin[1] < 40, 'after play: box ' + fin[0] + 'px tall, gap to next row ' + Math.round(fin[2] - fin[1]) + 'px');
     await p.screenshot({ path: `${out}/${tag}-390x844.png` });
     ok(!errs.length, 'no JS errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+    await ctx.close();
+  }
+  // tycoon/ keeps the storage keys of the old square page: a game saved before resumes, settings carry over
+  {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.goto(base + '/tycoon/', { waitUntil: 'networkidle' });
+    await p.evaluate("setup = ['you', 'bot', 'bot', 'off']; $('setupSheet').hidden = true; newLocalGame(); G.pl[0].cash = 4321; store.set('typhu.game', G); store.set('typhu.setup', setup); store.set('typhu.len', 'short');");
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    const k = await p.evaluate("({ cash: G && G.pl[0].cash, seats: G && G.seats.filter(Boolean).length, len: gameLen, prefix: ROOM_PREFIX, map: MAP_KEY, N })");
+    ok(k.cash === 4321 && k.seats === 3 && k.len === 'short' && k.prefix === 'typhu2-vibe-' && k.map === 'square' && k.N === 32 && !errs.length, 'tycoon/: square board, saved game and settings (typhu.*) carry over, same room prefix' + (errs.length ? ' ERR ' + errs.join('|') : ''));
     await ctx.close();
   }
   // other screens: the phone layout must stay off

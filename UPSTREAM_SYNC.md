@@ -68,19 +68,20 @@ Hai repo không có lịch sử chung (unrelated histories), nên không dùng �
 - Amongus: chế độ chơi với máy (offline) vẫn chạy bản sim cũ trong `index.html`, còn online dùng `amongus/engine.js`, nên luật/bot có hai bản.
 - Test server: `tests/*.js` (cần `NODE_PATH=<repo gốc>/node_modules`).
 
-## Cờ Tỷ Phú vuông (`tycoon/`) mang luật của bản Lục Giác
+## Cờ Tỷ Phú vuông (`tycoon/`) — sinh từ `tycoon-hex`, khoá bàn Tứ Phương
 
-- Từ 2026-12-21 `tycoon/engine.js` và `tycoon/index.html` đã chép tay cơ chế của `tycoon-hex`: vay ngân hàng, đổ đôi vào Bến Xe đi xe ngay, Người Bảo Hiểm thu phí, Nhà Báo đưa tin lễ hội, Luật Sư chặn mọi thẻ xấu, Cảnh Sát không giới hạn, Pháp Sư nhắm ô phí cao nhất, Phượng Hoàng theo `PHOENIX_RANK`, số vòng còn lại của dịch bệnh / mất điện, và toàn bộ số liệu nhân vật (khối `BANKER_RATE … MAGNET_RANGE`, mảng `CHARS`) giống hệt bản Lục Giác.
-- Khi sync `tycoon` từ upstream: thay đổi số liệu nhân vật của upstream `tycoon` sẽ xung đột với phần đã chép — giữ số liệu theo `tycoon-hex`, trừ khi muốn bỏ việc đồng bộ hai bàn.
+- Từ 2026-12-22 `tycoon/index.html` là file SINH RA bởi `node tycoon2/build.js` (cùng trang với Tycoon 2, khoá bàn vuông "Tứ Phương", không có mục chọn bàn): bàn vẽ bằng bộ vẽ của bản Lục Giác (nghiêng thẳng, không còn hình thoi 45° của upstream). Giữ tiêu đề "Cờ Tỷ Phú", mã phòng `typhu2-vibe-` và khoá lưu `typhu.*` của bản cũ (ván đang lưu và cài đặt vẫn dùng được).
+- Luật: `tycoon2/engine.js` bàn vuông. `tycoon/engine.js` chỉ còn trỏ sang đó (cho `engines/tycoon.js` cũ và test); `engines/tycoon.js` dùng thẳng engine bàn vuông của Tycoon 2.
+- **Upstream `tycoon/` không còn sync được**: thay đổi luật / giao diện của upstream cho bàn vuông bỏ qua (hoặc áp tay vào `tycoon-hex` nếu muốn có ở cả hai). Chỉ `icon.png`, `sounds/`, `voice/`, `art/` của `tycoon/` còn là file gốc.
 
 ## Cờ Tỷ Phú 2 (`tycoon2/`) — sinh từ `tycoon-hex`
 
-- `tycoon2/engine.js` và `tycoon2/index.html` là file SINH RA, không sửa tay: `node tycoon2/build.js` đọc `tycoon-hex/engine.js` + `tycoon-hex/index.html`, vá vài điểm neo, chép `icon.png`, `sounds/`, `voice/`.
+- `tycoon2/engine.js`, `tycoon2/index.html` (và `tycoon/index.html`, mục trên) là file SINH RA, không sửa tay: `node tycoon2/build.js` đọc `tycoon-hex/engine.js` + `tycoon-hex/index.html`, vá vài điểm neo, chép `icon.png`, `sounds/`, `voice/` vào `tycoon2/`.
 - Phần viết tay: `tycoon2/maps.js` (hai bàn: Tứ Phương vuông 32 ô 2–4 người, Lục Hợp lục giác 42 ô 2–10 người), `tycoon2/t2.js` (chọn bàn theo `?map=`, hình học bàn vuông cho bộ vẽ lục giác), `tycoon2/t2-ui.js` (chọn bàn ở Ván mới / phòng chờ), `engines/tycoon2.js` (phòng online, chủ phòng đổi bàn trong phòng chờ).
 - **Sau mỗi lần sync `tycoon-hex`: chạy `node tycoon2/build.js` rồi chạy test** (`tests/tycoon2_map.js`, `tests/tycoon_srv.js tycoon2:square|tycoon2:hex`, `tests/tycoon_sim.js tycoon2:square|tycoon2:hex`). Build dừng và ghi tên điểm neo nếu upstream đổi đúng chỗ đó; neo "soft" (chữ hướng dẫn) chỉ cảnh báo.
 
 ## Giao diện điện thoại dọc (`mobile.js`, chỉ có ở repo này)
 
-- `mobile.js` ở gốc repo, nạp bằng một dòng `<script src="../mobile.js"></script>` ngay trước `</body>` của `tycoon/index.html` và `tycoon-hex/index.html` (`tycoon2` lấy theo qua build). Khi merge upstream phải giữ dòng này.
-- Điện thoại dọc: bàn nhìn nghiêng (thay vì nhìn thẳng), phóng to và camera bám quân đang tới lượt, nút 🔍 xem toàn bàn, giá mua trên ô chưa có chủ. Bàn Lục Giác / Tycoon 2: hai hàng thẻ người chơi trên và dưới bàn (thẻ to cho mình và người đang tới lượt, có tiến độ 4 cách thắng), mở khoá chơi trên điện thoại dọc (màn ngang vẫn chặn, nhắc xoay dọc).
+- `mobile.js` ở gốc repo, nạp bằng một dòng `<script src="../mobile.js"></script>` ngay trước `</body>` của `tycoon-hex/index.html` (`tycoon2` và `tycoon` lấy theo qua build). Khi merge upstream phải giữ dòng này.
+- Điện thoại dọc: bàn nhìn nghiêng (thay vì nhìn thẳng), phóng to và camera bám quân đang tới lượt, nút 🔍 xem toàn bàn, tiền (giá mua / phí) sơn lên thành ô, hai hàng thẻ người chơi trên và dưới bàn (thẻ to cho mình và người đang tới lượt, có tiến độ 4 cách thắng). Điện thoại ngang: phóng to + camera trong vùng giữa hai cột thẻ. Không còn chặn điện thoại.
 - `mobile.js` chỉ gói các hàm toàn cục của game (`setView`, `fit`) và đọc `G`, `MODE`, `proj`, `toB`… Thiếu hàm nào thì tự tắt, game chạy như cũ. Nghiên cứu: `docs/spikes/mobile-board-rendering.md`.

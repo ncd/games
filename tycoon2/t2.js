@@ -5,13 +5,17 @@
 'use strict';
 const T2 = (() => {
   const M = Tycoon2Maps, LAST = 'typhu2.map';
-  const pageUrl = key => location.href.split(/[?#]/)[0] + '?map=' + key;
+  // T2_FIXED = { map, kp }: a page locked to one board (tycoon/ = square), no ?map= and its own storage prefix
+  const FIXED = typeof T2_FIXED === 'object' && T2_FIXED && M.MAPS[T2_FIXED.map] ? T2_FIXED : null;
+  const pageUrl = key => location.href.split(/[?#]/)[0] + (FIXED ? '' : '?map=' + key);
   const q = new URLSearchParams(location.search).get('map');
-  let key = M.MAPS[q] ? q : null;
-  if (!key) try { key = localStorage.getItem(LAST); } catch (e) {}
-  if (!M.MAPS[key]) key = M.DEFAULT_MAP;
-  try { localStorage.setItem(LAST, key); } catch (e) {}
-  if (q !== key) history.replaceState(null, '', pageUrl(key) + location.hash); // reload / bookmark keeps the board
+  let key = FIXED ? FIXED.map : M.MAPS[q] ? q : null;
+  if (!FIXED) {
+    if (!key) try { key = localStorage.getItem(LAST); } catch (e) {}
+    if (!M.MAPS[key]) key = M.DEFAULT_MAP;
+    try { localStorage.setItem(LAST, key); } catch (e) {}
+    if (q !== key) history.replaceState(null, '', pageUrl(key) + location.hash); // reload / bookmark keeps the board
+  }
   // board switch = page reload; hide it behind a felt-green cover that fades in before leaving and is already up
   // when the new page starts (t2-ui.js fades it out once the board is drawn), so there is no white flash
   const SWITCH = 'typhu2.switching';
@@ -79,7 +83,7 @@ html.t2-cover { background: #0b3d27; }`;
     if (miss.length) throw new Error('Tycoon 2: square board geometry lacks ' + miss.join(', ') + ' (tycoon-hex changed its geometry block: add them in tycoon2/t2.js)');
     return g;
   }
-  return { key, map: M.mapOf(key), maps: M, KP: 'typhu2.' + key + '.', pageUrl, go, uncover, geo };
+  return { key, map: M.mapOf(key), maps: M, KP: FIXED ? FIXED.kp : 'typhu2.' + key + '.', fixed: !!FIXED, pageUrl, go, uncover, geo };
 })();
 const MAP_KEY = T2.key, MAP = T2.map;
 const TycoonHexEngine = Tycoon2Engine.forMap(MAP_KEY); // the game script was written for tycoon-hex's engine global
