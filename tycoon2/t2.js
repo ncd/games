@@ -12,7 +12,35 @@ const T2 = (() => {
   if (!M.MAPS[key]) key = M.DEFAULT_MAP;
   try { localStorage.setItem(LAST, key); } catch (e) {}
   if (q !== key) history.replaceState(null, '', pageUrl(key) + location.hash); // reload / bookmark keeps the board
-  const go = (k, hash = '') => { try { localStorage.setItem(LAST, k); } catch (e) {} location.href = pageUrl(k) + hash; };
+  // board switch = page reload; hide it behind a felt-green cover that fades in before leaving and is already up
+  // when the new page starts (t2-ui.js fades it out once the board is drawn), so there is no white flash
+  const SWITCH = 'typhu2.switching';
+  const cover = document.createElement('style');
+  cover.textContent = `
+html.t2-cover body::after { content: var(--t2-msg, ''); position: fixed; inset: 0; z-index: 2147483600; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 45%, #1f7a52, #0b3d27 75%); color: #fff; font: 800 20px 'Baloo 2', system-ui, sans-serif;
+  letter-spacing: .3px; opacity: 1; transition: opacity .28s ease; pointer-events: all; }
+html.t2-cover.t2-in body::after { opacity: 0; }
+html.t2-cover.t2-out body::after { opacity: 0; pointer-events: none; }
+html.t2-cover { background: #0b3d27; }`;
+  document.head.appendChild(cover);
+  const coverMsg = name => document.documentElement.style.setProperty('--t2-msg', JSON.stringify(`Đang chuyển sang bàn ${name}…`));
+  try { const w = sessionStorage.getItem(SWITCH); if (w) { sessionStorage.removeItem(SWITCH); coverMsg(w); document.documentElement.classList.add('t2-cover'); } } catch (e) {}
+  const go = (k, hash = '') => {
+    try { localStorage.setItem(LAST, k); sessionStorage.setItem(SWITCH, M.mapOf(k).name); } catch (e) {}
+    const root = document.documentElement, url = pageUrl(k) + hash;
+    coverMsg(M.mapOf(k).name);
+    root.classList.add('t2-cover', 't2-in');          // start transparent…
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('t2-in'))); // …and fade in
+    setTimeout(() => { location.href = url; }, 300);
+  };
+  // called by t2-ui.js when the page is ready: fade the cover out
+  const uncover = () => {
+    const root = document.documentElement;
+    if (!root.classList.contains('t2-cover')) return;
+    root.classList.add('t2-out');
+    setTimeout(() => root.classList.remove('t2-cover', 't2-out'), 350);
+  };
 
   // Square board "Tứ Phương" (9 × 9 squares, 32 around the edge) drawn by the tycoon-hex renderer: same names as the
   // geometry block of tycoon-hex (see build.js) so the rest of the page works unchanged. Hex-only names are mapped
@@ -51,7 +79,7 @@ const T2 = (() => {
     if (miss.length) throw new Error('Tycoon 2: square board geometry lacks ' + miss.join(', ') + ' (tycoon-hex changed its geometry block: add them in tycoon2/t2.js)');
     return g;
   }
-  return { key, map: M.mapOf(key), maps: M, KP: 'typhu2.' + key + '.', pageUrl, go, geo };
+  return { key, map: M.mapOf(key), maps: M, KP: 'typhu2.' + key + '.', pageUrl, go, uncover, geo };
 })();
 const MAP_KEY = T2.key, MAP = T2.map;
 const TycoonHexEngine = Tycoon2Engine.forMap(MAP_KEY); // the game script was written for tycoon-hex's engine global

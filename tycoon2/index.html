@@ -868,6 +868,7 @@ html.is-phone body{overflow:hidden}
 <div class="overlay" id="lobbySheet" hidden>
   <div class="panel">
     <h2>Phòng chơi</h2>
+    <div id="lbMapBox"><div class="label">Bàn cờ</div><div class="t2-maps" id="lbMap"></div></div>
     <div id="lbHostBox">
       <p class="result-msg">Gửi mã phòng hoặc link cho bạn bè (tối đa <span data-t2="ns1">9</span> người, phòng <span data-t2="ns">10</span> người). Bạn bè bấm 🌐 Chơi online rồi nhập mã, hoặc mở link là vào phòng.</p>
       <button class="room-code" id="lbCode"><b id="lbCodeTxt"></b><small id="lbCodeTip">Mã phòng · bấm để copy</small></button>
@@ -882,7 +883,6 @@ html.is-phone body{overflow:hidden}
     <div class="label">Nhân vật của bạn</div>
     <div class="char-info" id="lbChar" style="cursor:pointer"></div>
     <div id="lbColorBox"><div class="label">Màu của bạn</div><div class="colors" id="lbColor"></div></div>
-    <div id="lbMapBox"><div class="label">Bàn cờ</div><div class="t2-maps" id="lbMap"></div></div>
     <div id="lbHostCtl">
       <div class="label">Thời lượng ván</div>
       <div class="seg" id="lbLen"></div>
@@ -4614,7 +4614,7 @@ function fit() {
   const ah = (landscape ? w.clientHeight : stage.clientHeight - others) - padY;
   // điện thoại dọc: bàn vuông nhìn thẳng (hình thoi bị bó theo chiều rộng); iPad dọc: hình thoi dựng cao hơn cho ô to hơn
   const mode = !landscape && aw < 700 ? 'flat' : 'iso';
-  const want = mode === 'flat' ? K : Math.max(0.55, Math.min(0.9, ((ah / Math.max(1, aw)) * (BW + 166) - 150) / BH));
+  const want = mode === 'flat' ? K : Math.max(0.55, Math.min(MAP.K_MAX || 0.9, ((ah / Math.max(1, aw)) * (BW + 166) - 150) / BH));
   if (mode !== MODE || Math.abs(want - K) > 0.015) setView(mode, want);
   const bw = Math.max(280, Math.floor(Math.min(aw, ah * VW / VH)));
   $('boardBox').style.width = bw + 'px'; $('boardBox').style.height = Math.round(bw * VH / VW) + 'px';

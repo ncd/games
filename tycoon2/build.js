@@ -102,6 +102,8 @@ const { ${names.join(', ')} } = GEO;
 // view box width follows the board width (tycoon-hex: BW + 166 = 1260, its hard-coded value)
 P.rep('view width', 'else { VW = 1260; VH = Math.round(BH * K + 150); CX = 630;', 'else { VW = BW + 166; VH = Math.round(BH * K + 150); CX = (BW + 166) / 2;');
 P.rep('fit width', '* 1260 - 150) / BH', '* (BW + 166) - 150) / BH');
+// tilt limit per board (the hex formula gives an almost top-down view on the smaller square board)
+P.rep('tilt limit', 'Math.max(0.55, Math.min(0.9, ((ah', 'Math.max(0.55, Math.min(MAP.K_MAX || 0.9, ((ah');
 P.rep('step numbers at corners', 'proj(...toB(i, 0, -(isCorner(i) ? d / COS30 : d)))', 'proj(...(GEO.stepAt ? GEO.stepAt(i, d) : toB(i, 0, -(isCorner(i) ? d / COS30 : d))))');
 // storage: per-map seats / names / saved game, everything else shared by both maps
 P.rep('per-map storage', /'typhu6\.(setup|names|chars|colors|game)'/, "(T2.KP + '$1')", { all: true });
@@ -130,7 +132,8 @@ P.rep('rules groups', '<b>2 nhóm màu</b>', `<b>${span('groups', 2)} nhóm màu
 P.rep('rules landmarks', '<b>6 Biểu tượng</b>', `<b>${span('landmarks', 6)} Biểu tượng</b>`, { soft: true });
 // map picker
 P.rep('setup map picker', '<h2>Ván mới</h2>', '<h2>Ván mới</h2>\n    <div class="label">Bàn cờ</div>\n    <div class="t2-maps" id="suMap"></div>');
-P.rep('lobby map picker', '<div id="lbHostCtl">', '<div id="lbMapBox"><div class="label">Bàn cờ</div><div class="t2-maps" id="lbMap"></div></div>\n    <div id="lbHostCtl">');
+// board picker first in the lobby, right under its title (room code and settings below it)
+P.rep('lobby map picker', '<h2>Phòng chơi</h2>', '<h2>Phòng chơi</h2>\n    <div id="lbMapBox"><div class="label">Bàn cờ</div><div class="t2-maps" id="lbMap"></div></div>');
 fs.writeFileSync(path.join(OUT, 'index.html'), P.text);
 
 // ═══ assets ═══

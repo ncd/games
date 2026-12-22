@@ -83,4 +83,8 @@
   try { reopen = sessionStorage.getItem('typhu2.openSetup') === '1'; sessionStorage.removeItem('typhu2.openSetup'); } catch (e) {}
   if (reopen && !net.on) { renderSetup(); $('setupSheet').hidden = false; }
   else if (!$('setupSheet').hidden) renderMaps($('suMap'), false);
+  // board drawn: fade out the switch cover (online: once the room state arrived, or after 4 s at the latest)
+  const ready = () => requestAnimationFrame(() => requestAnimationFrame(T2.uncover));
+  if (!net.on) ready();
+  else { const t0 = Date.now(), wait = setInterval(() => { if ((G && net.seat >= 0) || Date.now() - t0 > 4000) { clearInterval(wait); ready(); } }, 100); }
 })();

@@ -6,6 +6,7 @@
 //   buildSQ({ C, T, CH }) square list (omit: tycoon-hex board)
 //   START_CASH, GROUP_WIN, LANDMARK_WIN, GOLD_N, LENS   engine constants to replace (omit: tycoon-hex value)
 //   joinOrder            seat order for players joining an online room (first = room creator)
+//   K_MAX                page only: limit of the board tilt on big screens (1 = top-down; omit: 0.9 like tycoon-hex)
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Tycoon2Maps = factory();
@@ -23,6 +24,7 @@
         { t: 'bus', name: 'Bến Xe' }, C('Bình Dương', 6, 300), C('Cần Thơ', 6, 320), CH, T('Đồ Sơn', 300, 320), { t: 'casino', name: 'Sòng Bài' }, C('Hà Nội', 7, 380), C('Sài Gòn', 7, 400),
       ],
       START_CASH: 2000, GROUP_WIN: 3, LANDMARK_WIN: 5, GOLD_N: 3,
+      K_MAX: 0.62, // page only: strongest tilt of the board on big screens (hex formula would give ~0.9, almost top-down)
       LENS: [{ key: 'short', label: 'Ngắn', rounds: 15, time: '20–30 phút' }, { key: 'mid', label: 'Vừa', rounds: 25, time: '40–60 phút' }, { key: 'long', label: 'Dài', rounds: 40, time: 'hơn 1 giờ' }],
       joinOrder: [0, 2, 1, 3],
     },
