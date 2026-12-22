@@ -1,5 +1,5 @@
 // Phone portrait layout for the Cờ Tỷ Phú pages (tycoon/, tycoon-hex/, tycoon2/). Repo-local, not from upstream:
-// loaded with one <script src="../mobile.js"> just before </body> (see UPSTREAM_SYNC.md). It never edits the game
+// loaded with one <script src="../mobile.js"> just before </body> (see DEVELOPMENT.md). It never edits the game
 // code; it wraps two of the game's global functions (setView, fit) and reads its globals (G, MODE, K, VW, VH, proj,
 // toB, SQ, PROPS, ...). If any of them is missing it does nothing and the page works as before.
 // Research and measurements: docs/spikes/mobile-board-rendering.md.

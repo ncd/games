@@ -1,0 +1,624 @@
+# Design: Team Mode, Skill System and Balance Lab (all Tycoon games)
+
+- Status: design approved (all open points resolved 2026-12-22, see [§9](#9-resolved-points)); implementation starts with the Balance Lab
+- Created: 2026-12-22 · Last update: 2026-12-22
+- Scope: Tycoon 4 (`tycoon/`, Tycoon 2 square board) and Tycoon 6 (`tycoon-hex/`, Tycoon 2 hex board),
+  i.e. all three pages, online (server) and offline (browser vs computer)
+
+Skill and character names are game content and stay in Vietnamese.
+
+## 1. Context: what exists today
+
+- **One rule source.** `tycoon-hex/engine.js` (UMD, no DOM) holds rules, turn controller and computer
+  players. `node tycoon2/build.js` generates `tycoon2/engine.js`, `tycoon2/index.html` and
+  `tycoon/index.html` from it; `tycoon/engine.js` is `forMap('square')`. Board-shaped values come
+  from `tycoon2/maps.js` (square: 4 seats, `START_CASH` 2000; hex: 10 seats, `START_CASH` 3000).
+- **Server-authoritative.** `engines/_tycoon_room.js` keeps `G`, validates intents (`okTurn`: right
+  seat, right `G.step`, no auction running) and broadcasts the whole `G` after each change. Dice and
+  every chance are rolled on the server.
+- **Turn flow.** `doRoll` → `moveBy` (salary when passing Start) → `land` (buy / rent / Cơ Hội /
+  tax / jail / …) → `finish` (monopoly check) → `settle` / `nextTurn`. Waiting steps: `roll`,
+  `jail`, `visit`, `pick`, `debt`, `casino`, `spy`, `end`.
+- **Money.** `charge()` → `debt` step (sell / mortgage / loan) → `liquidate()` (Người Bảo Hiểm
+  may rescue once). Win: last player standing, monopoly (`monopolyWin`: colour groups, a whole side,
+  all tours, Landmarks), or richest when the round limit is reached.
+- **Animation.** Every effect is a step `{k: ...}` with a duration in `stepMs`.
+- **Existing per-player effects:** 33 characters, one passive ability each (`hasSkill(G, s, id)`);
+  held cards `P.hold` (free ticket, half ticket, city shield, jail card, even/odd); free money gifts
+  between players (`doGift`, 50–500, any time, no limit).
+
+## 2. Decisions
+
+The decision log is in [§10](#10-decision-log). Summary:
+
+1. Repo is independent (no upstream sync). `tycoon-hex/engine.js` is the rule source; run
+   `node tycoon2/build.js` to build the three games.
+2. Each player has **1 Fixed Skill = the character ability** (unchanged, 33 characters) and
+   **2 Selected Skills** from the skill list below (25 skills: 13 kept, 12 new).
+3. Character abilities and skills run in parallel and independently (exceptions in §5.3).
+4. Team Mode: teammates pay no rent on each other's land and cannot take over each other's cities.
+5. Monopoly win in Team Mode is per player (no pooling of the two members' properties).
+6. Skills can be switched on/off in Solo Mode.
+7. Càn Khôn Kính is armed in advance; Đồng Sinh Cộng Tử triggers automatically.
+8. Cửu Chuyển Kim Đan only refunds forced payments, never purchases.
+9. Single-target attacks and rent modifiers are different tags; Càn Khôn Kính only reflects
+   single-target attacks.
+10. The Balance Lab core is built first, then the Team/Skill engine.
+
+## 3. Team Mode
+
+### 3.1 Setup
+
+| Board | Seats | Team configurations |
+|---|---|---|
+| Tycoon 4 (square) | 4 | 2 teams × 2 (4 players) |
+| Tycoon 6 (hex) | 10 | 2, 3 or 4 teams × 2 (4 / 6 / 8 players) |
+
+- Lobby toggle "Chơi theo đội". The player count must be 4, 6 or 8 (square: 4); "fill with
+  computers" completes it.
+- Teams are interleaved in turn order (A B A B, A B C A B C, …), so teammates never play back to
+  back. The room owner can swap players between teams in the lobby.
+- Each team has a team colour/badge shown on cards, tokens and the ranking.
+
+### 3.2 Ally / foe
+
+- New helper `isFoe(G, a, b)`: in Solo Mode it is `a !== b` (current behaviour); in Team Mode it
+  also excludes teammates. Every rule that today says "đối thủ" uses it, including:
+  - **Cơ Hội cards** with a target (`pickOptsOf`: `swapTheirs`, `forceSell`, `destroy`, `plague`,
+    `blackout`) never offer a teammate's city.
+  - **Characters** whose text says "đối thủ": Kẻ Cướp, Cảnh Sát, Hiệp Đạo, Người Bảo Hiểm
+    (premium), Thu Ngân, Pháp Sư, Hacker, Kiến Trúc Sư (magnet), Nhà Báo, Thần Bài, Kẻ Báo Thù.
+  - **Computer target choice** (`botPickTarget`).
+- Neutral effects that hit "mỗi người chơi" stay as they are (Sinh nhật / Bao cả bàn cards, events).
+- Phượng Hoàng ranks against all active players, teammates included (it measures wealth, not
+  hostility).
+
+### 3.3 Rent and takeover between teammates
+
+- Landing on a teammate's city/tour: no rent, no takeover offer (`canTakeover` false), no rent-based
+  triggers (Thần Bài, Kẻ Báo Thù, Dân Chơi, Tẩu Hỏa, Tâm Linh Tương Thông, Cửu Cung Trận).
+- A plague / blackout on that city is still cured by the visit (it is a property effect).
+- A teammate's visit to a tour counts for its visit counter (`visits`), like the owner's own visit (O1).
+
+### 3.4 Bankruptcy, winning, ranking
+
+- A bankrupt member leaves as today (properties to the bank / creditor); the teammate plays on.
+  A team is out when both members are out.
+- **Last team standing wins.**
+- **Monopoly** (`monopolyWin`) is per player; when a member achieves it, their team wins.
+- **Round limit reached:** the team with the highest combined net worth wins; ties go to the team
+  with the richest single member.
+- Ranking shows team totals, then each member's net worth.
+
+### 3.5 Money transfer between teammates
+
+`doGift` today allows unlimited transfers, which would let a team move all cash to one member to
+dodge bankruptcy. In Team Mode gifts between teammates are capped at 10% of V0 per lap of the giver (O2). Money
+support between teammates otherwise only happens through skills (Đồng Sinh Cộng Tử, Tâm Linh
+Tương Thông).
+
+## 4. Skill System
+
+### 4.1 Loadout and lobby
+
+- Fixed Skill: the character ability (character picker unchanged; random character mode unchanged).
+- Selected Skills: 2 different skills from the pool. Team skills (22–25) are only offered in Team
+  Mode, so the Solo pool has 21 skills and the Team pool 25.
+- Lobby setting "Kỹ năng" on/off, independent of the mode (Solo and Team, O3). Off = today's game.
+- Computers (and seats taken over by the computer) pick 2 skills at random from the pool.
+
+### 4.2 Terms
+
+- **Vốn ban đầu (V0):** the board's starting cash for the chosen money setting (square 2000 /
+  hex 3000; ×2 with "Gấp đôi"), without the luck bonus or the Vua Bếp bonus (O4).
+- **Lap ("vòng") of a player:** from one passing of Start (`P.laps` increments) to the next.
+  "Once per lap" = once per value of `P.laps`.
+- **Table round:** `G.round` (everyone played once).
+- **Turn:** one player's turn including extra rolls after doubles.
+
+### 4.3 Data model (all in `G`, synced automatically)
+
+```js
+G.skillsOn = true
+G.mode = 'solo' | 'team'
+G.seats[s].team = 0..3                           // Team Mode only
+G.pl[s].sk = {
+  ids: ['kimdan', 'sucdia'],                     // the 2 selected skills
+  used: { sucdia: 1 },                           // uses this match
+  lapUsed: { thoikhong: 3 },                     // lap (P.laps) of the last use, for "once per lap"
+  fx: [ /* active effects on this player */ ]    // e.g. { id: 'mirror' }, { id: 'shield' }, { id: 'rentUp', x: 1.2 },
+                                                 // { id: 'freeze', until }, { id: 'seal', until }, { id: 'zen', until }, ...
+}
+G.traps = { [i]: { owner, until } }               // Địa Võng Phược Tiên, one per square
+G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per square
+```
+
+### 4.4 Engine shape
+
+- `tycoon-skills/skills.js` (UMD, no DOM, loaded by the three pages and the server): skill
+  definitions as data (`id`, `group`, `kind: passive|active`, `team`, `limit`, `when`, `target`,
+  `tags`, `prio`, handlers) plus the runner (limits, validation, event bus, order of resolution).
+- The engine calls the bus at fixed hook points (§6). New skills only add definitions and, when
+  needed, a hook.
+- New intent `{t: 'skill', id, target?, i?, seq}`. The server checks seat, timing window, uses left,
+  target validity and `seq === G.seq` (stale or repeated messages are ignored).
+- Every skill effect produces a step `{k: 'skill', id, s, ...}` for animation and metrics.
+- Chances use the engine RNG on the server only. The client never decides dice, chances or amounts.
+
+### 4.5 Activation windows (active skills)
+
+| Window | `G.step` | Skills |
+|---|---|---|
+| **Before rolling** (own turn, first roll of the turn, not in jail) | `roll` | 2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25 |
+| **After dice, before moving** (new step, only opened when such a skill is usable) | `dice` | 10, 11 (and the passive choice of 4) |
+| **In debt** | `debt` | 8 |
+
+- **Replace-the-roll skills** (2 Bế Quan, 9 Súc Địa, 12 Di Hình, 25 Tâm Hữu Linh Tê): at most one
+  per turn. Using one ends the doubles chain.
+- **Other actives:** any number per turn within their own limits.
+
+### 4.6 Tags
+
+| Tag | Meaning | Blocked by shields (2*, 23) | Reflected by Càn Khôn Kính (20) |
+|---|---|---|---|
+| `attack.single` | Active skill aimed at one foe | yes | **yes** |
+| `debuff.rent` | Active skill that changes how much one foe pays in rent | yes | **no** |
+| `rent.mod` | Property-based change of rent / tolls, no person targeted | no | no |
+| `trap` | Positional effect on a square | no | no |
+| `self` / `team` / `econ` | Own or ally benefit | — | — |
+
+\*2 is no longer a shield skill (replaced by Bế Quan Tu Luyện); Song Long Hợp Bích (23) is the only
+skill shield. Skill shields and the mirror only interact with skills: character abilities and Cơ Hội
+cards keep their own defences (city shield card, Luật Sư, Thám Tử).
+
+## 5. Skill catalogue (25)
+
+Format: **number · name** (`id`, kind, limit, tags) — effect. The numbers keep the original list
+order; ★ = new skill (replaces an overlapping one).
+
+### Group 1 – Sinh tồn & phòng thủ
+
+**1 ★ Hoán Cốt Đoạt Thai** (`hoancot`, passive, 1/match, `self`)
+- Trigger: the first time the player cannot pay a forced amount (enters `debt`, or immediate
+  liquidation in `charge()`, or a loan coming due in `loanDue`).
+- Effect: for that one debt, every property the player sells to the bank (manual sell, automatic
+  sale in `liquidate` / `loanDue`, Người Bảo Hiểm rescue sale) is paid at 100% of invested value
+  instead of `sellValue` (50%).
+- The bankruptcy check in `charge()` uses the 100% value, so the player is not liquidated when the
+  full value would cover the debt.
+- Ends when that debt is paid or the player goes bankrupt. Automatic: it is spent on the first debt
+  even if the player then sells nothing (O11).
+
+**2 ★ Bế Quan Tu Luyện** (`bequan`, active, 1/match, `self`, replaces the roll)
+- Window: before rolling, own turn, not in jail.
+- Effect: the player does not roll, stays on their square without resolving it, and the turn ends.
+  Until the start of their next turn, they lose no money to foes' skills, character abilities or
+  Cơ Hội cards.
+- Only money is protected (O5): arrests (Cảnh Sát), Kiến Trúc Sư pulls, Di Hình, Định Thân and
+  damage to cities (swap / sell / destroy cards) still apply.
+
+**3 Cửu Chuyển Kim Đan** (`kimdan`, passive, 2/match, `self`)
+- Trigger: the player makes a forced payment: rent, tax, Mãi Lộ toll, money taken by a foe (Kẻ
+  Cướp, Hiệp Đạo, Người Bảo Hiểm premium, Luật Sư fine, Kiến Trúc Sư pull, Kẻ Báo Thù refund),
+  money given because of a card (Sinh nhật of a foe, Bao cả bàn of their own), loan / mortgage
+  interest taken by the bank when due.
+- Not counted: buying, building, takeover, voluntary fees (jail fee, bus ticket, festival fee),
+  casino bets, gifts, lost income (Tiệt Lộ Đoạt Lương).
+- Effect: the bank refunds 30% of that payment.
+- Only payments of at least 10% of V0 trigger it (O6); smaller ones do not spend a charge.
+
+**4 ★ Ngục Trung Luyện Công** (`nguctrung`, passive with a choice, 2/match, `self`)
+- Trigger: the first move after leaving Côn Đảo, however the player left (doubles, fee, jail card,
+  served time, Đại Xá event, Du Khách).
+- Effect: in the `dice` step the player chooses +0 to +3 extra squares.
+- Choosing +0 does not use a charge.
+
+### Group 2 – Tài chính
+
+**5 ★ Nhất Bản Vạn Lợi** (`nhatban`, passive, once per colour group per match, `econ`)
+- Trigger: the player becomes owner of a whole colour group, by any means (buy, takeover, swap
+  card, Hacker, auction).
+- Effect: the bank pays 20% of the group's total base price.
+- Each group pays at most once to a player, even if it is lost and won again. Tours are not a group.
+
+**6 ★ Mãi Lộ Tiền** (`mailo`, passive, no limit, `rent.mod`)
+- Trigger: a foe moves past (not stopping on) one of the player's Landmarks (level 5).
+- Effect: the foe pays 10% of that Landmark's current rent (`rentBase`, owner side, no payer
+  discounts). At most one toll per move (the highest one passed).
+- Only for step moves through `moveBy` (dice, Súc Địa, "go to" cards, bus, backward moves). Not for
+  jumps: Phi Công / Vé máy bay flights, Di Hình, Tâm Hữu Linh Tê, Kiến Trúc Sư pull, trap stop
+  before the Landmark.
+- Not enough cash: pays what they have, never goes into debt. Mortgaged Landmarks still collect.
+
+**7 Thiên Hàng Hoành Tài** (`thienhang`, passive, once per lap, `econ`)
+- Trigger: the player receives money from a Cơ Hội card (Quỹ Thuế, Sinh nhật).
+- Effect: the bank adds 50% of the amount received.
+- Not for event gifts (Tết lì xì) or salary. No cap on Quỹ Thuế for now; the Balance Lab measures
+  it (O7).
+
+**8 Hóa Thạch Thành Kim** (`hoathach`, active, 1/match, `econ`)
+- Window: before rolling, or in `debt`.
+- Effect: the bank pays 5% of V0.
+
+### Group 3 – Di chuyển & xúc xắc
+
+**9 Súc Địa Thành Thốn** (`sucdia`, active, 1/match, replaces the roll)
+- Effect: instead of rolling, move 1–4 squares forward (normal move: salary, tolls, traps).
+- Counts as a non-double move. Character dice effects (Tay Đua, Vũ Công, Ngộ Không) do not apply.
+
+**10 Thời Không Nghịch Chuyển** (`thoikhong`, active, once per lap, window `dice`)
+- Effect: reroll both dice once. The new result must be used.
+- Not in jail.
+- Every dice-based consequence (doubles, triple doubles to Côn Đảo, Ngộ Không bonus, Tay Đua
+  count) is decided on the final result only.
+- The reroll is a normal roll (no even/odd card, same throw power).
+
+**11 Thiên Cơ Toán Tận** (`thienco`, active, 1/match, window `dice`)
+- Effect: the total ±1.
+- Doubles status comes from the dice themselves and does not change. Minimum move is 1 square.
+
+**12 ★ Di Hình Hoán Ảnh** (`dihinh`, active, 1/match, replaces the roll, `attack.single`)
+- Target: a foe still in the game, not in Côn Đảo, not on the same square.
+- Effect: the two players swap squares. The user resolves the new square as a normal landing.
+  The target only moves and resolves nothing. No salary.
+- Movement-based character abilities do not trigger (no Kẻ Cướp, Cảnh Sát), as for flights.
+- Reflected by Càn Khôn Kính or blocked by a shield: nothing happens (the swap is symmetric) and the
+  use is spent.
+
+### Group 4 – Tấn công
+
+**13 ★ Phong Tỏa Kinh Mạch** (`phongtoa`, active, 1/match, `attack.single`)
+- Effect: during the target's next turn they cannot buy land or tours, build, upgrade (including
+  the Start-square upgrade and the free-upgrade card), or take over cities.
+- Also blocks Hacker's takeover during that turn (O8, a fourth exception to independence, §5.3).
+
+**14 ★ Diệu Thủ Không Không** (`dieuthu`, active, 1/match, `attack.single`)
+- Target: a foe holding at least one card (`free`, `half`, `shield`, `jail`, `parity`); Thám Tử's
+  starting shields are normal held cards.
+- Effect: the user takes one card of the type they choose. A full even/odd stack (3) cannot take
+  another one.
+- Reflected: the target takes one random card from the user (nothing if the user holds none).
+
+**15 Tẩu Hỏa Nhập Ma** (`tauhoa`, active, 1/match, `debuff.rent`)
+- Effect: the next rent the target pays (to any foe of theirs) is ×1.2.
+- Lasts until that rent is paid. A rent of 0 or paid with a free ticket does not use it up.
+- Blocked by a shield, not reflectable.
+
+**16 ★ Tiệt Lộ Đoạt Lương** (`tietlo`, active, 1/match, `attack.single`)
+- Effect: the next salary the target gets at Start (after MC / Tết / Phượng Hoàng multipliers, not
+  Nhà Sưu Tầm's bonus) is halved and the other half goes to the user.
+- Lasts until it triggers. One mark per target at a time.
+- Lost income, not a payment: no Cửu Chuyển refund.
+
+### Group 5 – Khống chế & bẫy
+
+**17 Địa Võng Phược Tiên** (`diavong`, active, 1/match, `trap`)
+- Effect: put a trap on one of the player's properties for one lap of the owner.
+- A foe passing that square has a 35% chance to be stopped there. The move ends on that square and
+  it is resolved normally (rent, takeover offer, …). No extra fee. No salary if Start was not
+  reached yet. The doubles chain ends.
+- A foe who simply stops on the trapped square resolves it normally; the trap does not fire and
+  stays (O9).
+- The trap disappears when it fires or at the end of the lap. One trap per square. Never against
+  the owner or teammates.
+
+**18 ★ Định Thân Pháp** (`dinhthan`, active, 1/match, `attack.single`)
+- Target: a foe not in Côn Đảo.
+- Effect: the target's next turn has no roll and no move.
+- Start-of-turn effects still happen (Chủ Ngân Hàng interest, events, loans, mortgages). A pending
+  bus / flight ticket is kept for the following turn.
+
+**19 ★ Phong Ấn Thần Thông** (`phongan`, active, 1/match, `attack.single`)
+- Effect: the target's selected skills are sealed until they next pass Start or for 3 table rounds,
+  whichever comes first (O10).
+  While sealed, actives cannot be used and passives do not trigger. Uses are not spent. Team
+  passives of the target are sealed too.
+- Effects already placed (a raised mirror, a shield, a trap, a ward) stay.
+- Character abilities are not affected.
+
+**20 Càn Khôn Kính** (`cankhon`, active, 1/match, `self`)
+- Raised in advance (before rolling). It stays until it is used.
+- Effect: the next `attack.single` aimed at the player is turned back on the attacker, with the
+  same parameters.
+- A reflected effect cannot be reflected again but can be blocked by the attacker's shield.
+- Never reflects `debuff.rent`, `rent.mod`, traps, character abilities or cards.
+
+**21 ★ Cửu Cung Trận** (`cuucung`, active, 1/match, `rent.mod`)
+- Effect: choose one of the player's properties. For one lap of the owner, foes landing there pay
+  the full rent:
+  - held free / half tickets cannot be used (and are not spent);
+  - payer discounts are ignored (Cô Tiên, Lãng Tử, Du Khách).
+- Property effects still apply (plague, blackout). Owner-side multipliers still apply.
+- One ward per square; may share a square with a trap.
+
+### Group 6 – Team Mode only
+
+**22 Tâm Linh Tương Thông** (`tamlinh`, passive, no limit, `team`)
+- Effect: when the player receives rent, the bank pays their teammate 5% of it. Tolls are not rent.
+
+**23 Song Long Hợp Bích** (`songlong`, active, 1/match, `team`)
+- Effect: both members get one shield. A shield blocks the next `attack.single` or `debuff.rent`
+  aimed at its holder and is then gone. Shields stay until used.
+
+**24 Đồng Sinh Cộng Tử** (`dongsinh`, passive, 1/match, `team`)
+- Trigger: the teammate cannot pay a forced amount (same trigger as 1).
+- Effect: the player automatically transfers min(10% of V0, the shortfall, their own cash).
+
+**25 Tâm Hữu Linh Tê** (`tamhuu`, active, 1/match, replaces the roll, `team`)
+- Target: the teammate, if not in Côn Đảo and not on the same square.
+- Effect: jump to their square and resolve it normally (no rent on the teammate's land). No salary.
+
+### 5.1 Replaced skills (for the record)
+
+| Old | Overlapped with | New |
+|---|---|---|
+| 1 Cải Lão Hoàn Đồng | Người Bảo Hiểm | Hoán Cốt Đoạt Thai |
+| 2 Kim Cang Bất Hoại | Thám Tử, skills 19/23 | Bế Quan Tu Luyện |
+| 4 Kim Thiền Thoát Xác | Du Khách, jail card | Ngục Trung Luyện Công |
+| 5 Tụ Bảo Bồn | Siêu MC | Nhất Bản Vạn Lợi |
+| 6 Phú Khả Địch Quốc | Phú Bà | Mãi Lộ Tiền |
+| 12 Ngự Kiếm Phi Hành | skill 9, flight card | Di Hình Hoán Ảnh |
+| 13 Hấp Tinh Đại Pháp | Kẻ Cướp, Hiệp Đạo | Phong Tỏa Kinh Mạch |
+| 14 Ngũ Lôi Oanh Đỉnh | skill 13, Kẻ Cướp | Diệu Thủ Không Không |
+| 16 Nhất Kiếm Đoạt Mệnh | Thần Bài | Tiệt Lộ Đoạt Lương |
+| 18 Thiên Tử Đặc Quyền | Thám Tử | Định Thân Pháp |
+| 19 Vạn Pháp Bất Xâm | skill 2, Luật Sư | Phong Ấn Thần Thông |
+| 21 Long Môn Trận | skill 17, Kiến Trúc Sư | Cửu Cung Trận |
+
+### 5.2 Durations at a glance
+
+| Duration | Skills |
+|---|---|
+| Instant | 5, 7, 8, 9, 10, 11, 12, 14, 22, 24, 25 |
+| Until it fires | 15 (next rent), 16 (next salary), 20 (next attack), 23 (next attack per member) |
+| One debt | 1 |
+| Until own next turn | 2 |
+| Target's next turn | 13, 18 |
+| One lap | 17, 21 (owner's lap), 19 (target's lap, capped) |
+
+### 5.3 Where skills deliberately touch characters / cards
+
+Independence (decision 3) has four approved exceptions; everything else is separate:
+
+- **Bế Quan Tu Luyện** blocks money loss from foes' character abilities and cards.
+- **Cửu Cung Trận** ignores payer discounts from characters (Cô Tiên, Lãng Tử, Du Khách) and held
+  tickets.
+- **Diệu Thủ Không Không** can take held cards, including Thám Tử's starting shields.
+- **Phong Tỏa Kinh Mạch** also blocks Hacker's takeover during the frozen turn.
+
+## 6. Order of resolution
+
+Hook points in the engine, in the order they fire inside a turn. Within one hook, skills run by `prio`
+and each skill fires at most once per hook call.
+
+1. **Turn start** (`nextTurn`)
+   - Existing order is kept: mortgages, loans, Chủ Ngân Hàng, bank event, jail / bus / flight.
+   - Then Định Thân (skip turn), Bế Quan expiry, end of Phong Tỏa / seal / trap / ward durations.
+2. **Before rolling** (`roll` window)
+   - Actives. A targeted skill is resolved like this:
+     1. the user is not sealed;
+     2. the target is valid (a foe, in the game, meets the skill's conditions);
+     3. Càn Khôn Kính of the target (`attack.single` only);
+     4. Song Long shield (`attack.single`, `debuff.rent`);
+     5. the effect applies.
+3. **Dice**
+   1. raw dice (even/odd card, throw power);
+   2. Thời Không (reroll);
+   3. Thiên Cơ (±1);
+   4. Ngục Trung (+0..3);
+   5. doubles / triple doubles decided on the final dice;
+   6. character dice effects (Ngộ Không bonus, Tay Đua ×2, Vũ Công reverse).
+4. **Path** (`moveBy`, before the token moves)
+   1. scan squares passed;
+   2. the first trap that fires cuts the move there;
+   3. Mãi Lộ toll for Landmarks passed before that point;
+   4. salary if Start is passed, then Tiệt Lộ split;
+   5. existing passing effects (Pháp Sư, Hiệp Đạo, Người Bảo Hiểm, Nhà Sưu Tầm, Phi Công, Cảnh Sát,
+      Kẻ Cướp).
+5. **Landing** (`land`), rent pipeline (`payRent`), each step at most once:
+   1. `rentBase` (property, events, owner character Phú Bà);
+   2. payer discounts (Cô Tiên, Du Khách) unless Cửu Cung;
+   3. Lãng Tử free unless Cửu Cung;
+   4. Thần Bài ×2;
+   5. Phượng Hoàng ×2;
+   6. Tẩu Hỏa ×1.2;
+   7. free / half ticket unless Cửu Cung;
+   8. `charge()`.
+   Rent is charged exactly once per landing.
+6. **After a payment**: Cửu Chuyển refund (payer), Tâm Linh share (receiver's teammate).
+7. **Ownership change**: Nhất Bản Vạn Lợi, then the existing monopoly check (`finish`).
+8. **Cannot pay**:
+   1. Đồng Sinh Cộng Tử (teammate);
+   2. Hoán Cốt Đoạt Thai;
+   3. `debt` step;
+   4. Người Bảo Hiểm (character, inside `liquidate`);
+   5. bankruptcy.
+9. **Doubles / end of turn**: unchanged.
+
+Anti-loop rules:
+- A reflected effect is never reflected again.
+- A refund (Cửu Chuyển) or share (Tâm Linh) is bank money and never triggers another payment hook.
+- Skill money moves do not fire Tâm Linh or Mãi Lộ.
+
+## 7. Consistency review (skills × characters × cards × rules)
+
+Resolved by the rules above (no decision needed):
+
+| Interaction | Resolution |
+|---|---|
+| Thời Không + triple doubles / Ngộ Không / Tay Đua | Consequences of the dice are applied after the final dice only (§6.3) |
+| Thiên Cơ on doubles | Doubles come from the dice faces; the ±1 only changes the distance |
+| Di Hình / Tâm Hữu into Côn Đảo | The target may not be in Côn Đảo |
+| Di Hình + Kẻ Cướp / Cảnh Sát | A jump, not a walk: no movement abilities |
+| Mãi Lộ + jumps | Only step moves pay tolls |
+| Trap and Mãi Lộ on the same path | The trap cuts the path first; only Landmarks passed before it pay |
+| Hoán Cốt vs instant bankruptcy in `charge()` | The bankruptcy test uses the 100% value |
+| Hoán Cốt + Người Bảo Hiểm | Rescue sales are also paid at 100% during that debt |
+| Đồng Sinh + Hoán Cốt + Người Bảo Hiểm | Fixed order (§6.8), each at most once per debt |
+| Cửu Cung + Thần Bài / Phượng Hoàng | Owner multipliers still apply; only payer discounts are ignored |
+| Tẩu Hỏa + free ticket / 0 rent | Not used up |
+| Song Long vs Luật Sư / city shield card | Separate systems: skill shields only meet skills |
+| Phong Ấn on a raised mirror | Placed effects stay; the mirror can reflect the Phong Ấn itself |
+| Diệu Thủ + full even/odd stack | Cannot take a 4th even/odd card |
+| Định Thân + bus / flight ticket | The ticket waits for the following turn |
+| Teammate land + rent triggers | No rent means no rent-based triggers |
+| Kẻ Báo Thù on a teammate's land | No rent paid, so no trigger |
+| Square board and 6/8 players | Team Mode on the square board is 2v2 only |
+
+Balance notes (for the Balance Lab, no change proposed yet):
+
+- Amounts based on V0 are small next to late-game rents (a Landmark rent reaches 1,800–7,200):
+  Hóa Thạch (100/150) and Đồng Sinh are weak; Nhất Bản and Thiên Hàng (Quỹ Thuế) can be large.
+- Mãi Lộ Tiền needs Landmarks, which only appear mid-game (`maxLevel`).
+- Movement control (9, 10, 11, 12) lets a player avoid Landmarks; likely strong in human hands,
+  weaker for computers.
+- Định Thân Pháp + Phong Tỏa Kinh Mạch on the same target is a full lost turn plus no building.
+
+## 8. Balance Lab (summary; detailed design in a separate doc)
+
+Headless simulation of thousands of games, no AI in the loop; AI only reads the reports afterwards.
+
+- **Same rules as the real game.** It `require`s the real `engine.js`. `tests/tycoon_sim.js`
+  already finishes all-computer games on a virtual clock in about 10–20 ms each.
+- **Infrastructure changes to the engine.** They are needed for reproducibility and for comparing
+  configurations. The real game's behaviour stays the same:
+  1. **Pluggable random source.** Today the engine uses `Math.random` in 21 places and
+     `crypto.getRandomValues` for dice and shuffles. These go through one `RNG` object: default =
+     the same sources as today, simulation = a seeded generator with separate streams (dice, cards,
+     chances, computer choices).
+  2. **Balance numbers as data.** Today the engine has `const ROB_RATE = 0.15` and similar
+     constants. These move to `balance/config/baseline.json`, and the factory becomes
+     `factory(MAP, BAL)` (the build already does this for board values). The game reads the
+     baseline file; a simulation candidate overrides only the values under test.
+  3. **Pluggable computer policy.** `createController({ decide })`: if given, it is called instead
+     of `botAct` for computer seats. The real game passes nothing, so the computer plays exactly as
+     today.
+  4. **`legalActions(G, s)`.** Lists the moves the player can make now. It is used by the Random
+     personality, by tests and later by the skill buttons; the existing `doX` validations are
+     unchanged.
+- **Layout:** `balance/` (CLI, runner, seeded RNG, lineups, personalities, metrics, reports, configs,
+  `REVIEW.md`, `HISTORY.md`). Results go to `balance/runs/` (gitignored). No new dependencies.
+
+## 9. Resolved points
+
+All accepted as proposed on 2026-12-22 (decision D12); the rules above already include them.
+
+- **O1** Tour visit counter on a teammate's tour: count the visit (rent rises next time, as for the
+  owner) or not? Decided: count it.
+- **O2** Gifts between teammates in Team Mode: (a) disabled, (b) at most one gift per lap, or
+  (c) a total cap of 10% V0 per lap. Decided: (c).
+- **O3** Team Mode without skills: allowed (skills toggle independent of mode) or are skills forced
+  on in Team Mode? Decided: independent toggle.
+- **O4** V0 with the "Gấp đôi" money setting: ×2 or the board's base cash? Decided: ×2 (the
+  setting's starting cash).
+- **O5** Bế Quan Tu Luyện only blocks money loss. Do arrests (Cảnh Sát), Kiến Trúc Sư pulls, Di Hình,
+  Định Thân and damage to cities (swap / sell / destroy cards) still hit the player? Decided:
+  money only, as approved (the rest still applies).
+- **O6** Cửu Chuyển Kim Đan fires on the first forced payment, even a small one (e.g. a 20 toll).
+  Add a minimum (e.g. ≥ 10% V0) so a charge is not wasted? Decided: minimum 10% V0.
+- **O7** Thiên Hàng Hoành Tài on Quỹ Thuế: the pot can reach several thousand, so +50% is huge. Cap
+  the bonus (e.g. 20% V0)? Decided: leave as approved and let the Balance Lab measure it.
+- **O8** Phong Tỏa Kinh Mạch vs Hacker (character) and Nhà Đầu Tư's free level on takeover: block
+  them during the frozen turn? Decided: block Hacker's takeover too (it is an acquisition); this
+  would be a fourth exception to independence.
+- **O9** Địa Võng trap when a foe simply stops on the trapped square: nothing extra happens; is the
+  trap kept (proposal) or used up?
+- **O10** Phong Ấn Thần Thông lasts "one lap of the target": a target stuck in Côn Đảo would stay
+  sealed for long. Cap at 3 table rounds? Decided: until next Start or 3 table rounds, whichever
+  comes first.
+- **O11** Hoán Cốt Đoạt Thai is spent on the first debt even if a cheap sale would have been enough.
+  Let the player keep it for a bigger debt? Decided: automatic as approved (simpler).
+- **O12** Only one replace-the-roll skill per turn and no extra roll after it (ends doubles). OK?
+
+## 10. Decision log
+
+| # | Date | Decision | Why |
+|---|---|---|---|
+| D1 | 2026-12-22 | No upstream sync; `tycoon-hex/engine.js` is the rule source; `node tycoon2/build.js` builds the three games. M0 (vendor split) dropped. | The games now get their own features; merge-friendliness no longer matters |
+| D2 | 2026-12-22 | Keep 13 skills (3, 7, 8, 9, 10, 11, 15, 17, 20, 22, 23, 24, 25); replace 12 overlapping skills with the new ones in §5 | Every skill must be unique vs characters, cards and other skills |
+| D3 | 2026-12-22 | Character abilities and skills run in parallel and independently | Keeps both systems simple; exceptions are listed in §5.3 |
+| D4 | 2026-12-22 | Teammates pay no rent on each other's land and cannot take it over | Allies are not foes |
+| D5 | 2026-12-22 | Monopoly win in Team Mode is per player | Pooling would make monopoly wins too easy |
+| D6 | 2026-12-22 | Skills on/off in Solo Mode | Keep the classic game available |
+| D7 | 2026-12-22 | Càn Khôn Kính is raised in advance; Đồng Sinh Cộng Tử is automatic | No prompts to players outside their turn |
+| D8 | 2026-12-22 | Cửu Chuyển Kim Đan refunds forced payments only, never purchases | Purchases are choices, not losses |
+| D9 | 2026-12-22 | Tags `attack.single` vs `debuff.rent` / `rent.mod` / `trap`; the mirror only reflects `attack.single` | Reflecting every harmful effect would be too strong and ambiguous |
+| D10 | 2026-12-22 | Fixed Skill = the character ability; players pick 2 skills (not 3) | Character abilities are fixed per character |
+| D11 | 2026-12-22 | Build the Balance Lab core first, then the Team/Skill engine | The Lab becomes the test harness for the skill work |
+| D12 | 2026-12-22 | Open points O1–O12 accepted as proposed (§9) | Simplest consistent rules; numbers are checked later by the Balance Lab |
+| D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers in `baseline.json`, `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
+
+## 11. Roadmap
+
+Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
+
+### Phase L – Balance Lab core (first, works with the 33 characters)
+
+| # | Task | Size | Depends on |
+|---|---|---|---|
+| L0 ✅ | Replace `UPSTREAM_SYNC.md` with a short "how to change rules and build" note (`DEVELOPMENT.md`) | S | — |
+| L1 ✅ | Pluggable `RNG` in the engine (default = today's sources) + test: same seed ⇒ same game (`balance/rng.js`, `tests/tycoon_rng.js`) | S | — |
+| L2 | Balance numbers to `balance/config/baseline.json`, `factory(MAP, BAL)`; test that the default game is unchanged | M | — |
+| L3 | `decide` option + `legalActions(G, s)` | M | — |
+| L4 | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay | M | L1 |
+| L5 | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies | M | L4 |
+| L6 | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical | M | L3 |
+| L7 | `balance:compare` (paired, same seeds) | M | L2, L5 |
+| L8 | `REVIEW.md` (AI reviewer brief), candidate format, `HISTORY.md` | S | L5 |
+
+### Phase T – Team Mode
+
+| # | Task | Size | Depends on |
+|---|---|---|---|
+| T1 | `isFoe`, team data, replace foe checks (cards, characters, computer targets) | M | — |
+| T2 | Lobby: mode toggle, team assignment, owner swap (server + web + phone) | M | T1 |
+| T3 | Rent / takeover between teammates, team win, round-limit win, ranking, gift limit | M | T1 |
+| T4 | Team Player personality + Lab team reports; tests 4 / 6 / 8 players | M | T3, L6 |
+
+### Phase S – Skill engine and skills
+
+| # | Task | Size | Depends on |
+|---|---|---|---|
+| S1 | `tycoon-skills/skills.js`: registry, state, limits, tags, resolution order | L | L1, L2 |
+| S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
+| S3 | `skill` intent + `seq` anti-replay; computer skill picks and use | M | S1 |
+| S4 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off | M | S1 |
+| S5 | Skills 3, 5, 6, 7, 8, 1, 4 | M | S2 |
+| S6 | Skills 9, 12, 10, 11 | M | S2 |
+| S7 | Skills 13, 14, 15, 16, 2, 20 | M | S2 |
+| S8 | Skills 17, 18, 19, 21 | M | S2 |
+| S9 | Skills 22–25 | M | S2, T3 |
+
+### Phase U – UI (web + phone)
+
+| # | Task | Size | Depends on |
+|---|---|---|---|
+| U1 | Skill bar (ready / used / waiting for a target), target picking on the board | M | S3 |
+| U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9 |
+| U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1 |
+
+### Phase B – Balance
+
+| # | Task | Size | Depends on |
+|---|---|---|---|
+| B1 | Skill metrics, pairs, trios, regression in the Lab | M | L5, S5–S9 |
+| B2 | Baseline runs (Solo / Team), AI review, candidates, user decisions | M | B1 |
+
+Playable early: L → T → S1–S4 + S5 + S7, then the remaining skills, UI polish and balance.
+
+## 12. Tests
+
+- Team Mode with 4 / 6 / 8 players; ally / foe on every card and character; rent / takeover between
+  teammates; team elimination and wins.
+- Skill picking: exactly 2, no duplicates, Team skills only in Team Mode, toggle off = classic game.
+- For each skill:
+  - trigger conditions;
+  - limits (per match, per lap);
+  - durations;
+  - targets (never a teammate);
+  - order of resolution (§6).
+- Rent charged exactly once per landing with any mix of tickets, multipliers, traps and wards.
+- Money check per action: cash changes match the declared steps.
+- Seeded chances (traps 35%) checked over many runs.
+- Server: forged or repeated `skill` messages, wrong window, wrong seat, used-up skill.
+- Lab: same seed ⇒ same game; default config ⇒ same behaviour as today.

@@ -1,0 +1,73 @@
+# Development notes
+
+This repo started as a trimmed copy of https://github.com/hoangdieuctu/games (7 games + a WebSocket
+relay). Since 2026-12-22 it is independent: **no more upstream syncs**. The last upstream commit
+taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` was never taken.
+
+## Online architecture (the server keeps the game)
+
+- Every player, including the room creator, is a client of `server.js`. Each game has
+  `engines/<game>.js` (room logic on the server; the Tycoon games share `engines/_tycoon_room.js`)
+  and `<game>/engine.js` (rules shared by the browser and the server).
+- Voice chat (amongus, tycoon games): WebRTC mesh, `ws-adapter.js` provides `peer.call()`; the
+  server only relays signalling (`_t:'rtc'`). STUN only by default; set `ICE_SERVERS` (JSON array of
+  RTCIceServer) to add TURN, served at `/ice.json`.
+- Amongus: offline play still runs the old simulation in `index.html`, online play uses
+  `amongus/engine.js`, so rules and bots exist twice.
+
+## Tycoon games: one rule source
+
+"Tycoon 4" = the square board (`tycoon/` and Tycoon 2 "Tứ Phương"); "Tycoon 6" = the hexagon board
+(`tycoon-hex/` and Tycoon 2 "Lục Hợp"). A change for one board usually applies to both pages.
+
+- **Rules:** `tycoon-hex/engine.js` (no DOM). **UI:** `tycoon-hex/index.html`. Edit these.
+- **Generated, never edit by hand:** `tycoon2/engine.js`, `tycoon2/index.html`, `tycoon/index.html`
+  (and the assets copied into `tycoon2/`). Run after every change to tycoon-hex:
+
+  ```sh
+  node tycoon2/build.js
+  ```
+
+  The build patches a few anchors; it stops and names the anchor if one is missing ("soft"
+  anchors, help texts, only warn).
+- Hand-written parts of Tycoon 2: `tycoon2/maps.js` (the two boards and their board-shaped
+  constants), `tycoon2/t2.js` (board choice `?map=`, square geometry for the hexagon renderer),
+  `tycoon2/t2-ui.js` (board picker), `engines/tycoon2.js` (room; the owner switches board in the
+  lobby).
+- `tycoon/` is the Tycoon 2 page locked to the square board (title "Cờ Tỷ Phú", room prefix
+  `typhu2-vibe-`, storage keys `typhu.*` kept from the old game). `tycoon/engine.js` only points to
+  the Tycoon 2 square engine.
+- `tests/split_tycoon.js` was the one-off tool that cut `engine.js` out of the old single-file pages;
+  it is no longer part of any workflow.
+
+## Phone layout (`mobile.js`)
+
+- `mobile.js` at the repo root, loaded with one `<script src="../mobile.js"></script>` just before
+  `</body>` of `tycoon-hex/index.html` (tycoon and tycoon2 get it through the build).
+- Portrait: tilted board, zoom with a camera following the active token, 🔍 overview, prices painted
+  on the squares, player rows above and below the board. Landscape: zoom + camera between the two
+  card columns. It only wraps global game functions (`setView`, `fit`, `renderPlayers`) and reads
+  `G`, `MODE`, `proj`, `toB`…; if one is missing it switches itself off.
+- Research notes: `docs/spikes/mobile-board-rendering.md`.
+
+## Tests
+
+```sh
+node tests/tycoon_sim.js tycoon2:square    # all-computer games on a virtual clock (also tycoon, tycoon-hex, tycoon2:hex)
+node tests/tycoon_srv.js tycoon2:hex       # server room
+node tests/tycoon2_map.js                  # lobby board switch
+node tests/tycoon_rng.js                   # seeded random: same seed replays the same game
+node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
+PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
+```
+
+Server tests may need `NODE_PATH=<repo>/node_modules`.
+
+## Balance Lab
+
+- `balance/rng.js`: seeded random streams; plug into the rules with `T.setRng(makeRng(seed))`
+  (`T.setRng(null)` restores the default). The real game never calls `setRng`.
+
+## Design docs
+
+- `docs/design/team-skills.md`: Team Mode, Skill System and Balance Lab (decisions and roadmap).

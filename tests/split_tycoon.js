@@ -1,7 +1,7 @@
 // Splits a pre-split <game>/index.html into engine.js (rules + controller) and a slimmer, server-driven index.html.
 // usage: node tests/split_tycoon.js tycoon|tycoon-hex [src.html out-dir]
 //   không có src/out: đọc git HEAD:<game>/index.html, ghi đè <game>/ (chỉ dùng lúc tách lần đầu)
-//   có src/out: dùng khi đồng bộ upstream (xem UPSTREAM_SYNC.md)
+//   có src/out: từng dùng khi đồng bộ upstream (repo đã độc lập, xem DEVELOPMENT.md)
 const fs = require('fs'), cp = require('child_process'), path = require('path');
 const game = process.argv[2];
 const HEX = game === 'tycoon-hex';
