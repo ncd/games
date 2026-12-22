@@ -58,7 +58,7 @@
   css.textContent = `
 html.tm-on .board-wrap { padding: 0 4px; }
 html.tm-on #boardBox { overflow: hidden; border-radius: 14px; }
-html.tm-on #board { position: absolute; left: 0; top: 0; will-change: transform; touch-action: none; }
+html.tm-on #board { position: absolute; left: 0; top: 0; will-change: transform; touch-action: none; overflow: visible; } /* price pills of the outer columns may sit past the viewBox */
 html.tm-on #mid { top: auto; bottom: 6px; transform: translateX(-50%) scale(.85); transform-origin: 50% 100%; }
 html.tm-on .mid .actions { top: auto; bottom: 100%; margin: 0 0 4px; }
 #tmZoom { position: absolute; right: 6px; bottom: 6px; z-index: 7; width: 38px; height: 38px; border-radius: 50%; padding: 0;
@@ -197,9 +197,14 @@ html.tm-rows .tm-row { display: flex; }
     if (!HEXPAGE || !rentShown() || (SQ[i].t === 'city' && !(p.lv > 0)) || typeof rentBase !== 'function') return null;
     return { label: fmt(rentBase(G, i)), fill: col(p.owner).main, ink: '#fff', line: '#fff' };
   }
+  // pill outside the outer edge: pushed out along the outward direction on screen far enough that the whole pill
+  // clears the square (left column → to the left, right column → to the right), so tokens never cover it
   function pill(g, i, m, half, dz) {
     const w = m.label.length * FONT * 0.56 + 12;
-    const [x, y] = proj(...toB(i, 0, half + 15), dz), t = mk('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+    const [ex, ey] = proj(...toB(i, 0, half), dz), [fx, fy] = proj(...toB(i, 0, half + 10), dz);
+    const d = Math.hypot(fx - ex, fy - ey) || 1, ux = (fx - ex) / d, uy = (fy - ey) / d;
+    const off = 24 + Math.abs(ux) * w / 2 + Math.abs(uy) * WALL_H / 2 + (uy > 0 ? (typeof SLAB === 'number' ? SLAB : 14) : 0);
+    const x = ex + ux * off, y = ey + uy * off, t = mk('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
     t.append(mk('rect', { x: -w / 2, y: -WALL_H / 2, width: w, height: WALL_H, rx: WALL_H / 2, fill: m.fill, stroke: m.line, 'stroke-width': 1.4 }));
     const tx = mk('text', { class: 'tm-price', y: 1, fill: m.ink }); tx.textContent = m.label; t.append(tx);
     g.appendChild(t);
