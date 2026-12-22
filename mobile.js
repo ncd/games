@@ -108,6 +108,7 @@ html.tm-rows .tm-row { display: flex; }
 .tm-ava.auto::after { content: '🤖'; position: absolute; right: -6px; bottom: -4px; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
 .tm-s.auto { border-style: dashed; border-color: rgba(255,255,255,.35); }
 .tm-s.auto .tm-nm, .tm-s.auto .cash { opacity: .75; }
+.tm-team { position: absolute; left: 3px; top: 3px; font-size: 9px; font-weight: 900; line-height: 13px; min-width: 13px; text-align: center; padding: 0 3px; border-radius: 7px; background: var(--tc, #475569); color: #fff; box-shadow: 0 0 0 1.5px #fff; z-index: 2; }
 .tm-auto { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); white-space: nowrap; font-size: 9.5px; font-weight: 900; line-height: 13px; padding: 0 5px; border-radius: 7px; background: #475569; color: #fff; }
 .tm-bd span.auto { background: #475569; color: #fff; }
 #players .pl .badge.tm-off { background: #475569; color: #fff; }`;
@@ -320,12 +321,22 @@ html.tm-rows .tm-row { display: flex; }
   const worthOf = s => (typeof shownWorth === 'function' ? shownWorth(s) : netWorth(G, s));
   const ava = (s, auto) => { const a = el('div', 'tm-ava' + (auto ? ' auto' : '')); a.appendChild(chibiSvg(G.pl[s].char, true)); return a; };
   const nameOfSeat = s => (G.seats[s].type === 'bot' ? '🤖 ' : '') + (G.seats[s].name || '?');
+  // Team Mode: team badge ("A", "B"… in the card corner, full name as tooltip), colours of the page's team chips
+  const teamBadge = (s, long) => {
+    const t = G.mode === 'team' && G.seats[s] ? G.seats[s].team : null;
+    if (!Number.isInteger(t)) return null;
+    const name = typeof teamName === 'function' ? teamName(t) : 'Đội ' + 'ABCD'[t], b = el('span', 'tm-team', long ? name : name.replace(/^Đội /, ''));
+    if (typeof TEAM_COLS !== 'undefined' && TEAM_COLS[t]) b.style.setProperty('--tc', TEAM_COLS[t]);
+    b.title = name;
+    return b;
+  };
   function bigCard(s, rank, cls) {
     const P = G.pl[s], c = el('div', 'tm-c tm-b' + cls), st = autoState(s);
     const r1 = el('div', 'r1'); r1.append(ava(s, !!st), el('span', 'tm-nm', nameOfSeat(s))); if (rank) r1.append(el('span', 'tm-rk r' + rank, rank));
     const r2 = el('div', 'r2');
     if (P.out) r2.append(el('span', '', 'phá sản')); else r2.append(el('span', 'cash', fmt(P.cash)), el('span', 'worth', '🏠 ' + fmt(worthOf(s))));
     c.append(r1, r2);
+    const tb = teamBadge(s, false); if (tb) c.append(tb);
     if (!P.out) {
       const gs = el('div', 'tm-goals');
       for (const g of goalsOf(G, s)) { const x = el('span', g.n >= g.max ? 'won' : g.max - g.n === 1 ? 'near' : '', `${g.ico}${g.n}/${g.max}`); x.title = g.name; gs.appendChild(x); }
@@ -342,6 +353,7 @@ html.tm-rows .tm-row { display: flex; }
     const P = G.pl[s], st = !P.out && autoState(s), c = el('div', 'tm-c tm-s' + cls + (st ? ' auto' : ''));
     c.append(ava(s, !!st), el('span', 'tm-nm', nameOfSeat(s)), el('span', 'cash', P.out ? 'phá sản' : fmt(P.cash)));
     if (rank) c.append(el('span', 'tm-rk r' + rank, rank));
+    const tb = teamBadge(s, false); if (tb) c.append(tb);
     const near = !P.out && goalsOf(G, s).find(g => g.max - g.n === 1);
     if (st) c.append(el('span', 'tm-auto', st === 'off' ? '📴 máy chơi thay' : '⏳ máy chơi thay'));
     else if (near) c.append(el('span', 'tm-near', `${near.ico} 1 bước nữa`));
@@ -354,7 +366,7 @@ html.tm-rows .tm-row { display: flex; }
     if (!on) { rowKey = ''; return; }
     const turn = typeof shownTurn === 'function' ? shownTurn() : G.turn;
     const me = SEATS.findIndex(k => G.seats[k] && isMine(k));
-    const key = JSON.stringify([turn, me, G.props.map(p => p && [p.owner, p.lv]), SEATS.map(s => G.seats[s] && [G.seats[s].name, G.seats[s].type, autoState(s), G.pl[s].cash, G.pl[s].out, G.pl[s].jail, G.pl[s].bus, G.pl[s].char, colIdx(s), G.pl[s].loan && G.pl[s].loan.amt, worthOf(s)])]);
+    const key = JSON.stringify([turn, me, G.mode, G.props.map(p => p && [p.owner, p.lv]), SEATS.map(s => G.seats[s] && [G.seats[s].name, G.seats[s].team, G.seats[s].type, autoState(s), G.pl[s].cash, G.pl[s].out, G.pl[s].jail, G.pl[s].bus, G.pl[s].char, colIdx(s), G.pl[s].loan && G.pl[s].loan.amt, worthOf(s)])]);
     if (key === rowKey) return; rowKey = key;
     const live = SEATS.filter(s => G.seats[s] && !G.pl[s].out).sort((a, b) => worthOf(b) - worthOf(a));
     // play order starting after me; first half above the board, second half below; my card pinned bottom right
