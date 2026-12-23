@@ -18,8 +18,10 @@ const def = require('../tycoon-skills/skills.js').REGISTRY.byId[skillId].params[
 // 1. accepted
 ok(validateCandidate(good, { name: 'rob-rate-12' }).ok, 'good candidate rejected');
 ok(with_({ overrides: { ROB_RATE: 0.12, BANKER_CAP: 400, WIZARD_HITS: 3 } }).ok, 'several ability numbers rejected');
-ok(with_({ overrides: { skills: { [skillId]: { params: { [param]: def } } } } }).ok, 'skill params at the default rejected');
-ok(with_({ overrides: { BANKER_CAP: null } }).ok, 'null for a key that defaults to null rejected');
+ok(with_({ overrides: { skills: { [skillId]: { params: { [param]: def + 1 } } } } }).ok, 'a changed skill param rejected');
+ok(with_({ overrides: { ROB_RATE: 0.15, MC_MULT: 3 } }).ok, 'a no-op value next to a real change rejected');
+ok(with_({ overrides: { MC_MULT: 1.5, DIVA_MULT: 4, PHOENIX_MULT: 3, BANKER_CAP: 400 } }).ok, 'valid multipliers / cap rejected');
+ok(with_({ overrides: { BANKER_CAP: null, ROB_RATE: 0.12 } }).ok, 'null for a key that defaults to null rejected');
 
 // 2. envelope
 rejects(with_({ id: 'other' }), /file name/, 'id differs from the file name');
@@ -39,6 +41,16 @@ rejects(with_({ overrides: { WIZARD_HITS: 1.5 } }), /whole number/, 'fractional 
 rejects(with_({ overrides: { ROB_RATE: null } }), /null is only allowed/, 'null for a key with a number default');
 rejects(with_({ overrides: { skills: { mc: { variant: 'x' } } } }), /character/, 'variant for a character ability');
 rejects(with_({ overrides: { mc: 2 } }), /is a character/, 'character id as a balance key');
+
+// 3b. an ability keeps its effect (D15): neutralising values and no-ops
+for (const [k, v] of [['ROB_RATE', 0], ['WIZARD_CHANCE', 0], ['DIVA_MULT', 0], ['AVENGER_BACK', 0], ['MC_MULT', 1], ['PHOENIX_MULT', 1], ['BANKER_CAP', 0]])
+  rejects(with_({ overrides: { [k]: v } }), /neutralise|switch the ability off/, `${k}: ${v} accepted`);
+rejects(with_({ overrides: { MC_MULT: 0.5 } }), /same side of 1/, 'multiplier reversed');
+rejects(with_({ overrides: { ROB_RATE: 0.15 } }), /no-op/, 'default value accepted');
+rejects(with_({ overrides: { BANKER_CAP: null } }), /no-op/, 'null for a null default is a no-op');
+rejects(with_({ overrides: { skills: {} } }), /non-empty|no-op/, 'empty skills');
+rejects(with_({ overrides: { skills: { [skillId]: {} } } }), /no-op/, 'empty skill entry');
+rejects(with_({ overrides: { skills: { [skillId]: { params: { [param]: def } } } } }), /no-op/, 'skill param at the default');
 
 // 4. optional skills
 rejects(with_({ overrides: { skills: { nope: { params: {} } } } }), /unknown skill id/, 'unknown skill');

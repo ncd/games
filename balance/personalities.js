@@ -1,6 +1,6 @@
 // Balance Lab personalities (roadmap L6): computer players built on the `decide(G, s, legal)` hook and `legalActions` (L3).
 // They are registered in balance/policies.js, so they are selected like any policy (`--new aggressive`, `--old random`,
-// `aggressive:{"reserve":100}`) and their weights are part of the spec and so of the config hash of a run.
+// `aggressive:{"reserve":100}`) and their spec (weights) is stored in the run's cfg and compared on resume; the config hash covers the source files only, not the weights.
 //
 //   default        today's computer (decide = null): the built-in rules play; same as `builtin`, named for the Lab roster
 //   random         the fuzz player of B0: a uniformly random legal action (finishing turns often enough for games to end)

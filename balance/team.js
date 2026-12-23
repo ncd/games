@@ -1,6 +1,6 @@
 // Balance Lab Team Player (roadmap T4): a computer personality for Team Mode games, built on the same `decide(G, s, legal)` hook
 // and `legalActions` as the L6 personalities (balance/personalities.js). Registered in balance/policies.js as `team`, so it is
-// selected like any policy (`--new team`, `team:{"yieldGroup":false}`) and its weights and source file are part of the config hash.
+// selected like any policy (`--new team`, `team:{"yieldGroup":false}`) and its spec (weights) is stored in the run's cfg and compared on resume; the config hash covers the source files only, not the weights.
 //
 //   team   plays for the team, not only for itself:
 //          - leaves a colour group the teammate has started (monopoly win is per player, so two members on one group would only

@@ -8,7 +8,9 @@ rules, and never decide: the owner accepts or rejects each candidate (design: `d
 - `balance/runs/<run-id>/report.md` and `report.json` (and the `report-*.csv` tables) from `npm run balance:report`:
   win rate by character and by seat with 95% Wilson intervals, game length, how games end, bankruptcies, anomalies.
   The report flags a character at 99% against its fair share (the mean of 1 / players over the games it sat in), so
-  mixed table sizes need no correction. Rows with fewer than 30 finished games are never flagged.
+  mixed table sizes need no correction. In Team Mode the fair share is 1 / teams, not 1 / players, and seats of the same
+  team are not independent, so seat and character win-rate intervals are slightly too narrow. Known small limitation: the `tactical` personality's aim is initialised
+  with a fixed default, not learned from the game. Rows with fewer than 30 finished games are never flagged.
 - `compare.md` / `compare.json` from `npm run balance:compare`: the same seeds played with two configurations, paired
   differences with intervals, winner changes, flags.
 - `balance/runs/<run-id>/manifest.json`: the exact configuration (board, seed, players, options, `balance`, engine and

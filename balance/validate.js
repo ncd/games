@@ -21,6 +21,8 @@
 // played: unknown keys / skills / params / variants, values outside the range declared next to the default (skills) or
 // outside the sanity range below (abilities), a variant in a "value" candidate, an "effect" candidate without a variant,
 // missing texts. The engines then build with the overrides, so everything their own checks reject is rejected as well.
+// A value must keep the ability's effect in the same direction (D15): a *_MULT stays on the same side of 1 as its default, any other
+// value stays > 0 (BANKER_CAP, default null = no cap, may be set to a number > 0); a candidate whose overrides all equal the defaults is rejected.
 // Exit code 0 = every file valid, 1 = a file is invalid, 2 = usage / unreadable file.
 'use strict';
 const fs = require('fs');
@@ -36,6 +38,8 @@ const isText = v => typeof v === 'string' && v.trim().length > 0;
 // BALANCE numbers that count things (whole numbers >= 1); the other numbers are money or rates
 const COUNTS = ['WIZARD_HITS', 'INVESTOR_TOP', 'RACER_ROLLS', 'PHOENIX_RANK', 'PILOT_LAPS', 'MAGNET_RANGE'];
 // a share of something that defaults to <= 1 stays within 0..1 (rates, chances, discounts, cuts)
+// multipliers: 1 means no effect, the sign of (value - 1) is the direction of the ability
+const MULT_KEY = /_MULT$/;
 const SHARE_KEY = /(RATE|CHANCE|OFF|CUT|BACK|BONUS)$/;
 
 // overrides of a --balance file: a candidate (has `overrides`) or a plain overrides object
@@ -68,6 +72,12 @@ function validateCandidate(c, { name = null } = {}) {
     if (v < 0) err(`${k} = ${v} must not be negative`);
     if (COUNTS.includes(k) && (!Number.isInteger(v) || v < 1)) err(`${k} = ${v} must be a whole number >= 1`);
     if (SHARE_KEY.test(k) && typeof base[k] === 'number' && base[k] <= 1 && v > 1) err(`${k} = ${v} is a share and must be at most 1`);
+    // the ability keeps its effect (D15): a multiplier stays on the same side of 1 as its default, any other value stays > 0
+    // (a key that defaults to null, BANKER_CAP, is "no cap": a cap must be > 0, 0 would switch the ability off)
+    if (v >= 0) {
+      if (MULT_KEY.test(k) && typeof base[k] === 'number') { if (v === 1 || (v - 1) * (base[k] - 1) <= 0) err(`${k} = ${v} would neutralise or reverse the ability: a multiplier must stay on the same side of 1 as its default ${base[k]}`); }
+      else if (!MULT_KEY.test(k) && v <= 0) err(`${k} = ${v} would switch the ability off: it must be > 0`);
+    }
   }
   // optional skills: ids, params, variants (ranges are the registry's own); a variant is an effect change
   const changed = [];
@@ -91,6 +101,16 @@ function validateCandidate(c, { name = null } = {}) {
   }
   if (isObj(c.texts)) for (const id of Object.keys(c.texts)) if (!changed.includes(id)) err(`texts.${id} given but the effect of ${id} does not change`);
   if (errors.length) return { ok: false, errors };
+  // a candidate that changes nothing (every value equals its default) is no candidate
+  const sameAsDefault = k => bal[k] === base[k];
+  let changes = Object.keys(bal).some(k => !sameAsDefault(k)) || changed.length > 0;
+  if (!changes && isObj(skills)) {
+    for (const id of Object.keys(skills)) {
+      const def = Skills.REGISTRY.byId[id], p = isObj(skills[id]) && isObj(skills[id].params) ? skills[id].params : {};
+      if (Object.keys(p).some(n => p[n] !== def.params[n])) changes = true;
+    }
+  }
+  if (!changes) { err('no-op: every override equals the default, nothing would change'); return { ok: false, errors }; }
 
   // the engines have the last word (skill ranges, cross-checks of params, unknown keys); both boards and Tycoon 2 on both maps
   const build = [['tycoon-hex', () => Hex.withBalance(c.overrides)], ['tycoon2:square', () => T2.forMap('square', c.overrides)], ['tycoon2:hex', () => T2.forMap('hex', c.overrides)]];
