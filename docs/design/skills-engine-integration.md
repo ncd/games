@@ -1,0 +1,603 @@
+# Design: integrating the Skill Engine into the Tycoon rules (roadmap S2, task "S2-A")
+
+- Status: **proposal, waiting for the owner's approval.** Nothing in the engine has been changed yet; this document is the only file written by the investigation.
+- Created: 2026-12-23. Base: branch `feat/balance-lab`, S1 = `e192858` + hardening `1c490bb`.
+- Inputs read in full: `docs/design/team-skills.md` (§2–§11), `docs/design/skill-names-vi.md`, `DEVELOPMENT.md`, `tycoon-skills/skills.js` + its test,
+  `tycoon-hex/engine.js` (1580 lines), `tycoon2/build.js`, `tycoon2/maps.js`, `engines/_tycoon_room.js`, `engines/tycoon*.js`, `balance/runner.js`,
+  `balance/simulate.js` (engine hash, `loadEngine`), `balance/rng.js`, `tests/tycoon_{legal,team,rng,sim,srv,balance}.js`, `tycoon-bots/strategic.js`,
+  and the relevant parts of `tycoon-hex/index.html` (script tags, `animateStep`, `moneyDelta`, `validState`, `act`).
+- Conventions: `E:n` = `tycoon-hex/engine.js` line n (the generated `tycoon2/engine.js` is the same file +1 line); `K.x` = `TycoonSkills.x`
+  (`tycoon-skills/skills.js`); "S" = the skill state `G.skills`; "P" = `G.pl[s]`.
+- Not verified (said once here): behaviour of the pages in a real browser (only code was read, `tests/mobile_ui.js` / `team_ui.js` need Chrome and were
+  not run), `tests/tycoon_srv.js` (spawns a server, not run). The "12 ambiguities of the S1 report" are not in the repo; section 4.1 maps them from the
+  list in the task and from the comments in `skills.js`. During the investigation the prototype-key hardening of S1 (`byId` without prototype, `metricEvent` checks `REGISTRY.byId`) was committed by someone else as `1c490bb`; the design assumes S1 = `1c490bb`.
+- Tests run at the start (all pass, read-only): `node tycoon-skills/test/skills.js` (797 checks), `tests/tycoon_rng.js`, `tests/tycoon_legal.js` (6.2 s),
+  `tests/tycoon_team.js`, `tests/tycoon_balance.js`. Baseline speed: about 1.2 ms per 4-player hex game, 0.9 ms square (warm, `runGame`).
+
+## 0. Summary of the proposal
+
+1. **Shape.** `tycoon-hex/engine.js` stays the only place that mutates the game. Skills are *off by default*: no `G.skills`, no new key on `G` or `G.pl[s]`,
+   no new random draw, no new step. Every hook starts with one cheap guard (`const S = G.skills; if (!S) …`).
+2. **Rules vs mechanism.** All numbers live in the registry (`K.REGISTRY.byId[id].params`). `skills.js` also owns the pure *formulas and decisions*
+   (amount to refund, who may trigger, what blocks what); the engine only (a) calls them at fixed hook sites, (b) moves money / tokens / cards and
+   (c) writes steps. Section 3.
+3. **Loading.** The engine soft-requires the module (`typeof TycoonSkills !== 'undefined' ? TycoonSkills : require('../tycoon-skills/skills.js')`, the same
+   relative path from `tycoon-hex/`, `tycoon2/`, `tycoon/`). One `<script src="../tycoon-skills/skills.js">` line in `tycoon-hex/index.html`; `build.js`
+   copies it unchanged. `balance/simulate.js` adds the file to the engine hash. Overrides ride on `withBalance` / `forMap` as one reserved key `skills`.
+4. **Protocol.** One new waiting step `G.step = 'dice'` (plus `G.roll`), two new intent shapes (`{t:'skill', …}`, `{t:'go'}`), one new step kind `{k:'skill', …}`
+   that carries the money / metric of every skill effect. A game without skills never produces any of them, and the UI cannot switch skills on before U0,
+   so cached old pages cannot meet them.
+5. **Sequencing.** S2 is split into seven small, individually revertible milestones (S2-B … S2-H, section 6). S2-B changes **zero behaviour** and first
+   records a *golden trace* (steps + full `G` + random draws per stream) from the unmodified engine; every later milestone must keep it identical.
+6. **Findings the owner should know** (details in section 4 and 8): the design leaves open what happens to a trap / ward when the property changes hands or its
+   owner goes bankrupt; whether a blocked Di Hình still costs the roll; whether a target that already carries a mark is a valid target; the base of the Cửu Chuyển
+   refund on a loan; rounding (S1's `share` rounds to 1, the engine rounds money to 10); `partyJump` (Dân Chơi) uses `moveBy` with `how: 'fly'`, so the path
+   scan must key on `how`, not on the function; Định Thân must be checked **before** the bus / flight / jail block of `nextTurn` to keep the ticket (the §6.1 text
+   lists it after); bots would **stall** on an unknown `G.step` (`botAct` has no default), so the new step needs a bot case in the very first milestone that
+   introduces it.
+
+## 1. Hook inventory
+
+### 1.1 What the engine looks like today (verified)
+
+| Fact | Where |
+|---|---|
+| One roll = one commit: `doRoll` builds `steps = [dice, bonus?, free/stay/triple/boost/reverse…, move, …]`, then `finish()` | E:662–695 |
+| Step kind `dice` (`{k:'dice', s, d, dbl, par}`) is emitted once per roll; the Lab counts it as a turn (`balance/runner.js` `turns++`) | E:674, runner.js:27 |
+| `P.laps++` and salary only in `moveBy`; no other writer | E:705 |
+| `G.round++` only in `nextTurn` | E:1402 |
+| `P.out = true` only in `liquidate` | E:954 |
+| `P.jail = 0` in 5 places (doubles in jail, served time, Đại Xá event, fee, card) | E:680, 1431, 1451, 1465, 1470 |
+| Owner of a square is written in: `hack` 838, `swapTheirs` 1158–1159, `doBuy` 1214, `doBuyTour` 1226, `doTakeover` 1233, `doAucEnd` 1313, `resetProp` 1062 (called from `liquidate` 950, `insure` 975, `forceSell` 1167, `doSell` 1279, `loanDue` 1378, `foreclose` 992, `doAucEnd` 1317) | see column |
+| `moveBy` callers: `doRoll` 680 / 691, `moveTo` 811 (← `applyCard` 1020, `partyJump` 1083 with `how:'fly'`, bus pick 1110). `flyTo` (jump, no `moveBy`) callers: 1116, 1122 | |
+| Cash is mutated directly (without `charge`) in: `magnet` 745, `scoop` 753, `lawyerBlock` 760, `taxIn` 768, `rob` 787, `premium` 798, `robin` 808, avenger refund 850, `homePay` 905, bday 1040, treat 1050, `loanDue` 1380 | |
+| `charge()` only handles rent (via `payRent`) and tax; `doPayDebt` repeats the same three payment lines | E:924–937, 1264–1275 |
+| `botAct` has a `switch (G.step)` with **no default**: an unknown step returns `undefined` and the seat never acts again | E:1535–1570 |
+| `stepMs` returns 0 for unknown step kinds; the page's `animateStep` default sleeps `stepMs`, `stepText` default is `null`, `moneyDelta` ignores unknown kinds | E:539; index.html:3714, 3827, 2842 |
+| The page mirrors cash from steps (`moneyDelta`) and takes the full `G` on every `state` message; `validState` only checks known fields | index.html:2842, 4878 |
+| The server broadcasts the whole `G` (minus `deck`, `cid`) after each commit; `extraIntents` is an existing extension point | `_tycoon_room.js` 53–60, 235 |
+| `runGame`'s `hash` covers the commit steps and `JSON.stringify(G.pl)` only. **No frozen golden hash exists anywhere**: the tests compare the engine with itself | runner.js:43, grep of tests |
+| Bot names come from `BOT_NAMES`, shuffled with `Math.random` at module load, so `G.seats[].name` differs between processes (a cross-process golden must strip it; verified: same seed, two processes, digest differs only through the names) | E:39 |
+
+### 1.2 Hook sites in `tycoon-hex/engine.js`
+
+"Slot" = position in the §6 order of resolution (1 turn start, 2 roll window, 3 dice, 4 path, 5 landing / rent, 6 after a payment, 7 ownership, 8 cannot pay, 9 end of turn).
+"S1 helper" = what the hook calls. "New" = what has to be added. IDs (H1 …) are used in the matrix of 1.3 and in section 6.
+
+| ID | Site (current code) | Exists today | To add (only when `G.skills`) | Slot | S1 helpers |
+|---|---|---|---|---|---|
+| H1 | `freshGame` E:544–568 | builds `G`, `G.mode`, chars, cash | `opts.skills` → `G.skills = K.newState(REG, { mode, v0: startCapital(G), picks (length NS, null for empty seats), round: 1 })`, `G.skillsOn = true`; picks from `seats[s].skills` (validated) else random from a new RNG stream `'skillpick'` (bots / missing) | setup | `validatePicks`, `pool`, `newState` |
+| H2 | `nextTurn` E:1402 (`G.round++`) | round counter, `roundEvent` | `K.tickRound(S, G.round)` right after the increment (before the `maxRound` check); steps for seals that ended | 1 | `tickRound` |
+| H3 | `nextTurn` after E:1430, **before** the jail / bus / fly block E:1431–1437 | mortgage foreclosure 1421, loan due 1423, banker 1428, bank event 1430 | `K.tickTurnStart(S, t, { round })`; if `frozen`: push skill step and `nextTurn(steps)` again (recursion exists already at 1425), leaving `P.bus` / `P.fly` / jail counter untouched | 1 | `tickTurnStart` |
+| H4 | `legalActions` E:589; new `okSkill`, `doSkill`, `apply` case, `autoAct`/`botAct` | roll / jail / visit / pick / casino / spy / debt / end | `roll` window = `G.step==='roll' && !G.again && G.doubles===0 && !P.jail` (first roll, own turn, no auction); `debt` window = `G.step==='debt'`; skill entries `{t:'skill', id, target?, i?, opt?}` listed only when `K.why()==null` and the engine's operand validity holds; at `dice`: `{t:'go'}` + dice skills | 2 | `why`, `canUse`, `spend`, `resolveTargeted`, `placeEffect` |
+| H5 | `doRoll` E:662–695 | dice (+Monkey, parity), `P.rolls++`, Monkey bonus, jail branch / triple / Racer / Dancer, `moveBy`, `finish` | split into `throwDice` → (open `dice` step if any dice skill usable: `G.step='dice'`, `G.roll`, commit `[dice]`) → `resolveDice` (everything after the dice, in the same statement order as today). `doGo` / dice skills re-enter `resolveDice`. See 2.2 | 3 | `canUse(window 'dice')`, `spend`, `hookOrder('dice')` |
+| H6 | `moveBy` E:698–718, before `P.pos = to` | `to`, `passGo`, salary, passing effects, `police`, `rob`, `land` | if `how !== 'fly'`: build the path (squares passed, stop square excluded); `K.scanTraps` (rng tag `'skill'`) may cut `n` / `to` / `passGo`; toll of Landmarks passed before the cut; `G.again = false` when a trap fired | 4 | `scanTraps`, `trapAt`, `hookOrder('path')` |
+| H7 | `moveBy` E:705 (`P.laps++`, salary) | MC / Tết / Phượng multipliers, `r10` | `K.tickLap(S, s, P.laps)` right after `laps++`; if a `salaryCut` mark: `cut = share(salary, cutRate, 10)`, mover keeps `salary − cut`, `by` gets `cut`; the `move` step's `salary` is the net amount the mover received | 4 | `tickLap`, `consumeMark('salaryCut')` |
+| H8 | new `jumpTo(s, i, steps)` next to `flyTo` E:720 | `flyTo` (Phi Công, `flyAny`) | Di Hình swap and Tâm Hữu: set `pos`, push `move` with `how:'fly', fly:true, plane:false`, then `land()`; never calls `moveBy`, so `police` / `rob` / passing effects / path scan do not run | 2 | – |
+| H9 | `land` E:813–900 | offers, hack, rent, takeover offer, tours, tax, start upgrade | **lock** (Phong Tỏa): no `visit` offer for buy 821–824, upgrade 828–829, tour 865, takeover offer 852, start upgrade pick 895, hack 837; `hack` also stops on lock **before** `shielded()` so the owner's card shield is not wasted | 5 | `isLocked` |
+| H10 | `pickOptsOf` E:487 (`upgrade` 491, `upgradeFree` 502) | options of picks | return `[]` for the locked seat (the card then says `nothing`) | 5 | `isLocked` |
+| H11 | `doBuy` 1207, `doBuyTour` 1221, `doTakeover` 1229 | validation | defence in depth: refuse when locked (never reachable if H9 is correct; `legalActions` must agree) | 5 | `isLocked` |
+| H12 | `rentFor` E:355 and `payRent` E:908–922 | discounts (Cô Tiên, Du Khách), Lãng Tử, Thần Bài, Phượng, tickets | ward on the square (`K.wardAt` with `owner === props[i].owner`): `rentFor` skips payer discounts; `payRent` ignores Lãng Tử (still draws its random number) and does not use / spend tickets; Tẩu Hỏa ×`x` with `r10` after Phượng and before the ticket test, mark consumed only when rent is actually charged (not for a free ticket, a Lãng Tử free pass, or 0 rent) | 5 | `wardAt`, `hasMark` / `consumeMark('rentUp')` |
+| H13 | `charge()` E:926–932 (success branch) and `doPayDebt` E:1268–1274 | pay, `taxIn` cut, `pay` step | one shared `afterPay(v, to, amt, kind, steps, i)`: after the `pay` step → Cửu Chuyển refund (payer), Tâm Linh share (receiver's teammate, rent only) | 6 | `paymentHooks`, `canUse`, `spend`, `share`, `record` |
+| H14 | direct takes: `rob` 782, `robin` 803, `premium` 792, `magnet` 740, `lawyerBlock` 757, avenger refund 850, bday 1038, treat 1048, `loanDue` 1380 | move cash, one step each | (a) **zen** check: `K.isProtected(S, v)` and `isFoe` → amount 0, step skipped; (b) `afterPay(v, …, kind 'take' / 'card' / 'interest')` for the payer; `treat` is one aggregated payment per card, `loanDue` uses the interest part only | 6 | `isProtected`, `paymentHooks` |
+| H15 | `applyCard` pot E:1022–1026 and `cardFn` bday E:1034–1044 | cash gains | `cardGain(s, amt, steps)`: Thiên Hàng +50 % once per lap (after the card's own step) | 6 | `canUse`, `spend`, `share` |
+| H16 | before `checkMonopoly` in `finish` E:1068–1071 and in `doAucEnd` E:1315 | monopoly check | `ownershipScan(steps)`: for each seat with Nhất Bản, each colour group fully owned and not yet paid → bank pays, then the existing monopoly check. A **scan** (not per-write hooks) so every owner write of 1.1 is covered, including the other party of a swap and the auction buyer | 7 | `canUse(…, { group })`, `spend`, `share` |
+| H17 | `charge()` E:933–936 (shortfall) | `debt` step, instant `liquidate` test | before the `debt` step: Đồng Sinh (teammate transfers), then Hoán Cốt (mark `fullSale`, use spent, `record`), then recompute `P.cash >= amt`; the instant-bankruptcy test uses the full-sale value | 8 | `hookOrder('debt')`, `canUse`, `spend`, `addMark('fullSale')` |
+| H18 | `sellValue` E:301 / `liquid` E:374 | `invested / 2`, owner = `G.props[i].owner` | `sellValue(G, i)` keeps its signature (the page calls it with 2 arguments, index.html:4406) and reads the owner's `fullSale` mark → `invested × sellRate`; covers `doSell` 1278, `liquidate` 948, `insure` 973, `loanDue` 1376, `liquid` 374. The mark exists only during the owner's own debt, so `forceSell` 1166 is unaffected | 8 | `hasMark('fullSale')`, `params.sellRate` |
+| H19 | `doPayDebt` 1264, `liquidate` end 954, `insure` end 982, `loanDue` end 1380–1381 | | clear `fullSale` (`removeMarks`) | 8 | `removeMarks` |
+| H20 | `loanDue` E:1369–1382 | loop selling the cheapest property | Đồng Sinh + Hoán Cốt before the loop when `P.cash < amt`; refund on the interest part (`amt − principal`) | 8 | as H17 |
+| H21 | `liquidate` E:954 (`P.out = true`) | bankruptcy | drop traps / wards owned by `s` (properties were reset), keep the metric stats; `S.pl[s]` stays | 8 | new `clearSeat` (S1 follow-up) |
+| H22 | the 5 `P.jail = 0` sites (H-list 1.1) | | `leftJail(s)` helper: places a `jailExit` mark (max 1) consumed by the first dice move (Ngục Trung) | 3 | new mark (S1 follow-up) |
+| H23 | `resetProp` E:1060, `hack` 838, `swapTheirs` 1158, `doTakeover` 1233, `doAucEnd` 1313 | owner writes | `dropSquareEffects(i)`: delete the trap / ward on `i` when its owner is no longer the property's owner (needs the owner's decision, Q4) | 7 | new helper (S1 follow-up) |
+| H24 | `settle` E:1097, `drive` 1480, `botAct` 1532, `autoAct` 1523 | | `'dice'` in the "still waiting" list of `settle`; **`botAct` case `'dice'` → continue without a skill (`go`)**; a default branch that logs / ends the turn instead of stalling | 9 | – |
+| H25 | `stepMs` E:518, `apply` E:1509, exports E:1579, controller exports 1574 | | `skill` / `frozen` durations; `case 'skill'`, `case 'go'`; export `SKILLS` (registry in use), `skillsOn`, new helpers; append to the export list (build anchor `return { BALANCE, ` stays) | – | – |
+
+### 1.3 Matrix: the 25 skills × hooks
+
+"S2" = what the S2 milestones deliver (mechanism, exercised with S1 helpers and test-injected marks); "S5–S9" = what the skill's own roadmap task still adds
+(its activation applier, its formula in `skills.js`, its unit tests, metric `value`). Activation = intent `{t:'skill', id, …}` through H4 unless "passive".
+
+| # | id | Kind / window | Hook sites (this document) | §6 slot | S1 helpers used | S2 delivers | Left for S5–S9 |
+|---|---|---|---|---|---|---|---|
+| 1 | `hoancot` | passive, debt | H17, H18, H19, H20 | 8.2 | `canUse`, `spend`, `addMark/removeMarks('fullSale')`, `params.sellRate` | order Đồng Sinh → Hoán Cốt → `debt`; `sellValue` reads the mark; clearing sites | trigger text, metric value (extra money from the sales), tests |
+| 2 | `bequan` | active, roll, replaces roll, self | H4 (`doSkill`), H3 (expiry), H14 (zen checks), `nextTurn` | 1, 2 | `spend`, `placeEffect('bequan')`, `isProtected`, `tickTurnStart` | zen consumption at the 6 loss sites; turn ends with no move | applier, tests |
+| 3 | `kimdan` | passive, payments | H13, H14, H20 | 6 | `paymentHooks`, `canUse`, `spend`, `share`, `record` | `afterPay` plumbing and every payment kind routed through it | refund formula, 2 uses, minimum, tests |
+| 4 | `nguctrung` | passive + choice, dice | H22 (jailExit), H5 (dice step), H4 | 3.4 | `canUse`, `spend` (only for `opt > 0`), new `jailExit` mark | dice step with `{t:'skill', id:'nguctrung', opt:0..3}` as the last stage | text, metric, tests |
+| 5 | `nhatban` | passive, owner | H16, H23 | 7 | `canUse(…, { group })`, `spend`, `share` | `ownershipScan` at every monopoly check | group payout, tests |
+| 6 | `mailo` | passive, path | H6 | 4.3 | `canUse`, `params.tollRate/maxPerMove`, `paymentHooks('toll')` for the payer | path with Landmarks passed before a cut; never for `how:'fly'`; toll = `rentBase` × rate, pays what the mover has | selection of "highest", tests |
+| 7 | `thienhang` | passive, card gains | H15 | 6 | `canUse` (lap), `spend`, `share` | `cardGain` at the two card sites | tests, O7 measurement |
+| 8 | `hoathach` | active, roll or debt | H4 | 2 | `spend`, `share(v0)` | windows `roll` and `debt` | applier |
+| 9 | `sucdia` | active, roll, replaces roll | H4, H6 (normal `moveBy`) | 2 | `spend`, params `minSteps/maxSteps` | `moveBy(s, n)` without dice effects, `P.rolls` not incremented | applier |
+| 10 | `thoikhong` | active, dice | H5 | 3.2 | `canUse(window 'dice')`, `spend` | reroll stage of the dice step, 'dice' stream | applier, tests |
+| 11 | `thienco` | active, dice | H5 | 3.3 | same, params `delta/minMove` | ±1 stage | applier |
+| 12 | `dihinh` | active, roll, replaces roll, `attack.single` | H4, H8 (`jumpTo`), `resolveTargeted` | 2 | `resolveTargeted`, `placeEffect` n/a | `jumpTo`, validity (target active, not jailed, `pos !== ISLAND_POS`, different square), blocked → roll still replaced | applier |
+| 13 | `phongtoa` | active, roll, `attack.single` | H4, H3 (expiry), H9, H10, H11 | 1, 5 | `placeEffect('phongtoa')`, `isLocked`, `tickTurnStart` | every purchase / upgrade / takeover / hack gate | applier |
+| 14 | `dieuthu` | active, roll, `attack.single` | H4, hold writes | 2 | `resolveTargeted`, `randomCard`, `params.parityCap/takeCount/reflectCount` | none beyond the generic path | whole applier incl. reflection |
+| 15 | `tauhoa` | active, roll, `debuff.rent` | H4, H12 | 5.6 | `placeEffect('tauhoa')`, `consumeMark('rentUp')` | rent pipeline position and consumption rule | applier |
+| 16 | `tietlo` | active, roll, `attack.single` | H4, H7 | 4.4 | `placeEffect('tietlo')`, `consumeMark('salaryCut')` | split at the salary site | applier |
+| 17 | `diavong` | active, roll, square, `trap` | H4, H6, H7 (expiry), H21, H23 | 4.1–4.2 | `placeEffect('diavong')`, `scanTraps`, `tickLap` | scan with seeded `'skill'` stream, cut, doubles chain ends, cleanup | applier (square validity) |
+| 18 | `dinhthan` | active, roll, `attack.single` | H4, H3 | 1 | `placeEffect('dinhthan')`, `tickTurnStart` | frozen turn skipped, ticket kept | applier |
+| 19 | `phongan` | active, roll, `attack.single` | H4, H2, H7 | 1 | `placeEffect('phongan')`, `isSealed` (inside `why`), `tickRound`, `tickLap` | seal sync with `G.round`, expiry steps | applier |
+| 20 | `cankhon` | active, roll, self | H4 | 2.3 | `placeEffect('cankhon')`, `resolveTargeted` | mirror consumption in the generic path | applier |
+| 21 | `cuucung` | active, roll, square, `rent.mod` | H4, H12, H7 (expiry), H23 | 5 | `placeEffect('cuucung')`, `wardAt`, `tickLap` | ward in `rentFor` / `payRent` | applier |
+| 22 | `tamlinh` | passive team | H13 (rent only) | 6 | `paymentHooks`, `canUse`, `share` | new `mateOf(G, s)` helper | share formula |
+| 23 | `songlong` | active, roll, team | H4 | 2.4 | `placeEffect('songlong')`, `resolveTargeted` shield step | shield consumption in the generic path | applier (teammate out → user only) |
+| 24 | `dongsinh` | passive team | H17, H20 | 8.1 | `canUse`, `spend`, `params.capV0` | order before Hoán Cốt | transfer formula |
+| 25 | `tamhuu` | active, roll, replaces roll, ally | H4, H8 | 2 | `resolveTargeted` (ally: no mirror / shield) | `jumpTo` mate's square | applier |
+
+### 1.4 Follow-ups needed in `tycoon-skills/skills.js` (small, no rule change)
+
+| # | Gap found while reading the engine | Proposal |
+|---|---|---|
+| S1-a | `share(base, rate)` rounds to 1; the engine rounds money to 10 (`r10`, E:105) and a 5 % share of 130 would be `$7` | `share(base, rate, unit = 1)`; the engine always passes `10` (Q2). Backward compatible |
+| S1-b | No mark for "left Côn Đảo, first move pending" (Ngục Trung) | add mark `jailExit` (`max: 1`) to `MARKS` |
+| S1-c | No way to remove a trap / ward (ownership change, bankruptcy) | `removeSquareEffect(S, square)` and `clearSeat(S, seat)` |
+| S1-d | `placeEffect('songlong', { by, on })` with `on` missing / equal to `by` (teammate out) throws or gives two shields to `by` | accept `on: null` → only `by` gets a shield |
+| S1-e | `isLocked`, `isProtected`, `hasMark`, `tickTurnStart`, `tickLap`, `addMark` throw for a seat without state (`newState` only creates `pl` for `picks.length` seats) | engine always passes `picks` of length `NS` (null for empty seats); document in `newState` |
+| S1-f | `usesLeft` / `canUse` for `nhatban` throws without `{ group }` | document: `legalActions` must never call it without a group (it is passive, so it is never listed) |
+| S1-g | Pure calculators for formulas are missing (refund, share, toll, group bonus, transfer, salary split, rent ×) | add `K.calc` (one pure function per formula, params + rounding unit) as each skill is implemented in S5–S9; S2 only needs `share` |
+
+## 2. Execution flows
+
+### 2.1 Skill activation (intent → validation → resolution → steps)
+
+```mermaid
+flowchart TD
+  A["intent {t:'skill', id, target?, i?, opt?, seq} (human: room) or action from decide / botAct (computer)"] --> B{"room: play, own turn, no auction, seq == G.seq?"}
+  B -- "no" --> X["ignored: no commit, G.seq unchanged, no state touched"]
+  B -- "yes" --> C["ctl.doSkill(s, intent)  (same code offline and online)"]
+  C --> D{"engine gate: G.skills present, id is a registry id, window open, K.why(...) == null"}
+  D -- "no (sealed, limit, not picked, wrong window, once-per-turn)" --> X
+  D -- "yes" --> E{"definition.target"}
+  E -- "foe / ally" --> F["engine validity of the operands: seat active, K.isFoe or teammate, skill conditions (not jailed, pos != ISLAND_POS, different square, holds a card, mark not already on target, ...)"]
+  E -- "square" --> G["square is the user's property, no trap / ward there yet"]
+  E -- "none (self, dice, sucdia range)" --> H["opt in range, mark not already on the user"]
+  F -- "bad" --> X
+  G -- "bad" --> X
+  H -- "bad" --> X
+  F -- "ok" --> I["K.resolveTargeted: user not sealed -> target valid -> spend -> mirror -> shield -> apply (by -> on)"]
+  G -- "ok" --> J["K.spend + K.placeEffect (trap / ward)"]
+  H -- "ok" --> J
+  I --> K1["engine applies by -> on: placeEffect / jumpTo / card transfer / lock ...; placeEffect false => record 'wasted'"]
+  J --> L["steps: {k:'skill', id, s, kind, value, ...payload}; K.record then K.drainEvents so G.skills.events stays empty"]
+  K1 --> L
+  L --> M{"replaces the roll (2, 9, 12, 25)?"}
+  M -- "yes" --> N["Bế Quan: nextTurn. Súc Địa: moveBy. Di Hình / Tâm Hữu: jumpTo + land. Blocked / reflected Di Hình: nothing moves, the roll is still spent and G.again = false"]
+  M -- "no" --> O["commit {type:'turn'} and stay in the same G.step (roll / dice / debt)"]
+  N --> P["finish: ownershipScan, partyJump, checkMonopoly, settle / nextTurn"]
+```
+
+Rules of this flow: (1) a refused intent must leave **no trace** (no state change, no `seq` change): the existing tests detect acceptance by `g.seq !== seq`
+(`tests/tycoon_legal.js` `accepted()`), and `legalActions` must list exactly what passes the gate. Therefore the engine pre-checks with `K.why` and its own
+operand checks and only then calls `resolveTargeted`; the "blocked: seal" and "blocked: invalid" branches of S1 are defence in depth and never fire on a legal path.
+(2) the room checks `seq` (anti-replay of a skill the player already used); the controller does not, so computer decisions through `apply` need no `seq`.
+
+### 2.2 Dice step, movement and path scan
+
+```mermaid
+flowchart TD
+  R0["doRoll(s, par, power)  (step roll or jail)"] --> R1["throwDice: rollPair + Monkey chance + parity loop (as today), parity card spent, G.dice = d, P.rolls++"]
+  R1 --> R2{"skills on and a dice skill usable? (Thời Không not in jail, Thiên Cơ and Ngục Trung only if a move happens)"}
+  R2 -- "no (always when skills are off)" --> R5
+  R2 -- "yes" --> R3["G.step = 'dice', G.roll = {d, par, power, jail, stage}; commit [dice]"]
+  R3 --> R4["client / computer: {t:'skill', id:'thoikhong'} -> reroll with the same power, no parity card (stage 1);  {t:'skill', id:'thienco', opt:+1|-1} (stage 2, min move 1);  {t:'skill', id:'nguctrung', opt:0..3} (stage 3, last);  {t:'go'} -> continue.  Stages only go forward (10 -> 11 -> 4). When nothing usable is left the step resolves by itself"]
+  R4 --> R5["resolveDice (same order as today): Monkey bonus on the FINAL dice, jail branch or doubles++ / triple -> island, Racer x2, Dancer reverse (decided now)"]
+  R5 --> M0["moveBy(s, n, steps, how)"]
+  M0 --> M1{"how == 'fly' (Dân Chơi) or n == 0?"}
+  M1 -- "yes" --> M5
+  M1 -- "no: path = squares passed, stop square excluded, in the direction of n" --> M2["K.scanTraps(S, REG, path, s, () => RNG.random('skill'), isFoe): first trap that fires cuts the move there (n, to, passGo recomputed), trap removed, G.again = false"]
+  M2 --> M3["Mãi Lộ: Landmarks passed BEFORE the cut (trap square excluded), foes of the mover with an unsealed Mãi Lộ, highest rentBase first, one toll per move; mover pays min(cash, toll), never debt; afterPay(kind 'toll')"]
+  M3 --> M5["if passGo: P.laps++, K.tickLap, salary (MC / Tết / Phượng), Tiệt Lộ split, then the existing passing effects (Pháp Sư, Hiệp Đạo, Người Bảo Hiểm, Nhà Sưu Tầm, Phi Công ticket), police(from, n_cut), robber, land()"]
+  M5 --> L0["land(): lock gates, ward in rent, existing switch; ownership scan and monopoly in finish()"]
+```
+
+Order facts: the `dice` step is a *waiting state*, the existing step kind `{k:'dice'}` is the animation record; the continuation never emits a second `{k:'dice'}`
+(otherwise the Lab's `turns` metric and `gameLog` "Vòng … lượt của" would double count). A reroll is announced as `{k:'skill', id:'thoikhong', d:[a,b], dbl}`.
+`G.doubles++`, the triple-doubles test, the Monkey `$50` and `P.danced` all move *into* `resolveDice`, which is where they already sit relative to each other.
+
+### 2.3 Rent pipeline and payment hooks
+
+```mermaid
+flowchart TD
+  P0["land() on a foe's city / tour: scoop (Nhà Báo), hack (Hacker: not when locked, before the owner's shield), then payRent"] --> P1["1 rentBase (property, events, Phú Bà)"]
+  P1 --> P2["2 payer discounts Cô Tiên / Du Khách  -- skipped when a ward of the OWNER is on the square (rentFor)"]
+  P2 --> P3["3 Lãng Tử free pass (random drawn anyway)  -- ignored under a ward"]
+  P3 --> P4["4 Thần Bài x2"]
+  P4 --> P5["5 Phượng Hoàng x2 (r10)"]
+  P5 --> P6["6 Tẩu Hỏa: if rentUp mark and amt > 0: amt = r10(amt * x)"]
+  P6 --> P7{"7 free ticket (amt >= 100 or > cash) / half ticket -- both skipped and NOT spent under a ward"}
+  P7 -- "free ticket used or Lãng Tử free" --> Z["no payment, rentUp mark kept, no payment hooks"]
+  P7 -- "rent charged" --> P8["consume rentUp mark (metric value = extra rent), charge(s, owner, amt, 'rent')"]
+  P8 --> Q{"cash >= amt?"}
+  Q -- "yes" --> Q1["pay step -> afterPay: 6a Cửu Chuyển refund of the payer (forced, >= 10 % V0, 2 per match) -> 6b Tâm Linh share to the OWNER's teammate (rent only) -> nothing else fires on skill money"]
+  Q -- "no" --> D0["debt flow (2.6); the final payment in doPayDebt runs the same afterPay"]
+  Q1 --> OW["finish(): ownership scan (Nhất Bản) before checkMonopoly"]
+```
+
+Direct takes (`rob`, `robin`, `premium`, `magnet`, avenger refund, `lawyerBlock`, bday, treat, loan interest) do not go through `charge`; they call `afterPay` for the
+payer after their own step and check **zen** before moving money (a protected foe loses 0: the step is skipped). Anti-loop (§6): `afterPay` of a refund, share, bonus or transfer is never called.
+
+### 2.4 Attack and defence (mirror, shield, seal, invalid target)
+
+```mermaid
+flowchart TD
+  U["user picks a targeted skill"] --> V1{"1 user sealed?"}
+  V1 -- "yes" --> B1["not offered; if forced: blocked 'seal', nothing spent"]
+  V1 -- "no" --> V2{"2 target valid? (engine operands + isFoe / mate, in game, not already marked)"}
+  V2 -- "no" --> B2["refused, nothing spent"]
+  V2 -- "yes" --> SP["USE SPENT from here on"]
+  SP --> V3{"3 attack.single and target has a mirror?"}
+  V3 -- "yes" --> R1["mirror consumed; effect now goes target -> user (by/on swapped), never reflected again"]
+  V3 -- "no" --> V4
+  R1 --> V4{"4 (attack.single or debuff.rent) and the seat the effect lands on has a shield?"}
+  V4 -- "yes" --> B3["shield consumed, nothing applies; metric: Song Long trigger + skill blocked"]
+  V4 -- "no" --> AP["5 apply by -> on: placeEffect (mark wasted if already there: cannot happen when 2 refuses it), or money / card / position"]
+  AP --> RL{"replaces the roll?"}
+  B3 --> RL
+  RL -- "yes" --> T["roll is spent anyway; Di Hình blocked / reflected: nothing moves, turn ends"]
+  RL -- "no" --> E["back to the roll window"]
+```
+
+Reflected effects per skill (engine, using `out.by` / `out.on`, never `ctx.user` / `ctx.target`): 13 lock, 18 freeze, 19 seal, 16 salaryCut land on the attacker;
+14 Diệu Thủ takes `K.randomCard` from the attacker's hold for the target (only among cards the taker can hold); 12 Di Hình does nothing (symmetric swap).
+Character defences (Luật Sư fine, city shield card, Thám Tử) are separate systems and stay as they are (§4.6, decision D3).
+
+### 2.5 Effect expiry
+
+| Effect | Placed by | Ends when | Engine hook | S1 helper |
+|---|---|---|---|---|
+| zen (2) | self | start of the holder's next turn | H3 | `tickTurnStart` |
+| lock (13) | foe | after the target's next turn (active during it) | H3 | `tickTurnStart`, `isLocked` |
+| freeze (18) | foe | consumed at the target's next turn start (turn skipped) | H3 | `tickTurnStart` → `frozen` |
+| seal (19) | foe | target passes Start **or** table round reaches `untilRound` (3 rounds) | H7 and H2 | `tickLap`, `tickRound`, `isSealed` |
+| rentUp (15) | foe | when that rent is charged | H12 | `consumeMark` |
+| salaryCut (16) | foe | when that salary is paid | H7 | `consumeMark` |
+| mirror (20), shield (23) | self / team | when used | `resolveTargeted` | `consumeMark` |
+| fullSale (1) | automatic | debt paid, bankruptcy, rescue, loan settled | H19 | `removeMarks` |
+| jailExit | automatic | first dice move after leaving Côn Đảo | H5 | `consumeMark` |
+| trap (17), ward (21) | owner | owner passes Start (`until = laps + params.laps`), trap also when it fires; **proposed**: also when the property changes owner or the owner goes bankrupt | H7, H23, H21 | `tickLap`, new removal helpers |
+| per-lap use counters | – | `P.laps` changes | H7 | `tickLap` |
+
+```mermaid
+flowchart LR
+  T0["nextTurn: G.round++ ?"] -->|"new round"| T1["K.tickRound(S, G.round): seals with untilRound reached end"]
+  T0 --> T2["existing turn-start effects (mortgage, loan, banker, bank event)"]
+  T2 --> T3["K.tickTurnStart(S, t, {round}): turns++, rollSkill=false, freeze -> frozen, lock / zen expiry"]
+  T3 -->|"frozen"| T4["skip: nextTurn again (ticket, jail counter untouched)"]
+  T3 -->|"not frozen"| T5["existing jail / bus / fly / roll step"]
+  M["moveBy passes Start"] --> L1["P.laps++ then K.tickLap: lap counters, seal, this seat's traps / wards"]
+```
+
+### 2.6 Debt and bankruptcy
+
+```mermaid
+flowchart TD
+  C0["charge(s, to, amt) with cash < amt  (also loanDue with cash < loan owed)"] --> C1{"1 Đồng Sinh: s has a teammate with an unsealed Đồng Sinh, use left, cash > 0?"}
+  C1 -- "yes" --> C2["teammate pays min(capV0, shortfall, own cash) (r10), step, use spent"]
+  C1 -- "no" --> C3
+  C2 --> C3{"cash >= amt now?"}
+  C3 -- "yes" --> PAY["pay normally (afterPay)"]
+  C3 -- "no" --> C4{"2 Hoán Cốt: unsealed, use left (first debt)?"}
+  C4 -- "yes" --> C5["use spent, mark fullSale on s: sellValue = invested x sellRate until this debt ends"]
+  C4 -- "no" --> C6
+  C5 --> C6["3 step 'debt'"]
+  C6 --> C7{"liquid(G,s) (full value if marked) + max loan < amt?"}
+  C7 -- "yes" --> LQ["liquidate: 4 Người Bảo Hiểm first (insure: rescue sales also at full value) else 5 bankruptcy: properties sold (full value if marked), creditor paid, P.out, traps / wards dropped, marks cleared"]
+  C7 -- "no" --> DS["G.step = 'debt', G.debt = {to, amt, why, i}: sell (sellValue), mortgage, borrow, auction, Hóa Thạch (window debt), pay, bankrupt"]
+  DS --> PD["doPayDebt: pay -> afterPay -> clear fullSale"]
+  DS --> BK["doBankrupt: liquidate -> clear fullSale"]
+```
+
+## 3. Single source of truth
+
+### 3.1 Who owns what
+
+| Concern | Owner (only source) | Others may |
+|---|---|---|
+| Rule numbers (rates, counts, chances, ranges, limits, windows, tags, hooks, prio) | `K.REGISTRY` / `params` (`withSkillParams` for the Lab) | engine and tests read `REG.byId[id].params.x`; **no literal of a skill number in `tycoon-hex/engine.js`** |
+| Skill formulas and decisions (amounts, eligibility, what blocks what, order inside one hook) | `skills.js`, pure functions | engine calls them |
+| Skill state (uses, marks, seals, traps, wards, stats) | `G.skills` (S1 layout, plain JSON) | engine reads / writes only through S1 helpers |
+| Game state (cash, positions, owners, holds, laps, round, mode, teams) | `G` as today | `G.skills` keeps *derived caches* (`round`, `pl[s].laps`, `turns`) updated **only** by `tickRound` / `tickLap` / `tickTurnStart`; an invariant test checks `S.round === G.round` and `S.pl[s].laps === G.pl[s].laps` after every commit |
+| V0 | `startCapital(G)` (E:253) at game start, copied once into `S.v0` | – |
+| Character abilities | `BALANCE` in the engine (unchanged, D15) | skills never read or write them |
+| Money moves, token moves, card moves, steps | engine | S1 never does |
+| Duplicated engine constants | `PARITY_MAX` (3) vs `dieuthu.parityCap` (3): the effective cap is `Math.min(PARITY_MAX, parityCap)` so the registry can only lower it; `SELL` factor 0.5 in `sellValue` vs `hoancot.sellRate`: the engine factor is a named constant `SELL_RATE = 0.5` and the registry range minimum stays 0.5 | one place each, documented |
+
+Guard against a hidden second copy: a **parameter-sensitivity test** (section 7): for every registry param a scenario is run with the default and with an
+override via `withBalance({ skills: … })`; the observable result must change as computed from the param. A constant hard-coded in the engine fails it.
+
+### 3.2 Loading in browser / Node / server / generated pages
+
+| Context | How `TycoonSkills` arrives |
+|---|---|
+| `tycoon-hex/index.html` | `<script src="../tycoon-skills/skills.js"></script>` placed with the bot scripts (`tycoon-hex/index.html` lines 723–724), **before** `engine.js` |
+| `tycoon2/index.html`, `tycoon/index.html` (generated) | `build.js` replaces only the `engine.js` script tag (`P.rep('engine script', …)`); the bot tags are copied verbatim and `../tycoon-skills/skills.js` resolves identically from `tycoon/`, `tycoon2/`, `tycoon-hex/`. **No `build.js` change.** |
+| Node / server (`engines/*.js`, `balance/*`, tests) | engine factory: `const SK = typeof TycoonSkills !== 'undefined' ? TycoonSkills : (typeof require === 'function' ? require('../tycoon-skills/skills.js') : null)` (same pattern as the `crypto` line E:13). The path is valid inside the generated `tycoon2/engine.js` too |
+| Web Worker for Hard (V9, later) | the worker script `importScripts` the same file before the engine |
+| Missing module | skills-off games never touch `SK`; `freshGame(…, { skills: … })` throws "TycoonSkills not loaded" |
+| Server static files | `server.js` serves the whole repo (`STATIC_DIR = __dirname`, no whitelist): the file is reachable; `railway.toml` has no build step, so the regenerated files must be committed (as today) |
+
+Why not dependency injection (`withSkills(K)`): it needs plumbing in the 3 page loaders, 3 rooms, the runner and every test, for no gain; the soft `require` is
+what `balance/` and `tycoon-bots/` already do. Why not a second effects module: the appliers need the closure (`G`, `RNG`, `steps`, `charge`, `land`); keep them in
+**one contiguous block** of `tycoon-hex/engine.js` (about 500–700 lines when all 25 skills are done) so the diff stays reviewable; `build.js` anchors are not touched.
+
+### 3.3 How the three kinds of override combine
+
+`T = forMap(key, ovr)` / `H.withBalance(ovr)` already call the factory with one object. Proposal: `ovr` may contain **one reserved key `skills`**, shaped exactly
+like the candidate-file format of §8 (`{ "<id>": { "params": { … }, "variant": … } }`):
+
+```js
+// inside the factory (E:125 today)
+const { skills: SKILL_OVR, ...BAL_ONLY } = BAL_OVR || {};
+const BAL = …existing validation of BAL_ONLY…            // unknown keys still rejected
+const REG = SKILL_OVR ? SK.withSkillParams(SKILL_OVR) : SK.REGISTRY;   // throws on a bad id / key / range, like withBalance
+```
+
+- The UMD wrapper (and therefore the `build.js` anchor `umd wrapper`) does not change: it passes `ovr` through unchanged.
+- `T.BAL` / `balanceHash` (simulate.js:63) are unchanged for runs without `skills`; the manifest gets `skillsEffective` (registry params) **only** when the run uses skills (same rule as `cfg.policy`: old manifests stay valid).
+- `withSkillParams` already validates ranges and `variant`; D15's "no `variant` for a character ability" lives in `balance:validate` (L8) and is untouched.
+- The three levels never overlap: `BALANCE` = character abilities; `skills.<id>.params` = optional skills; board shape = `tycoon2/maps.js`.
+- The effective registry is exported as `T.SKILLS`; `G` never stores it (not JSON, and the Lab replays from `cfg`).
+
+### 3.4 Default game bit-for-bit identical (skills off, Solo)
+
+Mechanisms: (1) one guard per hook, no work and no allocation when `G.skills` is absent; (2) no new RNG draw: the new streams `'skill'` / `'skillpick'` are only
+read inside guarded code; (3) `doRoll` refactor keeps the statement order and one commit per roll when no dice skill is usable; (4) `G` and `G.pl[s]` get no new key
+(the Lab hash is `JSON.stringify(G.pl)`); (5) `legalActions`, `apply` and `stepMs` only *add* cases; (6) exports only grow; (7) `botAct` only gains a case.
+
+Proof, not trust: S2-B step 0 records a **golden trace** from the unmodified engine (unchanged since `e192858`) for 3 boards × {solo, team} × several seeds × option sets: for every commit
+`sha256([ev.type, ev.steps, G with G.seats[].name removed])`, plus the number of draws per RNG tag (wrap `makeRng`; verified feasible, e.g. hex 4p seed 1: 201 commits,
+draws `{setup:7, deck:1, dice:256, proc:19, bot:180}`). The test replays the same seeds and compares the whole trace. The existing `tests/tycoon_rng.js`, `tests/tycoon_balance.js` and
+`tests/balance_cli.js` only compare the engine with itself and cannot catch a drift on their own. A second test runs the **same seeds with skills ON and every seat's picks empty**:
+the trace must be identical except for the presence of `G.skills` (all hooks inert).
+
+### 3.5 Step / event protocol extension
+
+| Element | Today | Extension | Old clients / tools |
+|---|---|---|---|
+| `G.step` | `roll, jail, visit, pick, debt, casino, spy, end` | `dice` (only with `G.skills`) plus `G.roll = { d, par, power, jail, stage }` | never produced when skills are off; `settle` and `botAct` know it; the page's `validState` (index.html:4878) ignores unknown steps (UI work U1 draws buttons) |
+| Intents | 18 in `INTENTS` + `extraIntents` | `{t:'skill', id, target?, i?, opt?, seq}`, `{t:'go'}` through `extraIntents` (S3) or two `case`s in the room | unknown intents are already ignored by the room |
+| `apply(s, a)` / `decide` actions | same shapes as the intents | same two shapes, no `seq` | strategic bot returns `null` for steps it does not know → `botAct` plays |
+| Step kinds | 100+ kinds | one new kind `{ k:'skill', id, s, kind: 'use'\|'trigger'\|'blocked'\|'wasted', value, … }`; payload fields: `on`, `i`, `d`, `n`, `card`, and **`money: [[seat, delta], …]`** (so the page's `moneyDelta` needs one line, `case 'skill': return st.money \|\| []`, and the Lab can assert that steps explain every cash change); `holds: [[seat, type, delta]]` for card moves. `kind`/`value` follow §8 so the Lab can aggregate without a second event type | unknown kinds are harmless in `animateStep` (sleeps `stepMs`), `stepText` (null), `moneyDelta` (nothing), voice / charStats (try / catch or ignore); until U2 the page shows no text and the cash display of the mirror would drift — acceptable because the page cannot start a skills game |
+| `{k:'move'}` | `salary`, `how`, `fly`, `plane` | `salary` = net amount received; a cut move has the real `n` / `to`; jumps use `how:'fly', plane:false` | existing animation path |
+| Metric events | – | engine calls `K.record` then `K.drainEvents`: `G.skills.events` stays empty (no 2000-event log in every broadcast, in localStorage and in saved games), `S.stats` keeps exact totals and the `skill` step carries the event | `balance/runner.js` may return `G.skills.stats` (B1) |
+| Durations | `stepMs` | `skill` ≈ 900 ms (money / jump variants longer), `frozen` 700, reroll reuses the dice duration | bots wait `animMs(ev) + 850` before acting (E:1485), so a missing entry only makes them faster |
+| Online resync | full `G` on every state message, client drops older `seq` | unchanged; `G.skills` and `G.roll` are inside `G` | picks / marks are **public** (the room has one view for everybody; Q12) |
+| `seq` | bumped by `commit` | skill messages carry the `seq` the player saw; the room ignores a mismatch (anti-replay, S3) | other intents stay idempotent by step |
+
+## 4. Interaction analysis
+
+### 4.1 The 12 ambiguities from S1 (mapped from the task list and `skills.js` comments) and the ones found here
+
+| # | Topic | Reading in S1 | Problem seen at engine level | Recommendation (no gameplay change) |
+|---|---|---|---|---|
+| 1 | `prio` | order of skills inside one hook, lower first | for `rent` and `roll` it does not equal the pipeline order of §6.5 / the player's choice; between seats the order is undefined | `prio` only orders *passive reactions to the same event of the same seat* (turn start, payment, debt, dice stages); the rent pipeline is a fixed code order (2.3); activation order is the player's; several seats reacting to one event run in ascending seat order, as `active(G)` loops do today |
+| 2 | Thiên Hàng hook point | bucket `payment`, prio 105 | it reacts to money *received* from a card, not to a payment; there is no `charge` involved | engine helper `cardGain` at E:1022 and E:1034 (H15); keep the registry label (renaming breaks S1's `hookOrder` test for no value) and document it as "money moved" |
+| 3 | Expiry readings | `zen`: until `turns+1` start; `lock`: active during `turns+1`; `freeze`: consumed at `turns+1` start; seal: `untilRound = round + 3` or lap; trap / ward: `until = laps + 1` (partial lap from placement to the next Start pass) | the first player never gets a `tickTurnStart` for its first turn (the game starts without `nextTurn`, E:566) so its counter is 1 behind; harmless because every mark is relative | keep S1; add the bankruptcy and ownership-change expiry of traps / wards (Q4); call `tickTurnStart` only from `nextTurn`; the seal is also ended by `tickLap`; document that "one lap" is *until the owner's next pass of Start* |
+| 4 | Stacking caps | `MARKS[...].max`; second cast returns `false` (wasted) | the use is already spent by `resolveTargeted` before `placeEffect` fails; a legal-looking action that wastes a charge | treat "target already carries this mark" (and "square already has a trap / ward", "mirror already raised") as **invalid target** in the engine's operand check: refused, nothing spent, never listed in `legalActions` (Q3). `wasted` stays for the mirror/shield race and for the Lab |
+| 5 | `applied` on reflection | `applied: true` with `blocked:'mirror'`, effect now `by` = target, `on` = user | a caller that reads `applied` as "the original effect landed" would apply it to the wrong seat | engine reads `(out.by, out.on, out.reflected)` only; `applied` means "an effect lands on `out.on`" |
+| 6 | Mãi Lộ vs Cửu Chuyển | `FORCED_PAYMENTS` has `toll` | §6.6 says skill money moves do not fire hooks, but §5.3 lists the Mãi Lộ toll as a Cửu Chuyển trigger | toll is a forced payment for the **payer** (Cửu Chuyển yes, ≥ 10 % V0 so rare), never rent (no Tâm Linh), and the toll itself does not fire Mãi Lộ again |
+| 7 | Random card | `randomCard(hold, rng)` over all cards equally | reflected Diệu Thủ may pick `parity` for a taker who already holds 3 | pass a copy of the hold without types the taker cannot hold (parity at the cap); `rng = () => RNG.random('skill')` |
+| 8 | Rounding | `Math.round(base × rate)` | engine money is rounded to 10; 5 % of 130 = 7 breaks the ledger idiom | `share(base, rate, unit)` with `unit = 10`; amounts that round to 0 produce no step (Q2) |
+| 9 | `lapUsed` | `{lap, n}` compared with S's own `laps` | only valid if every `P.laps++` calls `tickLap` | single site E:705, plus the invariant test |
+| 10 | Structural counts | one trap / ward per square, one mark per target, `maxPerMove` is a param | `maxPerMove > 1` needs a rule for "the highest" | highest `rentBase` first, ties → earliest on the path |
+| 11 | Windows | `window` lists only name the step; S1 `why` checks the name | "first roll of the turn", "not in jail", "move exists" are not in S1 | engine `windowOpen` (H4): roll = `G.step==='roll' && !G.again && G.doubles===0 && !P.jail`; dice skills only when a move will happen (not on a non-double jail roll); Thời Không never in jail |
+| 12 | `lock` / `zen` turn counters | counters count turn *starts* of the seat, frozen and auto turns included | – | fine; invariant test `turns` equals the number of `tickTurnStart` calls |
+
+Found while reading the engine (not in the S1 list; each needs a decision or a clarification, none changes an approved rule):
+
+| # | Topic | Problem | Recommendation |
+|---|---|---|---|
+| 13 | Trap / ward when the property changes hands or the owner goes bankrupt | the design says "on one of the player's properties" but never what happens afterwards; `until` only ends on the owner's lap | remove it when the property's owner is no longer the one who placed it (Q4); ward and trap also checked against `props[i].owner` when read |
+| 14 | Which squares | "properties" | cities and tours (`PROPS`), mortgaged ones allowed (Q5) |
+| 15 | Di Hình blocked or reflected | S1: use spent, roll replaced | the turn ends without a move (consistent with `rollSkill`); Tâm Hữu cannot be blocked |
+| 16 | Di Hình / Tâm Hữu target "not in Côn Đảo" | after Đại Xá a player is released but still **stands on the island square** (E:1451): a jump there would send the user to jail (`land` → `toIsland`) | validity: `jail === 0 && pos !== ISLAND_POS` (the design's intent) |
+| 17 | Định Thân on a jailed / bus / flight target | §6.1 lists "jail / bus / flight" before Định Thân | check the freeze before the bus / fly / jail block; a frozen jailed player does not serve a turn (jail counter unchanged); ticket kept (§7 row) |
+| 18 | Cửu Chuyển base on loans | "loan / mortgage interest taken when due" | loan: only the interest part `amt − principal` counts (and the 10 % V0 test applies to it); a mortgage has **no** forced payment (the bank forecloses, E:1421; interest is paid only when the player redeems voluntarily) so there is nothing to hook |
+| 19 | Cửu Chuyển on cards | bday: each payer pays 100 (< 10 % V0 of 200 / 300) so never triggers; treat: n payments of `per` | treat is one aggregated payment per card; bday per payer (dead trigger by the O6 minimum, fine) |
+| 20 | Cửu Chuyển on rescue / bankruptcy | `insure` pays `own`, bank covers the rest | no refund when the debt ends in `liquidate` / `insure` (the seat is not "paying") |
+| 21 | Bế Quan vs Hiệp Đạo / Kiến Trúc Sư | Hiệp Đạo picks the richest foe; the pull moves the token | Hiệp Đạo against a protected target fizzles (no re-target); the pull still moves the token but takes 0 and writes no `pull` money; both keep the §5.3 "money only" rule (O5) |
+| 22 | Ngục Trung first move | "first move after leaving" | the `jailExit` mark is consumed by the first **dice** move; a Súc Địa / Di Hình move in between does not consume it (no dice step there); jail exit by doubles: the doubles move is that first move |
+| 23 | Tẩu Hỏa vs Lãng Tử | "0 rent or free ticket does not use it up" | a Lãng Tử free pass is the same case: not used up |
+| 24 | Tiệt Lộ and `move.salary` | the page shows `st.salary` on Start and in the cash mirror | `salary` = net received; the cut is a `skill` step with `money` (+cut to the caster) |
+| 25 | Súc Địa and Tay Đua / Vũ Công counters | "character dice effects do not apply" | `P.rolls` and `P.danced` are not touched by Súc Địa (not a roll); a later real first roll still reverses for Vũ Công |
+| 26 | Hacker vs Phong Tỏa | O8 | check the lock after the `HACK_CHANCE` draw and before `shielded()`: same draws, the owner's shield card is not wasted |
+| 27 | Missing seat state | `player(S, seat)` throws for a seat that has no `pl` | state created for all `NS` seats |
+| 28 | Information | `G.skills` is inside the broadcast `G`; mirrors / shields / picks of all seats are visible | accept (public), see Q12 |
+
+### 4.2 Skills × character abilities (32)
+
+Grouped by the engine site where they touch. "No contact" = the ability never reads or writes anything a skill changes.
+
+| Touch point | Characters | Skills | Interaction and decision |
+|---|---|---|---|
+| Dice generation / use | Ngộ Không (`monkey`), Tay Đua (`racer`), Vũ Công (`dancer`), Dân Chơi (`partier`) | 4, 9, 10, 11 | Monkey's double chance applies to every `throwDice` incl. the reroll; his `$50` and the triple-doubles exemption use the **final** dice; Racer ×2 and Dancer reverse apply to the adjusted total (Thiên Cơ ±1 and Ngục Trung +k first): (sum ±1 + k) × 2 up to 30 squares — a strong, intended combination (flag for the Lab); Súc Địa gets none of them and does not count as a roll |
+| Movement hooks | Cảnh Sát (`police`), Kẻ Cướp (`robber`), Pháp Sư / Hiệp Đạo / Người Bảo Hiểm / Nhà Sưu Tầm (pass Start), Phi Công (`pilot`) | 6, 9, 12, 16, 17, 25 | Súc Địa uses `moveBy`, so all of them fire; Di Hình / Tâm Hữu use `jumpTo` and none fires (as flights); after a trap cut `police` uses the cut `n`, `rob` the stop square, pass-Start effects only if Start was passed before the cut; the pilot's `P.fly` ticket logic is untouched |
+| Rent payer side | Cô Tiên, Du Khách, Lãng Tử | 15, 21 | ward ignores them (approved exception 2); Lãng Tử's random number is still drawn so seeded games stay aligned; Tẩu Hỏa ×1.2 applies after them, not consumed when the pass is free |
+| Rent owner side | Phú Bà (in `rentBase`), Thần Bài, Phượng Hoàng, Nàng Thơ (festival ×3) | 6, 15, 21, 22 | Mãi Lộ uses `rentBase` (includes Phú Bà, excludes Thần Bài / Phượng); Tâm Linh shares 5 % of the rent actually paid (includes ×2, ×1.2, half ticket); ward keeps owner multipliers |
+| Money takers | Kẻ Cướp, Hiệp Đạo, Người Bảo Hiểm (premium), Kiến Trúc Sư (pull), Kẻ Báo Thù (refund), Luật Sư (fine), Thu Ngân | 2, 3 | zen blocks `rob`, `robin`, `premium`, the `magnet` money, the avenger refund and the foe's bday payment (item 21 of 4.1); Thu Ngân's cut only changes who gets the tax, no loss for the payer; Cửu Chuyển refunds the payer of each of them (≥ 10 % V0, 2 per match) |
+| Defence | Luật Sư, Thám Tử | 14, 20, 23 | separate systems (D3): Song Long / Càn Khôn never stop a character or a card; Diệu Thủ may take Thám Tử's starting shield cards (approved exception 3) |
+| Debt | Người Bảo Hiểm | 1, 24 | order Đồng Sinh → Hoán Cốt → `debt` → insure (rescue sales at 100 % while the mark lasts) → bankruptcy; insurer rescue ends the mark; `insure` gives `INSURE_CASH` after |
+| Economy | Siêu MC, Chủ Ngân Hàng, Vua Bếp, Chủ Đất, Ông Trùm, Nhà Đầu Tư, Hacker, Nhà Sưu Tầm | 5, 7, 8, 13, 16 | Tiệt Lộ halves the salary after MC / Tết / Phượng, not Nhà Sưu Tầm's bonus (E:712 stays after the cut); Nhất Bản pays on any ownership change including Nhà Đầu Tư takeovers and Hacker; Chủ Đất / Ông Trùm / Chủ Ngân Hàng: no contact; Phong Tỏa stops Hacker and the Nhà Đầu Tư free level (via the takeover) |
+| Cards | Gián Điệp (spy) | 7 | the chosen card goes through `applyCard`, so Thiên Hàng sees it once |
+| Journalist | Nhà Báo | – | `news` / `scoop` are bank money to him; no contact |
+
+No contradiction with decision D3 was found: every contact above is either an approved exception or a read of a value (Phú Bà, Thần Bài) the skill's rule says to use.
+
+### 4.3 Skills × Cơ Hội cards
+
+| Card (E:187) | Skills touching it | Note |
+|---|---|---|
+| free / half ticket | 21 (ignored under a ward, not spent), 14 (stolen), 15 | ticket test uses the ×1.2 amount (design order) |
+| shield (card) | 14 (stolen), 13 (Hacker path) | card shield is separate from Song Long |
+| jail card | 4 (Ngục Trung via the exit), 14 | `doJailCard` is a jail-exit site |
+| Đổi / Ép bán / Phá dỡ / Dịch bệnh / Mất điện | 2 (property damage still applies), 13 (swap acquires, not blocked), 17 / 21 (ownership change dissolves them), 5 (swap may complete a group for either side) | Luật Sư fine path pays `afterPay('take')` |
+| `go` cards (tax, festival, bus, start, festCity) | 6, 16, 17 (they use `moveTo` → `moveBy`: tolls, traps, salary split apply), 13 | the tax square charge has `why 'tax'` → Cửu Chuyển |
+| `go: island` | – | `toIsland`, no move |
+| Vé máy bay (flyAny) | – | `flyTo`, jump |
+| Quỹ Thuế, Sinh nhật | 7, 3, 2 | Thiên Hàng on the amount actually received; zen blocks the payers' side |
+| Bao cả bàn | 3 | one aggregated payment per card |
+| Nâng cấp miễn phí | 13 | no options under a lock → `nothing` |
+| Lễ hội miễn phí / festival | – | no contact |
+
+### 4.4 Existing rules × skills
+
+| Rule | Interaction |
+|---|---|
+| Doubles chain, triple doubles → island | decided in `resolveDice` on the final dice; a trap, Súc Địa, Di Hình, Tâm Hữu, Bế Quan end the chain (`G.again = false`) |
+| Jail (rolling for doubles, fee, card, Du Khách, Đại Xá) | no roll-window skill while jailed; five exit sites feed Ngục Trung; Định Thân on a jailed target is invalid (design) but a target jailed *after* the cast keeps the freeze (turn skipped, jail counter unchanged) |
+| Bus / flight tickets | roll window is closed on a ticket turn until the pick is skipped; frozen turn keeps the ticket; `partyJump` is `how:'fly'` and bypasses the path scan |
+| Events (Tết ×2, Phượng, crisis …) | Tiệt Lộ after multipliers; `rentBase` already includes event factors for tolls and wards; Đại Xá empties the island but players stay on its square (item 16) |
+| Gold square, lift (nhắc ô), festival ×2 / ×3 | all inside `rentBase`; toll and Tâm Linh follow them |
+| Mortgage / loan / auction | Mãi Lộ still collects on mortgaged Landmarks; Hoán Cốt applies to sales inside a debt, **not** to auctions (they have their own floor) or to a voluntary mortgage; auction results may complete a group → `ownershipScan` in `doAucEnd`; a loan due is a debt trigger (H20) |
+| Gift (`doGift`, Team cap 10 % V0 per lap) | Đồng Sinh and the other skill transfers are **not** gifts: they bypass `giftRoom` and do not count toward the cap (§3.5 "only through skills") |
+| `maxLevel` (3 before the first lap) | Phong Tỏa and upgrades unaffected |
+| Casino, tax, taxfree event | no contact besides Cửu Chuyển on tax |
+| AFK / disconnected seat | a human at `G.step==='dice'` times out like any step (`afk` commit) and the computer continues with `go` |
+
+### 4.5 Solo and Team mode
+
+- All "foe" checks use `isFoe(G, a, b)` (E:251). Targets: `foe` skills never hit a teammate; ally skills (25) need `teamOf` equal and `a !== b`; S1's `resolveTargeted` only checks foe-ness, so the engine passes `valid` for the ally case.
+- Team-only skills exist only when `G.mode === 'team'` (S1 `why` → `team-only`). The pool is chosen at game start; a Solo game with forged team picks is rejected by `newState`.
+- `mateOf(G, s)`: the other active seat with the same team (teams are pairs); `null` when out. Tâm Linh / Đồng Sinh / Song Long / Tâm Hữu use it; Song Long with a missing teammate shields only the user (S1-d).
+- Rent between teammates does not exist (`norent ally`), so Tâm Linh, Cửu Chuyển, Tẩu Hỏa and wards never fire there; a trap never fires against a teammate (`scanTraps(…, isFoe)`).
+- Wins: `finish` / `checkMonopoly` / `liquidate` already handle `winTeam`; skills add nothing but Nhất Bản's payment before the check. `teamRanking` uses `netWorth`, not changed by skills.
+- V0 uses `startCapital(G)` (money setting ×2 supported, O4).
+
+### 4.6 Computer players
+
+| Component | Behaviour with skills | Needed in S2 |
+|---|---|---|
+| `botAct` (E:1532) | never uses a skill; **must** answer `G.step === 'dice'` or the seat stalls forever | `case 'dice': return doGo(s)` and a `default` that does the safe action (end turn / pick the first option) instead of returning |
+| `autoAct` (E:1523) | `o.decide(G, s, legalActions(G, s))`, `null` → `botAct`, a refused action → `botAct` | none; `legalActions` just gets longer |
+| Strategic bot (`tycoon-bots/strategic.js`) | returns `{t:'roll'}` for `roll` (never a skill); `null` for unknown steps (dice) → `botAct`; uses `T.sellValue`, `T.rentFor`, `T.liquid` is **not** used | none required; with Hoán Cốt / ward its money estimates are slightly off (only in skill games), the V5 task adapts |
+| Random personality (L6, not built) | picks uniformly among `legalActions` | `tests/tycoon_legal.js`'s inline random-legal player is the fuzz player until L6; the skill actions must all be accepted by `apply` |
+| `legalActions` | exactness against `apply` is a tested invariant | skill entries + `go` + window rules (H4) + universe extension in the test |
+| Skill use by computers | – | S3 (simple rules: pick 2 at random, use an active when its condition holds), V5 (by expected value) |
+
+### 4.7 Review of §7 of the design document
+
+All 19 rows of §7 are **confirmed** by this design with these refinements: Di Hình / Tâm Hữu "not in Côn Đảo" gets `pos !== ISLAND_POS` (item 16); "Mãi Lộ + jumps"
+must key on `how === 'fly'` because Dân Chơi's flight goes through `moveBy` (E:1083); "Hoán Cốt vs instant bankruptcy" is implemented through `sellValue` / `liquid`
+(H18); "Định Thân + bus / flight ticket" requires the freeze check before the ticket block (item 17); "Tẩu Hỏa + free ticket / 0 rent" also covers the Lãng Tử pass (item 23);
+"Diệu Thủ + full even/odd stack" must also hold in the reflected direction (item 7). Design text to update after approval (doc edits only): §4.3 says `G.pl[s].sk`, S1 and
+this design use `G.skills.pl[s]` and `G.skills.traps / wards`; §6.1 order sentence (item 17); §5.3 mortgage interest (item 18).
+
+## 5. Risk and regression register
+
+L = likelihood, I = impact (H / M / L).
+
+| # | Risk | L | I | Mitigation |
+|---|---|---|---|---|
+| R1 | `doRoll` split changes the default step order, commit count or statement order | M | H | `resolveDice` keeps the exact order of E:674–694; golden trace (3.4) per commit; "skills on, empty picks" trace |
+| R2 | A hook draws a random number (or draws in another order) in a skills-off game, shifting `proc` / `dice` streams | L | H | golden trace includes draws per tag; new streams `'skill'`, `'skillpick'` only inside guarded code; ward ignores Lãng Tử but still draws |
+| R3 | A new key on `G` / `G.pl[s]` changes the Lab hash or the client's validation | L | M | keys only under `G.skills`, `G.skillsOn`, `G.roll`, all created only with skills; golden compares the whole `G` |
+| R4 | Bots stall on `G.step === 'dice'` (no default in `botAct`; strategic returns null) | M | H | `botAct` case + default in S2-D, test "every reachable step has an action for a computer seat" (random-legal and built-in games finish) |
+| R5 | Old cached page meets a skills game (unknown step, no buttons, cash mirror drifts) | L now | M | UI cannot switch skills on until U0; add the check to the PWA / cache note; protocol only additive |
+| R6 | Cash changes without a step (money invariant broken) → page mirror drifts, Lab bank balance wrong | M | M | every skill money move carries `money: [[seat, delta]]`; fuzz test recomputes cash from steps for each commit |
+| R7 | Generated files out of sync (`tycoon2/engine.js`, two index.html) | M | M | run `node tycoon2/build.js` in every milestone; test or CI step `node tycoon2/build.js && git diff --exit-code tycoon2 tycoon` (touches CI → ask, Q20) |
+| R8 | Build anchors broken by an edit near them (`header`, `umd wrapper`, `PER / N`, `NS / SEATS`, `SQ`, `SIDES`, `LENS`, `START_CASH`/`GROUP_WIN`/`LANDMARK_WIN`/`GOLD_N` lines, `return { BALANCE, `, `lenHint`) | M | M | do not reformat those lines; the build fails loudly naming the anchor; milestone checklist |
+| R9 | Hot-path cost in the Lab (about 1 ms per game) and in the browser | L | L | single property guard; benchmark acceptance ≤ +5 % on 2000 games, skills off |
+| R10 | Broadcast / localStorage size grows (event log) | L | L | events drained into steps; `S.stats` is small; cap tested |
+| R11 | Engine duplicates a skill number (second source of truth) | M | M | review rule + parameter-sensitivity test (3.1) |
+| R12 | `S.round` / `laps` / `turns` caches drift from `G` | M | M | single call sites + per-commit invariant test |
+| R13 | Trap / ward orphaned after ownership change or bankruptcy | M | M | H21 / H23 + test on every owner-write site |
+| R14 | Re-entrancy in `nextTurn` (freeze recursion + `loanDue` bankruptcy recursion + `timeup` return) | L | H | freeze consumes its mark before recursing (cannot loop: ≤ NS), test with all seats frozen, test with a loan due on a frozen seat |
+| R15 | Two commits per roll (dice step) confuse timers: `drive` clears and re-arms `driveT` / `afkT` per commit; the AFK commit during a `dice` step | M | M | `botAct` dice case; test AFK at `dice`; `stepMs` for the dice commit stays `THROW_MS + 300` |
+| R16 | Forged / repeated skill intents on the server | M | M | window + `K.why` + operand validation in the controller, `seq` in the room, test in `tycoon_srv.js` variant (S3) |
+| R17 | `legalActions` vs `apply` mismatch (a listed skill refused, or an accepted one not listed) | M | M | universe extended with every skill shape, exactness check on sampled states (existing mechanism) |
+| R18 | Lab: engine hash changes for every run (new source file) so old run dirs cannot be resumed / compared | H | L | by design (like any engine edit); add `tycoon-skills/skills.js` to `engineFiles()` in S2-H so skills edits are visible; document |
+| R19 | Strategic bot assumptions (`sellValue`, `rentFor`) differ in skill games | M | L | only skill games; revisit in V5 |
+| R20 | Hidden information (mirror, shield, picks visible to all) | M | L | accepted (public) unless the owner decides otherwise (Q12) |
+| R21 | S1 module edited while S2 is built (it changed once already during this investigation, `1c490bb`) | M | M | S1 follow-ups (1.4) as one small commit before S2-B; record the golden trace after it |
+| R22 | Test run time (`tycoon_legal.js` 6 s) grows with the skill universe | L | L | sample sizes bounded; fuzz in CI size (a few seconds) |
+| R23 | Nhất Bản double payment or missed payment through a new owner-write site added later | L | M | scan design + test that enumerates owner-write sites by grepping `.owner =` in the engine (list pinned in the test) |
+| R24 | Rounding: amounts that round to 0 produce a step with `value 0` or a negative cash | L | L | skip zero amounts; invariant `cash >= 0` after each commit except `debt` |
+
+## 6. Proposed S2 work breakdown
+
+Rule for all milestones: one commit each (Conventional Commits, English), `node tycoon2/build.js` run, golden trace + the existing tests green, nothing else touched.
+S2-A (this document) → owner approval → S2-B …
+
+| Milestone | Content | Files | Testable | Acceptance |
+|---|---|---|---|---|
+| **S2-B** scaffolding, zero behaviour change (size S–M) | step 0: record the golden trace (before any engine edit) and S1 follow-ups 1.4 (a–f) as a separate small commit; module loading (soft require, `SK`, `REG`, `T.SKILLS`, `withBalance({skills})`); `freshGame(…, { skills })` creating `G.skills` / `G.skillsOn` with random picks from `'skillpick'`; `opts.skills` accepted by the Lab runner through `cfg.opts`; `stepMs` entries; exports; guard helper `sk()`; `<script>` tag in `tycoon-hex/index.html`; `engineFiles` adds `skills.js` | `tycoon-hex/engine.js`, generated `tycoon2/engine.js`, `tycoon2/index.html`, `tycoon/index.html`, `tycoon-hex/index.html` (1 line), `tycoon-skills/skills.js` (+ test), `balance/simulate.js` (engine hash), new `tests/tycoon_golden.js` + `tests/golden/*.json` | golden trace equal; skills-on with empty picks equal; `withBalance({ skills })` validation; `G` JSON round trip; `node tests/chk_scripts.js` | all existing tests + golden identical; no new step, intent, RNG draw; benchmark ≤ +5 % |
+| **S2-C** lifecycle and activation skeleton (M) | H2, H3, H7 (`tickLap`), H21 / H23 helpers, H9–H11 (lock gates), H14a (zen), `jumpTo` (H8), `mateOf`, `doSkill` / `okSkill` / `windowOpen` / `apply` cases, `legalActions` skill entries, `resolveTargeted` wiring with engine operand validity, `skill` step with `money`, metric drain; appliers only for mark-placing skills (2, 13, 15, 16, 17, 18, 19, 20, 21, 23) so hooks can be tested end to end | `tycoon-hex/engine.js` (+ generated), `tests` (new `tests/tycoon_skills_hooks.js`) | per hook: freeze, lock gates, zen, seal expiry by round and by lap, trap / ward expiry, bankrupt cleanup, refused intent leaves no trace, `legalActions` exactness | marks live exactly as §5.2 says; no state change on refusal |
+| **S2-D** dice step (M, riskiest hot path) | H5, H22, `throwDice` / `resolveDice` split, `G.step = 'dice'`, `G.roll`, `{t:'go'}`, dice appliers 10 / 11 / 4 (they are the content of the step), `settle` / `botAct` / `drive` cases (H24) | engine (+ generated), tests | reroll / ±1 / +k order, final-dice consequences (Monkey, triple, Racer, Dancer), jail doubles, once-per-lap, sealed seat, bots and AFK pass the step, golden still equal for no-skill rolls | Section 2.2 holds; Lab turns metric unchanged |
+| **S2-E** movement and path (M) | H6, H7 (salary split), traps cut, Mãi Lộ path part, `how:'fly'` exemption, Súc Địa through `moveBy`, `G.again` chain end | engine (+ generated), tests | cut distance and recomputed passGo, salary only if Start passed before the cut, `police` with the cut, 35 % over many seeded passes, no trap on the stop square, `partyJump` ignores traps and tolls | Section 2.2 |
+| **S2-F** rent, payments, cards, ownership (M–L) | H12, H13, H14b, H15, H16 (`ownershipScan`), anti-loop | engine (+ generated), tests | pipeline order with every mix of tickets / multipliers / wards, rent charged once, refund / share / bonus never re-trigger, group payout once per group even when lost and won again, every owner-write site | Section 2.3 |
+| **S2-G** debt and bankruptcy (M) | H17–H21: Đồng Sinh → Hoán Cốt → `debt` → insure → bankruptcy, `sellValue` mark, `loanDue`, clearing sites | engine (+ generated), tests | order matrix (all 2³ combinations of teammate aid / Hoán Cốt / Người Bảo Hiểm), instant bankruptcy test uses full value, mark cleared in all four exits | Section 2.6 |
+| **S2-H** integration (M) | fuzz + invariants, `legalActions` universe, replay with `opts.skills`, runner returns `G.skills.stats`, server room smoke (cfg only, no UI), docs (`DEVELOPMENT.md` test list, team-skills §4.3 / §6.1 text, decision D17), bot defaults | `tests/tycoon_legal.js`, new `tests/tycoon_skills_fuzz.js`, `balance/runner.js`, `DEVELOPMENT.md`, `docs/design/team-skills.md`, optionally `tests/tycoon_srv.js` | section 7 | S2 acceptance below |
+
+Files that will change across S2 and what each needs:
+
+| File | Change | Needs the owner's approval |
+|---|---|---|
+| `tycoon-hex/engine.js` | all hooks, dice step, new intents / step kinds, exports | **yes** (rules file, public step protocol: new `G.step`, intents, step kind) |
+| `tycoon2/engine.js`, `tycoon2/index.html`, `tycoon/index.html` | generated by `node tycoon2/build.js`, never hand-edited | follows the approval above; commit them with the engine |
+| `tycoon-hex/index.html` | one `<script>` line; **no UI change** (UI is U0–U3) | yes (page file) |
+| `tycoon2/build.js` | none expected (the soft `require` and the reserved `skills` key avoid every anchor) | – |
+| `tycoon-skills/skills.js` + test | S1 follow-ups 1.4 | yes (public module API grows: `share` unit, new helpers, new mark) |
+| `balance/simulate.js` (engine hash, manifest), `balance/runner.js` (stats) | Lab tooling | yes (Lab compatibility; old runs not resumable, R18) |
+| `engines/_tycoon_room.js`, `engines/tycoon*.js` | `skill` / `go` transport, `seq` check, `skillsOn` cfg key | **S3**, not S2 (S2 gives the controller API only) |
+| tests, `tests/golden/` | new | no |
+| `docs/design/team-skills.md`, `DEVELOPMENT.md` | text updates listed in 4.7 | yes (design document) |
+| CI / `railway.toml` / package scripts | build-sync check (Q20) | yes, optional |
+
+## 7. Tests to add and acceptance criteria for S2
+
+### 7.1 Tests
+
+| Test (file) | Content |
+|---|---|
+| Golden trace (`tests/tycoon_golden.js`, data in `tests/golden/`) | skills off: for 3 boards × {solo, team} × ≥ 6 seeds × option sets (`mortOn/aucOn/loanOn`, events on/off, `cash` modes, 2–6 players, chars including racer / dancer / monkey / insurer / hacker): per commit `sha256([type, steps, G without seat names])` and draws per RNG tag; recorded from the unmodified engine, compared after every milestone. Second run with skills on and empty picks: same trace except `G.skills` |
+| Hook unit tests (`tests/tycoon_skills_hooks.js`) | one section per hook ID of 1.2, hand-built `G` via `createController().setG`, marks placed with S1 helpers; covers each row of §6 and each exact edge in 4.1 (items 13–28) |
+| Dice step | reroll → ±1 → +k stages and illegal orders, triple-doubles escape by reroll, Monkey `$50` on final dice only, Racer / Dancer on the adjusted total, jail doubles, non-double jail roll opens nothing, `P.rolls` counted once, parity card only on the raw roll, once per lap, sealed seat, AFK at `dice` |
+| Path | trap cut / no trap on the stop square / first firing trap / backward move / salary only before the cut / tolls before the cut, one toll per move, mover without cash pays what it has, `how:'fly'` bypass, `police` and `rob` with the cut, Tiệt Lộ split net in `move.salary` |
+| Rent / payment | pipeline order with all combinations (ward on/off × Lãng Tử × Thần Bài × Phượng × Tẩu Hỏa × free / half ticket), rent charged exactly once per landing, mark consumption rules, refund and share never re-trigger, minimum 10 % V0, loan interest part only, treat aggregated |
+| Ownership | Nhất Bản once per group and match for every owner-write site (buy, takeover, swap for both parties, Hacker, auction, Nhà Đầu Tư), trap / ward dissolved on owner change and bankruptcy |
+| Debt | all combinations of {teammate aid, Hoán Cốt, Người Bảo Hiểm, loan due}, instant bankruptcy with full value, mark cleared in `doPayDebt` / `liquidate` / `insure` / `loanDue` |
+| Legal actions | `tests/tycoon_legal.js` universe extended with every skill shape; skills-on games with the random-legal player; exact set equality on sampled states; refused intent leaves `JSON.stringify(G)` unchanged |
+| Property / fuzz (`tests/tycoon_skills_fuzz.js`) | random-legal seats (mix of seats that always take skills when legal), Solo and Team (4 / 6 / 8 on hex, 4 on square), 3 boards, ≥ 200 seeds in CI size, invariants after **every** commit: no refused action, game finishes, cash recomputed from `money` fields equals real cash, bank money balanced (skill money only from the bank / teammates as specified), `used ≤ limit`, per-lap counters reset, marks within `MARKS.max`, `S.round === G.round`, `S.pl[s].laps === P.laps`, traps / wards only on squares owned by their owner, `G.skills.events` empty, JSON round trip equals, same seed ⇒ same trace |
+| Seeded chance | trap 35 % over 4000 seeded passes within ±3 %, random card uniform |
+| Parameter sensitivity | each param changed through `withBalance({ skills })` changes the scenario result as computed; unknown skill / key / range rejected through `withBalance` |
+| Replay | `simulate --replay` of a run with `opts.skills` matches; same seed different worker count identical |
+| Server / online | S3: forged, repeated, wrong-window, wrong-seat, used-up `skill` messages; `seq` mismatch ignored; reconnect gets `G.skills`; offline controller and room produce the same trace for the same seed |
+| Build sync | after `node tycoon2/build.js`, generated files unchanged in git (optional CI, Q20); `tests/chk_scripts.js` on the 3 pages |
+| Performance | `runGame` hex / square 4p over 2000 games, skills off: ≤ +5 % time vs baseline; skills on: report |
+
+### 7.2 Acceptance criteria for S2 as a whole
+
+1. Golden trace (skills off) identical at every milestone; skills-on-with-empty-picks identical except `G.skills`; all existing tests green (`skills`, `rng`, `legal`, `team`, `balance`, `balance_cli`, `balance_metrics`, `balance_compare`, `balance_bots`, `sim`, `chk_scripts`).
+2. Every hook of 1.2 has a unit test; every §6 slot is reachable in a test with the exact order of §6; every edge of 4.1 has a test or an explicit "decided" entry.
+3. Skills-on fuzz (Solo + Team, 3 boards, random-legal seats) finishes with every invariant of 7.1 over ≥ 200 seeds per configuration; no stalled seat (built-in and strategic bots included).
+4. `legalActions` ⇔ `apply` exactness holds with skills on; a refused intent never changes `G`.
+5. No skill number literal in `tycoon-hex/engine.js` (parameter-sensitivity test green); `withBalance({ skills })` works through `balance/simulate.js --balance`.
+6. `G` / `G.pl[s]` unchanged in shape when skills are off; no new RNG draw; benchmark within +5 %.
+7. Generated files rebuilt and committed; `tycoon-hex/index.html` differs by the one script line; no UI behaviour change; the owner can still not enable skills from any page.
+8. Documents updated (4.7) and the S1 follow-ups committed.
+
+## 8. Open questions for the owner (each with a recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | Boundary S2 / S3 / S5–S9: should S2 already contain the controller-level `doSkill` and the dice-window appliers (10, 11, 4), leaving to S3 only transport (`seq`, room intents, cfg) and computer use, and to S5–S9 each skill's formula + tests? | Yes. Hooks cannot be tested without activation; the dice step is meaningless without its three skills |
+| Q2 | Rounding of skill money: engine idiom `r10` (via `share(base, rate, 10)`) or S1's round-to-1? | `r10`; amounts that round to 0 do nothing (no step). Small shares (Tâm Linh on a rent of 60 = 3) vanish; accepted |
+| Q3 | A target that already carries the mark (or a square that already has a trap / ward, a raised mirror): invalid target (refused, charge kept) or wasted charge? | Invalid. Never offer an action that burns a once-per-match charge for nothing; the Lab still records `wasted` for races |
+| Q4 | Trap / ward when the property changes owner or the owner goes bankrupt: keep or dissolve? | Dissolve when `props[i].owner` is no longer the placer (swap, takeover, forced sale, foreclosure, auction, Hacker, bankruptcy); the skill says "on one of the player's properties" |
+| Q5 | Which squares can carry a trap / ward? | Cities and tours (`PROPS`), mortgaged ones included |
+| Q6 | Blocked / reflected Di Hình: does the user still lose the roll? | Yes (turn ends, nothing moves), as S1 already assumes ("the roll is replaced") |
+| Q7 | Định Thân on a target that is in Côn Đảo or holds a bus / flight ticket by the time its turn comes | Freeze check before the ticket / jail block; ticket kept; jail counter does not advance on the frozen turn |
+| Q8 | Cửu Chuyển base on a loan due: whole payment or interest part? mortgage: no payment exists | Interest part only (`amt − principal`, with the 10 % V0 minimum applied to it); treat = one aggregated payment per card |
+| Q9 | Hiệp Đạo against a Bế Quan holder | Fizzles (no re-target); Kiến Trúc Sư still pulls the token but takes nothing (O5: money only) |
+| Q10 | Ngục Trung when the first move after leaving is Súc Địa / Di Hình | Mark waits for the first dice move |
+| Q11 | Tẩu Hỏa vs a Lãng Tử free pass | Not used up (same as a free ticket) |
+| Q12 | Are picks, mirrors and shields public in `G` (broadcast to every client)? | Public: one view for everybody, bots and the Lab can use it; revisit only if the UI wants a hidden mirror (needs a per-seat view in the room) |
+| Q13 | Keep the registry hook label `payment` for Thiên Hàng? | Keep (renaming only churns S1's test); the engine hook is `cardGain` |
+| Q14 | `move.salary` = net amount after a Tiệt Lộ cut, cut shown as a `skill` step with `money` | Yes (keeps the page's cash mirror right) |
+| Q15 | Name of the continue intent at the dice step: `{t:'go'}` | OK; the waiting `G.step` stays `'dice'` as in §4.5 (the step kind `{k:'dice'}` is a different namespace) |
+| Q16 | Engine organisation: all appliers in one block of `tycoon-hex/engine.js`, formulas as pure functions in `skills.js` | Yes |
+| Q17 | Where is the golden trace recorded? | At the commit that contains the S1 follow-ups of 1.4 and **before** any engine edit (the engine file is not affected by S1 edits; the trace includes the skills hash only when skills are on) |
+| Q18 | Add the `skillsOn` room cfg key and picks messages now? | No: S3 (transport) and U0 (lobby); until then skills are only reachable from tests and the Lab |
+| Q19 | `G.skills.events` stays empty (drained into `skill` steps)? | Yes |
+| Q20 | Add a CI / script check that generated files are in sync (`node tycoon2/build.js && git diff --exit-code …`)? | Yes, as an npm script first (no CI change); CI only if you want it |
