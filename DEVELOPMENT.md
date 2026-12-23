@@ -33,6 +33,10 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
   files: it fails when they are not what the build produces from tycoon-hex. It compares with the index, so run it on a tree where
   the generated files are committed or staged (a fresh checkout, CI); with unstaged edits it reports those edits as well. It depends
   on the Git index and is **not** an independent check of an unstaged working tree.
+- **Rules text** lives in the root `index.html` (hub button "Luật Cờ Tỷ Phú", also `/#luat`), not in the game pages: it loads
+  `tycoon2/maps.js` + `tycoon2/engine.js` on first open and fills the numbers / lists for the chosen board. In the game,
+  create / online / mic / sound are in the "⚙️ Cài đặt" sheet (`#settingsSheet`), the show-prices toggle is a checkbox in the
+  new-game and lobby sheets, and 😊 / 💤 / 🏦 are the `#quick` row above the player cards.
 - Hand-written parts of Tycoon 2: `tycoon2/maps.js` (the two boards and their board-shaped
   constants), `tycoon2/t2.js` (board choice `?map=`, square geometry for the hexagon renderer),
   `tycoon2/t2-ui.js` (board picker), `engines/tycoon2.js` (room; the owner switches board in the

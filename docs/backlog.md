@@ -58,3 +58,12 @@ plan and its dependency graph are in [design/team-skills.md §11](design/team-sk
   4. **fallback to Hard**: if the budget is zero, the timeout hits before one full iteration, or anything throws,
      the move comes from Hard, so a Nightmare seat never plays worse than Khó or blocks the game.
   It would also have to run off the main thread (Web Worker) and be judged with the V9 numbers.
+
+## Bugs and small fixes (not scheduled)
+
+- **Hub `filters` element missing** (`/index.html`): the hub script calls `document.getElementById('filters')`, but the
+  markup has no such element, so it throws `null.appendChild` at the end and the game-type filter bar does not work.
+  Found during the Tycoon UI rework (2026-12-23); predates it. The rules block is in its own `<script>` and is not affected.
+- **Follow-up checks of the Tycoon UI rework** (do at a suitable checkpoint): rerun `tests/mobile_ui.js` to the end (it
+  stopped twice with `ERR_CONNECTION_REFUSED`; also see the one hang of `tests/tycoon_srv.js tycoon2:hex` seen with S3), and
+  click the new 🏦 Vay tiền button (`#bLoan`) in a browser with loans switched on.

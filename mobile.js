@@ -15,7 +15,7 @@
 //     my card (pinned, bottom right) and the card of whoever's turn it is are big, with the four win goals; the
 //     others are small chips with a "1 bước nữa" flag when a goal is one step away
 //   - phone held sideways: same zoom / camera / prices in the space between the player card columns (cards stay at
-//     the sides as on the web); hexagon pages are no longer blocked on phones
+//     the sides as on the web). Phones held in portrait are blocked by the page's "xoay ngang" overlay (#mobile-block)
 (function tycoonMobile() {
   'use strict';
   // the game's top-level const / let are not window properties: check each name directly
@@ -36,12 +36,10 @@
   const box = document.getElementById('boardBox'), svg = document.getElementById('board'), wrap = box.closest('.board-wrap');
   let phone = false; // the game asked for its phone ('flat') view
 
-  // ── phones: hexagon pages used to block phones; this file makes both orientations playable ──
+  // ── phones: only playable held sideways; a phone held in portrait gets the #mobile-block "xoay ngang" overlay
+  // (CSS in the page: html.is-phone + orientation: portrait). The portrait code below still serves narrow
+  // non-phone windows (aw < 700), so it stays. ──
   const PHONE = Math.min(screen.width, screen.height) < 600;
-  if (HEXPAGE) {
-    const mb = document.getElementById('mobile-block'); if (mb) mb.remove();
-    root.classList.remove('is-phone');
-  }
 
   // ── tilted view instead of 'flat' ──
   const origSetView = setView, origFit = fit;
@@ -64,7 +62,7 @@ html.tm-on #mid { top: auto; bottom: 6px; transform: translateX(-50%) scale(.85)
 html.tm-on .mid .actions { top: auto; bottom: 100%; margin: 0 0 40px; }
 /* sideways the board box is only ~320 px tall: smaller dice / roll buttons so the followed token stays visible */
 html.tm-side #mid { transform: translateX(-50%) scale(.62); bottom: 2px; }
-#tmZoom { position: absolute; right: 6px; bottom: 6px; z-index: 7; width: 38px; height: 38px; border-radius: 50%; padding: 0;
+#tmZoom { position: absolute; left: 6px; top: 6px; z-index: 7; width: 38px; height: 38px; border-radius: 50%; padding: 0;
   border: 1px solid rgba(255,255,255,.4); background: rgba(0,0,0,.5); color: #fff; font-size: 18px; display: none; }
 html.tm-on #tmZoom { display: block; }
 #tmZoom.on { background: #ffd23f; color: #000; }
