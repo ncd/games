@@ -67,6 +67,7 @@ node tests/balance_metrics.js              # balance:report: Wilson CI, metrics,
 node tests/balance_compare.js              # balance:compare: paired CI on known data, pairing checks, identical sides, real A/B with another balance
 node tests/balance_bots.js                 # balance:bots: policy specs, per-seat policies, paired analysis on known data, mixed table on the real rules (no refused action)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
+node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
@@ -85,6 +86,15 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Nothing in the rules reads the skill
   state yet (S2-B), so such a game equals the same game without skills; skills off (the default) adds no key to `G`, no draw,
   no step.
+- **Golden trace** (`tests/tycoon_golden.js`, data in `tests/golden/<board>.json`): the guard of every change to the rules. It plays
+  58 all-computer games (tycoon-hex, Tycoon 2 square and hex; Solo and Team, 2-6 players, several seeds, option sets and
+  characters) through `runGame` and compares them with a trace recorded from the engine before any skill hook existed: result and
+  Lab hash, draws per random stream (counted through `T.setRng`), and a hash chain over every commit event and the whole `G`
+  after it (every 16th link stored; two short games stored in full). Bot names are stripped (they are shuffled with
+  `Math.random` at load). It also plays the same games with skills on and empty picks, which must give the same trace apart
+  from `G.skills` / `G.skillsOn`, and checks the S2-B scaffolding (loading, the reserved `skills` key of `withBalance` /
+  `forMap`, `freshGame` picks, Lab hash and replay). `node tests/tycoon_golden.js record` rewrites the files: only do that
+  when a rule change is meant to change the games, and say so in the commit.
 - `balance/simulate.js` (`npm run balance:simulate -- <options>`, `--help` lists them): plays N games with a
   per-game seed (`hash32(baseSeed/index)`, so any game replays alone) on `--board tycoon | tycoon-hex |
   tycoon2:square | tycoon2:hex`, in `--workers N` worker threads (default CPUs - 1; the result files are identical
