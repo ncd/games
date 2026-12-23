@@ -21,19 +21,20 @@ const { PERSONALITIES } = require('./personalities.js');
 const { TEAM_PLAYER } = require('./team.js');
 
 // name → { defaults: weights object | null (no weights), files: sources the policy depends on (repo-relative, for the run's engine hash),
-//          make(T, weights) → decide(G, s, legal) | null (null = the built-in computer) }
+//          make(T, weights) → decide(G, s, legal) | null (null = the built-in computer),
+//          usesSkills: does the policy choose skill actions itself (default true; strategic: false, it never does) }
 const REGISTRY = new Map();
 function register(name, def) {
   if (!/^[a-z][\w-]*$/.test(name)) throw new Error(`policy name "${name}" must be lower case letters, digits, _ or -`);
   if (REGISTRY.has(name)) throw new Error(`policy "${name}" is already registered`);
   if (typeof def.make !== 'function') throw new Error(`policy "${name}" has no make(T, weights)`);
-  REGISTRY.set(name, { defaults: def.defaults || null, files: def.files || [], make: def.make });
+  REGISTRY.set(name, { defaults: def.defaults || null, files: def.files || [], make: def.make, usesSkills: def.usesSkills !== false });
 }
 register('builtin', { make: () => null });
-register('strategic', { defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
+register('strategic', { usesSkills: false, defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
 
 // Lab personalities (L6, balance/personalities.js): default (= builtin), random, aggressive, conservative, investor, tactical
-for (const [name, def] of Object.entries(PERSONALITIES)) register(name, { defaults: def.defaults, files: ['balance/personalities.js'], make: def.make });
+for (const [name, def] of Object.entries(PERSONALITIES)) register(name, { defaults: def.defaults, files: ['balance/personalities.js'], make: def.make, usesSkills: def.usesSkills });
 
 // Team Player (T4, balance/team.js): plays for the team in Team Mode games
 register('team', { defaults: TEAM_PLAYER.defaults, files: ['balance/team.js'], make: TEAM_PLAYER.make });
@@ -118,4 +119,22 @@ function makeDecide(T, seatSpecs) {
   return (G, s, legal) => (per[s] ? per[s](G, s, legal) : null);
 }
 
-module.exports = { register, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };
+// Who plays the skills of a seat (optional skills on). A seat whose policy has a decide function is `decided`: only its policy chooses skills
+// (strategic never does). A seat of `builtin` / `default` (no decide function) is not decided: the engine gives it the built-in skill rules (botSkillPick).
+// plays(G, s) → boolean for runGame / createController; null when it would change nothing (no seat without decide function, or no seat with one):
+// then the controller default applies (every seat decided / no hook at all).
+const decides = (T, spec) => !!instance(T, spec);
+const usesSkills = spec => REGISTRY.get(parseSpec(spec).name).usesSkills;
+function makePlays(T, seatSpecs) {
+  const per = seatSpecs.map(spec => !!spec && decides(T, spec));
+  if (per.every(Boolean) || !per.some(Boolean)) return null;
+  return (G, s) => per[s] === true;
+}
+// does the table mix seats with and without a decide function? (then skills-on results depend on plays, see simulate.js configHashOf)
+// Same predicate as makePlays (`decides`: does make() return a decide function), so the hash and the behaviour cannot disagree
+function mixesBuiltin(T, policy) {
+  if (!policy || !policy.alt) return false;
+  return decides(T, policy.base) !== decides(T, policy.alt);
+}
+
+module.exports = { register, usesSkills, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };

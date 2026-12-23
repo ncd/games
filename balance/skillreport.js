@@ -75,7 +75,7 @@ function playGame(T, cfg, plan, off, hooks = {}) {
   const shared = off ? plan.picks.some((ids, s) => s !== off.seat && ids.includes(off.skill)) : false;
   let first = true, refused = 0, leak = 0;
   const r = runGame(T, { seed: plan.seed, seats, maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
-    decide: plan.specs ? Policies.makeDecide(T, plan.specs) : null, onReject: plan.specs ? () => refused++ : null,
+    decide: plan.specs ? Policies.makeDecide(T, plan.specs) : null, plays: plan.specs ? Policies.makePlays(T, plan.specs) : null, onReject: plan.specs ? () => refused++ : null,
     onMetric: off ? e => { if (hooks.metric) hooks.metric(e); if (e.id === off.skill && e.seat === off.seat && !(shared && e.kind === 'trigger')) leak++; } : e => { if (hooks.metric) hooks.metric(e); const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; },
     onCommit: (ev, G) => {
       if (hooks.commit) hooks.commit(ev, G);
@@ -144,7 +144,7 @@ function run(o, log = () => {}) {
   const prev = manifest ? manifest.sessions : [];
   const save = (status, extra) => {
     const m = Object.assign({}, manifest || { kind: 'skillreport', schema: St.SCHEMA, labHash: labHash(), runId, createdAt: session.startedAt, cfg, configHash, engineHash: engineHash(cfg.board, cfg), balanceHash: balanceHash(T),
-      balanceEffective: T.BAL, skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS), pool, node: process.version }, { status, games }, extra);
+      balanceEffective: T.BAL, skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS), ...(Policies.mixesBuiltin(T, cfg.policy) ? { playsPerSeat: true } : {}), pool, node: process.version }, { status, games }, extra);
     m.sessions = prev.concat(session);
     fs.writeFileSync(mf + '.tmp', JSON.stringify(m, null, 2) + '\n'); fs.renameSync(mf + '.tmp', mf);
     return m;

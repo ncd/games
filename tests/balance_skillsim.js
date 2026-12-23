@@ -60,6 +60,8 @@ const t0 = Date.now();
     ok(ssum.finished === 6 && ssum.refused === 0 && ssum.ok, 'strategic games: finished, never refused, invariants: ' + JSON.stringify(ssum.violations));
     ok(ssum.byPolicy.strategic && ssum.byPolicy.strategic.uses === 0 && ssum.byPolicy.strategic.seats > 0, 'the strategic bot never activates a skill (as it is)');
   }
+  // mixed tables: a builtin seat is not decided (plays(G, s) is false), so it uses the built-in skill rules next to a bot (tests/balance_plays.js has the numbers)
+  ok(sum.byPolicy['mixed:builtin'] && sum.byPolicy['mixed:builtin'].uses > 0, 'builtin seats of mixed tables activate skills');
   for (const sp of ['builtin', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team']) ok(sum.byPolicy[sp] && sum.byPolicy[sp].uses > 0, `policy ${sp} activates skills`);
 
   // ═══ 3. same seed => same game: replay, other worker counts ═══

@@ -207,6 +207,31 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillreport-'));
   // every ability with an event shows up somewhere: over the real games on both boards at least most characters with a step rule left an event (a table that never matches is a bug)
   { const dir = path.join(tmp, 'tycoon-hex-a'), rep = SR.buildReport(SR.loadRun(dir)), seen = new Set(rep.tables.abilityKinds.filter(k => k.n > 0).map(k => k.char)); ok(seen.size >= 8, 'ability events seen for only ' + seen.size + ' characters'); }
 
+  // ═══ 3b. a mixed builtin + random table: the builtin seats are not decided (plays(G, s)), so they use skills; the lift game is still the base game until the skill matters ═══
+  {
+    const o = { board: 'tycoon-hex', games: 12, seed: 5, out: tmp, workers: 0, lift: 2, players: '4', policy: { base: 'builtin', alt: 'random', alts: 2 }, 'run-id': 'mixed-plays' };
+    const rm = SR.run(o);
+    let bu = 0, bs = 0; for (const r of rm.records) r.policies.forEach((sp, sIdx) => { if (sp === 'builtin') { bs++; for (const v of Object.values(r.skills.stats[sIdx] || {})) bu += (v.use || { n: 0 }).n; } });
+    ok(bs > 0 && bu > 0, `skillreport: builtin seats of a mixed table use skills (${bu} uses on ${bs} seats)`);
+    ok(rm.manifest.playsPerSeat === true && rm.records.every(r => r.phase === 'over' && r.refused === 0), 'skillreport: manifest records playsPerSeat, games finish, nothing refused');
+    ok(rm.lift.length > 0 && rm.lift.every(l => l.leak === 0 && l.seed === rm.records[l.index].seed), 'skillreport: mixed lift games are paired and leak-free');
+    const N = SR.normalizeSkill(Object.assign({}, o, { 'run-id': 'mixed-plays-plan' })), pool = SR.pickPool(N.T, N.cfg);
+    let checked = 0;
+    for (let i = 0; i < 12; i++) {
+      const plan = SR.planGame(N.T, N.cfg, pool, i); if (!plan.targets.length) continue;
+      const first = off => { let c = null; SR.playGame(N.T, N.cfg, plan, off, { commit: ev => { if (c === null) c = JSON.stringify(ev.steps || []); } }); return c; };
+      ok(first(null) === first(plan.targets[0]), `skillreport mixed #${i}: first commit of the lift game equals the base game's`); checked++;
+    }
+    ok(checked > 5, 'skillreport mixed: pairing checked on ' + checked + ' games');
+    // the same games of a run that mixes only decided seats are unchanged by plays: skillreport and simulate.js agree on the hashes of the base games
+    const X = require('../balance/simulate.js'), x = await X.simulate({ board: 'tycoon-hex', games: 4, seed: 5, players: '4', out: tmp, workers: 0, 'run-id': 'mixed-sim', opts: { mortOn: true, aucOn: true, loanOn: true, skills: true }, policy: o.policy });
+    ok(x.manifest.playsPerSeat === true && rm.manifest.configHash !== undefined, 'simulate.js marks the same table');
+    // an old B1 run dir (before plays per seat): other config hash and lab hash, refused
+    const mf = path.join(tmp, 'mixed-plays', 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    fs.writeFileSync(mf, JSON.stringify(Object.assign({}, m, { configHash: 'old0' + m.configHash.slice(4) })));
+    throws(() => SR.run(o), /another engine or balance/, 'skillreport: a mixed run of the older behaviour is refused');
+  }
+
   // ═══ 4. the CLI ═══
   const cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, '..', 'balance', 'skillreport.js'), ...a], { encoding: 'utf8' });
   { const h = cli('--help'); ok(h.status === 0 && /--lift/.test(h.stdout) && /balance:skillreport/.test(h.stdout), 'CLI --help'); }

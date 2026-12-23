@@ -119,11 +119,12 @@ function makeRules(T, W) {
   };
 }
 
-// name → { defaults, make(T, weights) } (policies.js registers them; weights = the overrides of the spec, defaults are added here)
+// usesSkills: the policy chooses skill actions itself (all of them; `default` is the built-in computer, which uses its own skill rules when it is not decided)
+// name → { defaults, usesSkills, make(T, weights) } (policies.js registers them; weights = the overrides of the spec, defaults are added here)
 const PERSONALITIES = {
-  default: { defaults: null, make: () => null },
-  random: { defaults: RANDOM_DEFAULTS, make: (T, w) => makeRandom(T, Object.assign({}, RANDOM_DEFAULTS, w)) },
+  default: { defaults: null, usesSkills: true, make: () => null },
+  random: { defaults: RANDOM_DEFAULTS, usesSkills: true, make: (T, w) => makeRandom(T, Object.assign({}, RANDOM_DEFAULTS, w)) },
 };
-for (const name of Object.keys(DEFS)) PERSONALITIES[name] = { defaults: DEFS[name], make: (T, w) => makeRules(T, Object.assign({}, DEFS[name], w)) };
+for (const name of Object.keys(DEFS)) PERSONALITIES[name] = { defaults: DEFS[name], usesSkills: true, make: (T, w) => makeRules(T, Object.assign({}, DEFS[name], w)) };
 
 module.exports = { PERSONALITIES };

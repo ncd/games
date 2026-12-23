@@ -24,6 +24,9 @@
 // Per-seat policies (not a CLI option; balance/bots.js and other code pass `policy` to simulate()): { base, alt, alts } = every seat plays
 // the policy `base` of balance/policies.js and `alts` seats play `alt`, rotating with the game index. Records then also carry
 // `policies` (the policy of each seat) and `refused` (decide actions the rules refused). Without `policy` nothing changes.
+// With skills on, seats of `builtin` / `default` are not decided (controller option plays(G, s)): they use the built-in skill rules even at a table with bots. Such a mixed
+// table adds `|plays` to the config hash (manifest playsPerSeat: true), so a run dir of the older behaviour is refused on resume ("another engine or balance").
+// Config hash: only runs WITHOUT a policy keep the hash they had; every run with a policy changes it (policies.js / personalities.js are hashed), so its older run dir is refused on resume.
 // Replay: --replay <run dir | manifest.json> --game <i>   plays game i again from its seed and compares the hash.
 //
 // Output (balance/runs/<run-id>/): games.jsonl (one JSON line per game, in index order, without the full G) and manifest.json.
@@ -74,7 +77,10 @@ const skillsHash = reg => sha(JSON.stringify(skillsEffective(reg)));
 const skillsOn = cfg => !!(cfg && cfg.opts && cfg.opts.skills);
 // what a run's results depend on besides the files: the balance numbers and, only when the run has skills on, the skill params. A run without skills keeps
 // exactly the hash it always had (its skill params cannot change a game)
-const configHashOf = (cfg, T) => sha(engineHash(cfg.board, cfg) + balanceHash(T) + (skillsOn(cfg) && T.SKILLS ? skillsHash(T.SKILLS) : ''));
+// plays: a skills-on table that mixes seats with and without a decide function (builtin / default vs a bot) passes plays(G, s) per seat (the built-in seats use the
+// built-in skill rules); that changes its games, so it adds `|plays` to the hash. Skills off, tables of one kind and runs without policy keep the old hash.
+const playsPerSeat = (cfg, T) => skillsOn(cfg) && Policies.mixesBuiltin(T, cfg.policy);
+const configHashOf = (cfg, T) => sha(engineHash(cfg.board, cfg) + balanceHash(T) + (skillsOn(cfg) && T.SKILLS ? skillsHash(T.SKILLS) : '') + (playsPerSeat(cfg, T) ? '|plays' : ''));
 
 // ── run description (what decides the result of game i) ──
 // cfg = { board, seed, players: [min, max], chars: [], maxRound, cash, opts, balance[, policy] }
@@ -85,7 +91,7 @@ function playOne(T, cfg, index) {
   let refused = 0;
   const sk = skillsOn(cfg) ? {} : null; // skill telemetry of this game (B0): seat -> skill id -> kind -> { n, value }; a game without skills collects nothing
   const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
-    decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
+    decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, plays: seatSpecs && skillsOn(cfg) ? Policies.makePlays(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
     onMetric: sk ? e => { const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; } : null });
   const rec = { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
     how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)),
@@ -227,7 +233,7 @@ async function simulate(o, log = () => {}) {
   const pending = []; for (let i = 0; i < games; i++) if (!done.has(i)) pending.push(i);
   const t0 = Date.now(), session = { startedAt: new Date(t0).toISOString(), workers: Math.min(workers, pending.length) || 0, played: pending.length };
   const save = (status, extra) => {
-    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, balanceEffective: T.BAL, ...(sOn ? { skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS) } : {}), git: gitInfo(), node: process.version }, { status, games }, extra);
+    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, balanceEffective: T.BAL, ...(sOn ? { skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS) } : {}), ...(playsPerSeat(cfg, T) ? { playsPerSeat: true } : {}), git: gitInfo(), node: process.version }, { status, games }, extra);
     m.sessions = prevSessions.concat(session); // one entry per invocation of the run (resumes add one)
     fs.writeFileSync(mf + '.tmp', JSON.stringify(m, null, 2) + '\n'); fs.renameSync(mf + '.tmp', mf);
     return m;

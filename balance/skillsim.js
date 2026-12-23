@@ -175,6 +175,7 @@ function playGame(cfg, index, hooks = {}) {
   const opts = Object.assign({ skills: true }, BASE_OPTS, plan.mode === 'team' ? { mode: 'team' } : {});
   const decide0 = Policies.makeDecide(T, plan.specs), decide = hooks.wrapDecide ? hooks.wrapDecide(decide0) : decide0; // wrapDecide: only the checker's own test
 
+  const plays = Policies.makePlays(T, plan.specs); // built-in seats of a mixed table use the built-in skill rules (the same rule as simulate.js)
   const gameRng = makeRng(plan.seed);
   const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } };
   const lim = id => REG.byId[id].limit;
@@ -330,7 +331,7 @@ function playGame(cfg, index, hooks = {}) {
 
   let r = null;
   try {
-    r = runGame(T, { seed: gameRng, seats, maxRound: cfg.maxRound, opts, decide, onReject: (s, a) => { refused++; bad('refused', `seat ${s} (${plan.specs[s]}) action ${key(a)} refused`); },
+    r = runGame(T, { seed: gameRng, seats, maxRound: cfg.maxRound, opts, decide, plays, onReject: (s, a) => { refused++; bad('refused', `seat ${s} (${plan.specs[s]}) action ${key(a)} refused`); },
       onMetric: sink, onCommit: check });
   } catch (e) { if (e && e.stuck) bad('stuck', e.message); else bad('throw', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : String(e)); }
   if (r) {

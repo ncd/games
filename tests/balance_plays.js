@@ -1,0 +1,100 @@
+// Lab runner and the controller option plays(G, s) (follow-up of B0 / B1): with the optional skills on, a seat whose policy has no decide function (builtin / default)
+// is not decided, so it uses the built-in skill rules even at a table with bots; every seat with a decide policy stays decided.
+// Checks: mixed table builtin vs random has builtin seats that use skills; skills off, all-builtin, plain and all-decided tables keep the hashes they had before the change
+// (constants recorded from the commit before it); the result does not depend on the worker count; resume of a mixed skills-on run, refusal of a run of the old behaviour.
+// usage: node tests/balance_plays.js
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path');
+const { simulate } = require('../balance/simulate.js');
+const Policies = require('../balance/policies.js');
+const Sim = require('../balance/skillsim.js');
+let bad = 0, checks = 0;
+const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
+const ok = (c, m) => { checks++; if (!c) fail(m); };
+const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
+
+// per-game hashes (tycoon2:hex, 4 players, seed 4, 6 games) recorded with the code before plays(G, s) was set per seat
+const BEFORE = {
+  offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,22ca78df7a02d904,d69c850f2245f313',
+  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,c078eec69551cad6,34efad2c6fb07001',
+  onAllBuiltin: '5b326f74866da5ac,f87f0a62926d83f1,d5635fd186eaaa0d,16d35339f81b2351,74d254eafc7f2c07,8eeefa4cb28f7d0a',
+  onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
+  onAllDecided: '13c74021904fe499,a4207c6a3bba7df0,ce393005db70e37f,fd34a26e7978adf0,d3498bcf0505320b,544f9beb65e8b427',
+};
+const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
+const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)
+
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plays-'));
+  const run = (o, id) => simulate(Object.assign({ out: tmp, runId: id, games: 6, seed: 4, workers: 0, board: 'tycoon2:hex', players: 4 }, o));
+  const hashes = r => r.records.map(x => x.hash).join(',');
+  try {
+    // ═══ 1. policy registry: usesSkills and plays ═══
+    ok(Policies.usesSkills('strategic') === false, 'strategic does not use skills');
+    for (const n of ['builtin', 'default', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team']) ok(Policies.usesSkills(n) === true, `${n} uses skills`);
+    const T = Sim.engineOf('tycoon2:hex');
+    ok(Policies.makePlays(T, ['builtin', 'builtin']) === null && Policies.makePlays(T, ['random', 'strategic']) === null, 'one kind of table: no plays (controller default)');
+    const pl = Policies.makePlays(T, ['builtin', 'random', 'default', 'strategic']);
+    eq([0, 1, 2, 3].map(s => pl(null, s)), [false, true, false, true], 'plays: false for builtin / default seats, true for a seat with a decide function');
+    ok(Policies.mixesBuiltin(T, { base: 'builtin', alt: 'random', alts: 1 }) && Policies.mixesBuiltin(T, { base: 'strategic', alt: 'default', alts: 1 }) && !Policies.mixesBuiltin(T, { base: 'random', alt: 'strategic', alts: 1 }) && !Policies.mixesBuiltin(T, { base: 'builtin' }), 'mixesBuiltin');
+    // one predicate: a policy whose make() returns null is "not decided" for both the hash (mixesBuiltin) and the behaviour (makePlays)
+    Policies.register('nulltest', { make: () => null });
+    ok(Policies.mixesBuiltin(T, { base: 'nulltest', alt: 'random', alts: 1 }) && !Policies.mixesBuiltin(T, { base: 'nulltest', alt: 'builtin', alts: 1 }), 'a policy whose make() returns null counts as builtin in mixesBuiltin');
+    eq([0, 1].map(s => Policies.makePlays(T, ['nulltest', 'random'])(null, s)), [false, true], 'a policy whose make() returns null is not decided in makePlays');
+    ok(Policies.makePlays(T, ['nulltest', 'builtin']) === null, 'two undecided policies: no plays');
+
+    // ═══ 2. unchanged behaviour ═══
+    eq(hashes(await run({ policy: { base: 'builtin', alt: 'random', alts: 2 } }, 'off-mixed')), BEFORE.offMixed, 'skills off, mixed table: same games as before');
+    eq(hashes(await run({ policy: { base: 'builtin' } }, 'off-all')), BEFORE.offAllBuiltin, 'skills off, all builtin: same games as before');
+    eq(hashes(await run({}, 'off-plain')), BEFORE.offAllBuiltin, 'no policy: same games as before');
+    eq(hashes(await run({ opts: ON, policy: { base: 'builtin' } }, 'on-all')), BEFORE.onAllBuiltin, 'skills on, all builtin: same games as before');
+    eq(hashes(await run({ opts: ON }, 'on-plain')), BEFORE.onAllBuiltin, 'skills on, no policy: same games as before');
+    eq(hashes(await run({ opts: ON, policy: { base: 'random', alt: 'aggressive', alts: 2 } }, 'on-decided')), BEFORE.onAllDecided, 'skills on, every seat decided: same games as before');
+    const m0 = (await run({}, 'off-plain')).manifest, mAll = (await run({ opts: ON, policy: { base: 'builtin' } }, 'on-all')).manifest;
+    ok(m0.playsPerSeat === undefined && mAll.playsPerSeat === undefined, 'manifest of runs that did not change has no playsPerSeat');
+
+    // ═══ 3. mixed table builtin vs random, skills on: the builtin seats use skills ═══
+    const mixed = await run({ opts: ON, policy: { base: 'builtin', alt: 'random', alts: 2 } }, 'on-mixed');
+    ok(hashes(mixed) !== BEFORE.onMixedBuiltinRandom, 'skills on, mixed builtin / random: the games changed (builtin seats play skills now)');
+    ok(mixed.manifest.playsPerSeat === true, 'manifest records playsPerSeat for the mixed skills-on run');
+    const uses = { builtin: 0, random: 0 }, seats = { builtin: 0, random: 0 };
+    for (const r of mixed.records) r.policies.forEach((sp, s) => {
+      if (!sp) return;
+      seats[sp]++; for (const id of Object.keys((r.skills.stats[s]) || {})) uses[sp] += (r.skills.stats[s][id].use || { n: 0 }).n;
+    });
+    ok(uses.builtin > 0, `builtin seats of a mixed table use skills (${uses.builtin} uses on ${seats.builtin} seats)`);
+    ok(uses.random > 0, 'random seats of the mixed table use skills');
+    ok(mixed.records.every(r => r.phase === 'over' && r.refused === 0), 'mixed games finish and nothing is refused');
+    // the strategic bot never uses skills; a builtin seat next to it does now
+    const st = await run({ opts: ON, games: 3, policy: { base: 'builtin', alt: 'strategic', alts: 1 } }, 'on-strategic');
+    let su = 0, ss = 0; for (const r of st.records) r.policies.forEach((sp, s) => { if (sp === 'strategic') for (const v of Object.values(r.skills.stats[s] || {})) ss += (v.use || { n: 0 }).n; else if (sp) for (const v of Object.values(r.skills.stats[s] || {})) su += (v.use || { n: 0 }).n; });
+    ok(ss === 0 && su > 0, `builtin seat beside strategic uses skills (${su}), strategic does not (${ss})`);
+
+    // ═══ 4. the worker count does not change a game ═══
+    const w2 = await run({ opts: ON, policy: { base: 'builtin', alt: 'random', alts: 2 }, workers: 2 }, 'on-mixed-w2');
+    eq(w2.records.map(r => [r.hash, r.skills]), mixed.records.map(r => [r.hash, r.skills]), '2 workers: same games and skill stats as one thread');
+    eq(w2.manifest.configHash, mixed.manifest.configHash, 'same config hash for any worker count');
+
+    // ═══ 5. resume and refusal ═══
+    const dir = path.join(tmp, 'on-mixed');
+    const more = await run({ opts: ON, policy: { base: 'builtin', alt: 'random', alts: 2 }, games: 8 }, 'on-mixed');
+    ok(more.session.played === 2 && more.records.length === 8 && hashes({ records: more.records.slice(0, 6) }) === hashes(mixed), 'resume plays only the missing games and keeps the finished ones');
+    // a run dir of the older behaviour: written by the code of the last commit before this change (OLD_COMMIT, a fixed commit: not HEAD, which has the new code
+    // once this change is merged), taken from git without touching the worktree, for the same settings
+    const { execFileSync } = require('child_process'), root = path.join(__dirname, '..'), oldRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plays-old-'));
+    try {
+      const tar = execFileSync('git', ['archive', OLD_COMMIT, 'balance', 'tycoon2', 'tycoon-hex', 'tycoon-skills', 'tycoon-bots'], { cwd: root, maxBuffer: 1 << 28 });
+      execFileSync('tar', ['-x', '-C', oldRoot], { input: tar });
+      fs.symlinkSync(path.join(root, 'node_modules'), path.join(oldRoot, 'node_modules'));
+      const code = `const {simulate}=require(${JSON.stringify(path.join(oldRoot, 'balance/simulate.js'))});simulate({out:${JSON.stringify(tmp)},runId:'old-dir',games:6,seed:4,workers:0,board:'tycoon2:hex',players:4,opts:${JSON.stringify(ON)},policy:{base:'builtin',alt:'random',alts:2}}).then(()=>process.exit(0),e=>{console.error(e);process.exit(1)})`;
+      execFileSync(process.execPath, ['-e', code], { stdio: 'pipe' });
+      let err = null; try { await run({ opts: ON, policy: { base: 'builtin', alt: 'random', alts: 2 }, games: 8 }, 'old-dir'); } catch (e) { err = e; }
+      ok(err && /another engine or balance/.test(err.message) && /use another --run-id/.test(err.message), 'a real run dir of the older code is refused on resume: ' + (err && err.message));
+    } finally { fs.rmSync(oldRoot, { recursive: true, force: true }); }
+    // a skills-off mixed run keeps its config hash independent of plays: resume is fine
+    const off = await run({ policy: { base: 'builtin', alt: 'random', alts: 2 } }, 'off-mixed');
+    ok(off.session.played === 0 && off.manifest.playsPerSeat === undefined, 'skills-off mixed run resumes with nothing to play and no playsPerSeat');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  console.log(`balance_plays: ${checks} checks, ${bad} failed`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.stack || e); process.exit(1); });
