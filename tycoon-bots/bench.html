@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hard bot benchmark page (V9)</title>
+<!-- Driven by tycoon-bots/bench-chrome.js. Plays whole games with the real createController + decideAsync + a real Web Worker, on a virtual game clock
+     (the controller's timers do not wait 850 ms per move); everything else is real time. -->
+<script>var module = { exports: {} };</script>
+<script src="../balance/rng.js"></script>
+<script>var makeRng = module.exports.makeRng; module = undefined; // the engines pick their browser globals only when `module` is not an object</script>
+<script src="board-model.js"></script>
+<script src="strategic.js"></script>
+<script src="async.js"></script>
+<script src="../tycoon-hex/engine.js"></script>
+<script src="../tycoon2/maps.js"></script>
+<script src="../tycoon2/engine.js"></script>
+<script>
+'use strict';
+const now = () => performance.now();
+const tickMC = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+const OPTS = { mortOn: true, aucOn: true, loanOn: true };
+let CFG = null; // { board, T, strat, worker proxy, asyncBot, rec }
+
+function init({ board, timeoutMs }) {
+  if (CFG && CFG.w) CFG.w.terminate();
+  const T = board === 'square' ? Tycoon2Engine.forMap('square') : TycoonHexEngine;
+  const strat = TycoonStrategicBot.make(T);
+  const rec = { lat: [], block: [], syncBlock: [], inflight: 0 };
+  const raw = new Worker('worker.js'), sent = new Map();
+  const proxy = {
+    postMessage(m) { if (m.id) sent.set(m.id, now()); raw.postMessage(m); },
+    terminate() { raw.terminate(); },
+    set onmessage(f) { raw.onmessage = e => { const m = e.data; if (m && m.id && sent.has(m.id)) { rec.lat.push(now() - sent.get(m.id)); sent.delete(m.id); } f(e); }; },
+    set onerror(f) { raw.onerror = f; },
+  };
+  const bot = TycoonAsyncBot.make({ worker: proxy, sync: strat, timeoutMs, map: board === 'square' ? 'square' : null });
+  CFG = { board, T, strat, bot, rec, w: raw, timeoutMs };
+  return true;
+}
+
+// one game; mode 'sync' = decide (synchronous Hard for every seat), 'async' = decideAsync through the Worker (every seat)
+async function game(seed, n, mode) {
+  const { T, strat, bot, rec } = CFG;
+  let t = 0, q = [], id = 1, rejected = 0, stale = 0, h = 2166136261 >>> 0;
+  const fnv = str => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } };
+  const sT = (fn, ms) => { q.push({ id, at: t + ms, fn }); return id++; }, cT = k => { q = q.filter(x => x.id !== k); };
+  T.setRng(makeRng(seed));
+  let G, ctl, waiters = [];
+  const hooks = { setTimeout: sT, clearTimeout: cT, now: () => t, onReject: () => rejected++, onCommit: ev => fnv(JSON.stringify(ev.steps || [])) };
+  if (mode === 'sync') hooks.decide = (g, s, legal) => { const a0 = now(); const a = strat(g, s, legal); rec.syncBlock.push(now() - a0); return a; };
+  else hooks.decideAsync = (g, s, legal) => {
+    const seq0 = g.seq, g0 = G;
+    const l0 = now(); T.legalActions(g, s); const tl = now() - l0; // the controller's own legalActions call, measured again (pure)
+    const c0 = now(); const p = bot(g, s, legal); const tp = now() - c0;
+    rec.inflight++;
+    p.then(() => {
+      const r0 = now(); if (G !== g0 || G.seq !== seq0) stale++;
+      tickMC().then(() => { rec.block.push(tl + tp + (now() - r0)); rec.inflight--; waiters.splice(0).forEach(f => f()); }); // marker task runs after the engine's microtasks (apply, commit)
+    });
+    return p;
+  };
+  try {
+    ctl = T.createController(hooks);
+    const seats = Array.from({ length: T.NS }, (_, k) => (k < n ? { type: 'bot', name: 'B' + k, char: null } : null));
+    G = T.freshGame(seats, 25, 'luck', OPTS);
+    ctl.setG(G); ctl.commit({ type: 'start', steps: T.startSteps(G) });
+    let guard = 0;
+    while (G.phase === 'play' && guard++ < 200000) {
+      while (rec.inflight > 0) await new Promise(r => waiters.push(r));
+      if (!q.length) break;
+      q.sort((a, b) => a.at - b.at || a.id - b.id);
+      const x = q.shift(); t = Math.max(t, x.at); x.fn();
+      if (mode === 'async') await Promise.resolve(); // let the hook register its in-flight decision
+      while (rec.inflight > 0) await new Promise(r => waiters.push(r));
+    }
+    ctl.stop();
+    fnv(JSON.stringify(G.pl));
+    return { winner: G.winner === undefined ? -1 : G.winner, round: G.round, over: G.phase === 'over', hash: h, rejected, stale };
+  } finally { T.setRng(null); }
+}
+
+// games from..to-1 in `mode`; returns per-game results and the measurement deltas of this chunk
+async function runChunk({ from, to, n, mode }) {
+  const { rec, bot } = CFG, s0 = Object.assign({}, bot.stats), res = [];
+  rec.lat = []; rec.block = []; rec.syncBlock = [];
+  const c0 = now();
+  for (let seed = from; seed < to; seed++) res.push(await game(seed, n, mode));
+  const st = {}; for (const k in bot.stats) st[k] = bot.stats[k] - s0[k];
+  return { res, lat: rec.lat, block: rec.block, syncBlock: rec.syncBlock, stats: st, ms: now() - c0, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null };
+}
+
+// fixed CPU work on the main thread and inside a fresh Worker: how much a CPU limit slows each of them
+async function calibrate(reps) {
+  const work = 'let x = 0; for (let i = 0; i < 3e7; i++) x = (x + i * 7) % 1000003; x';
+  const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+  const m = []; for (let i = 0; i < reps; i++) { const t0 = now(); new Function(work)(); m.push(now() - t0); await tickMC(); }
+  const w = new Worker(URL.createObjectURL(new Blob([`onmessage=()=>{const o=[];for(let r=0;r<${reps};r++){const t0=performance.now();${work};o.push(performance.now()-t0);}postMessage(o)}`])));
+  const wl = await new Promise(r => { w.onmessage = e => r(e.data); w.postMessage(0); }); w.terminate();
+  return { mainMs: med(m), workerMs: med(wl) };
+}
+</script>

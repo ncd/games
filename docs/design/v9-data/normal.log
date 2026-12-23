@@ -1,0 +1,6 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+unloaded calibration {"mainMs":98.5,"workerMs":101.69999999552965}
+normal calibration {"mainMs":99.20000000298023,"workerMs":98.89999999850988}
+normal hex4: 538 s | block p50/95/99 0.00/0.10/0.20 ms | worker 0.10/6.00/6.50 ms | timeouts 0 errors 0 fallbacks 0 late 0 | refused 0 | identical 1000/1000
+normal square4: 228 s | block p50/95/99 0.00/0.10/0.20 ms | worker 0.10/2.90/3.20 ms | timeouts 0 errors 0 fallbacks 0 late 0 | refused 0 | identical 1000/1000
+normal hex6: 1286 s | block p50/95/99 0.00/0.20/0.20 ms | worker 0.10/10.30/10.90 ms | timeouts 0 errors 0 fallbacks 0 late 0 | refused 0 | identical 1000/1000

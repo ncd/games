@@ -1,0 +1,184 @@
+{
+  "when": "2026-12-23T13:51:31.657Z",
+  "games": 1000,
+  "timeoutMs": 400,
+  "busyProcesses": 12,
+  "chromeQosUnderContention": "utility",
+  "chrome": "159.0.8154.113",
+  "results": [
+    {
+      "load": "normal",
+      "key": "hex4",
+      "board": "hex",
+      "players": 4,
+      "games": 1000,
+      "finishedSync": 1000,
+      "finishedAsync": 1000,
+      "decisionsAsync": 206693,
+      "mainBlockingMs": {
+        "n": 206693,
+        "p50": 0,
+        "p95": 0.10000000149011612,
+        "p99": 0.20000000298023224,
+        "max": 0.6000000014901161
+      },
+      "workerResponseMs": {
+        "n": 206693,
+        "p50": 0.10000000149011612,
+        "p95": 6,
+        "p99": 6.5,
+        "max": 30.19999999552965
+      },
+      "syncDecideMs": {
+        "n": 206693,
+        "p50": 0,
+        "p95": 6,
+        "p99": 6.4000000059604645,
+        "max": 18
+      },
+      "stats": {
+        "calls": 206693,
+        "ok": 206693,
+        "timeouts": 0,
+        "errors": 0,
+        "fallbacks": 0,
+        "late": 0
+      },
+      "refusedActions": 0,
+      "refusedActionsSync": 0,
+      "staleSeenByHarness": 0,
+      "identicalGames": 1000,
+      "sameWinner": 1000,
+      "pairedWinDiffSeatPP": {
+        "pp": 0,
+        "lo": 0,
+        "hi": 0
+      },
+      "wallSecAsync": 274.96360000000146,
+      "wallSecSync": 262.0866000000015,
+      "heapMaxMB": 26.789974212646484
+    },
+    {
+      "load": "normal",
+      "key": "square4",
+      "board": "square",
+      "players": 4,
+      "games": 1000,
+      "finishedSync": 1000,
+      "finishedAsync": 1000,
+      "decisionsAsync": 180914,
+      "mainBlockingMs": {
+        "n": 180914,
+        "p50": 0,
+        "p95": 0.10000000149011612,
+        "p99": 0.19999999552965164,
+        "max": 2.5
+      },
+      "workerResponseMs": {
+        "n": 180914,
+        "p50": 0.10000000149011612,
+        "p95": 2.899999998509884,
+        "p99": 3.2000000029802322,
+        "max": 24.69999999552965
+      },
+      "syncDecideMs": {
+        "n": 180914,
+        "p50": 0,
+        "p95": 3,
+        "p99": 3.3000000044703484,
+        "max": 8.700000002980232
+      },
+      "stats": {
+        "calls": 180914,
+        "ok": 180914,
+        "timeouts": 0,
+        "errors": 0,
+        "fallbacks": 0,
+        "late": 0
+      },
+      "refusedActions": 0,
+      "refusedActionsSync": 0,
+      "staleSeenByHarness": 0,
+      "identicalGames": 1000,
+      "sameWinner": 1000,
+      "pairedWinDiffSeatPP": {
+        "pp": 0,
+        "lo": 0,
+        "hi": 0
+      },
+      "wallSecAsync": 116.11810000000894,
+      "wallSecSync": 110.97430000000448,
+      "heapMaxMB": 27.05599594116211
+    },
+    {
+      "load": "normal",
+      "key": "hex6",
+      "board": "hex",
+      "players": 6,
+      "games": 1000,
+      "finishedSync": 1000,
+      "finishedAsync": 1000,
+      "decisionsAsync": 290418,
+      "mainBlockingMs": {
+        "n": 290418,
+        "p50": 0,
+        "p95": 0.19999999552965164,
+        "p99": 0.20000000298023224,
+        "max": 1.9000000059604645
+      },
+      "workerResponseMs": {
+        "n": 290418,
+        "p50": 0.10000000149011612,
+        "p95": 10.299999997019768,
+        "p99": 10.899999998509884,
+        "max": 42.29999999701977
+      },
+      "syncDecideMs": {
+        "n": 290418,
+        "p50": 0,
+        "p95": 10.200000002980232,
+        "p99": 11.200000002980232,
+        "max": 27.299999997019768
+      },
+      "stats": {
+        "calls": 290418,
+        "ok": 290418,
+        "timeouts": 0,
+        "errors": 0,
+        "fallbacks": 0,
+        "late": 0
+      },
+      "refusedActions": 0,
+      "refusedActionsSync": 0,
+      "staleSeenByHarness": 0,
+      "identicalGames": 1000,
+      "sameWinner": 1000,
+      "pairedWinDiffSeatPP": {
+        "pp": 0,
+        "lo": 0,
+        "hi": 0
+      },
+      "wallSecAsync": 649.916699999988,
+      "wallSecSync": 634.912400000006,
+      "heapMaxMB": 30.830954551696777
+    }
+  ],
+  "calibration": {
+    "unloaded": {
+      "mainMs": 98.5,
+      "workerMs": 101.69999999552965
+    },
+    "normal": {
+      "mainMs": 99.20000000298023,
+      "workerMs": 98.89999999850988
+    }
+  },
+  "hardware": {
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 12,
+    "physical": "12",
+    "ramGB": 36,
+    "os": "macOS 27.2.1",
+    "node": "v26.15.1"
+  }
+}

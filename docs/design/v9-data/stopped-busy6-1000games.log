@@ -1,0 +1,21 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+unloaded calibration {"mainMs":102,"workerMs":101.89999999850988}
+contention calibration {"mainMs":2423.39999999851,"workerMs":3633.39999999851}
+  contention hex4 sync: 50/1000 games, 261 s, load 141.8/99.6/66.1
+  contention hex4 sync: 100/1000 games, 310 s, load 129.0/103.1/69.3
+  contention hex4 sync: 150/1000 games, 355 s, load 95.2/97.4/68.9
+  contention hex4 sync: 200/1000 games, 396 s, load 79.5/94.0/69.1
+  contention hex4 sync: 250/1000 games, 430 s, load 49.8/85.0/66.8
+  contention hex4 sync: 300/1000 games, 466 s, load 32.1/76.6/64.5
+  contention hex4 sync: 350/1000 games, 502 s, load 24.9/70.0/62.5
+  contention hex4 sync: 400/1000 games, 535 s, load 18.3/63.3/60.4
+  contention hex4 sync: 450/1000 games, 569 s, load 14.3/57.4/58.4
+  contention hex4 sync: 500/1000 games, 603 s, load 13.2/52.3/56.5
+  contention hex4 sync: 550/1000 games, 638 s, load 11.0/47.4/54.5
+  contention hex4 sync: 600/1000 games, 672 s, load 9.5/43.6/52.9
+  contention hex4 sync: 650/1000 games, 709 s, load 11.4/39.8/51.0
+  contention hex4 sync: 700/1000 games, 745 s, load 10.7/36.4/49.4
+  contention hex4 sync: 750/1000 games, 779 s, load 9.9/33.4/47.8
+  contention hex4 sync: 800/1000 games, 812 s, load 9.8/31.1/46.4
+  contention hex4 sync: 850/1000 games, 850 s, load 13.0/29.3/45.1
+  contention hex4 sync: 900/1000 games, 885 s, load 12.5/27.4/43.7

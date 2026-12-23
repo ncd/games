@@ -1,0 +1,11 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+page.goto: Timeout 30000ms exceeded.
+Call log:
+[2m  - navigating to "http://127.0.0.1:54816/tycoon-bots/bench.html", waiting until "load"[22m
+
+    at /Users/I764716/Workspace/ncd/games/tycoon-bots/bench-chrome.js:49:50 {
+  log: [
+    '  - navigating to "http://127.0.0.1:54816/tycoon-bots/bench.html", waiting until "load"'
+  ],
+  name: 'TimeoutError'
+}

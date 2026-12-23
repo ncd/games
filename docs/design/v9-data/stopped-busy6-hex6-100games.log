@@ -1,0 +1,5 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+unloaded calibration {"mainMs":100,"workerMs":97.60000000149012}
+contention calibration {"mainMs":149.40000000596046,"workerMs":162.5}
+  contention hex6 sync: 50/100 games, 100 s, load 18.4/22.6/38.7
+  contention hex6 sync: 100/100 games, 199 s, load 20.2/22.3/36.9

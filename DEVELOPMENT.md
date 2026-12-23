@@ -246,6 +246,13 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   (`hardDecide` in `tycoon-hex/index.html`, so also tycoon2/ and tycoon/) creates the worker lazily on the first Hard decision; without Worker
   support (or on a blocked `file://`) Hard just runs synchronously as before. Tests: `node tycoon-bots/test/async.js` (success, timeout, error,
   stale, fallback), `node tycoon-bots/test/worker.js`.
+- `node tycoon-bots/bench.js [--games 40] [--timeout 100] [--slow 1,4,6]` (V9, Node proxy): decision latency p50 / p95 / p99 (worker_thread round trip),
+  main-thread cost, CPU and heap per game, timeouts, fallback share and the paired lift against unthrottled Hard. Quick reference data only; the
+  slowdown k is a model (latency x k). The real measurement is `PLAYWRIGHT_CORE=<path>/playwright-core node tycoon-bots/bench-chrome.js [--games 1000]
+  [--boards hex4,square4,hex6] [--loads normal,contention] [--busy 6]`: whole games through the page controller with `decideAsync` and a real Web
+  Worker in Chrome, paired with the synchronous Hard bot on the same seeds; contention = N CPU-bound node loops while Chrome runs under
+  `taskpolicy -c utility` (so main thread AND Worker are slowed), with a calibration of a fixed workload in both. Results and method:
+  `docs/design/v9-benchmark-report.md`, raw data `docs/design/v9-data/`.
 
 ## Skills (S1: logic and tests only, no UI)
 
