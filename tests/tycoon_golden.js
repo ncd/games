@@ -27,7 +27,6 @@ const DIR = path.join(__dirname, 'golden');
 const BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 const FILE = b => path.join(DIR, b.replace(':', '-') + '.json');
 const CHECK_EVERY = 16; // commits between two stored chain checkpoints
-const HOOKS_INERT = true; // S2-B only: skill hooks do not exist yet, so a skills-on game with RANDOM picks must also equal the skills-off trace; set to false with S2-C
 
 const load = board => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return mod.forMap ? mod.forMap(map) : mod; };
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -170,8 +169,9 @@ function verify(board) {
     for (const m of diff(want, e, false)) fail(`${where} [skills on, empty picks]: ${m}`);
     if (e.draws.skillpick) fail(`${where} [skills on, empty picks]: drew from the 'skillpick' stream`);
     nEmpty++;
-    // S2-B only: no hook reads the skill state yet, so random picks change nothing but the 'skillpick' draws (players x pool size values)
-    if (HOOKS_INERT) {
+    // random picks: the built-in computer never uses a skill (S3), and no passive hook is wired yet, so no mark ever exists: nothing but the 'skillpick'
+    // draws (players x pool size values) differs from the skills-off trace
+    {
       const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 25 : 21) * c.players;
       for (const m of diff(want, r, true)) fail(`${where} [skills on, random picks]: ${m}`);
       if (!r.draws.skillpick || r.draws.skillpick[0] !== pool || r.draws.skillpick[1] !== c.players) fail(`${where} [random picks]: 'skillpick' draws ${brief(r.draws.skillpick)}, want [${pool}, ${c.players}]`);
@@ -179,7 +179,7 @@ function verify(board) {
     }
   }
   console.log(`${board}: ${nOff} games / ${commits} commits identical to the golden trace (skills off)` +
-    (skills ? `; skills on with empty picks: ${nEmpty} identical${HOOKS_INERT ? `; with random picks: ${nRandom} identical (only 'skillpick' draws added)` : ''}` : '; engine has no skills yet'));
+    (skills ? `; skills on with empty picks: ${nEmpty} identical; with random picks: ${nRandom} identical (only 'skillpick' draws added)` : '; engine has no skills yet'));
 }
 
 // ── B. S2-B scaffolding: loading, the reserved `skills` key, freshGame picks, the Lab ──
@@ -276,7 +276,7 @@ async function scaffold() {
       const hs = r => r.records.map(x => x.hash).join();
       okB(off.records.every(x => x.phase === 'over') && none.records.every(x => x.phase === 'over') && rnd.records.every(x => x.phase === 'over'), `${board}: Lab games with skills on did not finish`);
       okB(hs(none) === hs(off), `${board}: Lab games with skills on and no picks differ from skills off`);
-      if (HOOKS_INERT) okB(hs(rnd) === hs(off), `${board}: Lab games with random picks differ from skills off (S2-B: no hook reads the picks yet)`);
+      okB(hs(rnd) === hs(off), `${board}: Lab games with random picks differ from skills off (no skill is used by the built-in computer)`);
       okB(none.manifest.engineHash !== off.manifest.engineHash && none.manifest.cfg.opts.skills.picks === 'none' && !('skills' in off.manifest.cfg.opts), `${board}: manifest of a skills run`);
       for (const [name, i] of [['off', 1], ['none', 2], ['rnd', 3]]) okB(S.replay(path.join(tmp, id(name)), i).match, `${board}: replay of the ${name} run, game ${i}`);
       // the reserved key through the Lab's balance file

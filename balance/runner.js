@@ -1,24 +1,27 @@
 // Runs one all-computer game of the real rules on a virtual clock (no browser, no timers, no AI).
-// runGame(T, { seed, seats, maxRound, cash, opts, decide, onReject, onCommit }) → { phase, winner, how, round, turns, ms, steps, hash, G }
+// runGame(T, { seed, seats, maxRound, cash, opts, decide, onReject, onCommit, onMetric }) → { phase, winner, how, round, turns, ms, steps, hash, G }
 //   T      engine of one board (tycoon-hex/engine.js, or tycoon2 forMap(key[, balance overrides]))
 //   seed   seeded random source (balance/rng.js); null = the game's default random source
 //   seats  array of NS entries: null or { type: 'bot', name, char }
 //   decide (G, s, legal) → action | null: plays the computer seats (personalities); omitted = the built-in computer
 //   onReject (s, action): decide returned an action the rules refused (the built-in computer then plays that move)
-//   opts   freshGame options; opts.skills (true | { picks: 'random' | 'none' }) switches the optional skills on: G.skills exists, the rules do not read it yet
+//   onMetric ({ id, seat, kind, value }): optional telemetry sink for the optional skills (tycoon-skills metricEvent shape), installed with T.setTelemetry for the
+//          run and removed afterwards, also when the game throws; without it the engine reports nothing and G / the steps are the same
+//   opts   freshGame options; opts.skills (true | { picks: 'random' | 'none' }) switches the optional skills on: G.skills exists; the built-in computer never uses a skill yet (S3), `decide` may use them
 'use strict';
 const crypto = require('crypto');
 const { makeRng } = require('./rng.js');
 
 const MAX_EVENTS = 200000; // safety stop for a game that never ends (reported, not thrown)
 
-function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, decide = null, onReject = null, onCommit = null } = {}) {
+function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, decide = null, onReject = null, onCommit = null, onMetric = null } = {}) {
   let now = 0, q = [], id = 1, turns = 0;
   const steps = {};
   const sT = (fn, ms) => { const t = { id: id++, at: now + ms, fn }; q.push(t); return t.id; };
   const cT = h => { q = q.filter(t => t.id !== h); };
   const log = crypto.createHash('sha256');
   T.setRng(seed === null ? null : makeRng(seed));
+  if (onMetric) T.setTelemetry(onMetric);
   try {
     const ctl = T.createController({
       setTimeout: sT, clearTimeout: cT, now: () => now, decide, onReject,
@@ -44,6 +47,7 @@ function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {
       hash: log.update(JSON.stringify(G.pl)).digest('hex').slice(0, 16), G };
   } finally {
     T.setRng(null);
+    if (onMetric) T.setTelemetry(null);
   }
 }
 

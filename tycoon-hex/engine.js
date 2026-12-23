@@ -506,7 +506,7 @@ function pickOptsOf(G, s, kind) {
   const P = G.pl[s], others = i => G.props[i].owner >= 0 && isFoe(G, s, G.props[i].owner) && !G.pl[G.props[i].owner].out;
   switch (kind) {
     case 'festival': case 'festivalFree': return PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort);
-    case 'upgrade': return CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i) && P.cash >= levelCost(i, G.props[i].lv + 1, G, s));
+    case 'upgrade': return lockedSeat(G, s) ? [] : CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i) && P.cash >= levelCost(i, G.props[i].lv + 1, G, s));
     case 'swapMine': return pickOptsOf(G, s, 'swapTheirs').length ? CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < 5) : [];
     case 'swapTheirs': return CITIES.filter(i => others(i) && G.props[i].lv < 5);
     // Biểu tượng không bị ép bán, phá cấp hay đổi
@@ -517,7 +517,7 @@ function pickOptsOf(G, s, kind) {
     case 'bus': return ALL.filter(i => i !== P.pos);
     case 'fly': return TOURS.filter(i => i !== P.pos);
     case 'flyAny': return ALL.filter(i => i !== P.pos);
-    case 'upgradeFree': return CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i));
+    case 'upgradeFree': return lockedSeat(G, s) ? [] : CITIES.filter(i => G.props[i].owner === s && G.props[i].lv < maxLevel(G, s, i));
   }
   return [];
 }
@@ -552,6 +552,7 @@ function stepMs(st) {
     case 'aucStart': return 900; case 'bid': return 350; case 'aucWin': return 1300; case 'aucBank': return 1100;
     case 'loan': return 1200; case 'redeem': return 1100; case 'borrow': return 1100; case 'repay': return 1100; case 'loanDue': return 900; case 'foreclose': return 1400;
     case 'bday': case 'treat': return 900;
+    case 'skill': return st.outcome === 'end' ? 500 : st.what === 'frozen' ? 700 : st.money ? 1100 : 900; // optional skills (S2-C)
     case 'collect': return 900; case 'flyTicket': return 700; case 'flyGo': return 400; case 'arrest': return 1100; case 'pull': return 1500; case 'scoop': return 1100;
     case 'lawyer': return 1100; case 'insure': return 1400; case 'taxCut': return 800; case 'news': return 800; case 'premium': return 1000;
     default: return 0;
@@ -629,6 +630,120 @@ const jailFeeOf = (G, s) => (hasSkill(G, s, 'tourist') || evOn(G, 'amnesty') ? 0
 const busFeeOf = (G, s) => (hasSkill(G, s, 'tourist') ? 0 : BUS_FEE);
 const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 : FEST_FEE);
 
+// ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
+// Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
+// ones); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong'];
+const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
+// the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
+function mateOf(G, s) {
+  const t = teamOf(G, s);
+  if (t < 0) return null;
+  for (const o of SEATS) if (o !== s && G.seats[o] && !G.pl[o].out && teamOf(G, o) === t) return o;
+  return null;
+}
+// Phong Tỏa (13): s may not buy / build / upgrade / take over during this turn
+const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };
+// one `skill` step { k: 'skill', id, s, outcome, ...more } (§3.5): only what the UI and a replay need. outcome: 'use' (a skill was activated: on, i, blocked =
+// 'mirror' | 'shield', reflected), 'effect' (a placed mark / ward acted: what = 'frozen' | 'lock' | 'zen', by) or 'end' (a mark, trap or ward ended: what, why,
+// i). No metric value or kind: statistics go to the telemetry sink (setTelemetry), never into steps or G. `money: [[seat, delta]]` keeps the page's cash mirror
+// right: zero deltas are dropped, an empty list is omitted
+function skillStep(id, s, outcome, more) {
+  const st = Object.assign({ k: 'skill', id, s, outcome }, more);
+  if (st.money) { st.money = st.money.filter(m => m[1] !== 0); if (!st.money.length) delete st.money; }
+  return st;
+}
+// telemetry: an optional sink (the Balance Lab installs one with setTelemetry) called with { id, seat, kind, value } (tycoon-skills metricEvent: kind =
+// 'use' | 'trigger' | 'blocked' | 'wasted', value = money or squares gained by the user and lost by foes). Nothing is stored in G (G.skills.events / stats stay
+// untouched: S1's record / drainEvents are for tools); without a sink the engine does nothing extra
+let TELEMETRY = null;
+const setTelemetry = fn => {
+  if (fn !== null && fn !== undefined && typeof fn !== 'function') throw new TypeError('setTelemetry: pass a function or null');
+  TELEMETRY = fn || null;
+};
+const tele = (id, seat, kind, value) => { if (TELEMETRY) TELEMETRY(SK.metricEvent(id, seat, kind, value)); };
+// Where an active skill may be used (team-skills §4.5; S1 assumption 11, decided 2026-12-23). 'roll' = own turn, step `roll` (before a roll), no auction, not in Côn Đảo.
+// A skill that changes the dice outcome (it replaces the roll: tag replaces-roll, or it acts in the dice window: window 'dice'; in S2-C only Bế Quan is wired)
+// is usable only before the FIRST roll of the turn (no pending double: !G.again, G.doubles === 0); every other skill of the 'roll' window may also be used before an
+// extra roll after doubles. `id` = the skill asking; without it the strict (first roll) rule applies. 'debt': the debt step. ('dice' arrives with the dice step, S2-D.)
+const changesDice = d => d.tags.includes('replaces-roll') || d.window.includes('dice');
+function windowOpen(G, s, w, id) {
+  if (!G || G.phase !== 'play' || G.turn !== s || G.auc || !G.seats[s] || G.pl[s].out) return false;
+  if (w === 'roll') {
+    if (G.step !== 'roll' || G.pl[s].jail) return false;
+    const d = id === undefined ? null : REG.byId[id];
+    return !!(d && !changesDice(d)) || (!G.again && G.doubles === 0);
+  }
+  if (w === 'debt') return G.step === 'debt' && !!G.debt;
+  return false;
+}
+// Q5 (decided 2026-12-23): a trap / ward (rent zone) goes on a city or tour of its owner, not on a mortgaged one (props[i].mort, set by doMortgage, only cities
+// have it). Open: what happens to a trap / ward already on a property that is mortgaged later (today: nothing, it stays and works)
+const trapSquareOk = (G, s, i) => Number.isInteger(i) && PROPS.includes(i) && G.props[i].owner === s && !G.props[i].mort;
+// The only way the rules read a trap or ward (S2-E: path scan, S2-F: rent pipeline MUST use it, never G.skills.traps / wards directly): the entry of kind
+// 'trap' | 'ward' on square i while it can still act: the square still belongs to the player who placed it and that player is still in the game. An effect
+// left behind by a sale, takeover, swap, auction, foreclosure or bankruptcy is inactive (null) even though it stays in G.skills until S2-F / S2-G dissolve it
+function squareEffectOf(G, kind, i) {
+  const S = sk(G);
+  if (!S || (kind !== 'trap' && kind !== 'ward') || !Number.isInteger(i) || !G.props[i]) return null;
+  const e = (kind === 'trap' ? S.traps : S.wards)[i];
+  return e && squareEffectLive(G, e, i) ? e : null;
+}
+// THE criterion (the only copy): an entry { owner, until } on square i can act while the square still belongs to the player who placed it and that player is still
+// in the game. squareEffectOf reads through it, and so does the "already marked" check of a new trap / ward (an entry that is not live is not "already there")
+const squareEffectLive = (G, e, i) => !!G.props[i] && G.props[i].owner === e.owner && !!G.seats[e.owner] && !G.pl[e.owner].out;
+// operand validity of a foe target: a foe still in the game; Định Thân also "not in Côn Đảo" (jail === 0, decided 2026-12-23: a released seat standing on the island square is valid)
+function foeOk(G, s, id, t) {
+  if (!Number.isInteger(t) || !G.seats[t] || G.pl[t].out || !isFoe(G, s, t)) return false;
+  return !(id === 'dinhthan' && G.pl[t].jail);
+}
+// why the rules refuse the skill intent a = { id, target?, i? } of seat s now, or null when they accept it: the engine's own checks (window, the exact
+// operands the skill needs, target validity) and S1's why (picked, team-only, sealed, window, once per turn, limit, target / square already marked)
+function skillWhy(G, s, a) {
+  const S = sk(G);
+  if (!S) return 'off';
+  if (!a || typeof a !== 'object' || typeof a.id !== 'string') return 'shape';
+  const d = REG.byId[a.id];
+  if (!d || !SKILLS_WIRED.includes(a.id)) return 'unsupported';
+  const w = d.window.find(x => windowOpen(G, s, x, a.id));
+  if (w === undefined) return 'window';
+  const has = k => a[k] !== undefined, ctx = { window: w };
+  if (d.target === 'foe') { if (has('i') || has('opt') || !foeOk(G, s, a.id, a.target)) return 'target'; ctx.target = a.target; }
+  else if (d.target === 'square') { if (has('target') || has('opt') || !trapSquareOk(G, s, a.i)) return 'target'; ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); }
+  else if (has('target') || has('i') || has('opt')) return 'target';
+  return SK.why(S, REG, s, a.id, ctx);
+}
+const okSkill = (G, s, a) => skillWhy(G, s, a) === null;
+// the skill actions of seat s that the rules accept now (legalActions appends them)
+function legalSkills(G, s) {
+  const S = sk(G), out = [];
+  if (!S || !S.pl[s]) return out;
+  for (const id of S.pl[s].ids) {
+    if (!SKILLS_WIRED.includes(id)) continue;
+    const cand = [], t = REG.byId[id].target;
+    if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
+    else if (t === 'square') for (const i of PROPS) cand.push({ t: 'skill', id, i });
+    else cand.push({ t: 'skill', id });
+    for (const a of cand) if (okSkill(G, s, a)) out.push(a);
+  }
+  return out;
+}
+// Q4 (the property changed owner / its owner went bankrupt): the trap and the ward of square i, or every trap and ward of seat s, dissolve. The rules do
+// not call these yet (the ownership-change sites are S2-F, bankruptcy S2-G); they write the 'end' steps when `steps` is given
+function dropSquareEffects(G, i, steps) {
+  const S = sk(G);
+  if (!S) return;
+  const r = SK.removeSquareEffect(S, i);
+  if (steps && r.trap) steps.push(skillStep('diavong', r.trap.owner, 'end', { what: 'trap', i, why: 'owner' }));
+  if (steps && r.ward) steps.push(skillStep('cuucung', r.ward.owner, 'end', { what: 'ward', i, why: 'owner' }));
+}
+function dropSeatEffects(G, s, steps) {
+  const S = sk(G);
+  if (!S) return;
+  const r = SK.clearSeat(S, s);
+  if (steps) { for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'bankrupt' })); for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'ward', i, why: 'bankrupt' })); }
+}
+
 // ── legal actions ──
 // legalActions(G, s): every action seat s may take right now on its own turn, in the intent format of the online room
 // ({ t: 'roll' }, { t: 'buy', lv }, { t: 'pick', i }, …; see apply() in the controller). It mirrors the checks of the
@@ -645,7 +760,8 @@ function legalActions(G, s) {
   }
   if (st === 'visit' && G.visit) {
     const { i, mode } = G.visit, p = G.props[i];
-    if (mode === 'buy' || mode === 'upgrade') {
+    if (lockedSeat(G, s)) { /* Phong Tỏa: nothing to buy, build or take over */ }
+    else if (mode === 'buy' || mode === 'upgrade') {
       const from = mode === 'buy' ? 0 : p.lv;
       if (mode === 'buy' ? p.owner < 0 : p.owner === s) for (let lv = from + 1; lv <= maxLevel(G, s, i); lv++) if (P.cash >= cumCost(i, from, lv, G, s)) out.push({ t: 'buy', lv });
     } else if (mode === 'tour') { if (p.owner < 0 && P.cash >= tourPrice(G, s, i)) out.push({ t: 'buyTour' }); }
@@ -676,6 +792,7 @@ function legalActions(G, s) {
   if (at('roll', 'end')) for (const i of PROPS) { const m = G.props[i].mort; if (m && G.props[i].owner === s && P.cash >= mortBack(m, G.round)) out.push({ t: 'redeem', i }); }
   if (at('roll', 'jail', 'end', 'debt') && canBorrow(G, s)) for (const amt of LOAN_PKGS) out.push({ t: 'borrow', amt });
   if (at('roll', 'jail', 'end') && P.loan && P.cash >= loanOwed(P.loan, G.round)) out.push({ t: 'repay' });
+  if (sk(G)) out.push(...legalSkills(G, s)); // optional skills (S2-C)
   return out;
 }
 
@@ -691,6 +808,52 @@ const jailFee = s => jailFeeOf(G, s);
 const busFee = s => busFeeOf(G, s);
 const casinoX = x => x * (evOn(G, 'casino') ? 2 : 1); // Đêm Hội Sòng Bài: tiền trả thưởng gấp đôi
 const festFee = s => festFeeOf(G, s);
+
+// ── optional skills inside the controller (S2-C): every helper starts from sk(G) and does nothing when skills are off ──
+// Bế Quan (2): foe v of `by` is protected, so the money `amt` it would lose is not taken (money only, O5: positions, arrests, cards stay). true = nothing taken
+function zenBlocks(by, v, amt, steps) {
+  const S = sk(G);
+  if (!S || !(amt > 0) || !isFoe(G, by, v) || !SK.isProtected(S, v)) return false;
+  tele('bequan', v, 'trigger', amt);
+  steps.push(skillStep('bequan', v, 'effect', { what: 'zen', by }));
+  return true;
+}
+// Q9 (decided 2026-12-23): Hiệp Đạo against a Bế Quan holder fizzles, the thief does not look for another victim (Kiến Trúc Sư: the pull still moves the token and
+// takes 0, see magnet)
+const robinFizzles = (s, v, amt, steps) => zenBlocks(s, v, amt, steps);
+// Phong Tỏa (13): the locked seat s would have been offered `mode` on square i; no offer, one 'effect' step. true = blocked
+function lockBlocks(s, i, mode, steps) {
+  const S = sk(G);
+  if (!S || !SK.isLocked(S, s)) return false;
+  const lk = S.pl[s].fx.find(f => f.id === 'lock');
+  const by = Number.isInteger(lk.by) ? lk.by : s;
+  tele('phongtoa', by, 'trigger', 0);
+  steps.push(skillStep('phongtoa', s, 'effect', { what: 'lock', by, i, mode }));
+  return true;
+}
+// H2: the table round advanced
+function skillRound(steps) {
+  for (const v of SK.tickRound(sk(G), G.round)) steps.push(skillStep('phongan', v, 'end', { what: 'seal', why: 'round' }));
+}
+// H3: a turn of seat t starts. Lock / zen of the previous turn end, a freeze is consumed. true = the turn is skipped (Định Thân).
+// Q7 (decided 2026-12-23): the mandatory obligations of the turn start (mortgage foreclosure, loan due, Chủ Ngân Hàng interest, bank event) are processed by nextTurn
+// BEFORE this runs; a frozen turn then skips movement and every action (the turn passes at once), the bus / flight ticket is kept and the jail counter does not
+// advance, because this check sits before the bus / flight / Côn Đảo block of nextTurn
+function skillTurnStart(t, steps) {
+  const S = sk(G), fz = S.pl[t].fx.find(f => f.id === 'freeze'), r = SK.tickTurnStart(S, t);
+  for (const id of r.expired) if (id !== 'freeze') steps.push(skillStep(MARK_SKILL[id], t, 'end', { what: id, why: 'turn' }));
+  if (!r.frozen) return false;
+  const by = fz && Number.isInteger(fz.by) ? fz.by : t;
+  tele('dinhthan', by, 'trigger', 0);
+  steps.push(skillStep('dinhthan', t, 'effect', { what: 'frozen', by }));
+  return true;
+}
+// H7: seat s passed Start: SK.tickLap already ran (returns what ended), here the steps
+function skillLapSteps(s, r, steps) {
+  if (r.seal) steps.push(skillStep('phongan', s, 'end', { what: 'seal', why: 'lap' }));
+  for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'lap' }));
+  for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'ward', i, why: 'lap' }));
+}
 // par: 'even' / 'odd' dùng một thẻ Chẵn/Lẻ, tung lại đến khi tổng đúng chẵn hoặc lẻ
 // tung theo lực (0..1, giữ nút ĐỔ): tổng điểm nghiêng về 2 + 10 × lực, vẫn còn may rủi
 // (mỗi cặp xúc xắc nặng theo hình chuông quanh tổng mong muốn); không có lực thì tung ngẫu nhiên
@@ -748,10 +911,11 @@ function moveBy(s, n, steps, how) {
   // qua Bắt Đầu (kể cả Vũ Công đi lùi qua) thì nhận lương
   const passGo = n > 0 ? from + n >= N : n < 0 && from + n < 0;
   P.pos = to;
-  let salary = 0;
+  let salary = 0, lapEnd = null;
   const fire = passGo && phoenixOn(G, s); // xét trước khi cộng lương
-  if (passGo) { P.laps++; salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1)); P.cash += salary; }
+  if (passGo) { P.laps++; if (sk(G)) lapEnd = SK.tickLap(sk(G), s, P.laps); salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1)); P.cash += salary; }
   steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
+  if (lapEnd) skillLapSteps(s, lapEnd, steps); // optional skills: seal / traps / wards that end with this lap
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
   if (passGo && hasSkill(G, s, 'wizard') && RNG.random('proc') < WIZARD_CHANCE) for (let k = 0; k < WIZARD_HITS; k++) hex(s, steps);
   if (passGo && hasSkill(G, s, 'robin')) robin(s, steps);
@@ -769,6 +933,14 @@ function flyTo(s, i, steps) {
   const P = G.pl[s], from = P.pos;
   P.pos = i;
   steps.push({ k: 'move', s, from, to: i, n: 0, passGo: false, salary: 0, how: 'fly', fly: true, plane: true });
+  land(s, steps);
+}
+// jump to square i (H8: Di Hình, Tâm Hữu Linh Tê): the token moves like a flight (no salary, moveBy is never called, so no path scan and no pass-Start or
+// movement effect), then the square is resolved as a normal landing. The caller finishes the turn
+function jumpTo(s, i, steps) {
+  const P = G.pl[s], from = P.pos;
+  P.pos = i;
+  steps.push({ k: 'move', s, from, to: i, n: 0, passGo: false, salary: 0, how: 'fly', fly: true, plane: false });
   land(s, steps);
 }
 // Cảnh Sát: mỗi đối thủ đứng ở các ô vừa đi qua (kể cả ô dừng) có POLICE_CHANCE bị bắt ra Côn Đảo; không giới hạn số người
@@ -789,7 +961,7 @@ function magnet(s, i, steps) {
   const near = v => { const d = Math.abs(G.pl[v].pos - i); return Math.min(d, N - d) <= MAGNET_RANGE; };
   const vs = active(G).filter(v => isFoe(G, s, v) && !G.pl[v].jail && near(v)).sort((a, b) => Math.abs(G.pl[a].pos - i) - Math.abs(G.pl[b].pos - i));
   for (const v of vs) {
-    const V = G.pl[v], from = V.pos, amt = Math.min(V.cash, rentFor(G, i, v));
+    const V = G.pl[v], from = V.pos, full = Math.min(V.cash, rentFor(G, i, v)), amt = zenBlocks(s, v, full, steps) ? 0 : full; // Bế Quan (O5: money only): the pull still moves the token, no money is taken (Q9, decided 2026-12-23)
     V.pos = i; V.bus = false; V.cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'pull', s, v, i, from, amt });
   }
@@ -804,7 +976,8 @@ function scoop(s, i, steps) {
 // Luật Sư: thẻ ép bán / đổi thành phố nhắm vào đất của o bị chặn, người dùng thẻ s bị phạt (tối đa số tiền đang có)
 function lawyerBlock(s, o, i, steps) {
   if (!hasSkill(G, o, 'lawyer')) return false;
-  const amt = Math.max(0, Math.min(LAWYER_FINE, G.pl[s].cash));
+  let amt = Math.max(0, Math.min(LAWYER_FINE, G.pl[s].cash));
+  if (zenBlocks(o, s, amt, steps)) amt = 0;
   G.pl[s].cash -= amt; G.pl[o].cash += amt;
   steps.push({ k: 'lawyer', s: o, i, by: s, amt });
   return true;
@@ -831,7 +1004,7 @@ function rob(s, steps) {
   for (const v of active(G)) {
     if (!isFoe(G, s, v) || G.pl[v].pos !== G.pl[s].pos) continue;
     const amt = r10(G.pl[v].cash * ROB_RATE);
-    if (amt <= 0) continue;
+    if (amt <= 0 || zenBlocks(s, v, amt, steps)) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'rob', s, v, amt });
   }
@@ -842,7 +1015,7 @@ function premium(s, steps) {
   for (const v of active(G)) {
     if (!isFoe(G, s, v)) continue;
     const amt = Math.min(INSURE_PREMIUM, G.pl[v].cash);
-    if (amt <= 0) continue;
+    if (amt <= 0 || zenBlocks(s, v, amt, steps)) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt; from.push([v, amt]);
   }
   if (from.length) steps.push({ k: 'premium', s, from, amt: from.reduce((t, x) => t + x[1], 0) });
@@ -852,7 +1025,7 @@ function robin(s, steps) {
   const v = active(G).filter(o => isFoe(G, s, o)).sort((a, b) => netWorth(G, b) - netWorth(G, a))[0];
   if (v === undefined || netWorth(G, v) <= netWorth(G, s)) return;
   const amt = r10(G.pl[v].cash * ROBIN_RATE);
-  if (amt <= 0) return;
+  if (amt <= 0 || robinFizzles(s, v, amt, steps)) return;
   G.pl[v].cash -= amt; G.pl[s].cash += amt;
   steps.push({ k: 'rob', s, v, amt, robin: true });
 }
@@ -869,12 +1042,13 @@ function land(s, steps) {
       if (p.owner < 0) {
         const need = levelCost(i, 1, G, s);
         if (P.cash < need) steps.push({ k: 'noCash', s, i, need, mode: 'buy' });
+        else if (lockBlocks(s, i, 'buy', steps)) { /* Phong Tỏa: no offer */ }
         else { G.step = 'visit'; G.visit = { i, mode: 'buy' }; steps.push({ k: 'offer', s, i }); }
       } else if (p.owner === s) {
         cure();
         const can = p.lv < maxLevel(G, s, i), need = can ? levelCost(i, p.lv + 1, G, s) : 0;
-        if (can && P.cash < need) { homePay(s, i, steps); if (P.cash < need) steps.push({ k: 'noCash', s, i, need, mode: 'upgrade' }); else { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; steps.push({ k: 'home', s, i, can }); } }
-        else { homePay(s, i, steps); if (can) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; } steps.push({ k: 'home', s, i, can }); }
+        if (can && P.cash < need) { homePay(s, i, steps); if (P.cash < need) steps.push({ k: 'noCash', s, i, need, mode: 'upgrade' }); else { const up = !lockBlocks(s, i, 'upgrade', steps); if (up) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; } steps.push({ k: 'home', s, i, can: up }); } }
+        else { homePay(s, i, steps); const up = can && !lockBlocks(s, i, 'upgrade', steps); if (up) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; } steps.push({ k: 'home', s, i, can: up }); }
       } else if (!isFoe(G, s, p.owner)) {
         // đất của đồng đội (Team Mode): không trả phí, không mua lại; dịch bệnh / mất điện vẫn hết khi có người ghé
         steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); cure();
@@ -882,7 +1056,7 @@ function land(s, steps) {
         scoop(s, i, steps);
         // Hacker: 10% chiếm luôn thành phố, khỏi trả phí; khiên của chủ chặn được
         const o = p.owner;
-        if (hasSkill(G, s, 'hacker') && canTakeover(G, s, i) && RNG.random('proc') < HACK_CHANCE && !shielded(o, i, steps)) {
+        if (hasSkill(G, s, 'hacker') && canTakeover(G, s, i) && RNG.random('proc') < HACK_CHANCE && !lockBlocks(s, i, 'hack', steps) && !shielded(o, i, steps)) {
           p.owner = s; steps.push({ k: 'hack', s, i, o }); cure();
           if (p.lv < maxLevel(G, s, i)) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; }
           break;
@@ -895,12 +1069,12 @@ function land(s, steps) {
         if (G.step !== 'debt' && paid && hasSkill(G, s, 'avenger') && p.lv >= 2 && p.lv < 5 && RNG.random('proc') < AVENGER_CHANCE && !shielded(o, i, steps)) {
           p.lv--; steps.push({ k: 'destroy', s, i, o, lv: p.lv, rev: true });
           const back = Math.min(G.pl[o].cash, r10(last.amt * AVENGER_BACK));
-          if (back > 0) { G.pl[o].cash -= back; P.cash += back; steps.push({ k: 'pay', s: o, to: s, amt: back, why: 'revenge', i }); }
+          if (back > 0 && !zenBlocks(s, o, back, steps)) { G.pl[o].cash -= back; P.cash += back; steps.push({ k: 'pay', s: o, to: s, amt: back, why: 'revenge', i }); }
         }
         if (G.step !== 'debt' && canTakeover(G, s, i)) {
           const need = takeoverPrice(G, i, s);
-          if (P.cash >= need) { G.step = 'visit'; G.visit = { i, mode: 'takeover' }; steps.push({ k: 'takeoverOffer', s, i }); }
-          else steps.push({ k: 'noCash', s, i, need, mode: 'takeover' });
+          if (P.cash < need) steps.push({ k: 'noCash', s, i, need, mode: 'takeover' });
+          else if (!lockBlocks(s, i, 'takeover', steps)) { G.step = 'visit'; G.visit = { i, mode: 'takeover' }; steps.push({ k: 'takeoverOffer', s, i }); }
         }
         // Dân Chơi: trả phí tham quan rồi mua lại / nâng cấp thành phố này xong: PARTIER_CHANCE bay tới Đại Nhạc Hội (partyJump)
         if (G.step !== 'debt' && paid && hasSkill(G, s, 'partier') && RNG.random('proc') < PARTIER_CHANCE) G.party = s;
@@ -911,6 +1085,7 @@ function land(s, steps) {
       if (p.owner < 0) {
         const need = tourPrice(G, s, i);
         if (P.cash < need) steps.push({ k: 'noCash', s, i, need, mode: 'tour' });
+        else if (lockBlocks(s, i, 'tour', steps)) { /* Phong Tỏa: no offer */ }
         else { G.step = 'visit'; G.visit = { i, mode: 'tour' }; steps.push({ k: 'offer', s, i }); }
       }
       else {
@@ -941,7 +1116,7 @@ function land(s, steps) {
     case 'start': {
       if (P.laps < 1) break;
       const opts = CITIES.filter(j => G.props[j].owner === s && G.props[j].lv < maxLevel(G, s, j) && P.cash >= levelCost(j, G.props[j].lv + 1, G, s));
-      if (opts.length) { setPick(s, 'upgrade', opts, true); steps.push({ k: 'startUp', s }); }
+      if (opts.length && !lockBlocks(s, i, 'start', steps)) { setPick(s, 'upgrade', opts, true); steps.push({ k: 'startUp', s }); }
       break;
     }
   }
@@ -1085,7 +1260,7 @@ function cardFn(s, fn, steps) {
       let got = 0;
       for (const o of others) {
         const amt = Math.min(BDAY_GIFT, Math.max(0, G.pl[o].cash));
-        if (amt > 0) { G.pl[o].cash -= amt; P.cash += amt; got++; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); }
+        if (amt > 0 && !zenBlocks(s, o, amt, steps)) { G.pl[o].cash -= amt; P.cash += amt; got++; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); }
       }
       if (!got) steps.push({ k: 'nothing', s });
       break;
@@ -1253,7 +1428,7 @@ function doPickSkip(s) {
 }
 // mua / nâng cấp thành phố lên cấp lv
 function doBuy(s, lv) {
-  if (!okTurn(s, ['visit']) || !G.visit || !['buy', 'upgrade'].includes(G.visit.mode)) return;
+  if (!okTurn(s, ['visit']) || !G.visit || !['buy', 'upgrade'].includes(G.visit.mode) || lockedSeat(G, s)) return;
   const i = G.visit.i, p = G.props[i], P = G.pl[s], from = G.visit.mode === 'buy' ? 0 : p.lv;
   if (!Number.isInteger(lv) || lv <= from || lv > maxLevel(G, s, i)) return;
   if (G.visit.mode === 'buy' ? p.owner >= 0 : p.owner !== s) return;
@@ -1267,7 +1442,7 @@ function doBuy(s, lv) {
   finish(s, steps);
 }
 function doBuyTour(s) {
-  if (!okTurn(s, ['visit']) || !G.visit || G.visit.mode !== 'tour') return;
+  if (!okTurn(s, ['visit']) || !G.visit || G.visit.mode !== 'tour' || lockedSeat(G, s)) return;
   const i = G.visit.i, P = G.pl[s], cost = tourPrice(G, s, i);
   if (G.props[i].owner >= 0 || P.cash < cost) return;
   P.cash -= cost; G.props[i].owner = s;
@@ -1275,7 +1450,7 @@ function doBuyTour(s) {
   finish(s, [{ k: 'buyTour', s, i, cost, n: countOwned(G, s, TOURS) }]);
 }
 function doTakeover(s) {
-  if (!okTurn(s, ['visit']) || !G.visit || G.visit.mode !== 'takeover') return;
+  if (!okTurn(s, ['visit']) || !G.visit || G.visit.mode !== 'takeover' || lockedSeat(G, s)) return;
   const i = G.visit.i, p = G.props[i], P = G.pl[s], o = p.owner, price = takeoverPrice(G, i, s);
   if (!canTakeover(G, s, i) || P.cash < price) return;
   P.cash -= price; G.pl[o].cash += price; p.owner = s;
@@ -1448,6 +1623,7 @@ function nextTurn(steps) {
   do t = (t + 1) % NS; while (!G.seats[t] || G.pl[t].out);
   if (t <= prev) {
     G.round++;
+    if (sk(G)) skillRound(steps); // optional skills: the table round advanced (seals of 3 rounds end)
     if (G.maxRound && G.round > G.maxRound) {
       const act = active(G).sort((a, b) => netWorth(G, b) - netWorth(G, a));
       if (G.mode === 'team') {
@@ -1476,6 +1652,8 @@ function nextTurn(steps) {
   if (hasSkill(G, t, 'banker')) { const amt = Math.min(BANKER_CAP, r10(P.cash * BANKER_RATE)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt }); } }
   // sự kiện Ngân Hàng Chia Lãi (Chủ Ngân Hàng nhận gấp đôi)
   if (evOn(G, 'bank')) { const amt = r10(P.cash * EV_INTEREST * (hasSkill(G, t, 'banker') ? 2 : 1)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt, ev: true }); } }
+  // optional skills: marks that end with this turn start, and Định Thân (skip the roll and the move; the turn passes on)
+  if (sk(G) && skillTurnStart(t, steps)) { if (G.phase === 'play') nextTurn(steps); return; }
   if (P.jail) { if (P.jail > 3) { P.jail = 0; G.step = 'roll'; steps.push({ k: 'released', s: t }); } else G.step = 'jail'; }
   else if (P.bus) {
     if (P.cash < busFee(t)) { P.bus = false; G.step = 'roll'; steps.push({ k: 'busNoCash', s: t }); }
@@ -1517,6 +1695,43 @@ function doJailCard(s) {
   if (!okTurn(s, ['jail']) || G.pl[s].hold.jail < 1) return;
   G.pl[s].hold.jail--; G.pl[s].jail = 0; G.step = 'roll';
   commit({ type: 'turn', s, steps: [{ k: 'free', s, how: 'card' }] });
+}
+
+// Active skill (design §2.1), intent { t: 'skill', id, target?, i? }. The rules' own checks come first (okSkill: window, operands, S1's why), so a refused
+// intent changes nothing. Only the mark-placing skills are wired (SKILLS_WIRED); a skill that replaces the roll (Bế Quan) ends the turn, the others
+// stay in the roll step.
+function doSkill(s, a) {
+  if (!okSkill(G, s, a)) return;
+  const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
+  let on = null, more = {}, placed = true;
+  if (d.target === 'foe') {
+    // order of resolution (§2.4): user not sealed, target valid, mirror, shield, apply by -> on. okSkill already checked the first two, so nothing is refused here.
+    // record: false: S1 must not write statistics into G.skills; the telemetry below tells what it would have recorded
+    const out = SK.resolveTargeted(S, REG, { id, user: s, target: a.target, window: 'roll', valid: true, isFoe: (x, y) => isFoe(G, x, y), record: false });
+    if (out.blocked === 'invalid' || out.blocked === 'seal') throw new Error('doSkill: okSkill and resolveTargeted disagree (' + out.reason + ')');
+    on = a.target; more = { on };
+    if (out.blocked) more.blocked = out.blocked;
+    if (out.reflected) more.reflected = true;
+    if (out.applied) placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
+    tele(id, s, 'use', 0);
+    if (out.reflected) { tele('cankhon', on, 'trigger', 0); tele(id, s, 'blocked', 0); } // the target's mirror turned it back
+    if (out.blocked === 'shield') { tele('songlong', out.on, 'trigger', 0); if (!out.reflected) tele(id, s, 'blocked', 0); }
+  } else {
+    if (d.target === 'square') {
+      ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); more = { i: a.i };
+      // the only cleanup of this milestone: stale entries of this square (placed by an earlier owner, or by a player who is out) go right before the new one is placed;
+      // when an entry of the square is live the stale one of the other kind stays (it never counts). Dissolving on ownership change in general is S2-F / S2-G
+      if (!squareEffectOf(G, 'trap', a.i) && !squareEffectOf(G, 'ward', a.i)) SK.removeSquareEffect(S, a.i); // (a square with nothing on it: nothing happens)
+    }
+    if (!SK.spend(S, REG, s, id, ctx)) throw new Error('doSkill: okSkill and spend disagree');
+    if (id === 'songlong') { on = mateOf(G, s); if (on !== null) more = { on }; }
+    placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });
+    tele(id, s, 'use', 0);
+  }
+  if (!placed) tele(id, s, 'wasted', 0);
+  const steps = [skillStep(id, s, 'use', more)];
+  if (d.tags.includes('replaces-roll')) { G.again = false; finish(s, steps); }
+  else commit({ type: 'turn', s, steps });
 }
 
 function commit(ev) {
@@ -1564,6 +1779,7 @@ function apply(s, a) {
     case 'jailpay': return doJailPay(s); case 'jailcard': return doJailCard(s);
     case 'mortgage': return doMortgage(s, i); case 'redeem': return doRedeem(s, i); case 'auction': return doAuction(s, i);
     case 'borrow': return doBorrow(s, a.amt); case 'repay': return doRepay(s);
+    case 'skill': return doSkill(s, a);
   }
 }
 // computer-played seat: decide (Balance Lab personality) if given, else the built-in computer. A refused decision
@@ -1621,8 +1837,8 @@ function botAct(s) {
   const stop = () => { clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
   return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct, apply,
     doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
-    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
+    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, jumpTo };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk };
+return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry };
 });

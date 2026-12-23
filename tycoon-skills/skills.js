@@ -51,7 +51,7 @@
       p: { uses: I(1, 1, 9) } },
     { id: 'thienco', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'match', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
       p: { uses: I(1, 1, 9), delta: I(1, 1, 3), minMove: I(1, 1, 12) } },
-    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'match', tags: ['attack.single', 'replaces-roll'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
+    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'match', tags: ['attack.single', 'replaces-roll', 'symmetric'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
       p: { uses: I(1, 1, 9) } },
     { id: 'phongtoa', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
@@ -90,9 +90,9 @@
 
   // marks / effects placed on a player (P.fx). max = how many of that kind a player can carry (null = unlimited)
   const MARKS = Object.freeze({
-    freeze: { max: 1 },     // 18: no roll / move on the holder's next turn; consumed at that turn start (tickTurnStart)
-    lock: { max: 1 },       // 13: no buy / build / upgrade / takeover during the holder's next turn
-    zen: { max: 1 },        // 2: no money lost to foes until the start of the holder's next turn
+    freeze: { max: 1 },     // 18: no roll / move on each of the holder's next params.turns turns; each is consumed at its turn start (tickTurnStart)
+    lock: { max: 1 },       // 13: no buy / build / upgrade / takeover during each of the holder's next params.turns turns
+    zen: { max: 1 },        // 2: no money lost to foes until the start of the holder's next turn (params.turns = 1) / until the start of turn params.turns + 1 (N >= 2: N complete turns)
     seal: { max: 1 },       // 19: skills sealed until the holder passes Start or S.round reaches untilRound
     rentUp: { max: 1 },     // 15: the next rent the holder pays is multiplied by x
     salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
@@ -101,6 +101,13 @@
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
     jailExit: { max: 1 },   // 4: the seat just left Côn Đảo and its first dice move is still to come (placed / consumed by the engine; no behaviour here)
   });
+  // Turn-count rule of the marks that last a number of the holder's turns (freeze, lock: decided 2026-12-23, S1 assumption 12 / turns part): `t` = the holder's
+  // turn counter (P.turns, advanced by tickTurnStart) when the mark is placed. Turn t + k is the k-th turn that STARTS after the placement. The mark covers the turns
+  // `turn` = t + 1 ... `last` = t + params.turns, all complete turns of the holder, and nothing else: it is never early, late or cut short (passing Start does not
+  // touch it, tickLap only ends seals). zen (Bế Quan) protects until the START of turn `turn`: params.turns = 1 keeps §5.2 (turn = t + 1: protected until the start of the holder's next turn, no complete turn of its own);
+  // N >= 2 protects N complete following turns and ends at the start of turn N + 1 (turn = t + N + 1). Decided 2026-12-23.
+  // A mark without `last` (written by a test or an older state) covers just the turn `turn`.
+  const lastOf = f => (f.last === undefined ? f.turn : f.last);
   const SHIELDED = ['attack.single', 'debuff.rent'];
   const FORCED_PAYMENTS = Object.freeze(['rent', 'tax', 'toll', 'take', 'card', 'interest']); // forced payments (§5.3 trigger list)
 
@@ -283,10 +290,17 @@
   });
   // carries(S, user, id, ctx) → true when the effect of skill `id` is already there: on the user (self skills), on ctx.target, or on ctx.square.
   // A target / square that ctx does not name is unknown, so nothing is reported (the engine passes it as soon as it knows it). Shields are unlimited.
+  // ctx.live (optional, function (entry, square) → bool): for a square, an entry that is not live does not count as "already there" (the engine passes its own criterion,
+  // squareEffectOf's: the square still belongs to the placer and the placer is in the game). S1 itself never removes or changes anything because of it.
   function carries(S, user, id, ctx) {
     const pl = Object.prototype.hasOwnProperty.call(PLACES, id) ? PLACES[id] : null;
     if (!pl) return false;
-    if (pl.at === 'square') { const sq = ctx && ctx.square; return Number.isInteger(sq) && !!S[pl.table][sq]; }
+    if (pl.at === 'square') {
+      const sq = ctx && ctx.square;
+      if (!Number.isInteger(sq)) return false;
+      const e = S[pl.table][sq];
+      return !!e && !(typeof ctx.live === 'function' && !ctx.live(e, sq)); // ctx.live(entry, square) = false: a stale entry (the engine decides), it does not count
+    }
     const P = seatOf(S, pl.at === 'self' ? user : ctx && ctx.target);
     return !!P && P.fx.some(f => f.id === pl.mark);
   }
@@ -340,8 +354,8 @@
   const removeMarks = (S, seat, id) => { const P = seatOf(S, seat); if (!P) return 0; const n = P.fx.length; P.fx = P.fx.filter(f => f.id !== id); return n - P.fx.length; };
   // sealed: skills cannot be used and passives do not trigger (§5.19). Ends at the next Start pass (tickLap) or when S.round reaches untilRound.
   const isSealed = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'seal' && S.round < f.untilRound); };
-  // locked: during the holder's turn n the lock from skill 13 is active (placed for turn = turns + 1)
-  const isLocked = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'lock' && f.turn === P.turns); };
+  // locked: during each of the holder's turns turn ... last the lock from skill 13 is active (see lastOf)
+  const isLocked = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'lock' && f.turn <= P.turns && P.turns <= lastOf(f)); };
   // protected (skill 2): until the start of the holder's next turn
   const isProtected = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'zen' && f.turn > P.turns); };
 
@@ -355,9 +369,9 @@
     const d = reg.byId[id], p = d && d.params, by = ctx.by, on = ctx.on;
     if (!d) throw new Error('unknown skill ' + id);
     switch (id) {
-      case 'bequan': return addMark(S, by, { id: 'zen', by, turn: player(S, by).turns + p.turns });
-      case 'phongtoa': return addMark(S, on, { id: 'lock', by, turn: player(S, on).turns + p.turns });
-      case 'dinhthan': return addMark(S, on, { id: 'freeze', by, turn: player(S, on).turns + p.turns });
+      case 'bequan': return addMark(S, by, { id: 'zen', by, turn: player(S, by).turns + (p.turns === 1 ? 1 : p.turns + 1) }); // turns 1: ends at the start of the next turn; N >= 2: N complete turns, ends at the start of turn N + 1
+      case 'phongtoa': { const t = player(S, on).turns; return addMark(S, on, { id: 'lock', by, turn: t + 1, last: t + p.turns }); }
+      case 'dinhthan': { const t = player(S, on).turns; return addMark(S, on, { id: 'freeze', by, turn: t + 1, last: t + p.turns }); }
       case 'phongan': return addMark(S, on, { id: 'seal', by, untilRound: S.round + p.maxRounds });
       case 'tauhoa': return addMark(S, on, { id: 'rentUp', by, x: p.rentMult });
       case 'tietlo': return addMark(S, on, { id: 'salaryCut', by, rate: p.cutRate });
@@ -440,7 +454,7 @@
     return out;
   }
   // tickTurnStart(S, seat[, { round }]) (§6.1): a turn of the seat starts. Counts the turn, clears the once-per-turn flag of replace-the-roll skills,
-  // consumes a freeze mark (→ frozen: skip the roll and the move), ends the lock of the previous turn and the zen of skill 2.
+  // consumes one turn of a freeze mark (→ frozen: skip the roll and the move), ends a lock whose last turn is over and the zen of skill 2 (see lastOf).
   // Returns { frozen: bool, expired: [mark ids] }.
   function tickTurnStart(S, seat, ctx) {
     const P = seatOf(S, seat), out = { frozen: false, expired: [] };
@@ -449,8 +463,8 @@
     P.turns++; P.rollSkill = false;
     P.fx = P.fx.filter(f => {
       let keep = true;
-      if (f.id === 'freeze') { if (f.turn === P.turns) out.frozen = true; keep = f.turn > P.turns; }
-      else if (f.id === 'lock') keep = f.turn >= P.turns;
+      if (f.id === 'freeze') { if (f.turn <= P.turns && P.turns <= lastOf(f)) out.frozen = true; keep = P.turns < lastOf(f); } // each frozen turn is consumed at its start
+      else if (f.id === 'lock') keep = P.turns <= lastOf(f);
       else if (f.id === 'zen') keep = f.turn > P.turns;
       if (!keep) out.expired.push(f.id);
       return keep;
@@ -502,7 +516,9 @@
   //   3. Càn Khôn Kính of the target, attack.single only: the mirror is consumed, the effect now goes from the target (by) back to the user (on): reflected,
   //   4. a shield of the seat the effect lands on (attack.single and debuff.rent): the shield is consumed → blocked 'shield', nothing applies,
   //   5. otherwise applied: apply the effect `by` → `on` (money / position / marks are S2 and placeEffect).
-  // blocked = what stopped the original effect: 'seal' | 'invalid' | 'mirror' (turned back; applied is then true for the reflected effect on `on`) | 'shield' | null.
+  // blocked = what stopped the original effect: 'seal' | 'invalid' | 'mirror' (turned back) | 'shield' | null.
+  // applied (decided 2026-12-23, S1 assumption 5): true = a real effect is applied, the original one or the reflected one (by -> on); reflected = true only says the effect was
+  // turned back on the attacker. A skill tagged 'symmetric' (Di Hình) has no reflected effect: reflected true, applied false, the use is spent, a shield is not consumed.
   // 'invalid' never spends the use; its reason says why: 'unknown' / 'not-targeted' / canUse's reasons / 'target' (bad seat) / 'marked' (already carries it).
   // A reflected effect is never reflected again: a mirror of the attacker stays, and ctx.reflected = true (a re-resolved reflected effect) skips steps 1-3.
   // Nothing here moves money or tokens. Metric events (value 0, S2 adds the amounts): 'blocked' for the user's skill, 'trigger' for the mirror / shield used.
@@ -527,6 +543,8 @@
         out.blocked = 'mirror'; out.reflected = true; out.by = t; out.on = ctx.user;
         step('mirror', true, { by: t, on: ctx.user });
         if (rec) { record(S, metricEvent('cankhon', t, 'trigger')); record(S, metricEvent(ctx.id, ctx.user, 'blocked')); }
+        // a symmetric effect (Di Hình: the swap) turned back is the same swap: there is nothing left to apply, and nothing for a shield to stop
+        if (d.tags.includes('symmetric')) return out;
       } else if (d.tags.includes('attack.single')) step('mirror', false);
     }
     if (d && d.tags.some(t => SHIELDED.includes(t)) && consumeMark(S, out.on, 'shield')) {

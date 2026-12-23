@@ -149,13 +149,13 @@ G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per 
 
 | Window | `G.step` | Skills |
 |---|---|---|
-| **Before rolling** (own turn, first roll of the turn, not in jail) | `roll` | 2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25 |
+| **Before rolling** (own turn, not in jail) | `roll` | first roll of the turn only (they change the dice outcome): 2, 9, 12, 25. Before any roll of the turn, also the extra roll after doubles (own limits apply): 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23 |
 | **After dice, before moving** (new step, only opened when such a skill is usable) | `dice` | 10, 11 (and the passive choice of 4) |
 | **In debt** | `debt` | 8 |
 
 - **Replace-the-roll skills** (2 Bế Quan, 9 Súc Địa, 12 Di Hình, 25 Tâm Hữu Linh Tê): at most one
   per turn. Using one ends the doubles chain.
-- **Other actives:** any number per turn within their own limits.
+- **Other actives:** any number per turn within their own limits, before the first roll or before an extra roll after doubles (decided 2026-12-23; the dice skills 4, 10, 11 act in the `dice` window). Windows are checked by the engine (`windowOpen`), not by the skill module.
 
 ### 4.6 Tags
 
@@ -166,6 +166,7 @@ G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per 
 | `rent.mod` | Property-based change of rent / tolls, no person targeted | no | no |
 | `trap` | Positional effect on a square | no | no |
 | `self` / `team` / `econ` | Own or ally benefit | — | — |
+| `symmetric` | Effect that is the same seen from both sides (Di Hình: the swap); with `attack.single` | yes | reflected, but there is nothing left to apply (`reflected: true, applied: false`; a shield is not used) |
 
 \*2 is no longer a shield skill (replaced by Bế Quan Tu Luyện); Song Long Hợp Bích (23) is the only
 skill shield. Skill shields and the mirror only interact with skills: character abilities and Cơ Hội
@@ -193,7 +194,8 @@ order; ★ = new skill (replaces an overlapping one).
 - Window: before rolling, own turn, not in jail.
 - Effect: the player does not roll, stays on their square without resolving it, and the turn ends.
   Until the start of their next turn, they lose no money to foes' skills, character abilities or
-  Cơ Hội cards.
+  Cơ Hội cards. Parameter `turns` (default 1): with N >= 2 the protection lasts for N complete following
+  turns of the player and ends at the start of turn N + 1.
 - Only money is protected (O5): arrests (Cảnh Sát), Kiến Trúc Sư pulls, Di Hình, Định Thân and
   damage to cities (swap / sell / destroy cards) still apply.
 
@@ -372,7 +374,7 @@ order; ★ = new skill (replaces an overlapping one).
 | Instant | 5, 7, 8, 9, 10, 11, 12, 14, 22, 24, 25 |
 | Until it fires | 15 (next rent), 16 (next salary), 20 (next attack), 23 (next attack per member) |
 | One debt | 1 |
-| Until own next turn | 2 |
+| Until own next turn | 2 (`turns` = 1; N >= 2: N complete turns) |
 | Target's next turn | 13, 18 |
 | One lap | 17, 21 (owner's lap), 19 (target's lap, capped) |
 

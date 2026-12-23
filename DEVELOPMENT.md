@@ -69,6 +69,7 @@ node tests/balance_bots.js                 # balance:bots: policy specs, per-sea
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
+node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -84,9 +85,11 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 - `balance/runner.js`: `runGame(T, { seed, seats, … })` plays one all-computer game of the real rules on
   a virtual clock; `botSeats(T, n, chars)`. `opts.skills` (`true` or `{ picks: 'random' | 'none' }`, also `--opts` /
   `cfg.opts` of `simulate.js`) switches the optional skills on: `G.skills` / `G.skillsOn` exist, the picks come from the
-  random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Nothing in the rules reads the skill
-  state yet (S2-B), so such a game equals the same game without skills; skills off (the default) adds no key to `G`, no draw,
-  no step. With skills on, the config hash of a run (`manifest.configHash`) also covers the effective skill params (`manifest.skillsHash`,
+  random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Skills off (the default) adds no key to `G`, no draw,
+  no step. A skills game plays differently only when a skill is used (`decide` or a test through `apply`, S2-C): the built-in computer never uses
+  one (S3), so with the built-in computer a game with random picks still equals the skills-off trace except the `skillpick` draws.
+  `onMetric(event)` (optional) receives the skill metric events `{ id, seat, kind, value }` of the run (engine telemetry sink, see the Skills section).
+  With skills on, the config hash of a run (`manifest.configHash`) also covers the effective skill params (`manifest.skillsHash`,
   `skillsEffective`; the registry written canonically, so key order and explicit defaults do not matter); skills off keeps the old hash.
 - **Golden trace** (`tests/tycoon_golden.js`, data in `tests/golden/<board>.json`): the guard of every change to the rules. It plays
   58 all-computer games (tycoon-hex, Tycoon 2 square and hex; Solo and Team, 2-6 players, several seeds, option sets and
@@ -206,7 +209,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   non-integer counts and values outside the range (same idea as `withBalance`); `variant` can only name a variant the skill declares.
 - **State** (`newState(reg, { mode, v0, picks })`, kept by the caller as `G.skills`, plain JSON): per seat the 2 picks, uses per
   limit (`used`, per-lap `lapUsed`, per-group `groups`), `laps` / `turns` counters, the once-per-turn flag of replace-the-roll skills and
-  `fx` marks (freeze, lock, zen, seal, rentUp, salaryCut, shield, mirror, fullSale); table-wide `traps` / `wards` per square, the
+  `fx` marks (freeze, lock, zen, seal, rentUp, salaryCut, shield, mirror, fullSale; freeze / lock carry `turn` and `last`); table-wide `traps` / `wards` per square, the
   bounded metric event log `events` with exact totals `stats`. Helpers change the state they are given in place:
   `validatePicks`, `canUse` / `why` / `spend` / `usesLeft`, `addMark` / `consumeMark` / `placeEffect`, `isSealed` / `isLocked` /
   `isProtected`, `tickTurnStart` / `tickLap` / `tickRound`, `scanTraps(…, rng)`, `randomCard(hold, rng)`, `paymentHooks`,
@@ -232,7 +235,37 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   its `<script src="../tycoon-skills/skills.js">` line, else `require('../tycoon-skills/skills.js')`, the same path from `tycoon-hex/`,
   `tycoon2/` and `tycoon/`; a game without skills never touches it), exports `SKILLS` (registry in use) and `sk(G)` (the skill state or
   null), and `freshGame(…, { skills })` creates `G.skills` / `G.skillsOn` only when skills are asked for (see the Balance Lab notes
-  above; a seat may carry `skills: [idA, idB]`, `null` = none). No rule reads the state yet and no page can switch it on.
+  above; a seat may carry `skills: [idA, idB]`, `null` = none). No page can switch it on.
+- **Engine side (S2-C, lifecycle and activation skeleton; the dice step and the other appliers come later).** Hooks, all behind `sk(G)`:
+  `nextTurn` calls `tickRound` (H2) and, after the turn-start obligations (mortgage foreclosure, loan due, Chủ Ngân Hàng interest, bank event) and before the
+  bus / flight / Côn Đảo block, `tickTurnStart` (H3: lock / zen end, a freeze skips the turn: no roll, no move, no action, the ticket is kept, the jail counter
+  does not advance); `moveBy` calls `tickLap` when Start is passed (H7: seal, trap, ward, per-lap counters; passing Start never touches a freeze / lock / zen; the
+  salary split and the path scan are S2-E); a locked seat (Phong Tỏa) gets no offer to buy / build / upgrade / take over (`land`, `pickOptsOf`, `doBuy` /
+  `doBuyTour` / `doTakeover`, `legalActions`: H9-H11); a seat under Bế Quan loses no money to foes at the direct-take sites (H14a: Kẻ Cướp, Hiệp Đạo, Người Bảo
+  Hiểm, Kiến Trúc Sư, Kẻ Báo Thù, Sinh nhật; the pull and the arrest still happen; Hiệp Đạo fizzles). Helpers: `mateOf(G, s)`, `windowOpen(G, s, w, id)`, `okSkill` /
+  `skillWhy(G, s, a)`, `jumpTo(s, i, steps)` (controller; a flight that never calls `moveBy`), `squareEffectOf(G, 'trap' | 'ward', i)`, `dropSquareEffects` /
+  `dropSeatEffects` (Q4; **not called by the rules yet**: the ownership-change sites are S2-F, bankruptcy S2-G). **S2-E / S2-F must read traps and wards only
+  through `squareEffectOf`**: it returns the entry only while the square still belongs to the player who placed it and that player is still in the game (a test
+  pins that nothing else in the engine reads `G.skills.traps / wards`). The same criterion (`squareEffectLive`) decides whether an entry counts as "already there" when a
+  seat places a trap / ward: an entry whose placer no longer owns the square or is out does not block the new owner, and the stale entries of that square are removed right
+  before the new placement (the only cleanup S2-C does; S2-F / S2-G still dissolve on ownership change / bankruptcy). Open: if the original placer gets the square back
+  before anybody placed there, its old entries are live again (no ownership-change stamp until S2-F). `SKILLS_WIRED` lists the skills the engine can activate: 2, 13, 15, 16, 17, 18, 19, 20, 21, 23
+  (they only place their mark / trap / ward / mirror / shield; consuming a trap, ward, rentUp or salaryCut is S2-E / S2-F). The others are neither listed nor accepted.
+  - Intent `{ t: 'skill', id, target? | i? }` (`target` = a foe seat for 13, 15, 16, 18, 19; `i` = a non-mortgaged city or tour of the user for 17, 21; none for 2, 20, 23),
+    through `apply` / `doSkill`. It is accepted exactly when `legalActions` lists it (window, exact operands, S1 `why`, Q3 invalid targets); a refused intent leaves no
+    trace in `G`. Windows (engine `windowOpen`): own turn, step `roll`, not in Côn Đảo, no auction; a skill that changes the dice outcome (tag `replaces-roll` or
+    window `dice`: 2 here) only before the first roll, every other one before any roll, also the extra roll after doubles. A skill that replaces the roll (Bế Quan) ends
+    the turn; the others stay in the roll step.
+  - Step `{ k: 'skill', id, s, outcome, … }`, `outcome` = `use` (a skill was activated: `on`, `i`, `blocked` = `mirror` / `shield`, `reflected`), `effect` (a placed mark acted:
+    `what` = `frozen` / `lock` / `zen`, `by`) or `end` (a mark, trap or ward ended: `what`, `why`, `i`); `money: [[seat, delta]]` when money moves (none of the S2-C skills
+    moves money; the page's `moneyDelta` needs `case 'skill': return st.money || []` before a skills game can be shown, UI work). No metric value or kind is in a step.
+  - **Telemetry** (decided 2026-12-23): the metric events `{ id, seat, kind, value }` (S1 `metricEvent`) go to an optional sink, `T.setTelemetry(fn | null)` (like `setRng`;
+    `runGame({ onMetric })` installs it for one run and removes it afterwards, also on error). Nothing is written to `G.skills.events` / `stats` and nothing changes
+    without a sink. The sink is global to the engine: code that plays copies of `G` (probes) should remove it meanwhile.
+  - **Turn counts** (decided 2026-12-23): `params.turns = N` of Định Thân / Phong Tỏa covers the holder's next N complete turns, counted from the first turn that starts
+    after the placement (marks carry `turn` = first and `last`). Bế Quan: `turns: 1` = until the start of the holder's next turn (§5.2); `turns: N >= 2` = N complete following
+    turns, ending at the start of turn N + 1. `turns: 1` is the old behaviour; passing Start and new rounds never cut these marks.
+  - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; what is still open is in §9.3 of the design document (tests named `PROVISIONAL` / `OPEN POINT`).
 - Test: `node tycoon-skills/test/skills.js`.
 
 ## Development plan (decided 2026-12-23)

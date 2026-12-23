@@ -40,7 +40,7 @@ const LIMITS = { hoancot: ['match', 1], bequan: ['match', 1], kimdan: ['match', 
   diavong: ['match', 1], dinhthan: ['match', 1], phongan: ['match', 1], cankhon: ['match', 1], cuucung: ['match', 1], tamlinh: ['none', null], songlong: ['match', 1], dongsinh: ['match', 1], tamhuu: ['match', 1] };
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
 const TAGS = { hoancot: ['self'], bequan: ['self', 'replaces-roll'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
-  thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
+  thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
   dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'] };
 for (const d of R.list) eq(d.tags, TAGS[d.id], `${d.id} tags`);
 // §4.5 windows
@@ -330,8 +330,46 @@ const clone = x => JSON.parse(JSON.stringify(x));
   { // the use of a replace-the-roll skill that gets reflected is spent, and the roll is replaced
     const S = mk([['dihinh', 'sucdia'], ['cankhon', 'kimdan'], null, null]); K.addMark(S, 1, { id: 'mirror' });
     const o = K.resolveTargeted(S, R, { id: 'dihinh', user: 0, target: 1, window: 'roll' });
-    ok(o.reflected && o.applied && S.pl[0].used.dihinh === 1 && S.pl[0].rollSkill, 'Di Hình turned back: spent');
+    ok(o.reflected && !o.applied && o.blocked === 'mirror' && S.pl[0].used.dihinh === 1 && S.pl[0].rollSkill && !K.hasMark(S, 1, 'mirror'), 'Di Hình turned back: reflected, nothing applied, spent, mirror used');
     ok(!K.canUse(S, R, 0, 'sucdia', { window: 'roll' }), '... and only one replace-the-roll skill per turn');
+  }
+  { // S1 assumption 5 (decided 2026-12-23): applied = a real effect is applied (original or reflected), reflected = it was turned back on the attacker
+    const sets = (picks, f) => { const S = mk(picks); f(S); return S; };
+    const keys = o => Object.keys(o).sort().join();
+    // mirror: reflected, applied true, the effect lands on the attacker
+    let S = sets([['phongtoa', 'dinhthan'], ['cankhon', 'kimdan'], null, null], S => K.addMark(S, 1, { id: 'mirror' }));
+    let o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied, o.by, o.on], ['mirror', true, true, 1, 0], 'mirror: reflected, applied, on = the attacker');
+    // the result object has the same fields as ever (no new field)
+    eq(keys(o), 'applied,blocked,by,on,reason,reflected,steps', 'result fields');
+    // shield (no mirror): blocked, nothing applied, not reflected
+    S = sets([['phongtoa', 'dinhthan'], null, null, null], S => K.addMark(S, 1, { id: 'shield' }));
+    o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied, o.on], ['shield', false, false, 1], 'shield: blocked, not reflected, nothing applied');
+    // mirror + the attacker's shield: the reflected effect is stopped by the shield
+    S = sets([['phongtoa', 'dinhthan'], ['cankhon', 'kimdan'], null, null], S => { K.addMark(S, 1, { id: 'mirror' }); K.addMark(S, 0, { id: 'shield' }); });
+    o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied, o.on], ['shield', true, false, 0], 'mirror + attacker shield: blocked by the shield, reflected, nothing applied');
+    ok(!K.hasMark(S, 0, 'shield') && !K.hasMark(S, 1, 'mirror') && S.pl[0].used.phongtoa === 1, '... both consumed, the use is spent');
+    // reflected Di Hình: reflected, nothing applied, the use and the roll are spent, the attacker's shield is NOT consumed
+    S = sets([['dihinh', 'sucdia'], ['cankhon', 'kimdan'], null, null], S => { K.addMark(S, 1, { id: 'mirror' }); K.addMark(S, 0, { id: 'shield' }); });
+    o = K.resolveTargeted(S, R, { id: 'dihinh', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied, o.by, o.on], ['mirror', true, false, 1, 0], 'reflected Di Hình: reflected, nothing applied');
+    ok(S.pl[0].used.dihinh === 1 && S.pl[0].rollSkill === true && K.hasMark(S, 0, 'shield') && !K.hasMark(S, 1, 'mirror'), '... use and roll spent, the shield is not wasted on a swap');
+    eq(keys(o), 'applied,blocked,by,on,reason,reflected,steps', 'reflected Di Hình: same result fields');
+    // Di Hình with a shield on the target: blocked as any attack (no mirror involved)
+    S = sets([['dihinh', 'sucdia'], null, null, null], S => K.addMark(S, 1, { id: 'shield' }));
+    o = K.resolveTargeted(S, R, { id: 'dihinh', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied], ['shield', false, false], 'Di Hình stopped by the target\'s shield');
+    // a reflected effect is never reflected again: re-resolving it (ctx.reflected) leaves the mirror of its new target alone
+    S = sets([['phongtoa', 'dinhthan'], ['cankhon', 'kimdan'], null, null], S => { K.addMark(S, 0, { id: 'mirror' }); });
+    o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 1, target: 0, reflected: true, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied], [null, true, true], 'a reflected effect met a mirror: not reflected twice, applied');
+    ok(K.hasMark(S, 0, 'mirror'), '... and the mirror stays');
+    // the attacker's own mirror does not turn its attack back at it when the target has none
+    S = sets([['phongtoa', 'dinhthan'], null, null, null], S => K.addMark(S, 0, { id: 'mirror' }));
+    o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied], [null, false, true], 'my own mirror is not involved in my attack');
   }
   { // metric events of a resolution
     const S = base(); K.addMark(S, 1, { id: 'mirror' });
@@ -620,6 +658,107 @@ const clone = x => JSON.parse(JSON.stringify(x));
   vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sb);
   ok(sb.TycoonSkills && sb.TycoonSkills.REGISTRY.ids.length === 25 && typeof sb.TycoonSkills.resolveTargeted === 'function', 'TycoonSkills global in a browser-like context');
   ok(!/Math\.random|Date\.now|new Date|require\(/.test(fs.readFileSync(SRC, 'utf8').replace(/\/\/.*$/gm, '')), 'no randomness, clock or require in the module code');
+}
+
+// ── 14b. ctx.live: an entry the engine calls stale does not count as "already there" (S1 changes and removes nothing because of it) ──
+{
+  const S = K.newState(R, { mode: 'solo', v0: 3000, picks: [['diavong', 'cuucung'], null] });
+  K.placeEffect(S, R, 'diavong', { by: 0, square: 7 });
+  const before = JSON.stringify(S);
+  eq([K.why(S, R, 0, 'diavong', { window: 'roll', square: 7 }), K.why(S, R, 0, 'diavong', { window: 'roll', square: 7, live: () => true }), K.why(S, R, 0, 'cuucung', { window: 'roll', square: 7, live: () => false })], ['marked', 'marked', null], 'live: an entry counts only when live says so');
+  eq(K.why(S, R, 0, 'diavong', { window: 'roll', square: 7, live: () => false }), null, 'live false: not "marked" any more');
+  let seen = null; K.why(S, R, 0, 'diavong', { window: 'roll', square: 7, live: (e, sq) => { seen = [e, sq]; return true; } });
+  eq(seen, [{ owner: 0, until: 1 }, 7], 'live gets the entry and the square');
+  ok(JSON.stringify(S) === before, 'why with live changes nothing');
+  ok(!K.placeEffect(S, R, 'diavong', { by: 0, square: 7 }), 'placeEffect itself still refuses a second entry on the square (the engine removes a stale one first)');
+}
+
+// ── 15. turn-count rule of freeze / lock / zen (decided 2026-12-23): freeze / lock cover the holder's next params.turns complete turns; zen: turns 1 = until the start of the next turn, N >= 2 = N complete turns, over at the start of turn N + 1 ──
+{
+  const R3 = K.withSkillParams({ dinhthan: { params: { turns: 3 } }, phongtoa: { params: { turns: 3 } }, bequan: { params: { turns: 3 } } });
+  const fresh = (reg, turnsOfHolder) => { const S = K.newState(reg, { mode: 'solo', v0: 3000, picks: [['dinhthan', 'phongtoa'], ['bequan', 'cankhon'], null], round: 1 }); S.pl[1].turns = turnsOfHolder; return S; };
+  // the OLD rule for turns = 1, written out: freeze consumed at turn c + 1; lock active exactly during turn c + 1 and gone at c + 2; zen gone at the start of turn c + 1
+  for (const c of [0, 1, 4]) {
+    const S = fresh(R, c);
+    K.placeEffect(S, R, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R, 'phongtoa', { by: 0, on: 1 }); K.placeEffect(S, R, 'bequan', { by: 1 });
+    eq(S.pl[1].fx.map(f => [f.id, f.turn]), [['freeze', c + 1], ['lock', c + 1], ['zen', c + 1]], `turns = 1 (holder at turn ${c}): marks start at the next turn`);
+    ok(K.isProtected(S, 1) && !K.isLocked(S, 1), 'turns = 1: zen up, lock not yet');
+    const t1 = K.tickTurnStart(S, 1);
+    eq([t1.frozen, K.isLocked(S, 1), K.isProtected(S, 1), t1.expired.slice().sort()], [true, true, false, ['freeze', 'zen']], 'turns = 1: next turn start = frozen, locked, zen over');
+    const t2 = K.tickTurnStart(S, 1);
+    eq([t2.frozen, K.isLocked(S, 1), t2.expired], [false, false, ['lock']], 'turns = 1: the turn after is free, the lock is gone');
+  }
+  // turns = 3: freeze skips 3 complete turns, lock covers 3 complete turns, zen lasts until the start of the 3rd next turn
+  {
+    const S = fresh(R3, 2);
+    K.placeEffect(S, R3, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R3, 'phongtoa', { by: 0, on: 1 }); K.placeEffect(S, R3, 'bequan', { by: 1 });
+    eq(S.pl[1].fx.map(f => [f.id, f.turn, f.last, f.turn === 3 ? 'first' : '']).slice(0, 2), [['freeze', 3, 5, 'first'], ['lock', 3, 5, 'first']], 'turns = 3: first affected turn and last affected turn');
+    ok(!K.isLocked(S, 1) && K.isProtected(S, 1), 'before the first affected turn: not locked, zen up');
+    const seen = [];
+    for (let k = 1; k <= 5; k++) { const t = K.tickTurnStart(S, 1); seen.push([t.frozen, K.isLocked(S, 1), K.isProtected(S, 1)]); }
+    eq(seen, [[true, true, true], [true, true, true], [true, true, true], [false, false, false], [false, false, false]], 'turns = 3: frozen / locked for exactly 3 turns, zen for 3 complete turns and over at the start of the 4th');
+    ok(S.pl[1].fx.length === 0, 'turns = 3: nothing left over');
+    // the counter is spent only by turns that start: a lap in the middle does not shorten or end it
+    const L = fresh(R3, 0);
+    K.placeEffect(L, R3, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(L, R3, 'phongtoa', { by: 0, on: 1 });
+    K.tickTurnStart(L, 1); K.tickLap(L, 1, 1); // passes Start in the middle of the first affected turn
+    ok(K.isLocked(L, 1) && L.pl[1].fx.length === 2, 'passing Start does not end a freeze / lock');
+    eq([K.tickTurnStart(L, 1).frozen, K.isLocked(L, 1)], [true, true], 'still frozen and locked on turn 2 of 3 after a lap');
+    K.tickRound(L, 3);
+    eq([K.tickTurnStart(L, 1).frozen, K.isLocked(L, 1)], [true, true], 'a new table round does not end them either');
+    eq([K.tickTurnStart(L, 1).frozen, K.isLocked(L, 1)], [false, false], 'turn 4 is free');
+  }
+  {
+    const S = K.newState(R, { mode: 'solo', v0: 3000, picks: [['phongan', 'diavong'], ['cuucung', 'dinhthan'], null], round: 1 });
+    K.placeEffect(S, R, 'phongan', { by: 0, on: 1 }); K.placeEffect(S, R, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R, 'diavong', { by: 0, square: 5 }); K.placeEffect(S, R, 'cuucung', { by: 1, square: 6 });
+    const l = K.tickLap(S, 1, 1);
+    eq([l.seal, K.hasMark(S, 1, 'freeze'), K.hasMark(S, 1, 'seal')], [true, true, false], 'a lap ends the seal but not the freeze');
+    eq(l.wards, [6], 'the owner\'s ward ends at its lap'); ok(S.traps[5], 'another seat\'s trap is not ended by my lap');
+  }
+  // a mark placed on the last turn of a round: counted from the holder's next turn, in the next round
+  {
+    const S = K.newState(R3, { mode: 'solo', v0: 3000, picks: [['dinhthan', 'phongtoa'], null, null], round: 1 });
+    S.pl[0].turns = 1; S.pl[1].turns = 1; S.pl[2].turns = 1; // everybody played round 1; seat 2 is the last of it and freezes seat 0 (the first of round 2)
+    S.pl[2].ids = ['dinhthan', 'phongtoa'];
+    K.placeEffect(S, R3, 'dinhthan', { by: 2, on: 0 });
+    K.tickRound(S, 2);
+    const seen = [K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen];
+    eq(seen, [true, true, true, false], 'a freeze placed on the last turn of a round covers the next 3 turns of the first seat of the next round');
+  }
+  // zen (Bế Quan) in detail: protected through each of the N complete turns and the time between them, unprotected from the START of turn N + 1; N = 1 is §5.2 unchanged
+  for (const N of [1, 2, 3]) {
+    const RN = K.withSkillParams({ bequan: { params: { turns: N } } });
+    for (const c of [0, 3]) {
+      const S = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, ['bequan', 'cankhon'], null], round: 1 }); S.pl[1].turns = c;
+      K.placeEffect(S, RN, 'bequan', { by: 1 });
+      const expiry = N === 1 ? 1 : N + 1; // the turn whose START ends the protection
+      eq(S.pl[1].fx.map(f => f.turn), [c + expiry], `zen turns = ${N} (holder at ${c}): ends at the start of turn ${expiry} after the placement`);
+      const prot = [K.isProtected(S, 1)]; // before any turn starts
+      for (let k = 1; k <= N + 2; k++) { K.tickTurnStart(S, 1); prot.push(K.isProtected(S, 1)); }
+      eq(prot, Array.from({ length: N + 3 }, (_, j) => j < expiry), `zen turns = ${N}: protected after ${expiry} turn starts at most (the turn ${N === 1 ? 1 : N + 1} start ends it)`);
+      if (N >= 2) { const S2 = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, ['bequan', 'cankhon'], null], round: 1 }); K.placeEffect(S2, RN, 'bequan', { by: 1 });
+        const through = []; for (let k = 1; k <= N; k++) { K.tickTurnStart(S2, 1); through.push(K.isProtected(S2, 1)); }
+        eq(through, Array(N).fill(true), `zen turns = ${N}: protected during each of the N complete turns (counted from the first turn that starts after the placement)`);
+        const t = K.tickTurnStart(S2, 1); eq([K.isProtected(S2, 1), t.expired], [false, ['zen']], `zen turns = ${N}: the start of turn ${N + 1} ends it`); }
+    }
+    // a lap in the middle of a protected turn and new table rounds do not end it; placed on the last seat of a round
+    const S = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, null, ['bequan', 'cankhon']], round: 1 }); // seat 2 is the last of the round
+    S.pl[0].turns = 1; S.pl[1].turns = 1; S.pl[2].turns = 1;
+    K.placeEffect(S, RN, 'bequan', { by: 2 });
+    K.tickRound(S, 2); K.tickTurnStart(S, 0); K.tickTurnStart(S, 1); // round 2 starts
+    ok(K.isProtected(S, 2), `zen turns = ${N}: a new round does not end it`);
+    const t1 = K.tickTurnStart(S, 2); // the holder's turn 1 starts
+    K.tickLap(S, 2, 1); // passes Start in the middle of that turn
+    eq([K.isProtected(S, 2), t1.expired.includes('zen')], [N >= 2, N === 1], `zen turns = ${N}: during turn 1 (after a lap): ${N >= 2 ? 'still protected' : 'over, as §5.2 says'}`);
+  }
+  // marks without `last` (written by hand) cover just their `turn`
+  {
+    const S = fresh(R, 0);
+    K.addMark(S, 1, { id: 'lock', by: 0, turn: 2 }); K.addMark(S, 1, { id: 'freeze', by: 0, turn: 2 });
+    eq([K.tickTurnStart(S, 1).frozen, K.isLocked(S, 1)], [false, false], 'hand-written marks: turn 1 is before them');
+    eq([K.tickTurnStart(S, 1).frozen, K.isLocked(S, 1)], [true, true], 'hand-written marks: turn 2 is their turn');
+    eq([K.tickTurnStart(S, 1).frozen, K.isLocked(S, 1)], [false, false], 'hand-written marks: gone after');
+  }
 }
 
 Math.random = realRandom;

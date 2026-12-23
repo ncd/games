@@ -10,7 +10,7 @@ const fail = m => { bad++; if (bad < 20) console.log('FAIL', m); };
 const load = game => { const [dir, map] = game.split(':'), mod = require('../' + dir + '/engine.js'); return mod.forMap ? mod.forMap(map) : mod; };
 
 // every action shape the rules know, for any seat state (superset of what can be legal)
-function universe(T) {
+function universe(T, skills) {
   const a = [{ t: 'roll' }, { t: 'roll', par: 'even' }, { t: 'roll', par: 'odd' }, { t: 'jailpay' }, { t: 'jailcard' }, { t: 'buyTour' }, { t: 'takeover' }, { t: 'skip' },
     { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }];
   for (let lv = 1; lv <= 5; lv++) a.push({ t: 'buy', lv });
@@ -18,6 +18,8 @@ function universe(T) {
   a.push({ t: 'spy', k: 0 }, { t: 'spy', k: 1 });
   for (let i = 0; i < T.N; i++) a.push({ t: 'pick', i }, { t: 'sell', i }, { t: 'mortgage', i }, { t: 'redeem', i }, { t: 'auction', i });
   for (const amt of T.LOAN_PKGS) a.push({ t: 'borrow', amt });
+  // optional skills (S2-C): every shape of every skill the engine wires, plus the ones it must not accept yet
+  if (skills) for (const id of [...T.SKILLS_WIRED, 'hoathach', 'kimdan']) { a.push({ t: 'skill', id }); for (let k = 0; k < T.NS; k++) a.push({ t: 'skill', id, target: k }); for (let i = 0; i < T.N; i++) a.push({ t: 'skill', id, i }); }
   return a;
 }
 const key = a => JSON.stringify(a);
@@ -32,23 +34,27 @@ function accepted(T, G, s, a) {
 }
 
 for (const game of games) {
-  const T = load(game), U = universe(T), opts = { mortOn: true, aucOn: true, loanOn: true };
+  const T = load(game), baseOpts = { mortOn: true, aucOn: true, loanOn: true };
   let checked = 0, decisions = 0, rejected = 0, finished = 0, empty = 0;
   const kinds = new Set();
-  for (let seed = 1; seed <= 10; seed++) {
+  // seeds 1-10: skills off (as before); seeds 11-16: skills on, every seat holds two skills the engine wires, so skill actions are listed and played
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
+    const withSkills = seed > 10, opts = withSkills ? Object.assign({ skills: true }, baseOpts) : baseOpts, U = universe(T, withSkills);
     const pick = makeRng('legal/' + seed);
     let sampled = 0;
     const decide = (G, s, legal) => {
       decisions++;
       if (!legal.length) { empty++; return null; }
       // compare with the rules on a sample of states (exact set equality)
-      if (sampled < 60 && pick.random('check') < 0.35) {
+      if (sampled < (withSkills ? 10 : 60) && pick.random('check') < (withSkills ? 0.2 : 0.35)) {
         sampled++; checked++;
         const want = new Set(legal.map(key)), got = new Set(U.filter(a => accepted(T, G, s, a)).map(key));
         for (const k of want) if (!got.has(k)) fail(`${game} seed ${seed} step ${G.step}: listed but refused ${k}`);
         for (const k of got) if (!want.has(k)) fail(`${game} seed ${seed} step ${G.step}: accepted but not listed ${k}`);
       }
       // random legal player, but finish turns often enough for games to end
+      const sk = legal.filter(a => a.t === 'skill');
+      if (sk.length && pick.random('skill') < 0.5) { kinds.add('skill'); return sk[Math.floor(pick.random('which') * sk.length)]; }
       const pref = legal.filter(a => ['roll', 'end', 'buy', 'buyTour', 'pick', 'skip', 'pay', 'spy', 'casino', 'jailpay'].includes(a.t));
       const pool = pref.length && pick.random('mix') < 0.9 ? pref : legal;
       const a = pool[Math.floor(pick.random('choice') * pool.length)];
@@ -56,15 +62,16 @@ for (const game of games) {
       return a;
     };
     const seats = botSeats(T, 2 + (seed % Math.min(5, T.NS - 1)));
+    if (withSkills) { const wired = T.SKILLS_WIRED.filter(id => !T.SKILLS.byId[id].teamOnly); seats.forEach((x, k) => { if (x) x.skills = [wired[(seed + k) % wired.length], wired[(seed + k + 3) % wired.length]]; }); }
     const r = runGame(T, { seed, seats, opts, decide, onReject: (s, a) => { rejected++; fail(`${game} seed ${seed}: decide action refused ${key(a)}`); } });
     if (r.phase === 'over') finished++;
   }
-  if (finished < 10) fail(`${game}: only ${finished}/10 random-legal games finished`);
+  if (finished < 16) fail(`${game}: only ${finished}/16 random-legal games finished`);
   if (empty) fail(`${game}: ${empty} decisions with no legal action`);
   // without decide: the built-in computer, same game as before for a seed
   const seats = botSeats(T, 4);
-  if (runGame(T, { seed: 7, seats, opts }).hash !== runGame(T, { seed: 7, seats, opts, decide: null }).hash) fail(`${game}: decide: null changed the built-in computer's game`);
-  console.log(`${game}: ${decisions} decisions, ${checked} states checked against the rules, ${rejected} refused, ${finished}/10 finished; action kinds used: ${[...kinds].sort().join(' ')}`);
+  if (runGame(T, { seed: 7, seats, opts: baseOpts }).hash !== runGame(T, { seed: 7, seats, opts: baseOpts, decide: null }).hash) fail(`${game}: decide: null changed the built-in computer's game`);
+  console.log(`${game}: ${decisions} decisions, ${checked} states checked against the rules, ${rejected} refused, ${finished}/16 finished (6 with skills on); action kinds used: ${[...kinds].sort().join(' ')}`);
 }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');
 process.exit(bad ? 1 : 0);
