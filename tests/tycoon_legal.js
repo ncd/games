@@ -22,6 +22,8 @@ function universe(T, skills) {
   // the dice step (S2-D): { t: 'go' } and the skills with an `opt` (Thiên Cơ +-1, Ngục Trung 0..maxExtra, one past the range too)
   if (skills) a.push({ t: 'go' });
   if (skills) for (const id of [...T.SKILLS_WIRED, 'hoathach', 'kimdan']) { a.push({ t: 'skill', id }); for (let o = -1; o <= 4; o++) a.push({ t: 'skill', id, opt: o }); for (let k = 0; k < T.NS; k++) a.push({ t: 'skill', id, target: k }); for (let i = 0; i < T.N; i++) a.push({ t: 'skill', id, i }); }
+  // S7: Diệu Thủ names a foe and the card type to take (opt is a string), plus a type that does not exist
+  if (skills) for (let k = 0; k < T.NS; k++) for (const c of ['free', 'half', 'shield', 'jail', 'parity', 'xx']) a.push({ t: 'skill', id: 'dieuthu', target: k, opt: c });
   return a;
 }
 const key = a => JSON.stringify(a);

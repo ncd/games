@@ -87,7 +87,7 @@ function exactDice(h, s, m) {
   return want.length;
 }
 
-const noDihinh = (T, f) => { const w = T.SKILLS_WIRED, k = w.indexOf('dihinh'); if (k >= 0) w.splice(k, 1); try { return f(); } finally { if (k >= 0) w.splice(k, 0, 'dihinh'); } }; // S6: Di Hình acts since S6; these cases need a pick that never acts
+const noDihinh = (T, f) => { const w = T.SKILLS_WIRED, back = ['dihinh', 'dieuthu'].map(id => [id, w.indexOf(id)]).filter(x => x[1] >= 0); back.slice().reverse().forEach(x => w.splice(x[1], 1)); try { return f(); } finally { back.forEach(x => w.splice(x[1], 0, x[0])); } }; // S7: Diệu Thủ acts too since S7 // S6: Di Hình acts since S6; these cases need a pick that never acts
 for (const board of BOARDS) {
   const T = load(board), REG = T.SKILLS, W = `[${board}]`;
   const tours = T.TOURS, N = T.N;

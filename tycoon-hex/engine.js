@@ -646,7 +646,7 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
 // ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh'];
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh', 'dieuthu'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -726,7 +726,11 @@ function skillWhy(G, s, a) {
   if (w === undefined) return 'window';
   const has = k => a[k] !== undefined, ctx = { window: w };
   if (w === 'dice') { const r = diceWhy(G, s, a); if (r) return r; }
-  else if (d.target === 'foe') { if (has('i') || has('opt') || !foeOk(G, s, a.id, a.target)) return 'target'; ctx.target = a.target; }
+  else if (d.target === 'foe') {
+    if (has('i') || has('opt') !== (a.id === 'dieuthu') || !foeOk(G, s, a.id, a.target)) return 'target'; // S7: Diệu Thủ is the one foe skill with an operand (opt = the card type)
+    if (a.id === 'dieuthu' && !(stealCount(G, s, a.target, a.opt) > 0)) return 'opt';
+    ctx.target = a.target;
+  }
   else if (d.target === 'square') { if (has('target') || has('opt') || !trapSquareOk(G, s, a.i)) return 'target'; ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); }
   else if (a.id === 'sucdia') { if (has('target') || has('i') || !sucdiaOk(a.opt)) return 'opt'; } // Súc Địa: opt = how many squares forward (params.minSteps .. maxSteps)
   else if (has('target') || has('i') || has('opt')) return 'target';
@@ -760,6 +764,17 @@ function diceWhy(G, s, a) {
   }
   return 'unsupported';
 }
+// ── S7 block (Diệu Thủ, skill 14): card theft. PROVISIONAL choices are marked in the comments ──
+// the hold types, in the engine's own order (freshHold)
+const CARD_TYPES = Object.keys(freshHold());
+// how many cards of `type` the user s takes from the foe t now: min(params.takeCount, what t holds), and for an even / odd card only up to the room left under params.parityCap
+// (a full stack cannot take another one); 0 for an unknown type
+function stealCount(G, s, t, type) {
+  if (typeof type !== 'string' || !CARD_TYPES.includes(type)) return 0;
+  const p = REG.byId.dieuthu.params, room = type === 'parity' ? p.parityCap - G.pl[s].hold.parity : Infinity;
+  return Math.max(0, Math.min(p.takeCount, G.pl[t].hold[type], room));
+}
+// ── end of S7 block ──
 const sucdiaOk = k => { const p = REG.byId.sucdia.params; return Number.isInteger(k) && k >= p.minSteps && k <= p.maxSteps; };
 // true when `ids` is a valid pair of picks for the mode ('solo' | 'team'); false also when the skills module is not loaded (the room checks lobby picks with it)
 const skillPicksOk = (ids, mode) => !!SK && !!REG && Array.isArray(ids) && SK.validatePicks(REG, ids, { mode: mode === 'team' ? 'team' : 'solo' }).ok;
@@ -774,6 +789,7 @@ function legalSkills(G, s) {
     if (id === 'thienco') cand.push({ t: 'skill', id, opt: 1 }, { t: 'skill', id, opt: -1 });
     else if (id === 'nguctrung') for (let k = 0; k <= REG.byId[id].params.maxExtra; k++) cand.push({ t: 'skill', id, opt: k });
     else if (id === 'sucdia') for (let k = REG.byId[id].params.minSteps; k <= REG.byId[id].params.maxSteps; k++) cand.push({ t: 'skill', id, opt: k });
+    else if (id === 'dieuthu') for (const v of SEATS) for (const c of CARD_TYPES) cand.push({ t: 'skill', id, target: v, opt: c }); // S7
     else if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
     else if (t === 'square') for (const i of PROPS) cand.push({ t: 'skill', id, i });
     else cand.push({ t: 'skill', id });
@@ -861,6 +877,11 @@ function botSkillPick(G, s) {
   // ── S5 block (Hóa Thạch): free money, kept for a debt unless the seat is short of cash (under half the starting capital); PROVISIONAL ──
   if (has('hoathach').length && P.cash < startCapital(G) / 2) return has('hoathach')[0];
   // ── end of S5 block ──
+  // ── S7 block (Diệu Thủ, skill 14): take the most valuable card a foe holds (the card ranking of botCardScore: free 6, half 4, shield 3, jail 2, parity 2), the lowest seat first; PROVISIONAL ──
+  const worthOf = { free: 6, half: 4, shield: 3, jail: 2, parity: 2 };
+  const thief = has('dieuthu').sort((x, y) => worthOf[y.opt] - worthOf[x.opt] || x.target - y.target || CARD_TYPES.indexOf(x.opt) - CARD_TYPES.indexOf(y.opt));
+  if (thief.length) return thief[0];
+  // ── end of S7 block ──
   // ── S6 block (Di Hình, skill 12): swap onto a square the seat can buy (landScore 0.3), the dearest one by base price; PROVISIONAL ──
   const swap = has('dihinh').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
   if (swap.length) return swap.sort((x, y) => SQ[G.pl[y.target].pos].base - SQ[G.pl[x.target].pos].base || x.target - y.target)[0];
@@ -2087,8 +2108,9 @@ function doSkill(s, a) {
     on = a.target; more = { on };
     if (out.blocked) more.blocked = out.blocked;
     if (out.reflected) more.reflected = true;
-    if (out.applied && id !== 'dihinh') placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
-    tele(id, s, 'use', 0);
+    if (out.applied && id !== 'dihinh' && id !== 'dieuthu') placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
+    if (out.applied && id === 'dieuthu') Object.assign(more, doDieuThu(s, a, out)); // S7: cards move, no mark; metric value = cards the user gained (PROVISIONAL)
+    tele(id, s, 'use', id === 'dieuthu' && !out.reflected ? more.n || 0 : 0);
     if (out.reflected) { tele('cankhon', on, 'trigger', 0); tele(id, s, 'blocked', 0); } // the target's mirror turned it back
     if (out.blocked === 'shield') { tele('songlong', out.on, 'trigger', 0); if (!out.reflected) tele(id, s, 'blocked', 0); }
   } else {
@@ -2124,6 +2146,29 @@ function doDiHinh(s, t, steps, blocked) {
   }
   finish(s, steps);
 }
+// ── S7 block (Diệu Thủ, skill 14) ──
+// the transfer of one resolved Diệu Thủ (resolveTargeted said `applied`); returns the step fields { card, n }. Not reflected: s takes stealCount cards of the chosen type from
+// the target. Reflected (the target's mirror): the target takes params.reflectCount random cards from s, each card equally likely (randomCard on a copy of the hold without the
+// types the taker cannot hold, S1 assumption 7 / §4.1 row 7; PROVISIONAL: a reflectCount > 1 mixing types reports the first type in `card` and the total in `n`); nothing when s holds none
+function doDieuThu(s, a, out) {
+  if (!out.reflected) {
+    const n = stealCount(G, s, a.target, a.opt);
+    G.pl[a.target].hold[a.opt] -= n; G.pl[s].hold[a.opt] += n;
+    return { card: a.opt, n };
+  }
+  const p = REG.byId.dieuthu.params, from = G.pl[s], to = G.pl[out.by];
+  let card, n = 0;
+  for (let k = 0; k < p.reflectCount; k++) {
+    const pool = Object.assign({}, from.hold);
+    if (to.hold.parity >= p.parityCap) pool.parity = 0;
+    const c = SK.randomCard(pool, () => RNG.random('skill'));
+    if (c === null) break;
+    from.hold[c]--; to.hold[c]++; n++;
+    if (card === undefined) card = c;
+  }
+  return n ? { card, n } : { n: 0 };
+}
+// ── end of S7 block ──
 // Súc Địa Thành Thốn (9, S2-E): instead of rolling, move opt (minSteps .. maxSteps) squares forward through moveBy: the path scan (traps, tolls), salary, Tiệt Lộ, the passing
 // effects, police, robber and the landing all apply. It is NOT a dice move: no dice step, no P.rolls, no Tay Đua / Vũ Công / Ngộ Không, the jailExit mark (Ngục Trung) is not
 // consumed; it counts as a non-double move (the doubles chain ends) and uses the roll of the turn like the other replace-the-roll skills
