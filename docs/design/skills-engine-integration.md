@@ -767,3 +767,17 @@ Skills 13, 15, 16, 2 and 20 were already complete after S2-C .. S2-F (activation
 | Rng | the reflected pick draws `RNG.random('skill')` only when the user holds a card; a normal theft draws nothing | by design |
 | Computer rule | block marked S7 in `botSkillPick`: the most valuable card a foe holds (free 6, half 4, shield 3, jail 2, parity 2, the `botCardScore` ranking), the lowest seat first, then the card order; used after the S5 block and before Di Hình | provisional (V5 replaces it) |
 | Test fallout | the Lab tests used `dieuthu` as a pick that acts nowhere (`noDihinh` in `tycoon_skills_{dice,move}.js`); it acts now, so the helper un-wires both | test change only |
+### 9.9 What S8 implemented, and the provisional choices (status 2026-12-23)
+
+Skills 17, 18, 19 and 21 were already complete after S2-C / S2-E / S2-F: `diavong`, `dinhthan`, `phongan`, `cuucung` are in `SKILLS_WIRED`, `legalSkills` lists them (squares of the user's own properties for 17 / 21, foes for 18 / 19), activation goes through `doSkill`, the trap is scanned by `pathScan`, the freeze is consumed by `skillTurnStart`, the seal ends by `skillRound` / `skillLapSteps`, the ward is read by `wardFor` / `rentWith` / `payRent`, and every owner write dissolves the markers (S2-F). S8 changes no engine code: it audited each rule against team-skills §5 and added `tests/tycoon_skills_s8.js` (`node tests/tycoon_skills_s8.js`), the exact-formula and edge-case table of the four skills plus seeded all-computer games (`S8_GAMES=n`, default 24 per board).
+
+| Point | What the engine does now | Status |
+|---|---|---|
+| Trap draw | one `'skill'` draw per eligible foe trap on the squares passed (stop square excluded), the first with `rng() < 0.35` cuts the move; a draw of exactly 0.35 does not fire | as the design |
+| Trap and ward length | `until = owner laps + params.laps` (1); gone at the owner's next Start pass | as S1 / decided |
+| Freeze window | target's own turns `t + 1 .. t + params.turns`; a frozen turn keeps every turn-start obligation and nothing else | decided (Q7) |
+| Seal window | placed in round R it holds in rounds R .. R + maxRounds - 1 (`untilRound = R + 3`), or until the sealed seat passes Start | decided |
+| Freeze / seal metrics | freeze: one `trigger` of the caster with value 0 per frozen turn; seal: only the `use`; trap: `trigger` value = squares lost; ward: `trigger` value = extra rent | provisional (no money value for a lost turn; the seal has no moment of its own that costs the target money) |
+| A sealed owner's trap and ward | keep acting ("effects already placed stay") | provisional, kept as the S2-E reading |
+| Computer rules | unchanged (S3 rules in `botSkillPick`); a ward is placed when a foe can stop on the square, even if no foe has a discount to cancel, so it rarely changes a rent (V5 refines) | provisional |
+
