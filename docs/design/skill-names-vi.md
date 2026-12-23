@@ -1,0 +1,38 @@
+# Skill display names (Vietnamese)
+
+- Status: names approved by the user on 2026-12-23. No game code, test or UI uses skill names yet (the skill
+  registry is roadmap S1), so this file is the source of truth until the registry exists.
+- Plan: every skill in the registry (`tycoon-skills/skills.js`, S1) gets `name` (Hán-Việt, used in the design
+  doc) and `nameVi` (the display name below). The `id` never changes. All player-facing text (skill picker,
+  player info, tooltips, game messages, match history) shows `nameVi`; a UI setting for Hán-Việt can come later.
+- Scope: the 25 optional skills. Character abilities already have Vietnamese names (Kẻ Báo Thù, Thần Bài, …)
+  and are not part of this table. None of the 25 display names collides with a character or card name in the
+  engines (only "Sưu Tầm" appears, inside the character "Nhà Sưu Tầm", which is a different name).
+
+| # | id | Hán-Việt (`name`) | Display name (`nameVi`, approved) | What it does |
+|---|---|---|---|---|
+| 1 | `hoancot` | Hoán Cốt Đoạt Thai | Bán Đúng Giá | First debt: properties are sold to the bank at 100% instead of 50% |
+| 2 | `bequan` | Bế Quan Tu Luyện | Ẩn Thân | Skip the roll; no money lost to foes until the next turn |
+| 3 | `kimdan` | Cửu Chuyển Kim Đan | Hoàn Tiền | The bank refunds 30% of a forced payment (2 times per match) |
+| 4 | `nguctrung` | Ngục Trung Luyện Công | Vượt Ngục Bỏ Trốn | After leaving Côn Đảo, choose +0 to +3 extra squares (2 times) |
+| 5 | `nhatban` | Nhất Bản Vạn Lợi | Sưu Tầm Sinh Lời | Bonus from the bank when you own a whole colour group |
+| 6 | `mailo` | Mãi Lộ Tiền | Thu Phí Qua Đường | A foe passing your Landmark pays 10% of its rent |
+| 7 | `thienhang` | Thiên Hàng Hoành Tài | Lộc Trời | +50% on money received from Cơ Hội cards (once per lap) |
+| 8 | `hoathach` | Hóa Thạch Thành Kim | Hóa Vàng | The bank pays 5% of starting cash, once per match |
+| 9 | `sucdia` | Súc Địa Thành Thốn | Đi Đường Tắt | Instead of rolling, move 1–4 squares |
+| 10 | `thoikhong` | Thời Không Nghịch Chuyển | Đổi Vận | Reroll both dice once per lap |
+| 11 | `thienco` | Thiên Cơ Toán Tận | Thần Xúc Xắc | Change the dice total by 1 |
+| 12 | `dihinh` | Di Hình Hoán Ảnh | Hoán Đổi | Swap squares with a foe instead of rolling |
+| 13 | `phongtoa` | Phong Tỏa Kinh Mạch | Phong Tỏa Đầu Tư | A foe cannot buy, build, upgrade or take over during their next turn |
+| 14 | `dieuthu` | Diệu Thủ Không Không | Trộm Thẻ | Take one card from a foe |
+| 15 | `tauhoa` | Tẩu Hỏa Nhập Ma | Tăng Giá Thuê | The next rent a foe pays is ×1.2 |
+| 16 | `tietlo` | Tiệt Lộ Đoạt Lương | Chặn Lương | A foe's next salary is halved and half goes to you |
+| 17 | `diavong` | Địa Võng Phược Tiên | Thiên La Địa Võng | Trap on your property: a passing foe may be stopped there (35%) |
+| 18 | `dinhthan` | Định Thân Pháp | Đóng Băng | A foe cannot roll or move on their next turn |
+| 19 | `phongan` | Phong Ấn Thần Thông | Khóa Kỹ Năng | A foe's skills are sealed until they pass Start (or 3 rounds) |
+| 20 | `cankhon` | Càn Khôn Kính | Phản Đòn | The next single-target attack on you is turned back on the attacker |
+| 21 | `cuucung` | Cửu Cung Trận | Miễn Trả Giá | For one lap, foes on your property pay full rent (no tickets, no discounts) |
+| 22 | `tamlinh` | Tâm Linh Tương Thông | Chia Lộc | Team: the bank pays your teammate 5% of the rent you receive |
+| 23 | `songlong` | Song Long Hợp Bích | Khiên Đồng Đội | Team: both members get one shield |
+| 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |
+| 25 | `tamhuu` | Tâm Hữu Linh Tê | Hội Quân | Team: jump to your teammate's square instead of rolling |

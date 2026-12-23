@@ -5,7 +5,7 @@
 - Scope: Tycoon 4 (`tycoon/`, Tycoon 2 square board) and Tycoon 6 (`tycoon-hex/`, Tycoon 2 hex board),
   i.e. all three pages, online (server) and offline (browser vs computer)
 
-Skill and character names are game content and stay in Vietnamese.
+Skill and character names are game content and stay in Vietnamese. Each skill has its Hán-Việt name (`name`, used in this document) and the approved display name (`nameVi`, shown to players, see [skill-names-vi.md](skill-names-vi.md)).
 
 ## 1. Context: what exists today
 
@@ -498,6 +498,30 @@ Headless simulation of thousands of games, no AI in the loop; AI only reads the 
   4. **`legalActions(G, s)`.** Lists the moves the player can make now. It is used by the Random
      personality, by tests and later by the skill buttons; the existing `doX` validations are
      unchanged.
+- **Two kinds of content, two sets of rules** (D15). The Lab measures both, the AI reviewer may propose
+  changes to both, and the user decides:
+
+  | | Character abilities (Fixed Skill, 32) | Optional skills (25) |
+  |---|---|---|
+  | Effect (what it does) | Never changes | May change when the skill is clearly too weak or too strong |
+  | Values (%, money, turns, counts, limits) | May change | May change |
+  | Candidate file | `balance` overrides only (keys of `BALANCE`) | `balance` overrides, `skills.<id>.params` and `skills.<id>.variant` |
+
+  Each optional skill keeps its numbers in `params` and may offer named effect `variants` in the registry
+  (`tycoon-skills/skills.js`). `balance:validate` rejects a candidate that sets `variant` for a character
+  ability, a key that does not exist, or a value outside the range declared next to the default. A changed
+  effect of an optional skill also needs a new `nameVi` / tooltip text in the candidate.
+- **Skill and ability statistics.** Every skill effect and every character ability emits a metric event
+  `{ id, seat, kind: 'trigger' | 'use' | 'blocked' | 'wasted', value }` in the steps, where `value` is the money or
+  squares gained by the user and lost by foes. Reports (extending L5) show, per skill and per ability:
+  pick rate, uses and triggers per game, passives that never trigger, value per use, win rate of players who
+  own it against their fair share (Wilson interval), and, with `balance:compare`, the paired win-rate lift of
+  the same games with the skill disabled or replaced. Pairs and trios of skills come with B1.
+- **AI review.** After a baseline run the AI reads `report.md` / `report.json` (never plays), flags skills
+  that are too weak or too strong (win-rate lift, value per use, trigger rate), and writes candidates with a
+  reason, the expected effect and the kind (`value` or `effect`). `REVIEW.md` contains the two rule sets
+  above, so the reviewer cannot propose an effect change for a character ability. Candidates are re-measured
+  with `balance:compare` before the user sees them; the user accepts or rejects each one.
 - **Layout:** `balance/` (CLI, runner, seeded RNG, lineups, personalities, metrics, reports, configs,
   `REVIEW.md`, `HISTORY.md`). Results go to `balance/runs/` (gitignored). No new dependencies.
 
@@ -549,6 +573,7 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D11 | 2026-12-22 | Build the Balance Lab core first, then the Team/Skill engine | The Lab becomes the test harness for the skill work |
 | D12 | 2026-12-22 | Open points O1–O12 accepted as proposed (§9) | Simplest consistent rules; numbers are checked later by the Balance Lab |
 | D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers as data (`BALANCE` + overrides), `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
+| D15 | 2026-12-23 | Character abilities keep their effect and only get new values; optional skills may also change effect; the Lab measures both and the AI reviewer proposes candidates the user decides on; skills get a plain-Vietnamese `nameVi` next to the Hán-Việt `name` (UI can show either later) | Abilities define the characters; optional skills are the tuning surface |
 | D14 | 2026-12-23 | Add Bot v2 (phase V): a stronger rule-based computer for the real game, measured and tuned with the Balance Lab, offered as a difficulty level (Thường = today's computer, Khó = Bot v2; no easier level, Thường is already easy) | Today's computer is one fixed-threshold policy for every character; Lab results are only as realistic as the computer players |
 
 ## 11. Roadmap
@@ -566,8 +591,8 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 | L4 ✅ | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay (`balance/simulate.js`, `tests/balance_cli.js`; the runner's `runGame` is the single-game core, results are identical for any worker count) | M | L1 |
 | L5 ✅ | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies (`balance/metrics.js`, `balance/report.js`, `npm run balance:report`, `tests/balance_metrics.js`; Wilson intervals, fair share handles mixed table sizes, `games.jsonl` gained `out` = bankrupt seats, older lines still read and replay) | M | L4 |
 | L6 | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical | M | L3 |
-| L7 | `balance:compare` (paired, same seeds) | M | L2, L5 |
-| L8 | `REVIEW.md` (AI reviewer brief), candidate format, `HISTORY.md` | S | L5 |
+| L7 ✅ | `balance:compare` (paired, same seeds): sides from run dirs or settings (`--a-balance` / `--b-balance`), pairing check, paired Newcombe / McNemar intervals for win rates, paired means for length and bankruptcies, winner-change counts, flags (`balance/compare.js`, `npm run balance:compare`, `tests/balance_compare.js`; `comparePaired` is pure so V1 can reuse it) | M | L2, L5 |
+| L8 | `REVIEW.md` (AI reviewer brief with the fixed-ability / optional-skill rules of §8), candidate format (`balance`, `skills.<id>.params`, `skills.<id>.variant`) and `balance:validate`, `HISTORY.md` | S | L5 |
 
 ### Phase T – Team Mode
 
@@ -582,7 +607,7 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
-| S1 | `tycoon-skills/skills.js`: registry, state, limits, tags, resolution order | L | L1, L2 |
+| S1 | `tycoon-skills/skills.js`: registry (id, `name`, `nameVi`, `params`, optional `variants`), state, limits, tags, resolution order | L | L1, L2 |
 | S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
 | S3 | `skill` intent + `seq` anti-replay; computer skill picks and use | M | S1 |
 | S4 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off | M | S1 |
@@ -604,8 +629,8 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
-| B1 | Skill metrics, pairs, trios, regression in the Lab | M | L5, S5–S9 |
-| B2 | Baseline runs (Solo / Team), AI review, candidates, user decisions | M | B1 |
+| B1 | Skill and character-ability metrics (metric events, per-skill report, paired lift with the skill disabled), pairs, trios, regression in the Lab | M | L5, L7, S5–S9 |
+| B2 | Baseline runs (Solo / Team), AI review of abilities (values only) and optional skills (values or effect), candidates, user decisions | M | B1, L8 |
 
 ### Phase V – Bot v2 (stronger computer players, no AI at play time)
 
