@@ -119,6 +119,18 @@ function rec(index, chars, winner, o = {}) {
   // the same settings on both sides: zero difference, no flag
   const idn = await C.compareRuns(Object.assign({}, base, { 'compare-id': 'identical', games: 20 }));
   ok(idn.cmp.flags.length === 0 && idn.cmp.winnerChanges.changed === 0 && idn.cmp.byChar.every(q => !q.diff) && idn.cmp.length.rounds.diff === 0 && idn.cmp.bankruptcies.diff === 0, 'identical real sides: ' + JSON.stringify(idn.cmp.flags));
+  // skill params (S2-C): with skills on, B with other params is another configuration (hash, settings that differ, note in the report); the same params written
+  // differently are the same configuration (same hash); the games themselves are equal while no skill is used
+  fs.writeFileSync(path.join(tmp, 'skcand.json'), JSON.stringify({ skills: { kimdan: { params: { refundRate: 0.5 } } } }));
+  fs.writeFileSync(path.join(tmp, 'skdef.json'), JSON.stringify({ skills: { kimdan: { params: { refundRate: 0.3 } } } }));
+  const sbase = Object.assign({}, base, { games: 6, chars: undefined, opts: { mortOn: true, skills: true } });
+  const sk = await C.compareRuns(Object.assign({}, sbase, { 'compare-id': 'skills', 'b-balance': path.join(tmp, 'skcand.json') }));
+  const skd = await C.compareRuns(Object.assign({}, sbase, { 'compare-id': 'skillsdef', 'b-balance': path.join(tmp, 'skdef.json') }));
+  ok(sk.info.a.skillsHash && sk.info.b.skillsHash && sk.info.a.skillsHash !== sk.info.b.skillsHash, 'balance:compare: other skill params give the same skills hash');
+  ok(sk.info.a.cfg.balance && JSON.stringify(sk.info.b.cfg.balance) === JSON.stringify({ skills: { kimdan: { params: { refundRate: 0.5 } } } }), 'balance:compare: the skills override is not in the side settings');
+  const skMd = C.renderMarkdown(sk.cmp, sk.info, sk.names);
+  ok(/Settings that differ: balance/.test(skMd) && /different skill params/.test(skMd), 'balance:compare report does not say the skill params differ');
+  ok(skd.info.a.skillsHash === skd.info.b.skillsHash && !/different skill params/.test(C.renderMarkdown(skd.cmp, skd.info, skd.names)), 'balance:compare: the same effective skill params counted as different');
   // a table that differs (other base seed) is refused before anything is played
   await simulate(Object.assign({}, base, { seed: 4, games: 4, runId: 'seed4' }));
   await rejects(() => C.compareRuns({ a: path.join(tmp, 'e2e', 'a'), b: path.join(tmp, 'seed4'), out: tmp, 'compare-id': 'bad' }), /not the same table.*seed 3 vs 4/, 'mismatched seeds between run dirs accepted');

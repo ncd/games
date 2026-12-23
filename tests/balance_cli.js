@@ -82,6 +82,53 @@ const throws = async (f, m) => { try { await f(); fail(m); } catch (e) { /* expe
   await throws(() => run({ chars: 'nobody' }, 'bad2'), 'unknown character accepted');
   await throws(() => run({ players: '1' }, 'bad3'), 'players below 2 accepted');
 
+  // 6. the effective skill params are part of the config hash (S2-C): only for runs with skills on, independent of how the overrides are written
+  {
+    const B = require('../balance/simulate.js'), K = require('../tycoon-skills/skills.js'), crypto = require('crypto');
+    const sha16 = x => crypto.createHash('sha256').update(x).digest('hex').slice(0, 16);
+    const base = K.REGISTRY, h0 = B.skillsHash(base), withP = o => K.withSkillParams(o);
+    // stable: same value again, and from another process
+    ok(/^[0-9a-f]{16}$/.test(h0) && B.skillsHash(K.REGISTRY) === h0 && B.skillsHash(withP({})) === h0, 'skills hash is not a stable 16-hex value for the default registry');
+    ok(execFileSync('node', ['-e', "console.log(require('./balance/simulate.js').skillsHash(require('./tycoon-skills/skills.js').REGISTRY))"], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).trim() === h0, 'skills hash differs between process runs');
+    // key order and spelling do not matter: the explicit default is the default
+    const o1 = { sucdia: { params: { maxSteps: 6, minSteps: 2 } }, kimdan: { params: { uses: 3, refundRate: 0.4 } } }, o2 = { kimdan: { params: { refundRate: 0.4, uses: 3 } }, sucdia: { params: { minSteps: 2, maxSteps: 6 } } };
+    ok(B.skillsHash(withP(o1)) === B.skillsHash(withP(o2)) && B.skillsHash(withP(o1)) !== h0, 'skills hash depends on the key order of the overrides / ignores them');
+    ok(B.skillsHash(withP({ kimdan: { params: { refundRate: 0.3 } }, tamlinh: { params: {}, variant: null } })) === h0, 'an explicit default changed the skills hash');
+    // every param of every skill changes it, and every change gives its own hash
+    const seen = new Map([[h0, 'default']]); let n = 0;
+    for (const d of base.list) for (const k of Object.keys(d.params)) {
+      const r = d.ranges[k], cand = [r.min, r.max, r.int ? Math.round((r.min + r.max) / 2) : (r.min + r.max) / 2, d.params[k] + 1, d.params[k] - 1].filter(v => v !== d.params[k] && v >= r.min && v <= r.max);
+      let reg = null; for (const v of cand) { try { reg = withP({ [d.id]: { params: { [k]: v } } }); break; } catch (e) { /* params that must hold together */ } }
+      if (!reg) { fail(`no valid other value for ${d.id}.${k}`); continue; }
+      const h = B.skillsHash(reg); n++;
+      ok(!seen.has(h), `${d.id}.${k}: hash equals ${seen.get(h)}`); seen.set(h, d.id + '.' + k);
+    }
+    ok(n >= 50, `only ${n} params checked`);
+    // a variant: the selected one counts (none is declared by the registry yet, so build one)
+    const raw = K.RAW_DEFS.map(r => (r.id === 'kimdan' ? Object.assign({}, r, { variants: { alt: { text: 'x' } }, variant: 'alt' }) : r)), rawNo = K.RAW_DEFS.map(r => (r.id === 'kimdan' ? Object.assign({}, r, { variants: { alt: { text: 'x' } } }) : r));
+    ok(B.skillsHash(K.buildRegistry(raw)) !== B.skillsHash(K.buildRegistry(rawNo)) && B.skillsHash(K.buildRegistry(rawNo)) === h0, 'the selected variant must change the skills hash (a declared, unselected one must not)');
+    // config hash: skills off = the old formula whatever the skill params; skills on adds them
+    const ob = { mortOn: true, aucOn: true, loanOn: true }, run2 = (o, id) => B.simulate(Object.assign({ out: tmp, runId: id, games: 2, seed: 3, workers: 0, board: 'tycoon-hex', players: '2' }, o));
+    const offA = await run2({ opts: ob }, 'sk-offA'), offB = await run2({ opts: ob, balance: { skills: { kimdan: { params: { refundRate: 0.4 } } } } }, 'sk-offB');
+    const T = B.loadEngine('tycoon-hex', {});
+    ok(offA.manifest.configHash === sha16(offA.manifest.engineHash + B.balanceHash(T)) && offB.manifest.configHash === offA.manifest.configHash && !('skillsHash' in offA.manifest), 'skills off: the config hash changed or carries skill params');
+    const onA = await run2({ opts: Object.assign({ skills: true }, ob) }, 'sk-onA'), onB = await run2({ opts: Object.assign({ skills: true }, ob), balance: { skills: { kimdan: { params: { refundRate: 0.4 } } } } }, 'sk-onB');
+    const onC = await run2({ opts: Object.assign({ skills: true }, ob), balance: { skills: { kimdan: { params: { refundRate: 0.3 } } } } }, 'sk-onC'); // explicit default
+    ok(onA.manifest.skillsHash === B.skillsHash(T.SKILLS) && onB.manifest.skillsHash !== onA.manifest.skillsHash && onB.manifest.configHash !== onA.manifest.configHash && onA.manifest.configHash !== offA.manifest.configHash, 'skills on: the skill params are not in the config hash');
+    ok(onC.manifest.skillsHash === onA.manifest.skillsHash && onC.manifest.configHash === onA.manifest.configHash && onB.manifest.skillsEffective.find(x => x[0] === 'kimdan')[2].find(x => x[0] === 'refundRate')[1] === 0.4, 'same effective params must give the same hash / manifest records the effective params');
+    // resume: other skill params are another run (cfg differs); even with the cfg tampered to look equal the config hash refuses it
+    await throws(() => run2({ opts: Object.assign({ skills: true }, ob), balance: { skills: { kimdan: { params: { refundRate: 0.5 } } } } }, 'sk-onB'), 'resume accepted a run dir with other skill params');
+    const mf = path.join(tmp, 'sk-onB', 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    m.cfg.balance = { skills: { kimdan: { params: { refundRate: 0.5 } } } }; fs.writeFileSync(mf, JSON.stringify(m));
+    let err = null; try { await run2({ opts: Object.assign({ skills: true }, ob), balance: { skills: { kimdan: { params: { refundRate: 0.5 } } } } }, 'sk-onB'); } catch (e) { err = e; }
+    ok(err && /another engine or balance/.test(err.message), 'the config hash did not refuse a run dir played with other skill params: ' + (err && err.message));
+    ok(B.replay(path.join(tmp, 'sk-onC'), 1).match && !B.replay(path.join(tmp, 'sk-onC'), 1).engineChanged, 'replay of a skills run');
+    // replay of a run whose skill params were changed afterwards reports it
+    const mf2 = path.join(tmp, 'sk-onA', 'manifest.json'), m2 = JSON.parse(fs.readFileSync(mf2, 'utf8'));
+    m2.cfg.balance = { skills: { kimdan: { params: { refundRate: 0.5 } } } }; fs.writeFileSync(mf2, JSON.stringify(m2));
+    ok(B.replay(path.join(tmp, 'sk-onA'), 0).engineChanged, 'replay does not notice other skill params');
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(bad ? `${bad} FAILED` : 'ALL OK');
   process.exit(bad ? 1 : 0);

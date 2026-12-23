@@ -86,7 +86,8 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `cfg.opts` of `simulate.js`) switches the optional skills on: `G.skills` / `G.skillsOn` exist, the picks come from the
   random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Nothing in the rules reads the skill
   state yet (S2-B), so such a game equals the same game without skills; skills off (the default) adds no key to `G`, no draw,
-  no step.
+  no step. With skills on, the config hash of a run (`manifest.configHash`) also covers the effective skill params (`manifest.skillsHash`,
+  `skillsEffective`; the registry written canonically, so key order and explicit defaults do not matter); skills off keeps the old hash.
 - **Golden trace** (`tests/tycoon_golden.js`, data in `tests/golden/<board>.json`): the guard of every change to the rules. It plays
   58 all-computer games (tycoon-hex, Tycoon 2 square and hex; Solo and Team, 2-6 players, several seeds, option sets and
   characters) through `runGame` and compares them with a trace recorded from the engine before any skill hook existed: result and

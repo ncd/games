@@ -13,7 +13,8 @@
 //   --max-round <n>     round limit of a game                                                              default 25
 //   --cash <luck|double|…>  starting cash mode of freshGame                                                default luck
 //   --opts <json>       freshGame options, e.g. '{"noEv":true}'                          default {"mortOn":true,"aucOn":true,"loanOn":true}
-//                       "skills": true | { "picks": "random" | "none" } switches the optional skills on (state only for now; the rules do not read it yet)
+//                       "skills": true | { "picks": "random" | "none" } switches the optional skills on (the built-in computer never uses one yet, S3); the
+//                       effective skill params then count in the config hash (manifest skillsHash / skillsEffective), skills off keeps the old hash
 //   --balance <file>    JSON file of balance overrides ({ "ROB_RATE": 0.12, … }), applied with withBalance / forMap; the reserved key "skills"
 //                       ({ "<skill id>": { "params": {…}, "variant": … } }) overrides the optional skills (validated by withSkillParams)
 //   --workers <n>       worker threads (0 or 1 = in this thread); results do not depend on it       default CPUs - 1
@@ -64,6 +65,14 @@ function loadEngine(board, balance) {
 }
 const engineHash = (board, cfg) => sha(engineFiles(board, cfg).map(f => fileOf(f).toString('latin1')).join('\0'));
 const balanceHash = T => sha(JSON.stringify(Object.keys(T.BAL).sort().map(k => [k, T.BAL[k]])));
+// effective params of the optional skills (S2-C): the registry a run plays with, written canonically (skills by id, params by key, the selected variant) so the
+// order of the keys of an override file and the way an override is written (explicit default or absent) do not matter; any changed param or variant changes it
+const skillsEffective = reg => reg.ids.slice().sort().map(id => { const d = reg.byId[id]; return [id, d.variant, Object.keys(d.params).sort().map(k => [k, d.params[k]])]; });
+const skillsHash = reg => sha(JSON.stringify(skillsEffective(reg)));
+const skillsOn = cfg => !!(cfg && cfg.opts && cfg.opts.skills);
+// what a run's results depend on besides the files: the balance numbers and, only when the run has skills on, the skill params. A run without skills keeps
+// exactly the hash it always had (its skill params cannot change a game)
+const configHashOf = (cfg, T) => sha(engineHash(cfg.board, cfg) + balanceHash(T) + (skillsOn(cfg) && T.SKILLS ? skillsHash(T.SKILLS) : ''));
 
 // ── run description (what decides the result of game i) ──
 // cfg = { board, seed, players: [min, max], chars: [], maxRound, cash, opts, balance[, policy] }
@@ -186,7 +195,7 @@ function playAll(T, cfg, pending, workers, onResult) {
 async function simulate(o, log = () => {}) {
   const { cfg, T, games, workers, runDir, runId } = normalize(o);
   const mf = path.join(runDir, MANIFEST), gf = path.join(runDir, GAMES);
-  const eHash = engineHash(cfg.board, cfg), bHash = balanceHash(T), configHash = sha(eHash + bHash);
+  const eHash = engineHash(cfg.board, cfg), bHash = balanceHash(T), sOn = skillsOn(cfg) && !!T.SKILLS, configHash = configHashOf(cfg, T);
   let manifest = null;
   if (fs.existsSync(mf)) {
     manifest = readJson(mf);
@@ -198,7 +207,7 @@ async function simulate(o, log = () => {}) {
   const pending = []; for (let i = 0; i < games; i++) if (!done.has(i)) pending.push(i);
   const t0 = Date.now(), session = { startedAt: new Date(t0).toISOString(), workers: Math.min(workers, pending.length) || 0, played: pending.length };
   const save = (status, extra) => {
-    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, balanceEffective: T.BAL, git: gitInfo(), node: process.version }, { status, games }, extra);
+    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, balanceEffective: T.BAL, ...(sOn ? { skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS) } : {}), git: gitInfo(), node: process.version }, { status, games }, extra);
     m.sessions = prevSessions.concat(session); // one entry per invocation of the run (resumes add one)
     fs.writeFileSync(mf + '.tmp', JSON.stringify(m, null, 2) + '\n'); fs.renameSync(mf + '.tmp', mf);
     return m;
@@ -229,7 +238,7 @@ function replay(target, index) {
   const m = readJson(mf), stored = loadGames(path.join(path.dirname(mf), GAMES), false).get(index);
   if (!Number.isInteger(index) || index < 0) throw new Error('--game must be a game index >= 0');
   const T = loadEngine(m.cfg.board, m.cfg.balance), got = playOne(T, m.cfg, index);
-  const engineChanged = m.configHash !== sha(engineHash(m.cfg.board, m.cfg) + balanceHash(T));
+  const engineChanged = m.configHash !== configHashOf(m.cfg, T);
   return { index, seed: got.seed, got, stored: stored || null, engineChanged, match: !!stored && stored.hash === got.hash && Object.keys(stored).every(k => same(stored[k], got[k])) }; // fields a line lacks (older runs) are not compared
 }
 
@@ -257,4 +266,4 @@ async function main(argv) {
 
 if (require.main === module && isMainThread) main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error('error: ' + e.message); process.exit(2); });
 
-module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, normalize, parseArgs, engineHash };
+module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, normalize, parseArgs, engineHash, balanceHash, skillsHash, skillsEffective, configHashOf };

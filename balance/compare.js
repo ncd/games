@@ -229,7 +229,7 @@ async function compareRuns(o, log = () => {}) {
       ({ manifest, records } = r); source = r.runDir;
     }
     recs[s] = records;
-    info[s] = { runId: manifest.runId, source: path.relative(process.cwd(), source) || source, label: `${manifest.runId}: ${describe(manifest.cfg)}`, cfg: manifest.cfg, engineHash: manifest.engineHash, balanceHash: manifest.balanceHash, status: manifest.status, git: manifest.git };
+    info[s] = { runId: manifest.runId, source: path.relative(process.cwd(), source) || source, label: `${manifest.runId}: ${describe(manifest.cfg)}`, cfg: manifest.cfg, engineHash: manifest.engineHash, balanceHash: manifest.balanceHash, skillsHash: manifest.skillsHash, status: manifest.status, git: manifest.git };
   }
   const engine = loadEngine(cfgs.a.board, cfgs.a.balance);
   const names = Object.fromEntries(engine.CHARS.map(c => [c.id, c.name]));
@@ -266,6 +266,7 @@ function renderMarkdown(res, info, names) {
   o.push(`- Table: board \`${ca.board}\`, base seed ${ca.seed}, players ${ca.players[0] === ca.players[1] ? ca.players[0] : ca.players.join('-')}${ca.chars.length ? ', fixed characters ' + ca.chars.join(', ') : ''}; ${res.games} paired games`);
   o.push(`- Settings that differ: ${diffs.length ? diffs.map(k => `${k} A ${JSON.stringify(ca[k])} / B ${JSON.stringify(cb[k])}`).join('; ') : 'none (A and B are played with the same settings)'}`);
   if (info.a.engineHash !== info.b.engineHash) o.push('- Note: the two sides were played with different engine sources.');
+  if (info.a.skillsHash !== info.b.skillsHash) o.push(`- Note: the two sides were played with different skill params (skills hash A ${info.a.skillsHash || 'none'}, B ${info.b.skillsHash || 'none'}).`);
   o.push(`- All differences are **B - A**. Game i of A and game i of B have the same seed, table size and characters on the same seats (checked); the games drift apart once the change matters. Rates: paired Newcombe interval (Wilson based) and exact McNemar p-value; means: paired differences with a normal interval. Win rates and length use the ${w.bothFinished} games finished on both sides.`);
 
   o.push('', '## Flags', '', `Flagged: the ${level(th.z)} interval of a metric, or the ${level(th.zRows)} interval of a character / seat win rate (32 characters at once), excludes 0 (rows with at least ${th.minGames} paired games). Thresholds: \`THRESHOLDS\` in balance/compare.js.`, '');
