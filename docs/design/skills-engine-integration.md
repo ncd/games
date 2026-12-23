@@ -781,3 +781,17 @@ Skills 17, 18, 19 and 21 were already complete after S2-C / S2-E / S2-F: `diavon
 | A sealed owner's trap and ward | keep acting ("effects already placed stay") | provisional, kept as the S2-E reading |
 | Computer rules | unchanged (S3 rules in `botSkillPick`); a ward is placed when a foe can stop on the square, even if no foe has a discount to cancel, so it rarely changes a rent (V5 refines) | provisional |
 
+### 9.10 What S9 implemented, and the provisional choices (status 2026-12-23)
+
+Skills 22, 23 and 24 were already complete: Tâm Linh (S2-F, `afterPay`, rent only, 5 % r10 to `mateOf(receiver)`), Song Long (S2-C / S2-E, one shield per member, only the user when the teammate is out, S1-d) and Đồng Sinh (S2-G, `debtAid`, `min(capV0 x V0 r10, shortfall, teammate cash)`); nothing was redone. S9 adds Tâm Hữu Linh Tê (25): `tamhuu` in `SKILLS_WIRED`, the operand check `allyOk` (the target is `mateOf(user)`), `legalSkills` lists at most one action `{ t: 'skill', id: 'tamhuu', target: mate }`, `doTamHuu` (jump through `jumpTo`, then `finish`), a computer rule in `botSkillPick` (block marked S9). `tests/tycoon_skills_s9.js` pins the formulas and edge cases of all four (4 / 6 / 8 players where the board has them, Team vs Solo: the picks are refused in Solo) and runs seeded Team games. Tests: `node tests/tycoon_skills_s9.js`.
+
+| Point | What the engine does now | Status |
+|---|---|---|
+| Activation of 25 | roll window, first roll of the turn only (replaces the roll), not in Côn Đảo, not sealed, 1 use per match; the roll is spent: no dice, no `P.rolls`, the doubles chain ends | as the design |
+| Valid target | the teammate in the game, `jail === 0`, `pos !== ISLAND_POS` (item 16), not on the user's square; a teammate that is sealed, frozen, zen, locked or carries a mirror / shield is still valid and its marks are untouched (ally: no mirror, no shield) | as the design; the marks-do-not-matter reading is provisional |
+| The jump | `jumpTo`: a `move` step (`how: 'fly'`, salary 0, no path scan, no police / robber / passing effects, `jailExit` mark kept), then the normal landing; the teammate's own property costs no rent (the existing `norent` ally step), a foe's property is paid, an unowned square gives the usual offer; no salary also when the jump wraps past Start | as the design / item 16 |
+| Step | `{ k: 'skill', id: 'tamhuu', s, outcome: 'use', on: mate }` followed by the move and landing steps | provisional (payload as Di Hình) |
+| Telemetry | `use` with value = squares moved forward to the teammate | provisional |
+| Computer rule | jump when the teammate's square is one the seat can buy (`landScore` 0.3); placed after the S6 block, before Bế Quan / Súc Địa | provisional (V5 replaces it) |
+| 22 / 23 / 24 with a teammate that is sealed / frozen / in Côn Đảo | 22 still pays the share (it is money; only a sealed HOLDER stops it); 23 still shields it; 24 aids from a frozen teammate, not from a sealed or out one | pinned as the existing behaviour; frozen aid is provisional |
+| Team Mode sizes | 4 / 6 / 8 players on the hex board, 4 on the square board (3 players cannot be a Team game); Solo refuses a team pick at `freshGame` | as T1 / T3 |

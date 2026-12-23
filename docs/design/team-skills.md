@@ -720,7 +720,7 @@ Dependencies changed on 2026-12-23:
 | S6 ✅ | Skills 9, 12, 10, 11. Done 2026-12-23: skills 9, 10, 11 were wired in S2-D / S2-E; S6 wired Di Hình Hoán Ảnh (12: `doDiHinh`, target validity, swap through `jumpTo`) and added `tests/tycoon_skills_s6.js` | M | S2 |
 | S7 ✅ | Skills 13, 14, 15, 16, 2, 20. Done 2026-12-23: skills 13, 15, 16, 2, 20 were wired in S2-C .. S2-F (formulas in the engine, detailed tests in `tests/tycoon_skills_{hooks,rent,move,debt}.js`); S7 wired Diệu Thủ Không Không (14: `doDieuThu`, `stealCount`, listing target x card type) and added `tests/tycoon_skills_s7.js` (Diệu Thủ in full, exact-formula pins of the other five, 102 seeded games) | M | S2 |
 | S8 ✅ | Skills 17, 18, 19, 21. Done 2026-12-23: all four were already wired and complete after S2-C / S2-E / S2-F (activation, formulas, `SKILLS_WIRED`, listing, steps, metrics, tests in `tests/tycoon_skills_{hooks,move,rent,debt}.js`); S8 audited them against §5 and added `tests/tycoon_skills_s8.js` (formula tables, edge cases, seeded games); no engine change | M | S2 |
-| S9 | Skills 22–25 | M | S2, T3 |
+| S9 ✅ | Skills 22–25. Done 2026-12-23: 22, 23, 24 were already complete after S2-C / S2-F / S2-G (pinned again in `tests/tycoon_skills_s9.js`); S9 adds Tâm Hữu Linh Tê (25): `tamhuu` in `SKILLS_WIRED`, ally operand, `doTamHuu`, computer rule, tests. Notes: skills-engine-integration §9.10 | M | S2, T3 |
 
 S4 (lobby skill picker) is a UI task and moved to phase U as U0 (D16); the number S4 is not reused. Phase S is logic and tests only.
 

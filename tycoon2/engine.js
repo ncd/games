@@ -647,7 +647,7 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
 // ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh', 'dieuthu'];
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh', 'dieuthu', 'tamhuu'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -715,6 +715,11 @@ function foeOk(G, s, id, t) {
   if (id === 'dihinh') return !G.pl[t].jail && G.pl[t].pos !== ISLAND_POS && G.pl[t].pos !== G.pl[s].pos; // S6: not in Côn Đảo (item 16: nor standing on the island square), not on the user's square
   return !(id === 'dinhthan' && G.pl[t].jail);
 }
+// ── S9 block (Tâm Hữu Linh Tê, skill 25) ──
+// operand validity of the ally target: it is the teammate (mateOf: in the game, same team, Team Mode only), not in Côn Đảo (jail === 0, and item 16: not standing on the island
+// square), and not on the user's own square. A teammate that is sealed, locked, frozen, zen or carries a mirror / shield is still valid (an ally is not attacked: no mirror, no shield)
+const allyOk = (G, s, t) => Number.isInteger(t) && t === mateOf(G, s) && !G.pl[t].jail && G.pl[t].pos !== ISLAND_POS && G.pl[t].pos !== G.pl[s].pos;
+// ── end of S9 block ──
 // why the rules refuse the skill intent a = { id, target?, i? } of seat s now, or null when they accept it: the engine's own checks (window, the exact
 // operands the skill needs, target validity) and S1's why (picked, team-only, sealed, window, once per turn, limit, target / square already marked)
 function skillWhy(G, s, a) {
@@ -732,6 +737,7 @@ function skillWhy(G, s, a) {
     if (a.id === 'dieuthu' && !(stealCount(G, s, a.target, a.opt) > 0)) return 'opt';
     ctx.target = a.target;
   }
+  else if (d.target === 'ally') { if (has('i') || has('opt') || !allyOk(G, s, a.target)) return 'target'; ctx.target = a.target; } // S9: Tâm Hữu Linh Tê, the operand is the teammate's seat
   else if (d.target === 'square') { if (has('target') || has('opt') || !trapSquareOk(G, s, a.i)) return 'target'; ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); }
   else if (a.id === 'sucdia') { if (has('target') || has('i') || !sucdiaOk(a.opt)) return 'opt'; } // Súc Địa: opt = how many squares forward (params.minSteps .. maxSteps)
   else if (has('target') || has('i') || has('opt')) return 'target';
@@ -791,6 +797,7 @@ function legalSkills(G, s) {
     else if (id === 'nguctrung') for (let k = 0; k <= REG.byId[id].params.maxExtra; k++) cand.push({ t: 'skill', id, opt: k });
     else if (id === 'sucdia') for (let k = REG.byId[id].params.minSteps; k <= REG.byId[id].params.maxSteps; k++) cand.push({ t: 'skill', id, opt: k });
     else if (id === 'dieuthu') for (const v of SEATS) for (const c of CARD_TYPES) cand.push({ t: 'skill', id, target: v, opt: c }); // S7
+    else if (t === 'ally') { const m = mateOf(G, s); if (m !== null) cand.push({ t: 'skill', id, target: m }); } // S9
     else if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
     else if (t === 'square') for (const i of PROPS) cand.push({ t: 'skill', id, i });
     else cand.push({ t: 'skill', id });
@@ -887,6 +894,10 @@ function botSkillPick(G, s) {
   const swap = has('dihinh').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
   if (swap.length) return swap.sort((x, y) => SQ[G.pl[y.target].pos].base - SQ[G.pl[x.target].pos].base || x.target - y.target)[0];
   // ── end of S6 block ──
+  // ── S9 block (Tâm Hữu, skill 25): jump to the teammate when its square is one the seat can buy (landScore 0.3); PROVISIONAL ──
+  const mateJump = has('tamhuu').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
+  if (mateJump.length) return mateJump[0];
+  // ── end of S9 block ──
   // Bế Quan: hide when short of cash; Súc Địa: a short hop that lands on a square worth having
   if (has('bequan').length && P.cash < startCapital(G) / 4) return has('bequan')[0];
   let hop = null, hopScore = 0.25;
@@ -2099,6 +2110,7 @@ function doSkill(s, a) {
   if (G.step === 'dice') return doDiceSkill(s, a);
   if (a.id === 'sucdia') return doSucDia(s, a);
   if (a.id === 'hoathach') return doHoaThach(s);
+  if (a.id === 'tamhuu') return doTamHuu(s, a.target);
   const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
   let on = null, more = {}, placed = true;
   if (d.target === 'foe') {
@@ -2147,6 +2159,22 @@ function doDiHinh(s, t, steps, blocked) {
   }
   finish(s, steps);
 }
+// ── S9 block (Tâm Hữu Linh Tê, skill 25) ──
+// Hội Quân replaces the roll: the user jumps to the teammate's square (jumpTo: a flight-like move, no salary, no path scan, no police / robber / pilot / passing effects, the jailExit
+// mark of Ngục Trung is not consumed) and resolves it as a normal landing; the teammate's own land costs no rent (the existing 'norent ally' rule), a tax / card / foe-owned square is
+// resolved as usual. No dice, no P.rolls, the doubles chain ends. An ally effect: no mirror and no shield apply (resolveTargeted, tags have no attack.single / debuff.rent).
+// Telemetry: `use` with value = squares moved forward to the teammate (PROVISIONAL, as Súc Địa's squares)
+function doTamHuu(s, t) {
+  const S = sk(G), P = G.pl[s], to = G.pl[t].pos;
+  const out = SK.resolveTargeted(S, REG, { id: 'tamhuu', user: s, target: t, window: 'roll', valid: true, isFoe: (x, y) => isFoe(G, x, y), record: false });
+  if (!out.applied) throw new Error('doTamHuu: okSkill and resolveTargeted disagree (' + out.reason + ')');
+  tele('tamhuu', s, 'use', fwd(P.pos, to));
+  const steps = [skillStep('tamhuu', s, 'use', { on: t })];
+  G.again = false;
+  jumpTo(s, to, steps);
+  finish(s, steps);
+}
+// ── end of S9 block ──
 // ── S7 block (Diệu Thủ, skill 14) ──
 // the transfer of one resolved Diệu Thủ (resolveTargeted said `applied`); returns the step fields { card, n }. Not reflected: s takes stealCount cards of the chosen type from
 // the target. Reflected (the target's mirror): the target takes params.reflectCount random cards from s, each card equally likely (randomCard on a copy of the hold without the

@@ -39,19 +39,23 @@ function accepted(T, G, s, a) {
 
 for (const game of games) {
   const T = load(game), baseOpts = { mortOn: true, aucOn: true, loanOn: true };
-  let checked = 0, decisions = 0, rejected = 0, finished = 0, empty = 0;
+  let checked = 0, decisions = 0, rejected = 0, finished = 0, empty = 0, allyChecked = 0;
   const kinds = new Set();
-  // seeds 1-10: skills off (as before); seeds 11-16: skills on, every seat holds two skills the engine wires, so skill actions are listed and played
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
-    const withSkills = seed > 10, opts = withSkills ? Object.assign({ skills: true }, baseOpts) : baseOpts, U = universe(T, withSkills);
+  // seeds 1-10: skills off (as before); seeds 11-16: skills on, every seat holds two skills the engine wires, so skill actions are listed and played;
+  // seeds 17-18 (S9): Team Mode, skills on, every seat holds Tâm Hữu (a Team skill, operand = the teammate) and one other wired skill
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]) {
+    const withSkills = seed > 10, team = seed > 16, opts = Object.assign(withSkills ? { skills: true } : {}, team ? { mode: 'team' } : {}, baseOpts), U = universe(T, withSkills);
     const pick = makeRng('legal/' + seed);
     let sampled = 0;
     const decide = (G, s, legal) => {
       decisions++;
       if (!legal.length) { empty++; return null; }
       // compare with the rules on a sample of states (exact set equality)
-      if (sampled < (withSkills ? 10 : 60) && pick.random('check') < (withSkills ? 0.2 : 0.35)) {
-        sampled++; checked++;
+      // (a Team game also checks every state that lists Tâm Hữu, up to 5: no random draw decides it, so the other streams are untouched)
+      const ally = team && allyChecked < 5 * (seed - 16) && legal.some(a => a.id === 'tamhuu');
+      if (ally || sampled < (withSkills ? 10 : 60) && pick.random('check') < (withSkills ? 0.2 : 0.35)) {
+        if (ally) allyChecked++; else sampled++;
+        checked++;
         const want = new Set(legal.map(key)), got = new Set(U.filter(a => accepted(T, G, s, a)).map(key));
         for (const k of want) if (!got.has(k)) fail(`${game} seed ${seed} step ${G.step}: listed but refused ${k}`);
         for (const k of got) if (!want.has(k)) fail(`${game} seed ${seed} step ${G.step}: accepted but not listed ${k}`);
@@ -65,17 +69,19 @@ for (const game of games) {
       kinds.add(a.t);
       return a;
     };
-    const seats = botSeats(T, 2 + (seed % Math.min(5, T.NS - 1)));
-    if (withSkills) { const wired = T.SKILLS_WIRED.filter(id => !T.SKILLS.byId[id].teamOnly); seats.forEach((x, k) => { if (x) x.skills = [wired[(seed + k) % wired.length], wired[(seed + k + 3) % wired.length]]; }); }
+    const seats = botSeats(T, team ? 4 : 2 + (seed % Math.min(5, T.NS - 1)));
+    if (team) { const wired = T.SKILLS_WIRED.filter(id => !T.SKILLS.byId[id].teamOnly); seats.forEach((x, k) => { if (x) x.skills = ['tamhuu', wired[(seed + k) % wired.length]]; }); }
+    else if (withSkills) { const wired = T.SKILLS_WIRED.filter(id => !T.SKILLS.byId[id].teamOnly); seats.forEach((x, k) => { if (x) x.skills = [wired[(seed + k) % wired.length], wired[(seed + k + 3) % wired.length]]; }); }
     const r = runGame(T, { seed, seats, opts, decide, onReject: (s, a) => { rejected++; fail(`${game} seed ${seed}: decide action refused ${key(a)}`); } });
     if (r.phase === 'over') finished++;
   }
-  if (finished < 16) fail(`${game}: only ${finished}/16 random-legal games finished`);
+  if (finished < 18) fail(`${game}: only ${finished}/18 random-legal games finished`);
+  if (!allyChecked) fail(`${game}: Tâm Hữu was never listed in a checked state of the Team games`);
   if (empty) fail(`${game}: ${empty} decisions with no legal action`);
   // without decide: the built-in computer, same game as before for a seed
   const seats = botSeats(T, 4);
   if (runGame(T, { seed: 7, seats, opts: baseOpts }).hash !== runGame(T, { seed: 7, seats, opts: baseOpts, decide: null }).hash) fail(`${game}: decide: null changed the built-in computer's game`);
-  console.log(`${game}: ${decisions} decisions, ${checked} states checked against the rules, ${rejected} refused, ${finished}/16 finished (6 with skills on); action kinds used: ${[...kinds].sort().join(' ')}`);
+  console.log(`${game}: ${decisions} decisions, ${checked} states checked against the rules, ${rejected} refused, ${finished}/18 finished (8 with skills on, 2 in Team Mode with ${allyChecked} Tâm Hữu states checked); action kinds used: ${[...kinds].sort().join(' ')}`);
 }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');
 process.exit(bad ? 1 : 0);

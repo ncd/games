@@ -86,6 +86,7 @@ node tests/tycoon_skills_debt.js           # debt and bankruptcy of the skills (
 node tests/tycoon_skills_s6.js             # S6: Di Hình (12: listing, swap, landing, mirror / shield, limits, seal, Team / Solo, computer rule), formula table of skills 9 / 10 / 11, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/tycoon_skills_s7.js             # S7: Diệu Thủ (14: listing target x card type, take, even / odd cap, Thám Tử shields, mirror random card, shield, limits, seal, Team / Solo, computer rule), exact-formula pins of skills 13 / 15 / 16 / 2 / 20, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/tycoon_skills_s8.js             # S8: formula tables and edge cases of skills 17 / 18 / 19 / 21 (trap draw rule, freeze window, seal window, ward full rent, Team / Solo, interplay), seeded computer games with them (both boards; S8_GAMES=n sets the count, default 24)
+node tests/tycoon_skills_s9.js             # S9: Team skills 22-25 (Tâm Hữu 25: listing, jump, no rent / salary, limits, seal, computer rule; formula tables and edge cases of Tâm Linh, Song Long, Đồng Sinh at 4 / 6 / 8 players, Team vs Solo), seeded Team games (S9_GAMES=n, default 18 per board)
 node tests/tycoon_skills_s5.js             # S5: Hóa Thạch (8, roll and debt windows, amount, limits, seal, computer rule), formula table of skills 3 / 5 / 6 / 7 / 8 / 1 / 4, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
@@ -363,14 +364,17 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   ones), the `skill` intent `{ t: 'skill', id, target?, i?, opt?, seq }` (accepted only when `seq === G.seq`; a stale, repeated or forged message changes nothing and sends nothing;
   only `id`, `target`, `i`, `opt` are passed on, the engine validates them) and `{ t: 'go', seq }` (same rule: missing or stale `seq` is ignored). A game started without `skillsOn` has no `G.skills` /
   `G.roll` (also after a restart). Computers: picks come from `freshGame` (random, stream `'skillpick'`); use is `T.botSkillPick(G, s)` (exported, deterministic, no random draw,
-  returns an action of `legalSkills` or null): `botAct` asks it at the `roll` and `dice` steps for a seat with no `decide` hook (computer, AFK human); a seat played by a `decide` hook (Hard, Lab personalities) never gets these rules and chooses its own skills (owner decision), and a
+  returns an action of `legalSkills` or null): `botAct` asks it at the `roll`, `dice` and `debt` steps for a seat with no `decide` hook (computer, AFK human); a seat played by a `decide` hook (Hard, Lab personalities) never gets these rules and chooses its own skills (owner decision), and a
   built-in computer seat is stopped at the dice step only when it wants a dice skill (otherwise its roll resolves in one commit as before). Rules, in this order, each only
   for skills in `SKILLS_WIRED`: Càn Khôn Kính / Song Long (while a foe still has an attack or Tẩu Hỏa), Định Thân (a foe at least as rich as me, the richest), Phong Tỏa (a foe with
   a third of the starting capital), Phong Ấn (the foe with the most unused actives), Tiệt Lộ (a foe within one roll of Start), Tẩu Hỏa (the foe with most of my squares one roll
-  ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
-  landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
+  ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Hóa Thạch (cash below half the starting capital), Diệu Thủ (the most valuable card a foe holds: free 6, half 4,
+  shield 3, jail 2, parity 2, the lowest seat first), Di Hình (swap with the foe on the dearest square I can buy), Tâm Hữu (Team Mode: jump to the teammate when its square is one
+  I can buy), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
+  landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better); at the debt step Hóa Thạch, always, before borrowing or selling. The
+  rules of Hóa Thạch, Diệu Thủ, Di Hình and Tâm Hữu are provisional (S5 / S7 / S6 / S9 blocks of `botSkillPick`). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
   `tests/tycoon_skills_room.js`.
-- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_s5.js`, `node tests/tycoon_skills_s6.js`, `node tests/tycoon_skills_s7.js`, `node tests/tycoon_skills_s8.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
+- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_s5.js`, `node tests/tycoon_skills_s6.js`, `node tests/tycoon_skills_s7.js`, `node tests/tycoon_skills_s8.js`, `node tests/tycoon_skills_s9.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
 
 ## Development plan (decided 2026-12-23)
 

@@ -152,6 +152,14 @@ for (const board of BOARDS) {
       ok(r.phase === 'over', `${W} ${mode} ${n}p seed ${seed}: the game did not finish (phase ${r.phase}, round ${r.round})`);
     }
   }
+  // S9: Tâm Hữu is rarely picked at random: three Team games where every seat holds it (the jump is proposed whenever the teammate stands on a buyable square)
+  for (const seed of [71, 72, 73]) {
+    const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = ['tamhuu', 'sucdia']; });
+    const { r, st } = play(T, seed, 4, 'team', { seats });
+    all.games++; if (r.phase === 'over') all.finished++; all.refused += st.refused; all.proposals += st.proposals;
+    for (const [id, k] of Object.entries(st.uses)) used[id] = (used[id] || 0) + k;
+    ok(r.phase === 'over', `${W} team ${seed} (Tâm Hữu): the game did not finish`);
+  }
   ok(all.refused === 0, `${W} ${all.refused} proposals of the rules were not legal actions`);
   ok(all.proposals > 0, `${W} the computer never wanted a skill`);
   const missing = T.SKILLS_WIRED.filter(id => !used[id]);
