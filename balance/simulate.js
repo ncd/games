@@ -37,7 +37,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 const { runGame, botSeats } = require('./runner.js');
 const { hash32 } = require('./rng.js');
 const Policies = require('./policies.js');
-const { overridesOf } = require('./validate.js');
+const { overridesOf, validateCandidate } = require('./validate.js');
 
 const ROOT = path.join(__dirname, '..');
 const BOARDS = ['tycoon', 'tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
@@ -116,7 +116,14 @@ function normalize(o) {
   const board = o.board || 'tycoon2:square';
   if (!BOARDS.includes(board)) throw new Error(`--board must be one of ${BOARDS.join(', ')} (got ${board})`);
   let balance = o.balance || null;
-  if (typeof balance === 'string') balance = overridesOf(JSON.parse(fs.readFileSync(balance, 'utf8'))); // a candidate file (balance/validate.js) or plain overrides
+  if (typeof balance === 'string') { // a candidate file (has id / kind) must pass validateCandidate before any game; a plain overrides file keeps the old path
+    const file = balance, json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (json && typeof json === 'object' && ('id' in json || 'kind' in json)) {
+      const r = validateCandidate(json, { name: path.basename(file, '.json') });
+      if (!r.ok) throw new Error(`${file} is not a valid candidate (balance/validate.js):\n  - ${r.errors.join('\n  - ')}`);
+    }
+    balance = overridesOf(json);
+  }
   balance = balance || {};
   const T = loadEngine(board, balance); // throws on unknown or bad balance keys
   const pl = String(o.players ?? 4), pm = /^(\d+)(?:-(\d+))?$/.exec(pl);

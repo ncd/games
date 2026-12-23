@@ -79,6 +79,13 @@ const throws = async (f, m) => { try { await f(); fail(m); } catch (e) { /* expe
   ok(replay(path.join(tmp, 'bal'), 1).match, 'replay of a run with balance overrides did not match');
   fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify({ NOPE: 1 }));
   await throws(() => run({ balance: path.join(tmp, 'bad.json') }, 'bad'), 'unknown balance key accepted');
+  // a candidate file (has id / kind) must pass validateCandidate before any game is played
+  const cand = (n, o) => { const f = path.join(tmp, n + '.json'); fs.writeFileSync(f, JSON.stringify(Object.assign({ id: n, kind: 'value', reason: 'r', expected: 'e' }, o))); return f; };
+  await throws(() => run({ balance: cand('cand-bad', { overrides: { MC_MULT: 1 } }), games: 2 }, 'cand-bad'), 'an invalid candidate was accepted by simulate');
+  ok(!fs.existsSync(path.join(tmp, 'cand-bad', 'games.jsonl')), 'an invalid candidate played games before stopping');
+  const cs = require('child_process').spawnSync('node', ['balance/simulate.js', '--balance', cand('cand-bad2', { overrides: { ROB_RATE: 0 } }), '--games', '1', '--out', tmp, '--run-id', 'cand-cli'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  ok(cs.status !== 0 && /not a valid candidate/.test(cs.stderr) && !fs.existsSync(path.join(tmp, 'cand-cli')), 'CLI: an invalid candidate did not stop before playing');
+  ok((await run({ balance: cand('cand-ok', { overrides: { MC_MULT: 3 } }), chars: 'mc', games: 1 }, 'cand-ok')).manifest.cfg.balance.MC_MULT === 3, 'a valid candidate file was not played');
   await throws(() => run({ chars: 'nobody' }, 'bad2'), 'unknown character accepted');
   await throws(() => run({ players: '1' }, 'bad3'), 'players below 2 accepted');
 
