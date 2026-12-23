@@ -248,8 +248,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   through `squareEffectOf`**: it returns the entry only while the square still belongs to the player who placed it and that player is still in the game (a test
   pins that nothing else in the engine reads `G.skills.traps / wards`). The same criterion (`squareEffectLive`) decides whether an entry counts as "already there" when a
   seat places a trap / ward: an entry whose placer no longer owns the square or is out does not block the new owner, and the stale entries of that square are removed right
-  before the new placement (the only cleanup S2-C does; S2-F / S2-G still dissolve on ownership change / bankruptcy). Open: if the original placer gets the square back
-  before anybody placed there, its old entries are live again (no ownership-change stamp until S2-F). `SKILLS_WIRED` lists the skills the engine can activate: 2, 13, 15, 16, 17, 18, 19, 20, 21, 23
+  before the new placement (the only cleanup S2-C does; S2-F / S2-G still dissolve on ownership change / bankruptcy). Decided 2026-12-23: an old entry must not come back to life if the original placer gets the square back, but the engine still revives it (no ownership-change stamp until S2-F; to fix there). `SKILLS_WIRED` lists the skills the engine can activate: 2, 13, 15, 16, 17, 18, 19, 20, 21, 23
   (they only place their mark / trap / ward / mirror / shield; consuming a trap, ward, rentUp or salaryCut is S2-E / S2-F). The others are neither listed nor accepted.
   - Intent `{ t: 'skill', id, target? | i? }` (`target` = a foe seat for 13, 15, 16, 18, 19; `i` = a non-mortgaged city or tour of the user for 17, 21; none for 2, 20, 23),
     through `apply` / `doSkill`. It is accepted exactly when `legalActions` lists it (window, exact operands, S1 `why`, Q3 invalid targets); a refused intent leaves no
@@ -265,7 +264,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   - **Turn counts** (decided 2026-12-23): `params.turns = N` of Định Thân / Phong Tỏa covers the holder's next N complete turns, counted from the first turn that starts
     after the placement (marks carry `turn` = first and `last`). Bế Quan: `turns: 1` = until the start of the holder's next turn (§5.2); `turns: N >= 2` = N complete following
     turns, ending at the start of turn N + 1. `turns: 1` is the old behaviour; passing Start and new rounds never cut these marks.
-  - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; what is still open is in §9.3 of the design document (tests named `PROVISIONAL` / `OPEN POINT`).
+  - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; Q10, Q11, Q13-Q18, the lock trigger, the step vocabulary, the expiry rules and traps on mortgaged properties are decided too (design document §8, §9.1). One gap is left: a trap / ward comes back to life on a buy-back, against the decision (§9.3; fix at S2-F / S2-G; tests named `PROVISIONAL` / `OPEN POINT`).
 - Test: `node tycoon-skills/test/skills.js`.
 
 ## Development plan (decided 2026-12-23)

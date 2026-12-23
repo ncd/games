@@ -30,6 +30,13 @@ plan and its dependency graph are in [design/team-skills.md §11](design/team-sk
   - Landscape layouts for every game, in order of use; the Tycoon boards and player cards come first.
 - Not blocked by, and does not block, the Balance Lab / skill work.
 
+## Cleanup / protocol debt: the `mode` field of the Phong Tỏa `effect` step
+
+- Added: 2026-12-23. Status: **protocol debt**, decided to keep for now.
+- The `effect` step of Phong Tỏa (lock, S2-C) carries a field `mode` (`buy`, `upgrade`, `hack`, `takeover`, `tour`, `start`) that
+  `docs/design/skills-engine-integration.md` §3.5 does not list. Either document it in §3.5 or remove it (the UI does not use it yet).
+- Decide at the next milestone that touches the step protocol: S2-F or S2-H, or the UI step U2. Not part of S2-D; no code changed.
+
 ## Nightmare: a top difficulty level above Khó (Hard)
 
 - Added: 2026-12-23. Status: **not planned, research only**.

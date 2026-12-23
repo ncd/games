@@ -515,7 +515,7 @@ Headless simulation of thousands of games, no AI in the loop; AI only reads the 
   ability, a key that does not exist, or a value outside the range declared next to the default. A changed
   effect of an optional skill also needs a new `nameVi` / tooltip text in the candidate.
 - **Skill and ability statistics.** Every skill effect and every character ability emits a metric event
-  `{ id, seat, kind: 'trigger' | 'use' | 'blocked' | 'wasted', value }` in the steps, where `value` is the money or
+  `{ id, seat, kind: 'trigger' | 'use' | 'blocked' | 'wasted', value }`, delivered to a separate telemetry sink (`setTelemetry`, `runGame({ onMetric })`), not through the gameplay steps and not stored in `G` (decided 2026-12-23), where `value` is the money or
   squares gained by the user and lost by foes. Reports (extending L5) show, per skill and per ability:
   pick rate, uses and triggers per game, passives that never trigger, value per use, win rate of players who
   own it against their fair share (Wilson interval), and, with `balance:compare`, the paired win-rate lift of
