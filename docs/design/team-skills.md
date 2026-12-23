@@ -715,7 +715,7 @@ Dependencies changed on 2026-12-23:
 |---|---|---|---|
 | S1 ✅ | `tycoon-skills/skills.js`: registry (id, `name`, `nameVi`, `params`, optional `variants`), state, limits, tags, resolution order (pure module, no engine calls; `withSkillParams`, `newState` / `canUse` / `spend` / marks / seals / traps, `resolveTargeted`, metric events; `tycoon-skills/test/skills.js`; hooks are S2) | L | L1, L2 |
 | S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
-| S3 ✅ | `skill` intent + `seq` anti-replay; computer skill picks and use (simple rules: the base bots pick 2 skills and use an active when its conditions hold; smarter use is V5). Done 2026-12-23 (not committed yet): `skillsOn` cfg, `picks` lobby message, `skill` / `go` intents with `seq` in the shared room, `botSkillPick` for computers (`tests/tycoon_skills_bot.js`, `tests/tycoon_skills_room.js`) | M | S1 |
+| S3 ✅ | `skill` intent + `seq` anti-replay; computer skill picks and use (simple rules: the base bots pick 2 skills and use an active when its conditions hold; smarter use is V5). Done 2026-12-23 (commit d3cbd6e): `skillsOn` cfg, `picks` lobby message, `skill` / `go` intents with `seq` in the shared room, `botSkillPick` for computers (`tests/tycoon_skills_bot.js`, `tests/tycoon_skills_room.js`) | M | S1 |
 | S5 | Skills 3, 5, 6, 7, 8, 1, 4 | M | S2 |
 | S6 | Skills 9, 12, 10, 11 | M | S2 |
 | S7 | Skills 13, 14, 15, 16, 2, 20 | M | S2 |

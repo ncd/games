@@ -97,7 +97,8 @@ for (const board of BOARDS) {
     const h2 = mk(T, [['bequan', 'hoancot'], NONE, NONE]); plays(h2, null, 'Bế Quan is kept with cash'); }
   // Súc Địa: a hop onto a square I can buy; nothing when every landing is a foe's rent or nothing
   { const h = mk(T, [['sucdia', 'hoancot'], NONE, NONE]); h.G.pl[0].pos = ((a - 3) % T.N + T.N) % T.N;
-    const g = pick(h); ok(g && g.id === 'sucdia' && (h.G.pl[0].pos + g.opt) % T.N === a || (g && g.id === 'sucdia' && T.PROPS.includes((h.G.pl[0].pos + g.opt) % T.N) && h.G.props[(h.G.pl[0].pos + g.opt) % T.N].owner < 0), `${W} Súc Địa hops onto a square I can buy (got ${JSON.stringify(g)})`);
+    const g = pick(h); const land = g ? (h.G.pl[0].pos + g.opt) % T.N : -1;
+    ok(!!g && g.id === 'sucdia' && T.PROPS.includes(land) && h.G.props[land].owner < 0, `${W} Súc Địa hops onto a square I can buy (got ${JSON.stringify(g)})`);
     plays(h, g, 'Súc Địa is played by botAct');
     const h2 = mk(T, [['sucdia', 'hoancot'], NONE, NONE]); h2.G.pl[0].pos = ((a - 3) % T.N + T.N) % T.N; h2.G.pl[0].cash = 0; for (const i of T.PROPS) h2.G.props[i].owner = 1; plays(h2, null, 'Súc Địa is kept when no landing is worth it'); }
 
@@ -115,7 +116,7 @@ for (const board of BOARDS) {
     const t2 = P.find(i => i >= 8 && i < T.N - 8 && T.PROPS.includes(i + 1) && T.PROPS.includes(i)), mut = x => { x.G.pl[0].pos = t2 - 7; x.G.props[t2].owner = 1; x.G.props[t2].lv = 5; };
     const h3 = dice([['thienco', 'hoancot'], NONE, NONE], [3, 4], mut);
     const g3 = h3.T.botSkillPick(h3.G, 0); ok(g3 && g3.id === 'thienco' && g3.opt === 1 && h3.T.legalActions(h3.G, 0).some(x => JSON.stringify(x) === JSON.stringify(g3)), `${W} Thiên Cơ moves off a dear rent (got ${JSON.stringify(g3)})`);
-    const adj0 = h3.G.pl[0].pos; h3.ctl.botAct(0); ok(h3.G.step !== 'dice' && h3.G.pl[0].pos === (adj0 + 8) % T.N || h3.G.pl[0].pos !== adj0, `${W} Thiên Cơ: botAct moved the token`);
+    const adj0 = h3.G.pl[0].pos; h3.ctl.botAct(0); ok(h3.G.step !== 'dice' && h3.G.pl[0].pos !== adj0, `${W} Thiên Cơ: botAct moved the token`);
     const t4 = P.find(i => i >= 8 && i < T.N - 8 && T.PROPS.includes(i - 1) && T.PROPS.includes(i + 1));
     const h4 = dice([['thienco', 'hoancot'], NONE, NONE], [3, 4], x => { x.G.pl[0].pos = t4 - 7; for (const i of T.PROPS) { x.G.props[i].owner = 0; x.G.props[i].lv = 1; } }); // the roll and both neighbours are mine: nothing to gain
     eq(h4.T.botSkillPick(h4.G, 0), null, `${W} Thiên Cơ is kept when the roll is fine`);
@@ -168,6 +169,18 @@ for (const board of BOARDS) {
     hs.finished += g.r.phase === 'over' ? 1 : 0; hs.uses += Object.values(g.st.uses).reduce((p, q) => p + q, 0);
   }
   ok(hs.finished === 5 && hs.uses === 0 && hs.rejects === 0, `${W} strategic computer with skills on plays none: ${hs.finished}/5 finished, ${hs.uses} skill uses, ${hs.rejects} refused decisions`);
+  // `plays` (controller option): a hook that answers null. plays false = a plain seat (built-in skill rules, no extra dice stop): the very same game as without a hook;
+  // plays true / omitted = a decided seat: the built-in skill rules never run, even though the hook declines every step
+  { const sum = st => Object.values(st.uses).reduce((p, q) => p + q, 0);
+    for (const [seed, mode] of [[1, 'solo'], [3, 'team'], [5, 'solo']]) {
+      const base = play(T, seed, 4, mode), plain = play(T, seed, 4, mode, { decide: () => null, plays: () => false });
+      ok(sum(base.st) > 0, `${W} plays: seed ${seed} the built-in computer uses skills`);
+      ok(plain.r.hash === base.r.hash && sum(plain.st) === sum(base.st) && plain.st.dice === base.st.dice, `${W} plays false: seed ${seed} is the game without a hook (${sum(plain.st)} uses, ${plain.st.dice} dice stops vs ${sum(base.st)}, ${base.st.dice})`);
+      for (const extra of [{ decide: () => null, plays: () => true }, { decide: () => null }]) {
+        const d = play(T, seed, 4, mode, extra);
+        ok(sum(d.st) === 0 && d.r.phase === 'over', `${W} plays ${extra.plays ? 'true' : 'omitted'}: seed ${seed} a decided seat gets no built-in skill use (${sum(d.st)})`);
+      }
+    } }
   console.log(`${W} ${all.games} games (${all.finished} finished), ${all.proposals} proposals of the rules, ${all.dice} dice stops; uses ${JSON.stringify(used)}; strategic ${hs.uses} uses`);
 }
 console.log(bad ? `${bad} FAILED (${checks} checks)` : `ALL OK (${checks} checks)`);

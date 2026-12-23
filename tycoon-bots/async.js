@@ -3,7 +3,9 @@
 // synchronous bot (strategic.js) so a computer seat never waits for long and never stalls:
 //   - the worker answers later than timeoutMs      → the synchronous bot decides, the late answer is ignored
 //   - the worker raises an error / cannot start     → the synchronous bot decides, now and for every later call (the worker is dropped)
-//   - the worker says null / garbage                → null (the built-in computer, same as the synchronous bot returning null)
+//   - the worker answers { id, error: true }       → stats.errors, the synchronous bot decides this turn (the worker stays; the next turn is tried again)
+//   - the worker says null                          → null (the bot declines: the built-in computer plays, same as the synchronous bot returning null)
+//   - an answer without an id is ignored (the timeout then falls back); an action is not validated here: the controller refuses an illegal one (onReject → built-in computer)
 // A stale answer (the game moved on while the worker thought) is dropped by the controller, which compares G.seq.
 //   const decideAsync = TycoonAsyncBot.make({ worker, sync, timeoutMs, map })
 //   worker: { postMessage, terminate?, onmessage, onerror } (a Web Worker or anything shaped like it); sync: decide(G, s, legal)
@@ -18,7 +20,7 @@
     let id = 0, alive = !!worker;
     const drop = () => { if (!alive) return; alive = false; stats.errors++; try { worker.terminate && worker.terminate(); } catch (e) {} for (const f of [...pending.values()]) f(undefined); };
     if (worker) {
-      worker.onmessage = e => { const m = e && e.data; if (!m || !m.id) return; if (pending.has(m.id)) pending.get(m.id)(m.action || null); else stats.late++; }; // an unknown id = a late answer (after its timeout): ignored, counted
+      worker.onmessage = e => { const m = e && e.data; if (!m || !m.id) return; if (pending.has(m.id)) { if (m.error) { stats.errors++; pending.get(m.id)(undefined); } else pending.get(m.id)(m.action || null); } else stats.late++; }; // an unknown id = a late answer (after its timeout): ignored, counted
       worker.onerror = () => drop();
       try { worker.postMessage({ init: { map } }); } catch (e) { alive = false; }
     }

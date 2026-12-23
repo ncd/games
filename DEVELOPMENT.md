@@ -246,6 +246,15 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   (`hardDecide` in `tycoon-hex/index.html`, so also tycoon2/ and tycoon/) creates the worker lazily on the first Hard decision; without Worker
   support (or on a blocked `file://`) Hard just runs synchronously as before. Tests: `node tycoon-bots/test/async.js` (success, timeout, error,
   stale, fallback), `node tycoon-bots/test/worker.js`.
+- `plays(G, s)` (optional controller option, default true when a `decide` / `decideAsync` hook is given): whether the hook serves seat `s`.
+  `decided(s) = seatAuto(s) && hook && plays(G, s)`. A decided seat never gets the built-in skill rules (`botSkillPick`), even when the hook
+  answers null at a step; any other computer seat is plain: `autoAct` does not ask the hook, it plays with `botAct` and `botSkillPick`, and
+  `openDiceStep` stops it at the dice step only when `botSkillPick` wants a dice skill. The page will pass `plays: g => !!(hardBot && g.botHard)`.
+  The Balance Lab (`runGame`) passes `plays` through; omitted = every seat is decided (unchanged). Worker contract: `worker.js` loads
+  `tycoon-skills/skills.js` before the engine (Web Worker and worker_thread); an exception inside it answers `{ id, error: true }`, which
+  `async.js` counts in `stats.errors` and answers with the synchronous bot for that turn; `{ id, action: null }` still means "the bot declines,
+  the built-in computer plays". After a failed `init { map }` the worker answers error to every decision and never loads another map's engine.
+  If the async chain throws inside `autoDone`, the seat is played once by `botAct` (no loop) instead of staying stuck.
 - `node tycoon-bots/bench.js [--games 40] [--timeout 100] [--slow 1,4,6]` (V9, Node proxy): decision latency p50 / p95 / p99 (worker_thread round trip),
   main-thread cost, CPU and heap per game, timeouts, fallback share and the paired lift against unthrottled Hard. Quick reference data only; the
   slowdown k is a model (latency x k). The real measurement is `PLAYWRIGHT_CORE=<path>/playwright-core node tycoon-bots/bench-chrome.js [--games 1000]

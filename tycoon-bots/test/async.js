@@ -33,6 +33,7 @@ function fakeWorker(mode, strat) {
     if (m.init) return;
     w.posted.push(m);
     if (mode === 'silent') return;
+    if (mode === 'err') return void setImmediate(() => w.onmessage({ data: { id: m.id, error: true, ms: 0.1 } }));
     if (mode === 'error') return void setImmediate(() => w.onerror && w.onerror(new Error('boom')));
     setImmediate(() => { if (w.terminated) return; const a = strat(m.G, m.s, m.legal) || null; w.onmessage({ data: { id: m.id, action: a, ms: 0.1 } }); });
   }, terminate() { w.terminated = true; } };
@@ -72,12 +73,24 @@ function manualTimers() { let list = [], id = 1; return { setTimeout: (fn, ms) =
   r = await play(seed, { decideAsync: a });
   ok(r.hash === ref.hash && w.terminated, 'worker error: fallback, worker terminated, same game');
   ok(a.stats.errors === 1 && w.posted.length === 1, 'worker error: dropped after the first failure ' + JSON.stringify(a.stats));
+  // the worker answers { id, error: true } (an exception inside it): counted, the synchronous bot plays that turn, the worker is kept
+  w = fakeWorker('err'); a = A.make({ worker: w, sync: hard, timeoutMs: 1000 });
+  r = await play(seed, { decideAsync: a });
+  ok(r.hash === ref.hash && !w.terminated, 'error answer: synchronous fallback, same game, worker kept');
+  ok(a.stats.errors > 50 && a.stats.errors === a.stats.fallbacks && a.stats.ok === 0 && a.stats.timeouts === 0, 'error answer: stats.errors counted ' + JSON.stringify(a.stats));
+  // a null answer is not an error: the bot declines, the built-in computer plays, no fallback
+  { const w3 = fakeWorker('ok', () => null), a3 = A.make({ worker: w3, sync: () => ({ t: 'sync' }), timeoutMs: 1000 }), got = await a3({}, 0, []);
+    ok(got === null && a3.stats.errors === 0 && a3.stats.fallbacks === 0, 'null answer: the bot declines, no fallback'); }
   // no worker at all (Worker unsupported / blocked)
   a = A.make({ worker: null, sync: hard }); r = await play(seed, { decideAsync: a });
   ok(r.hash === ref.hash, 'no worker: the synchronous bot plays the same game');
   // a throwing / rejecting hook: the built-in computer plays, the game finishes
   r = await play(seed, { decideAsync: () => Promise.reject(new Error('x')) }); ok(r.G.phase === 'over', 'rejected promise: game finishes with the built-in computer');
   r = await play(seed, { decideAsync: () => { throw new Error('x'); } }); ok(r.G.phase === 'over', 'throwing hook: game finishes with the built-in computer');
+
+  // an exception in autoDone (here onReject throws after an illegal action): the seat is not stuck, the built-in computer plays it
+  { const bogus = () => Promise.resolve({ t: 'buy', lv: 99 }); let rej = 0;
+    r = await play(seed, { decideAsync: bogus, onReject: () => { rej++; throw new Error('onReject boom'); } }); ok(rej > 0 && r.G.phase === 'over', 'exception in autoDone: the game finishes (no stuck seat)'); }
 
   // stale: the game moves on while the answer is on its way; the old answer must not be applied
   { let calls = 0, applied = 0, release = null, last = null;
@@ -99,5 +112,7 @@ function manualTimers() { let list = [], id = 1; return { setTimeout: (fn, ms) =
 
   // the sync `decide` contract is unchanged, and decideAsync wins when both are given
   { let sy = 0, as = 0; await play(seed, { decide: () => { sy++; return null; }, decideAsync: () => { as++; return null; } }); ok(as > 0 && sy === 0, 'decideAsync is preferred over decide'); }
+  // `plays` false: the hook is not even asked, the built-in computer plays the seat
+  { let asked = 0; r = await play(seed, { decideAsync: () => { asked++; return Promise.resolve(null); }, plays: () => false }); ok(asked === 0 && r.G.phase === 'over', 'plays false: the hook is not asked'); }
   console.log(bad ? `${bad} FAILED` : 'ALL OK'); process.exit(bad ? 1 : 0);
 })();

@@ -2,6 +2,7 @@
 // Luật & bộ điều khiển ván Cờ Tỷ Phú 2 (bàn Tứ Phương / Lục Hợp): Tycoon2Engine.forMap(key) → engine của bàn đó.
 // Không đụng tới DOM. Tách ra từ tycoon-hex/index.html (tests/split_tycoon.js); sửa luật thì sửa ở đây.
 // createController(o): o = { onCommit(ev, G), setTimeout, clearTimeout, now, canDrive(), decide, onReject }
+//   plays(G, s) → boolean (optional, default true): whether the decide / decideAsync hook serves seat s; false = the seat is plain (built-in computer + built-in skill rules)
 //   decide(G, s, legal) (optional, Balance Lab): chooses the action of a computer-played seat among legalActions;
 //   null / undefined = the built-in computer (botAct). onReject(s, action): decide returned an action the rules refused — giữ G, chạy luật, đánh thay máy / người vắng mặt.
 //   decideAsync(G, s, legal) → Promise<action | null> (optional, V9 Web Worker bot): the same decision made off the main thread; preferred over `decide` when both are given.
@@ -1140,7 +1141,7 @@ function doRoll(s, par, power) {
 // { t: 'skill', ... } or { t: 'go' }. true = the step is open (the roll is committed). A seat played by the built-in computer alone is only stopped when its rules (botSkillPick) use a dice skill now; otherwise its roll resolves in this very commit, so the game is the one without skills (golden trace). A computer seat with a
 // decide hook (Balance Lab personality) is stopped like a human
 function openDiceStep(s, power, steps) {
-  const P = G.pl[s], was = G.step, plain = seatAuto(s) && !o.decide && !o.decideAsync;
+  const P = G.pl[s], was = G.step, plain = seatAuto(s) && !decided(s);
   G.roll = { d: G.dice.slice(), par: steps[0].par, power: typeof power === 'number' && power >= 0 && power <= 1 ? power : null, jail: !!P.jail, stage: 1 };
   G.step = 'dice';
   // the built-in computer is only stopped when its simple rules (botSkillPick) want a dice skill for this very roll, otherwise it plays as without skills
@@ -2191,17 +2192,22 @@ function apply(s, a) {
 }
 // computer-played seat: decide (Balance Lab personality) if given, else the built-in computer. A refused decision
 // falls back to the built-in computer so the game never stalls
-const decided = s => !!(o.decide || o.decideAsync) && seatAuto(s); // a computer seat played by a decide hook (Balance Lab personality, Hard): it never gets the built-in skill rules
+// o.plays(G, s) (optional, default true): whether the hook serves this seat (the page passes a hook that only serves Hard). A seat the hook does not serve is `plain`: the built-in computer, with the built-in skill rules
+const decided = s => !!(o.decide || o.decideAsync) && seatAuto(s) && playsOf(s); // a computer seat played by a decide hook (Balance Lab personality, Hard): it never gets the built-in skill rules, even when the hook answers null at a step
+function playsOf(s) { if (typeof o.plays !== 'function') return true; try { return !!o.plays(G, s); } catch (e) { return false; } }
 let autoTok = 0; // bumped by stop(): an answer of decideAsync that arrives after it is dropped
 function autoAct(s) {
   if (!o.decide && !o.decideAsync) return botAct(s);
   if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return;
+  if (!decided(s)) return botAct(s); // plain seat: the hook does not serve it
   if (o.decideAsync) {
     const g = G, seq = G.seq, tok = autoTok;
     let p; try { p = Promise.resolve(o.decideAsync(G, s, legalActions(G, s))); } catch (e) { p = Promise.reject(e); }
     p.then(a => a, () => null).then(a => {
       if (G !== g || G.seq !== seq || tok !== autoTok || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return; // stale: never act for an old turn
       autoDone(s, a);
+    }).catch(() => { // an exception in autoDone must not leave the seat stuck: the built-in computer plays it once (botAct never calls autoAct, so no loop), only if the game has not moved on
+      try { if (G === g && G.seq === seq && tok === autoTok) botAct(s); } catch (e) {}
     });
     return;
   }

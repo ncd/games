@@ -4,6 +4,7 @@
 //   seed   seeded random source (balance/rng.js); null = the game's default random source
 //   seats  array of NS entries: null or { type: 'bot', name, char }
 //   decide (G, s, legal) → action | null: plays the computer seats (personalities); omitted = the built-in computer
+//   plays (G, s) → boolean (optional, with decide): whether the hook serves seat s; false = the built-in computer, with the built-in skill rules
 //   onReject (s, action): decide returned an action the rules refused (the built-in computer then plays that move)
 //   onMetric ({ id, seat, kind, value }): optional telemetry sink for the optional skills (tycoon-skills metricEvent shape), installed with T.setTelemetry for the
 //          run and removed afterwards, also when the game throws; without it the engine reports nothing and G / the steps are the same
@@ -14,7 +15,7 @@ const { makeRng } = require('./rng.js');
 
 const MAX_EVENTS = 200000; // safety stop for a game that never ends (reported, not thrown)
 
-function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, decide = null, onReject = null, onCommit = null, onMetric = null } = {}) {
+function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {}, decide = null, plays = null, onReject = null, onCommit = null, onMetric = null } = {}) {
   let now = 0, q = [], id = 1, turns = 0;
   const steps = {};
   const sT = (fn, ms) => { const t = { id: id++, at: now + ms, fn }; q.push(t); return t.id; };
@@ -24,7 +25,7 @@ function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {
   if (onMetric) T.setTelemetry(onMetric);
   try {
     const ctl = T.createController({
-      setTimeout: sT, clearTimeout: cT, now: () => now, decide, onReject,
+      setTimeout: sT, clearTimeout: cT, now: () => now, decide, onReject, ...(plays ? { plays } : {}),
       onCommit: (ev, G) => {
         const st = ev.steps || [];
         log.update(JSON.stringify(st));
