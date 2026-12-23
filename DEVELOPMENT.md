@@ -29,7 +29,10 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
   ```
 
   The build patches a few anchors; it stops and names the anchor if one is missing ("soft"
-  anchors, help texts, only warn).
+  anchors, help texts, only warn). `npm run build:check` runs the build and then `git diff --exit-code` on the three generated
+  files: it fails when they are not what the build produces from tycoon-hex. It compares with the index, so run it on a tree where
+  the generated files are committed or staged (a fresh checkout, CI); with unstaged edits it reports those edits as well. It depends
+  on the Git index and is **not** an independent check of an unstaged working tree.
 - Hand-written parts of Tycoon 2: `tycoon2/maps.js` (the two boards and their board-shaped
   constants), `tycoon2/t2.js` (board choice `?map=`, square geometry for the hexagon renderer),
   `tycoon2/t2-ui.js` (board picker), `engines/tycoon2.js` (room; the owner switches board in the
@@ -77,7 +80,11 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 - `balance/rng.js`: seeded random streams; plug into the rules with `T.setRng(makeRng(seed))`
   (`T.setRng(null)` restores the default). The real game never calls `setRng`.
 - `balance/runner.js`: `runGame(T, { seed, seats, … })` plays one all-computer game of the real rules on
-  a virtual clock; `botSeats(T, n, chars)`.
+  a virtual clock; `botSeats(T, n, chars)`. `opts.skills` (`true` or `{ picks: 'random' | 'none' }`, also `--opts` /
+  `cfg.opts` of `simulate.js`) switches the optional skills on: `G.skills` / `G.skillsOn` exist, the picks come from the
+  random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Nothing in the rules reads the skill
+  state yet (S2-B), so such a game equals the same game without skills; skills off (the default) adds no key to `G`, no draw,
+  no step.
 - `balance/simulate.js` (`npm run balance:simulate -- <options>`, `--help` lists them): plays N games with a
   per-game seed (`hash32(baseSeed/index)`, so any game replays alone) on `--board tycoon | tycoon-hex |
   tycoon2:square | tycoon2:hex`, in `--workers N` worker threads (default CPUs - 1; the result files are identical
@@ -152,7 +159,9 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   - The strategic bot is slow (about 100 ms a game, built-in 12 ms): 1000 games per board take about 15 s with the default workers (11 CPUs).
     `--new builtin --old builtin` is an A/A check: both tables are identical and the lift is exactly 0.
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
-  `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
+  `Tycoon2Engine.forMap(key, overrides)` give an engine with other values. The overrides may also carry one reserved key `skills`
+  (`{ "<skill id>": { "params": {…}, "variant": … } }`, validated by `withSkillParams`; unknown balance keys are still rejected);
+  `T.SKILLS` is the skill registry the engine uses.
 
 ## Computer players (Bot v2, in progress)
 
@@ -207,6 +216,11 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   "nothing there", writers that need a state (`usesLeft`, `spend`, `addMark`, `placeEffect`) throw. `usesLeft` / `canUse` / `why` / `spend`
   for `nhatban` (limited per colour group) throw without `{ group }` once the cheaper checks (not picked, sealed, window) pass: it is a
   passive skill, so `legalActions` never calls them without the group.
+- **Engine side (S2-B, scaffolding only).** `tycoon-hex/engine.js` loads the module softly (the `TycoonSkills` global when the page has
+  its `<script src="../tycoon-skills/skills.js">` line, else `require('../tycoon-skills/skills.js')`, the same path from `tycoon-hex/`,
+  `tycoon2/` and `tycoon/`; a game without skills never touches it), exports `SKILLS` (registry in use) and `sk(G)` (the skill state or
+  null), and `freshGame(…, { skills })` creates `G.skills` / `G.skillsOn` only when skills are asked for (see the Balance Lab notes
+  above; a seat may carry `skills: [idA, idB]`, `null` = none). No rule reads the state yet and no page can switch it on.
 - Test: `node tycoon-skills/test/skills.js`.
 
 ## Development plan (decided 2026-12-23)

@@ -11,6 +11,12 @@
 })(typeof self !== 'undefined' ? self : this, function (BAL_OVR) {
 'use strict';
 const crypto = (typeof globalThis !== 'undefined' && globalThis.crypto) || require('crypto').webcrypto;
+// optional skills (docs/design/skills-engine-integration.md, S2-B): the skill engine arrives as the browser global TycoonSkills (a script tag before
+// this file) or, in Node / on the server, through require (the path is the same from tycoon-hex/, tycoon2/ and tycoon/). A game without skills
+// never touches it, so a page or tool that does not load it keeps working; only a game that asks for skills needs it.
+const SK = typeof TycoonSkills !== 'undefined' ? TycoonSkills : (typeof require === 'function' ? (() => {
+  try { return require('../tycoon-skills/skills.js'); } catch (e) { if (e && e.code === 'MODULE_NOT_FOUND') return null; throw e; }
+})() : null);
 // random source of the rules. The real game always uses the default (crypto / Math.random); the Balance Lab
 // plugs a seeded generator with setRng() so a game can be replayed from its seed. tag = random stream:
 // 'setup' (start of a game), 'dice', 'deck' (Cơ Hội deck), 'proc' (chances of abilities and events), 'bot' (computer choices)
@@ -122,8 +128,11 @@ const BALANCE = Object.freeze({
   // Nhà Đầu Tư, Thu Ngân, Nhà Sưu Tầm, Luật Sư, Người Bảo Hiểm, Cảnh Sát, Nhà Báo, Kiến Trúc Sư
   INVESTOR_RATE: 0.8, CASHIER_CUT: 0.6, COLLECTOR_OFF: 0.3, COLLECTOR_BONUS: 125, LAWYER_FINE: 300, INSURE_CASH: 1000, POLICE_CHANCE: 0.2, SCOOP_PAY: 300, MAGNET_RANGE: 3,
 });
+// the overrides may carry one reserved key, `skills`: { <skill id>: { params, variant } } (the candidate-file format of the optional skills,
+// tycoon-skills/skills.js withSkillParams); everything else is a balance number of BALANCE and unknown keys are still rejected
+const { skills: SKILL_OVR, ...BAL_ONLY } = BAL_OVR || {};
 const BAL = (() => {
-  const o = BAL_OVR || {}, out = Object.assign({}, BALANCE);
+  const o = BAL_ONLY, out = Object.assign({}, BALANCE);
   for (const k of Object.keys(o)) {
     if (!(k in BALANCE)) throw new Error('withBalance: unknown balance key ' + k);
     if (o[k] !== null && (typeof o[k] !== 'number' || !Number.isFinite(o[k]))) throw new Error('withBalance: ' + k + ' must be a finite number');
@@ -131,6 +140,15 @@ const BAL = (() => {
   }
   return Object.freeze(out);
 })();
+// registry of the optional skills in use: the default one, or the default with the params / variants of `skills` overridden (throws on a bad id,
+// key, variant or range, like the balance keys above). null when the skill module is not loaded. Exported as SKILLS; G never stores it.
+const REG = (() => {
+  if (SKILL_OVR === undefined || SKILL_OVR === null) return SK ? SK.REGISTRY : null;
+  if (!SK) throw new Error('withBalance: skills overrides need tycoon-skills/skills.js (TycoonSkills is not loaded)');
+  return SK.withSkillParams(SKILL_OVR);
+})();
+// the skill state of a game, or null when skills are off (the default: no G.skills at all). Every skill hook starts with `const S = sk(G); if (!S) …`
+const sk = G => (G && G.skillsOn && G.skills) || null;
 const BANKER_RATE = BAL.BANKER_RATE, BANKER_CAP = BAL.BANKER_CAP ?? Infinity;
 const ROB_RATE = BAL.ROB_RATE, ROBIN_RATE = BAL.ROBIN_RATE, CHARM_CHANCE = BAL.CHARM_CHANCE, GAMBLER_CHANCE = BAL.GAMBLER_CHANCE, AVENGER_CHANCE = BAL.AVENGER_CHANCE, PARTIER_CHANCE = BAL.PARTIER_CHANCE, WIZARD_CHANCE = BAL.WIZARD_CHANCE;
 const INSURE_PREMIUM = BAL.INSURE_PREMIUM, INVESTOR_TOP = BAL.INVESTOR_TOP, NEWS_PAY = BAL.NEWS_PAY, WIZARD_HITS = BAL.WIZARD_HITS, FAIRY_OFF = BAL.FAIRY_OFF, CHEF_BONUS = BAL.CHEF_BONUS, RACER_ROLLS = BAL.RACER_ROLLS, PHOENIX_RANK = BAL.PHOENIX_RANK;
@@ -541,6 +559,35 @@ function stepMs(st) {
 }
 const animMs = ev => (ev && Array.isArray(ev.steps) ? ev.steps.reduce((a, st) => a + stepMs(st), 0) : 0);
 const TAX_POS = ALL.find(i => SQ[i].t === 'tax');
+// ── optional skills: state only (S2-B), no rule reads it yet ──
+// freshGame(…, { skills }): falsy = off (the default: no new key on G, nothing is drawn, no step). true or { picks: 'random' | 'none' } = on:
+// G.skills = TycoonSkills.newState(…) and G.skillsOn = true. The picks of a seat are seats[s].skills = [idA, idB] (validated, throws on a bad pick),
+// null / [] = this seat has no skills, undefined = follow `picks`: 'random' (default) takes 2 different skills of the mode's pool with one
+// shuffle of the dedicated random stream 'skillpick' per seat that needs it (seat order), 'none' gives nobody any. Empty seats get null.
+function initSkills(G, seats, spec) {
+  if (!SK || !REG) throw new Error('freshGame: skills requested but TycoonSkills (tycoon-skills/skills.js) is not loaded');
+  const o = spec === true ? {} : spec;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('freshGame: opts.skills must be true or { picks }');
+  for (const k of Object.keys(o)) if (k !== 'picks') throw new Error('freshGame: unknown opts.skills key ' + k);
+  const how = o.picks === undefined ? 'random' : o.picks;
+  if (how !== 'random' && how !== 'none') throw new Error("freshGame: opts.skills.picks must be 'random' or 'none'");
+  const pool = SK.pool(REG, G.mode);
+  const picks = Array.from({ length: NS }, (_, s) => {
+    const x = seats[s];
+    if (!x) return null;
+    if (x.skills !== undefined) {
+      if (x.skills === null || (Array.isArray(x.skills) && x.skills.length === 0)) return null;
+      const r = SK.validatePicks(REG, x.skills, { mode: G.mode });
+      if (!r.ok) throw new Error('freshGame: seat ' + s + ' skills: ' + r.error + (r.id ? ' (' + r.id + ')' : ''));
+      return x.skills.slice();
+    }
+    if (how === 'none') return null;
+    const a = shuffled(pool.length, 'skillpick');
+    return [pool[a[0]], pool[a[1]]];
+  });
+  G.skills = SK.newState(REG, { mode: G.mode, v0: startCapital(G), picks, round: G.round });
+  G.skillsOn = true;
+}
 function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
   assignColors(seats);
   for (const x of seats) if (x) delete x.afk;
@@ -564,6 +611,7 @@ function freshGame(seats, maxRound, cash = 'luck', opts = {}) {
     if (chars[s] === 'detective') P.hold.shield = 2;
   }
   G.turn = firstTurn(seats);
+  if (opts.skills) initSkills(G, seats, opts.skills);
   return G;
 }
 // các bước mở màn: ai được nhân đôi tiền khởi đầu
@@ -1576,5 +1624,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf };
+return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk };
 });

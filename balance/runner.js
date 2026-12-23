@@ -5,6 +5,7 @@
 //   seats  array of NS entries: null or { type: 'bot', name, char }
 //   decide (G, s, legal) → action | null: plays the computer seats (personalities); omitted = the built-in computer
 //   onReject (s, action): decide returned an action the rules refused (the built-in computer then plays that move)
+//   opts   freshGame options; opts.skills (true | { picks: 'random' | 'none' }) switches the optional skills on: G.skills exists, the rules do not read it yet
 'use strict';
 const crypto = require('crypto');
 const { makeRng } = require('./rng.js');

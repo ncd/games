@@ -13,7 +13,9 @@
 //   --max-round <n>     round limit of a game                                                              default 25
 //   --cash <luck|double|…>  starting cash mode of freshGame                                                default luck
 //   --opts <json>       freshGame options, e.g. '{"noEv":true}'                          default {"mortOn":true,"aucOn":true,"loanOn":true}
-//   --balance <file>    JSON file of balance overrides ({ "ROB_RATE": 0.12, … }), applied with withBalance / forMap
+//                       "skills": true | { "picks": "random" | "none" } switches the optional skills on (state only for now; the rules do not read it yet)
+//   --balance <file>    JSON file of balance overrides ({ "ROB_RATE": 0.12, … }), applied with withBalance / forMap; the reserved key "skills"
+//                       ({ "<skill id>": { "params": {…}, "variant": … } }) overrides the optional skills (validated by withSkillParams)
 //   --workers <n>       worker threads (0 or 1 = in this thread); results do not depend on it       default CPUs - 1
 //   --out <dir>         parent directory of the runs                                                       default balance/runs
 //   --run-id <id>       run directory name; an existing run is resumed (finished games are skipped)        default board-time-seed
@@ -47,11 +49,12 @@ const gameSeed = (base, index) => hash32(base + '/' + index);
 const sha = (s, n = 16) => crypto.createHash('sha256').update(s).digest('hex').slice(0, n);
 const fileOf = rel => fs.readFileSync(path.join(ROOT, rel));
 // sources the result of a game depends on (the engine of the board, Tycoon 2 also its maps, the runner and the seeded random,
-// and the bots of the seat policies when the run has any)
+// the bots of the seat policies when the run has any, and the skill module when the run has skills on: cfg.opts.skills)
 function engineFiles(board, cfg) {
   const lab = ['balance/runner.js', 'balance/rng.js'];
   const bots = cfg && cfg.policy ? Policies.filesOf(cfg.policy) : [];
-  return (board === 'tycoon-hex' ? ['tycoon-hex/engine.js'] : ['tycoon2/engine.js', 'tycoon2/maps.js']).concat(lab, bots);
+  const skills = cfg && cfg.opts && cfg.opts.skills ? ['tycoon-skills/skills.js'] : []; // runs without skills: same files, same hash as before
+  return (board === 'tycoon-hex' ? ['tycoon-hex/engine.js'] : ['tycoon2/engine.js', 'tycoon2/maps.js']).concat(lab, bots, skills);
 }
 function loadEngine(board, balance) {
   const ovr = balance && Object.keys(balance).length ? balance : null;
