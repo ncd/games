@@ -579,6 +579,7 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D14 | 2026-12-23 | Add Bot v2 (phase V): a stronger rule-based computer for the real game, measured and tuned with the Balance Lab, offered as a difficulty level (Thường = today's computer, Khó = Bot v2; no easier level, Thường is already easy) | Today's computer is one fixed-threshold policy for every character; Lab results are only as realistic as the computer players |
 | D15 | 2026-12-23 | Character abilities keep their effect and only get new values; optional skills may also change effect; the Lab measures both and the AI reviewer proposes candidates the user decides on; skills get a plain-Vietnamese `nameVi` next to the Hán-Việt `name` (UI can show either later) | Abilities define the characters; optional skills are the tuning surface |
 | D16 | 2026-12-23 | New execution order: (1) finish the Skill Engine (logic + tests, no UI), (2) simulate and test the skills with the existing base bots, (3) Bot v2 "Khó" (Hard) with a browser performance budget, (4) Balance Lab tunes bot and skills together, then (5) UI. "Nightmare" (search-based level above Khó; was V6) goes to the end of the backlog: not on the critical path, no dependency, no hooks in Bot v2 | Skills change the economy, so bot tuning only pays off on the game with skills; Hard must run well in the browser (Web Worker, benchmarked); Nightmare is only worth studying once there is a browser benchmark |
+| D17 | 2026-12-23 | Owner: play first, tune later. The UI phase (U0–U3) moves BEFORE the tuning work (B1–B3, V8): after the Skill Engine and the base-bot simulation (S5–S9, B0) the owner can play the game with skills; balance tuning of bot and skills follows the UI. Every optional skill gets its own icon (compact, to save space in the game) and the icon colour encodes the skill group (6 groups) | The owner wants to play the game before the numbers are tuned; the UI only needs S3 and the wired skills, so it can start in parallel |
 
 ## 11. Roadmap
 
@@ -592,7 +593,7 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 | 2. Simulate and test skills with the base bots | Today's computer (Thường), the strategic bot as it is, and the Lab personalities play skill games; the Lab checks invariants and that every skill fires | L6, T4, B0 | B0 invariants hold over thousands of seeded games (Solo and Team, both boards) |
 | 3. Bot v2 "Khó" (Hard) | Stronger rule-based bot that uses skills and characters, **stable in the browser** | V3b, V4, V5, V9, V8 | Hard beats the base bots with a paired CI, runs in a Web Worker in the browser, and meets the browser acceptance criteria proposed from the V9 numbers |
 | 4. Balance Lab, bot and skills together | Statistics and AI review of abilities and skills, tuned together with the bot weights | L8, B1, B2, B3 | Baseline reviewed, candidates decided by the owner, regression runs green |
-| 5. UI | Lobby picker, skill bar, animations, phone layout | U0–U3 | Starts only after stage 4 |
+| 5. UI | Lobby picker, skill bar with one icon per skill (colour = skill group), animations, phone layout | U0–U3 | Owner decision D17: starts as soon as S3 / the wired skills allow (in parallel with the Skill Engine) and comes BEFORE stage 4 (tuning) |
 
 Not in these stages: **Nightmare** (end of [backlog](../backlog.md), no dependency on it anywhere); the PWA work
 ([pwa.md](pwa.md), also backlog).
@@ -663,15 +664,15 @@ graph LR
   B3 --> U2
 ```
 
-Critical path: S1 → S2 → S3 → S5–S9 → B0 → V5 → B2 → B3 → UI. V3b, V4, V9 and L8 run beside it.
+Critical path (D17, play first): S1 → S2 → S3 → S5–S9 → B0 → UI (U0–U3), then V5 → B2 → B3. V3b, V4, V9 and L8 run beside it.
 Browser stability is a gate, not a task at the end: every Hard change (V3b, V4, V5, V8) reports its V9 numbers, and the acceptance criteria are fixed by the owner once the first measurements exist.
 
 Dependencies changed on 2026-12-23:
 
 | Change | Before | After |
 |---|---|---|
-| S4 lobby skill picker | S4, depends S1 | **moved to phase U as U0** (UI), depends S1, scheduled after B3 |
-| U1, U2, U3 | start after S3 / S5–S9 | scheduled after B3 (technical dependencies unchanged) |
+| S4 lobby skill picker | S4, depends S1 | **moved to phase U as U0** (UI), depends S1, before B1–B3 (D17) |
+| U1, U2, U3 | start after S3 / S5–S9 | before B1–B3 (D17; technical dependencies unchanged) |
 | V6 Monte Carlo rollouts | V6, depends V3 | **removed from the roadmap, becomes "Nightmare" at the end of the backlog**; nothing depended on it |
 | V3 | 🟡, item 4 open | ✅ base; item 4 becomes **V3b**, auction bid cap stays unwired (no measured gain), jail stays off until re-measured with skills |
 | V4 | V3, T3 | V3, T3, **B0** |
@@ -727,10 +728,10 @@ S4 (lobby skill picker) is a UI task and moved to phase U as U0 (D16); the numbe
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
-| U0 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off (was S4) | M | S1; scheduled after B3 |
-| U1 | Skill bar (ready / used / waiting for a target), target picking on the board | M | S3; scheduled after B3 |
-| U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9; scheduled after B3 |
-| U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1; scheduled after B3 |
+| U0 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off (was S4); skill icons (D17) | M | S1; before B1–B3 (D17) |
+| U1 | Skill bar (ready / used / waiting for a target), target picking on the board; one icon per skill, colour = skill group (D17) | M | S3; before B1–B3 (D17) |
+| U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9; before B1–B3 (D17) |
+| U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1; before B1–B3 (D17) |
 
 ### Phase B – Skill simulation and balance (stages 2 and 4)
 
@@ -764,7 +765,7 @@ search hooks (see Nightmare in the backlog).
 
 Order (D16): stage 3, after skills are finished and simulated with the base bots (B0). Estimate: V3b + V4 + V5 + V9 ≈ 10–15 h, V8 ≈ 4–6 h. V1, V2, V3 and V7 are done.
 
-Order of work (D16): Skill Engine (S1–S3, S5–S9) → simulate with base bots (L6, T4, B0) → Bot v2 Hard (V3b, V4, V5, V9, V8) → Balance Lab on bot and skills together (L8, B1, B2, B3) → UI (U0–U3). Nightmare is last in the backlog.
+Order of work (D16): Skill Engine (S1–S3, S5–S9) → simulate with base bots (L6, T4, B0) → UI (U0–U3, D17: play first, in parallel with the Skill Engine once S3 allows) → Bot v2 Hard (V3b, V4, V5, V9, V8) → Balance Lab on bot and skills together (L8, B1, B2, B3). Nightmare is last in the backlog.
 
 ## 12. Tests
 
