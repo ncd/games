@@ -13,9 +13,10 @@
 //   --max-round <n>     round limit of a game                                                              default 25
 //   --cash <luck|double|…>  starting cash mode of freshGame                                                default luck
 //   --opts <json>       freshGame options, e.g. '{"noEv":true}'                          default {"mortOn":true,"aucOn":true,"loanOn":true}
+//                       "mode": "team" plays Team Mode (4 / 6 / 8 players, one table size per run; records then carry teams / winTeam / teamWorth).
 //                       "skills": true | { "picks": "random" | "none" } switches the optional skills on (the built-in computer never uses one yet, S3); the
 //                       effective skill params then count in the config hash (manifest skillsHash / skillsEffective), skills off keeps the old hash
-//   --balance <file>    JSON file of balance overrides ({ "ROB_RATE": 0.12, … }), applied with withBalance / forMap; the reserved key "skills"
+//   --balance <file>    JSON file of balance overrides, or a candidate file (balance/validate.js; its `overrides` are used) ({ "ROB_RATE": 0.12, … }), applied with withBalance / forMap; the reserved key "skills"
 //                       ({ "<skill id>": { "params": {…}, "variant": … } }) overrides the optional skills (validated by withSkillParams)
 //   --workers <n>       worker threads (0 or 1 = in this thread); results do not depend on it       default CPUs - 1
 //   --out <dir>         parent directory of the runs                                                       default balance/runs
@@ -36,6 +37,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 const { runGame, botSeats } = require('./runner.js');
 const { hash32 } = require('./rng.js');
 const Policies = require('./policies.js');
+const { overridesOf } = require('./validate.js');
 
 const ROOT = path.join(__dirname, '..');
 const BOARDS = ['tycoon', 'tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
@@ -86,6 +88,10 @@ function playOne(T, cfg, index) {
   const rec = { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
     how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)),
     out: r.G.pl.map(p => (p ? (p.out ? 1 : 0) : null)), steps: r.steps }; // out[s] = 1: seat s went bankrupt (added with the metrics; older lines lack it)
+  if (r.G.mode === 'team') { // Team Mode games (opts.mode = 'team'): team of each seat, winning team, final team worth (indexed by team) for the team reports
+    rec.teams = r.G.seats.map(x => (x ? x.team : null)); rec.winTeam = r.G.winTeam;
+    rec.teamWorth = []; for (const e of T.teamRanking(r.G)) rec.teamWorth[e.team] = e.worth;
+  }
   if (seatSpecs) { rec.policies = r.G.pl.map((p, s) => (p ? seatSpecs[s] : null)); rec.refused = refused; } // only runs with a seat policy
   return rec;
 }
@@ -110,7 +116,7 @@ function normalize(o) {
   const board = o.board || 'tycoon2:square';
   if (!BOARDS.includes(board)) throw new Error(`--board must be one of ${BOARDS.join(', ')} (got ${board})`);
   let balance = o.balance || null;
-  if (typeof balance === 'string') balance = JSON.parse(fs.readFileSync(balance, 'utf8'));
+  if (typeof balance === 'string') balance = overridesOf(JSON.parse(fs.readFileSync(balance, 'utf8'))); // a candidate file (balance/validate.js) or plain overrides
   balance = balance || {};
   const T = loadEngine(board, balance); // throws on unknown or bad balance keys
   const pl = String(o.players ?? 4), pm = /^(\d+)(?:-(\d+))?$/.exec(pl);
@@ -123,6 +129,10 @@ function normalize(o) {
   if (new Set(chars).size !== chars.length) throw new Error('--chars: a character is listed twice');
   if (chars.length > players[0]) throw new Error('--chars lists more characters than the smallest player count');
   const opts = typeof o.opts === 'string' ? JSON.parse(o.opts) : (o.opts || DEFAULT_OPTS);
+  if (opts.mode === 'team') { // Team Mode: teams of 2 (4 / 6 / 8 players, the square board 4), a player range cannot hold an odd count
+    const sizes = T.TEAM_SIZES || [];
+    for (let n = players[0]; n <= players[1]; n++) if (!sizes.includes(n)) throw new Error(`Team Mode on ${board} needs ${sizes.join(' / ')} players (got ${pl}); play one table size per run`);
+  }
   const cfg = { board, seed: int(o.seed ?? 1, 'seed', 0), players, chars, maxRound: int(o.maxRound ?? o['max-round'] ?? 25, 'max-round', 1), cash: o.cash || 'luck', opts, balance };
   if (o.policy) cfg.policy = Policies.normalizePolicy(o.policy, players[0]); // only runs with a seat policy have the key (older manifests stay valid)
   const runId = o.runId || o['run-id'] || `${board.replace(':', '-')}-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')}-s${cfg.seed}`;

@@ -695,9 +695,9 @@ Dependencies changed on 2026-12-23:
 | L3 ✅ | `decide` option + `legalActions(G, s)` (`tests/tycoon_legal.js`) | M | — |
 | L4 ✅ | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay (`balance/simulate.js`, `tests/balance_cli.js`; the runner's `runGame` is the single-game core, results are identical for any worker count) | M | L1 |
 | L5 ✅ | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies (`balance/metrics.js`, `balance/report.js`, `npm run balance:report`, `tests/balance_metrics.js`; Wilson intervals, fair share handles mixed table sizes, `games.jsonl` gained `out` = bankrupt seats, older lines still read and replay) | M | L4 |
-| L6 | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical | M | L3 |
+| L6 ✅ | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical (`balance/personalities.js`, registered in `balance/policies.js`, `tests/balance_personalities.js`; Random is the fuzz player of B0, all can choose skill actions from `legalActions`) | M | L3 |
 | L7 ✅ | `balance:compare` (paired, same seeds): sides from run dirs or settings (`--a-balance` / `--b-balance`), pairing check, paired Newcombe / McNemar intervals for win rates, paired means for length and bankruptcies, winner-change counts, flags (`balance/compare.js`, `npm run balance:compare`, `tests/balance_compare.js`; `comparePaired` is pure so V1 can reuse it) | M | L2, L5 |
-| L8 | `REVIEW.md` (AI reviewer brief with the fixed-ability / optional-skill rules of §8), candidate format (`balance`, `skills.<id>.params`, `skills.<id>.variant`) and `balance:validate`, `HISTORY.md` | S | L5 |
+| L8 ✅ | `REVIEW.md` (AI reviewer brief with the fixed-ability / optional-skill rules of §8), candidate format (`balance`, `skills.<id>.params`, `skills.<id>.variant`) and `balance:validate`, `HISTORY.md` (`balance/validate.js`, `tests/balance_validate.js`) | S | L5 |
 
 ### Phase T – Team Mode
 
@@ -706,7 +706,7 @@ Dependencies changed on 2026-12-23:
 | T1 ✅ | `isFoe`, team data (`G.mode`, `seats[s].team`, `assignTeams`), replace foe checks (cards, characters, computer targets via card options) (`tests/tycoon_team.js`); rent / takeover-related checks (`canTakeover`, Thần Bài, Kẻ Báo Thù, …) are part of T3 | M | — |
 | T2 ✅ | Lobby and "Ván mới": mode toggle, team preview and assignment, owner / player team change, start rules (4 / 6 / 8, fill computers only up to the next size), team chips on cards (web and phone), team result (`tests/team_ui.js`) | M | T1 |
 | T3 ✅ | Rent / takeover between teammates, team win (`G.winTeam`), round-limit win, ranking (`teamRanking`), gift limit (`giftRoom`, `TEAM_GIFT_CAP`); ranking UI comes with T2 | M | T1 |
-| T4 | Team Player personality + Lab team reports; tests 4 / 6 / 8 players | M | T3, L6 |
+| T4 ✅ | Team Player personality + Lab team reports; tests 4 / 6 / 8 players | M | T3, L6 |
 
 ### Phase S – Skill engine and skills
 

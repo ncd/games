@@ -53,6 +53,10 @@ function tables(rep) {
   return {
     win_by_seat: m.bySeat.map(r => Object.assign({ seat: r.seat }, rate(r))),
     win_by_seat_players: m.seatByPlayers.map(r => Object.assign({ players: r.players, seat: r.seat }, rate(r))),
+    ...(m.team ? {
+      win_by_team: m.team.byTeam.map(r => Object.assign({ players: r.players, team: r.team }, rate(r), { team_out: r.teamOut, team_out_rate: r.teamOutRate })),
+      team_by_players: m.team.byPlayers.map(r => ({ players: r.players, teams: r.teams, games: r.games, round_limit_share: r.roundLimitShare, margin_mean: r.marginMean })),
+    } : {}),
     win_by_char: m.byChar.map(r => Object.assign({ char: r.char, name: nm(r.char) }, rate(r))),
     win_how: m.winHow.map(r => ({ how: r.how, games: r.games, share: r.share, rounds_mean: r.roundsMean })),
     length: [stat('rounds', m.length.rounds), stat('turns', m.length.turns)],
@@ -103,6 +107,13 @@ function renderMarkdown(rep) {
   const rateHead = first => [first, 'Games', 'Wins', 'Win rate', '95% CI', 'Fair', 'Diff', 'Bankrupt'];
   o.push('', '## Win rate by seat position', '', table(rateHead('Seat'), m.bySeat.map(x => rateRow(x.seat, x))));
   if (m.byPlayers.length > 1) o.push('', 'By table size:', '', table(rateHead('Players / seat'), m.seatByPlayers.map(x => rateRow(`${x.players} / ${x.seat}`, x))));
+  if (m.team) {
+    const t = m.team;
+    o.push('', '## Team Mode', '', `${t.games} finished team games. A seat wins when its team wins, so the seat and character rates above use the fair share 1 / teams. Team 0 plays first (turn order bias). \`Team out\` = both members bankrupt.`, '');
+    o.push(table(rateHead('Players / team').concat('Team out'), t.byTeam.map(x => rateRow(`${x.players} / ${x.team}`, x).concat(pct(x.teamOutRate)))));
+    o.push('', table(['Players', 'Teams', 'Games', 'At round limit', 'Mean margin at the limit'], t.byPlayers.map(x => [x.players, x.teams, x.games, pct(x.roundLimitShare), num(x.marginMean, 0)])));
+    o.push('', 'Margin = combined net worth of the winning team minus the best other team, games that ran to the round limit only.');
+  }
   o.push('', '## Win rate by character', '', table(rateHead('Character'), m.byChar.map(x => rateRow(nm(x.char), x))));
 
   o.push('', '## Bankruptcies', '', `Mean ${num(m.bankruptcy.perGame, 2)} per game; ${pct(m.bankruptcy.share)} of the games had at least one. Per seat and character rates are in the \`Bankrupt\` column above (share of the games the seat or character went bankrupt in).`, '');

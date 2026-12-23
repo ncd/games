@@ -10,7 +10,7 @@
 // Options:
 //   --new <policy>      policy under test: a spec of balance/policies.js                                            default strategic
 //   --old <policy>      policy of the other seats (and of every seat of the baseline)                                default builtin
-//                       a spec is `name`, `name:{"weight":value,...}` or `name:weights.json` (names: builtin, strategic)
+//                       a spec is `name`, `name:{"weight":value,...}` or `name:weights.json` (names: builtin, strategic, default, random, aggressive, conservative, investor, tactical)
 //   --new-weights <f>   JSON file of weights added to the --new spec (--old-weights: the same for --old)
 //   --seats-new <k>     seats of a game that play the new policy (1 <= k < players)                                  default 1
 //   Table and run options of balance/simulate.js (see --help there; --players may be a range):

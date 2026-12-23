@@ -1,0 +1,69 @@
+# Balance review brief (for the AI reviewer)
+
+You read Balance Lab reports and propose balance changes as candidate files. You never play games, never edit the
+rules, and never decide: the owner accepts or rejects each candidate (design: `docs/design/team-skills.md` §8, D15).
+
+## What you may read
+
+- `balance/runs/<run-id>/report.md` and `report.json` (and the `report-*.csv` tables) from `npm run balance:report`:
+  win rate by character and by seat with 95% Wilson intervals, game length, how games end, bankruptcies, anomalies.
+  The report flags a character at 99% against its fair share (the mean of 1 / players over the games it sat in), so
+  mixed table sizes need no correction. Rows with fewer than 30 finished games are never flagged.
+- `compare.md` / `compare.json` from `npm run balance:compare`: the same seeds played with two configurations, paired
+  differences with intervals, winner changes, flags.
+- `balance/runs/<run-id>/manifest.json`: the exact configuration (board, seed, players, options, `balance`, engine and
+  config hashes). Always say which run you read.
+- `balance/HISTORY.md`: what was already tried and decided. Do not propose again a change the owner rejected unless
+  the rules have changed since.
+
+## Two kinds of content, two sets of rules
+
+| | Character abilities (32) | Optional skills (25) |
+|---|---|---|
+| Effect (what it does) | **Never changes.** Do not propose a new effect, a replacement or a removal | May change, only when clearly too weak or too strong, and only through a named `variant` the registry declares |
+| Values (%, money, turns, counts, limits) | May change: keys of `BALANCE` in the engine | May change: `skills.<id>.params`, inside the range declared next to the default |
+
+`npm run balance:validate` rejects a candidate that breaks these rules (a variant for a character, an unknown key, a
+value outside its range, a variant without `nameVi` and `tooltip`). A `variant` the registry does not declare is not
+yours to invent: ask the owner to add it.
+
+## How to review
+
+1. Read the baseline report. Start from the anomalies, then look at the characters and skills whose interval is
+   clearly away from the fair share. A gap inside the interval is noise: say so, do not chase it.
+2. Check the sample before you conclude: the number of finished games, the table sizes, the board (square and hex play
+   differently), Solo or Team, the bot used. A result from one board or one bot is a hint, not a finding.
+3. Prefer the smallest value change that moves the rate toward its fair share. Change one thing per candidate so the
+   compare run shows what caused the difference. Several candidates may touch the same key; they are measured apart.
+4. Never tune to the bot: if a result depends on the computer's habits (it never uses a skill, it never trades),
+   report that instead of changing numbers.
+5. Write each candidate to `balance/config/candidates/<id>.json`, run `npm run balance:validate`, then measure it:
+   `npm run balance:compare -- --b-balance balance/config/candidates/<id>.json --games 1000 --seed <fresh>`
+   on seeds that were not used for the baseline, on both boards. Report the paired result, not only the expected one.
+6. Give the owner a short list: id, kind, reason, expected effect, measured effect, and whether you recommend it.
+
+## Candidate file
+
+```json
+{
+  "id": "rob-rate-12",
+  "kind": "value",
+  "reason": "Tên Trộm wins 31% of finished games at 4 players (fair share 25%), interval 27-35%, run hex-20261223-s7",
+  "expected": "Win rate falls toward 25-28% on both boards; no other character moves outside its interval",
+  "overrides": { "ROB_RATE": 0.12 }
+}
+```
+
+- `id` is the file name without `.json`. `kind` is `value` (numbers only) or `effect` (an optional skill gets another
+  variant; then `texts.<skill id>` carries the new `nameVi` and `tooltip`).
+- `overrides` holds `BALANCE` keys, and under `skills` the `params` / `variant` of optional skills:
+  `"skills": { "kimdan": { "params": { "refundRate": 0.4 } } }`. `balance:simulate --balance` and `balance:compare
+  --a-balance / --b-balance` read the file directly.
+- `reason` and `expected` are required and must be specific: a number, a run id, a direction.
+
+## Do not
+
+- Propose an effect change for a character ability, or a new character or skill.
+- Change rules, bot weights, engine code or tests; edit `BALANCE` yourself (the owner does that when accepting).
+- Treat a single run as proof, or report a measured effect you did not measure.
+- Put the owner's name or private details into any candidate, history entry or report.

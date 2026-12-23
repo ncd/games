@@ -54,11 +54,16 @@ function summarize(values) {
 const isFinished = r => r.phase === 'over';
 const playersOf = r => r.players || (r.chars ? r.chars.filter(Boolean).length : 0);
 const hasWinner = r => isFinished(r) && Number.isInteger(r.winner) && r.chars && r.chars[r.winner];
+// Team Mode records (opts.mode 'team') carry `teams` (team of each seat), `winTeam` and `teamWorth`; a seat then wins when its team wins, and its
+// fair share is 1 / teams (not 1 / players)
+const isTeam = r => Array.isArray(r.teams);
+const teamsOf = r => new Set(r.teams.filter(t => Number.isInteger(t))).size;
+const fairOf = r => (isTeam(r) ? 1 / teamsOf(r) : 1 / playersOf(r));
 
 // Win / bankruptcy tally of one group (a seat position or a character)
 const tally = () => ({ games: 0, wins: 0, fair: 0, bankruptGames: 0, bankrupt: 0 });
 function addSeat(t, r, seat, won) {
-  t.games++; t.fair += 1 / playersOf(r); if (won) t.wins++;
+  t.games++; t.fair += fairOf(r); if (won) t.wins++;
   if (r.out) { t.bankruptGames++; if (r.out[seat]) t.bankrupt++; } // `out` is missing in records of older runs
 }
 function row(t, extra) {
@@ -102,7 +107,7 @@ function computeMetrics(records, { roster = null, thresholds = THRESHOLDS } = {}
     if (!r.chars) continue;
     r.chars.forEach((c, s) => {
       if (!c) return;
-      const won = hasWinner(r) && r.winner === s, n = playersOf(r);
+      const won = isTeam(r) ? Number.isInteger(r.winTeam) && r.teams[s] === r.winTeam : hasWinner(r) && r.winner === s, n = playersOf(r);
       for (const [map, key] of [[seats, s], [chars, c], [seatBySize, n * 100 + s]]) { if (!map.has(key)) map.set(key, tally()); addSeat(map.get(key), r, s, won); }
     });
   }
@@ -112,6 +117,7 @@ function computeMetrics(records, { roster = null, thresholds = THRESHOLDS } = {}
   m.byChar = [...ids].map(c => row(chars.get(c) || tally(), { char: c }))
     .sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || (a.char < b.char ? -1 : 1));
   m.noWinner = fin.filter(r => !hasWinner(r)).length;
+  m.team = teamMetrics(fin);
 
   // bankruptcies per game (step counts: one `bankrupt` step each)
   const bk = recs.filter(r => r.steps).map(r => r.steps.bankrupt || 0), dist = {};
@@ -127,6 +133,35 @@ function computeMetrics(records, { roster = null, thresholds = THRESHOLDS } = {}
 
   m.anomalies = findAnomalies(m, thresholds);
   return m;
+}
+
+// ── Team Mode (finished team games only; null when the records have none) ──
+// byTeam: win rate of each team number (team 0 plays first, so this is the turn-order bias) for each table size, fair share 1 / teams;
+// byPlayers: per table size the games, round-limit share and mean margin of the winning team's worth over the best other team at the round limit;
+// the winning seat of the engine is not used (at the round limit it is the first member of the best team, not a measure of anything)
+function teamMetrics(fin) {
+  const g = fin.filter(isTeam);
+  if (!g.length) return null;
+  const by = new Map(), sizes = new Map();
+  for (const r of g) {
+    const n = playersOf(r), nt = teamsOf(r), size = sizes.get(n) || { players: n, teams: nt, games: 0, rich: 0, margin: [] };
+    sizes.set(n, size); size.games++;
+    if (r.how === 'rich') { size.rich++; const w = r.teamWorth || []; if (Number.isInteger(r.winTeam) && w.length > 1) size.margin.push(w[r.winTeam] - Math.max(...w.filter((x, t) => t !== r.winTeam && x !== undefined))); }
+    for (let t = 0; t < nt; t++) {
+      const key = n * 100 + t, e = by.get(key) || { players: n, team: t, games: 0, wins: 0, fair: 0, outGames: 0, bothOut: 0 };
+      by.set(key, e); e.games++; e.fair += 1 / nt; if (r.winTeam === t) e.wins++;
+      if (r.out) { e.outGames++; if (r.teams.every((x, s) => x !== t || r.out[s])) e.bothOut++; }
+    }
+  }
+  const rows = [...by.keys()].sort((a, b) => a - b).map(k => {
+    const e = by.get(k), rate = e.wins / e.games, fair = e.fair / e.games;
+    return { players: e.players, team: e.team, games: e.games, wins: e.wins, rate, ci: wilson(e.wins, e.games), fair, diff: rate - fair, expectedWins: e.fair, teamOut: e.bothOut, teamOutRate: e.outGames ? e.bothOut / e.outGames : null };
+  });
+  return {
+    games: g.length,
+    byTeam: rows,
+    byPlayers: [...sizes.keys()].sort((a, b) => a - b).map(n => { const x = sizes.get(n); return { players: x.players, teams: x.teams, games: x.games, roundLimitShare: x.rich / x.games, marginMean: summarize(x.margin).mean }; }),
+  };
 }
 
 // ── anomalies ──
@@ -147,6 +182,12 @@ function findAnomalies(m, th = THRESHOLDS) {
       const [lo, hi] = wilson(r.wins, r.games, th.z), hiSide = lo > r.fair, loSide = hi < r.fair;
       if (hiSide || loSide) add(`${type}-win-${hiSide ? 'high' : 'low'}`, 'warn', name(r), `${name(r)} wins ${pct(r.rate)} (${r.wins}/${r.games}), CI [${pct(lo)}, ${pct(hi)}] excludes the fair share ${pct(r.fair)}`, { rate: r.rate, ci: [lo, hi], fair: r.fair, games: r.games, wins: r.wins });
     }
+  }
+  // Team Mode: a team number (turn order) whose win rate excludes the fair share 1 / teams, per table size
+  if (m.team) for (const r of m.team.byTeam) {
+    if (r.games < th.minGames) continue;
+    const [lo, hi] = wilson(r.wins, r.games, th.z), hiSide = lo > r.fair, loSide = hi < r.fair, who = `team ${r.team} of ${r.players} players`;
+    if (hiSide || loSide) add(`team-win-${hiSide ? 'high' : 'low'}`, 'warn', who, `${who} wins ${pct(r.rate)} (${r.wins}/${r.games}), CI [${pct(lo)}, ${pct(hi)}] excludes the fair share ${pct(r.fair)}`, { rate: r.rate, ci: [lo, hi], fair: r.fair, games: r.games, wins: r.wins });
   }
   if (fin >= th.minGames) for (const r of m.byChar) if (r.games === 0) add('char-never-seen', 'info', r.char, `${r.char} was never seated in the ${fin} finished games`, {});
 

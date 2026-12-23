@@ -66,6 +66,9 @@ node tests/balance_cli.js                  # balance:simulate: same seeds => sam
 node tests/balance_metrics.js              # balance:report: Wilson CI, metrics, anomaly flags, report files
 node tests/balance_compare.js              # balance:compare: paired CI on known data, pairing checks, identical sides, real A/B with another balance
 node tests/balance_bots.js                 # balance:bots: policy specs, per-seat policies, paired analysis on known data, mixed table on the real rules (no refused action)
+node tests/balance_validate.js             # balance:validate: candidate files (fixed-ability / optional-skill rules), CLI exit codes, simulate plays a candidate
+node tests/balance_personalities.js        # Lab personalities (L6): registered, deterministic, never refused, finish, pick skill actions with skills on
+node tests/balance_team.js                # Team Player (T4): `team` policy in Team Mode games of 4 / 6 / 8 players (never refused, finish, deterministic), team records, team metrics / anomalies / report tables
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
@@ -174,6 +177,35 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
     finished; refused actions (must be 0, the CLI exits 1 otherwise). Win rates and length use the games finished in both tables.
   - The strategic bot is slow (about 100 ms a game, built-in 12 ms): 1000 games per board take about 15 s with the default workers (11 CPUs).
     `--new builtin --old builtin` is an A/A check: both tables are identical and the lift is exactly 0.
+- `balance/personalities.js` (L6, registered in `balance/policies.js`): the Lab personalities, selected like any policy
+  (`--new aggressive`, `--old random`, `tactical:{"reserve":100}`; weights in the spec, sources in the config hash). `default` = today's
+  computer (same as `builtin`), `random` = the fuzz player of B0 (a uniformly random legal action, 90% of the time among the turn-moving
+  ones; weights `skillRate`, `mix`), `aggressive` (buys / builds everything it can pay, takes over whenever it can pay), `conservative` (big
+  cash reserve, builds to level 2, never takes over, repays loans early), `investor` (builds to landmarks, buys tours, takes over only to
+  complete or break a group), `tactical` (buys for colour groups, blocks a foe's group, upgrades a complete group, aims skills at the
+  richest foe). Weights of the rule-based ones: `skillRate reserve maxLv tours tourReserve takeover takeoverReserve groupFocus repayKeep`.
+  They decide only the visit (buy / build / tour / takeover), repaying and skills; everything else is `null` = the built-in computer.
+  With skills on they choose a `{ t: 'skill', ... }` action from `legalActions` (a skill chosen uniformly, then its option / target) with
+  chance `skillRate` (capped at 0.9 so the turn goes on), and every personality passes the dice step. No state: chances come from a hash of
+  the game state, so the same seed gives the same game for any worker count. They are styles, not strong players: 300 hex 4p games against the
+  built-in computer (seed 1, one seat) gave lift aggressive +3.3 pp, investor -11.3, tactical -18.0, conservative -23.0, random -24.7.
+- `balance/team.js` (T4, registered in `balance/policies.js` as `team`): the Team Player personality for Team Mode. It leaves a colour group the
+  teammate started (`yieldGroup`; monopoly win is per player), buys an open group, its own or one that blocks a foe, takes over only to complete its
+  group or break a foe's, aims a skill that can target the teammate at the teammate (`aid`, Team skills) and any other at the richest foe.
+  Weights: `skillRate reserve maxLv tourReserve takeoverReserve yieldGroup aid`; everything else is the built-in computer. It cannot gift (outside
+  `legalActions`). Team Mode runs: `--opts '{"mortOn":true,"aucOn":true,"loanOn":true,"mode":"team"}'` with `--players 4|6|8` (one size per run; the square
+  board 4). Records then carry `teams`, `winTeam`, `teamWorth`; seat / character win rates count the team win (fair share 1 / teams); the report has
+  a "Team Mode" section (`win_by_team`, `team_by_players` CSV): win rate per team number and table size (team 0 plays first), teams with both
+  members bankrupt, round-limit share and mean margin; a team number whose 99% interval excludes the fair share is flagged `team-win-high / low`.
+  Test limits: `tests/balance_team.js` only counts how often a Team skill is aimed at the teammate; it does not confirm the real effect (the Team skills
+  are not wired in the engine yet; B0 verifies that integration after S3). Gifting a teammate money is left to V4 (it needs a contract decision).
+- `balance/validate.js` (`npm run balance:validate -- [file|dir ...]`, default `balance/config/candidates/`): checks candidate files
+  before any game is played. A candidate is `{ id, kind: "value"|"effect", reason, expected, overrides, texts }`; `overrides` holds
+  `BALANCE` keys (character abilities: numbers only, the effect never changes) and `skills.<id>.params|variant` (optional skills:
+  values, or another effect through a variant the registry declares, with `nameVi` / `tooltip` in `texts`). It rejects unknown keys,
+  out-of-range values, a `kind` that does not match the content and an `id` that differs from the file name, then builds the three
+  engines with the overrides. Exit 0 = valid, 1 = invalid, 2 = usage. `--balance` of simulate / compare accepts a candidate file.
+  `balance/REVIEW.md` is the brief for the AI reviewer; `balance/HISTORY.md` records the decisions (template only for now).
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values. The overrides may also carry one reserved key `skills`
   (`{ "<skill id>": { "params": {…}, "variant": … } }`, validated by `withSkillParams`; unknown balance keys are still rejected);

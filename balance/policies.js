@@ -1,6 +1,7 @@
 // Balance Lab policy registry: named computer-player policies for the seats of a simulated game (roadmap V1).
 // A policy is what plays a computer seat: `builtin` = the built-in computer (decide = null, today's computer in the real game),
-// `strategic` = tycoon-bots/strategic.js. Later bots (V4 / V5 / V8) register here with register(name, def).
+// `strategic` = tycoon-bots/strategic.js, the Lab personalities default / random / aggressive / conservative / investor / tactical
+// (balance/personalities.js, L6), `team` (balance/team.js, T4). Later bots (V4 / V5 / V8) register here with register(name, def).
 //
 // Spec string (what --new / --old of balance/bots.js and `cfg.policy` hold):
 //   builtin
@@ -16,6 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 const Strategic = require('../tycoon-bots/strategic.js');
+const { PERSONALITIES } = require('./personalities.js');
+const { TEAM_PLAYER } = require('./team.js');
 
 // name → { defaults: weights object | null (no weights), files: sources the policy depends on (repo-relative, for the run's engine hash),
 //          make(T, weights) → decide(G, s, legal) | null (null = the built-in computer) }
@@ -28,6 +31,12 @@ function register(name, def) {
 }
 register('builtin', { make: () => null });
 register('strategic', { defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
+
+// Lab personalities (L6, balance/personalities.js): default (= builtin), random, aggressive, conservative, investor, tactical
+for (const [name, def] of Object.entries(PERSONALITIES)) register(name, { defaults: def.defaults, files: ['balance/personalities.js'], make: def.make });
+
+// Team Player (T4, balance/team.js): plays for the team in Team Mode games
+register('team', { defaults: TEAM_PLAYER.defaults, files: ['balance/team.js'], make: TEAM_PLAYER.make });
 
 const names = () => [...REGISTRY.keys()];
 const stable = o => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])));
