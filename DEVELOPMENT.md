@@ -59,6 +59,7 @@ node tests/tycoon2_map.js                  # lobby board switch
 node tests/tycoon_rng.js                   # seeded random: same seed replays the same game
 node tests/tycoon_balance.js               # balance numbers as data (BALANCE, withBalance / forMap overrides)
 node tests/tycoon_legal.js                 # legalActions = what the rules accept; decide hook plays computer seats
+node tests/balance_cli.js                  # balance:simulate: same seeds => same games for any worker count, resume, replay
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
@@ -73,6 +74,19 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   (`T.setRng(null)` restores the default). The real game never calls `setRng`.
 - `balance/runner.js`: `runGame(T, { seed, seats, … })` plays one all-computer game of the real rules on
   a virtual clock; `botSeats(T, n, chars)`.
+- `balance/simulate.js` (`npm run balance:simulate -- <options>`, `--help` lists them): plays N games with a
+  per-game seed (`hash32(baseSeed/index)`, so any game replays alone) on `--board tycoon | tycoon-hex |
+  tycoon2:square | tycoon2:hex`, in `--workers N` worker threads (default CPUs - 1; the result files are identical
+  for any N). Output in `balance/runs/<run-id>/` (gitignored): `games.jsonl` (one line per game, in index
+  order: seed, winner, how, round, turns, hash, characters, step counts; not the full `G`) and `manifest.json`
+  (settings, engine and balance hashes, git commit, counts, timings of each session). Running again with the
+  same `--run-id` skips finished games and appends the rest (other settings or engine: refused).
+  `--balance file.json` plays with balance overrides. Replay one game and check its hash:
+
+  ```sh
+  npm run balance:simulate -- --board tycoon2:hex --games 200 --seed 7 --players 2-6 --run-id demo
+  npm run balance:simulate -- --replay balance/runs/demo --game 17     # MATCH / MISMATCH, exit code 0 / 1
+  ```
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
 

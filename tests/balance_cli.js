@@ -1,0 +1,80 @@
+// Balance Lab CLI (balance/simulate.js): same seed => same games whatever the worker count, a half-finished run is
+// completed by resuming it, a game replays alone from its seed and its hash matches the stored one.
+// usage: node tests/balance_cli.js
+const fs = require('fs'), os = require('os'), path = require('path');
+const { execFileSync } = require('child_process');
+const { simulate, replay, gameSeed } = require('../balance/simulate.js');
+let bad = 0;
+const fail = m => { bad++; console.log('FAIL', m); };
+const ok = (c, m) => { if (!c) fail(m); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'balance-cli-'));
+const run = (o, id) => simulate(Object.assign({ out: tmp, runId: id, games: 6, seed: 5, workers: 0 }, o));
+const lines = id => fs.readFileSync(path.join(tmp, id, 'games.jsonl'), 'utf8');
+const hashes = r => r.records.map(x => x.hash).join();
+const throws = async (f, m) => { try { await f(); fail(m); } catch (e) { /* expected */ } };
+
+(async () => {
+  // 1. per-game seeds: pure function of (base seed, index); same seed => same games, other seed => other games
+  ok(gameSeed(5, 3) === gameSeed(5, 3) && gameSeed(5, 3) !== gameSeed(5, 4) && gameSeed(5, 3) !== gameSeed(6, 3), 'gameSeed is not a pure, distinct function of (seed, index)');
+  const a = await run({}, 'a'), b = await run({}, 'b'), c = await run({ seed: 6 }, 'c');
+  ok(a.records.length === 6 && a.records.every(r => r.phase === 'over'), 'games did not all finish');
+  ok(new Set(a.records.map(r => r.hash)).size === 6, 'games of one run are not distinct');
+  ok(hashes(a) === hashes(b) && lines('a') === lines('b'), 'same seed gave different games');
+  ok(hashes(a) !== hashes(c), 'other base seed gave the same games');
+  ok(a.records.every((r, i) => r.index === i && r.seed === gameSeed(5, i)), 'records do not carry index / per-game seed');
+  ok(a.manifest.status === 'complete' && a.manifest.counts.games === 6 && /^[0-9a-f]{16}$/.test(a.manifest.configHash) && a.manifest.sessions.length === 1, 'manifest incomplete');
+
+  // 2. worker count does not change anything (file content, order and manifest config)
+  const w1 = await run({ workers: 1 }, 'w1'), w2 = await run({ workers: 2 }, 'w2'), w3 = await run({ workers: 3, games: 10 }, 'w3');
+  ok(lines('w1') === lines('a') && lines('w2') === lines('a'), '1 worker and 2 workers wrote different games.jsonl');
+  ok(w2.session.workers === 2 && w2.manifest.configHash === a.manifest.configHash, 'second run did not use 2 workers / config hash differs');
+  ok(lines('w3').startsWith(lines('a')) && w3.records.length === 10, '3 workers: first 6 games differ from the 6-game run');
+
+  // 3. resume: a partly written run (plus a torn last line from a killed process) is completed, nothing replayed
+  fs.mkdirSync(path.join(tmp, 'r')); fs.copyFileSync(path.join(tmp, 'a', 'manifest.json'), path.join(tmp, 'r', 'manifest.json'));
+  fs.writeFileSync(path.join(tmp, 'r', 'games.jsonl'), a.records.slice(0, 2).map(r => JSON.stringify(r) + '\n').join('') + '{"index":2,"seed":');
+  const r = await run({ workers: 2 }, 'r');
+  ok(r.session.played === 4, `resume played ${r.session.played} games, expected 4`);
+  ok(lines('r') === lines('a'), 'resumed run differs from a straight run');
+  ok(r.manifest.sessions.length === 2 && r.manifest.status === 'complete', 'resume did not record a second session');
+  const again = await run({}, 'r');
+  ok(again.session.played === 0 && lines('r') === lines('a'), 'finishing a finished run played games again');
+  const more = await run({ games: 8, workers: 2 }, 'r');
+  ok(more.session.played === 2 && more.records.length === 8, 'more games on a finished run did not append 2');
+  await throws(() => run({ seed: 99 }, 'r'), 'resume accepted a run dir with another seed');
+  await throws(() => run({ players: 3 }, 'r'), 'resume accepted a run dir with another player count');
+
+  // 4. replay: one game alone from its seed matches the stored hash; a tampered record does not
+  for (const i of [0, 3, 5]) { const p = replay(path.join(tmp, 'a'), i); ok(p.match && p.got.hash === a.records[i].hash && p.seed === gameSeed(5, i), `replay of game ${i} did not match`); }
+  ok(replay(path.join(tmp, 'a', 'manifest.json'), 1).match, 'replay by manifest path did not match');
+  const gf = path.join(tmp, 'a', 'games.jsonl');
+  fs.writeFileSync(gf, lines('a').replace(a.records[2].hash, '0000000000000000'));
+  ok(!replay(path.join(tmp, 'a'), 2).match && replay(path.join(tmp, 'a'), 3).match, 'tampered hash was not reported as a mismatch');
+  fs.writeFileSync(gf, lines('b'));
+  const cli = ['balance/simulate.js', '--replay', path.join(tmp, 'a'), '--game', '4'];
+  const out = execFileSync('node', cli, { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  ok(/MATCH/.test(out) && !/MISMATCH/.test(out), 'CLI replay did not report MATCH: ' + out);
+  let code = 0; try { execFileSync('node', ['balance/simulate.js', '--board', 'nope'], { cwd: path.join(__dirname, '..'), stdio: 'pipe' }); } catch (e) { code = e.status; }
+  ok(code === 2, 'bad CLI arguments should exit with 2, got ' + code);
+
+  // 5. every board, player range and characters, balance overrides
+  for (const board of ['tycoon', 'tycoon-hex', 'tycoon2:hex']) {
+    const id = 'board-' + board.replace(':', '-'), x = await run({ board, games: 3, workers: 2, players: '2-3' }, id), y = await run({ board, games: 3, workers: 0, players: '2-3' }, id + '-y');
+    ok(x.records.every(q => q.phase === 'over') && hashes(x) === hashes(y), `${board}: games did not finish / differ between worker counts`);
+    ok(x.records.map(q => q.players).join() === '2,3,2', `${board}: player range did not cycle by game index: ${x.records.map(q => q.players)}`);
+  }
+  const ch = await run({ chars: 'mc,boss', games: 2 }, 'chars');
+  ok(ch.records.every(q => q.chars[0] === 'mc' && q.chars[1] === 'boss'), 'characters were not seated');
+  fs.writeFileSync(path.join(tmp, 'bal.json'), JSON.stringify({ MC_MULT: 3 }));
+  const bal = await run({ balance: path.join(tmp, 'bal.json'), chars: 'mc', games: 2 }, 'bal'), base = await run({ chars: 'mc', games: 2 }, 'bal-base');
+  ok(bal.manifest.cfg.balance.MC_MULT === 3 && bal.manifest.balanceEffective.MC_MULT === 3 && bal.manifest.configHash !== base.manifest.configHash, 'balance overrides not applied / not in the manifest hash');
+  ok(replay(path.join(tmp, 'bal'), 1).match, 'replay of a run with balance overrides did not match');
+  fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify({ NOPE: 1 }));
+  await throws(() => run({ balance: path.join(tmp, 'bad.json') }, 'bad'), 'unknown balance key accepted');
+  await throws(() => run({ chars: 'nobody' }, 'bad2'), 'unknown character accepted');
+  await throws(() => run({ players: '1' }, 'bad3'), 'players below 2 accepted');
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(bad ? `${bad} FAILED` : 'ALL OK');
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.stack); process.exit(1); });
