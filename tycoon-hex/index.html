@@ -4122,6 +4122,9 @@ function renderDice() {
 }
 const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+// tên người chơi do người chơi tự đặt: vào chuỗi HTML của dòng trạng thái chỉ qua escHtml (dấu < > & " ' thành văn bản, không chạy được thẻ)
+const escHtml = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const whoH = s => escHtml(who(s));
 const PICK_TEXT = {
   bus: 'Chọn ô muốn bắt xe tới', fly: 'Chọn điểm du lịch muốn bay tới ✈️ (miễn phí)', festival: 'Chọn thành phố hoặc điểm du lịch của bạn để mở lễ hội', festivalFree: 'Chọn thành phố hoặc điểm du lịch của bạn để mở lễ hội miễn phí',
   upgrade: 'Chọn thành phố muốn nâng cấp', upgradeFree: 'Chọn thành phố muốn nâng cấp miễn phí 🆙', flyAny: 'Chọn ô bất kỳ muốn bay tới ✈️', swapMine: 'Chọn thành phố của bạn đem đổi', swapTheirs: 'Chọn thành phố của đối thủ muốn lấy',
@@ -4134,9 +4137,9 @@ function renderStatus() {
   const st = $('status');
   let main = '';
   const t = G.turn, P = G.pl[t];
-  const nm = canAct(t) ? (net.on || G.seats.filter(x => x && x.type === 'human').length === 1 ? 'bạn' : who(t)) : who(t);
+  const nm = escHtml(canAct(t) ? (net.on || G.seats.filter(x => x && x.type === 'human').length === 1 ? 'bạn' : who(t)) : who(t));
   if (G.phase === 'over') main = Number.isInteger(G.winTeam) ? (mySeat() >= 0 && G.seats[mySeat()] && G.seats[mySeat()].team === G.winTeam ? '🎉 Đội bạn thắng rồi!' : `🎉 ${teamName(G.winTeam)} thắng ván này!`)
-    : G.winner === mySeat() ? '🎉 Bạn thắng rồi!' : `🎉 ${who(G.winner)} thắng ván này!`;
+    : G.winner === mySeat() ? '🎉 Bạn thắng rồi!' : `🎉 ${whoH(G.winner)} thắng ván này!`;
   else if (G.phase === 'lobby') main = `Đang chờ bắt đầu${DOTS}`;
   else if (net.on && !net.conn) main = 'Mất kết nối với phòng.';
   else if (busy() || pending) main = '';
@@ -4145,14 +4148,14 @@ function renderStatus() {
     else if (G.step === 'jail') main = `${cap(nm)} đang ở Côn Đảo — ${jailFee(t) ? 'nộp ' + fmt(jailFee(t)) : 'ra miễn phí'}, dùng thẻ, hoặc tung đôi`;
     else if (G.step === 'visit') {
       const v = G.visit, q = SQ[v.i];
-      main = v.mode === 'buy' ? `Mua ${q.name}? Chọn cấp nhà — xây cao thì thu phí khách càng nhiều` : v.mode === 'upgrade' ? `Nâng cấp ${q.name}? Chọn cấp mới` : v.mode === 'tour' ? `Mua điểm du lịch ${q.name}?` : `Mua lại ${q.name} của ${who(G.props[v.i].owner)} với giá ${fmt(takeoverPrice(G, v.i, t))}?`;
+      main = v.mode === 'buy' ? `Mua ${q.name}? Chọn cấp nhà — xây cao thì thu phí khách càng nhiều` : v.mode === 'upgrade' ? `Nâng cấp ${q.name}? Chọn cấp mới` : v.mode === 'tour' ? `Mua điểm du lịch ${q.name}?` : `Mua lại ${q.name} của ${whoH(G.props[v.i].owner)} với giá ${fmt(takeoverPrice(G, v.i, t))}?`;
     }
     else if (G.step === 'pick') main = pickText(t);
     else if (G.step === 'casino') main = `Đặt ${fmt(CASINO_BET)}: Chẵn hay Lẻ (×${casinoX(2)}), hay Đôi (×${casinoX(6)})?`;
     else if (G.step === 'spy') main = `🕵️ ${cap(nm)} lật được 2 thẻ Cơ Hội — chạm vào thẻ muốn dùng`;
     else if (G.step === 'debt') main = `${cap(nm)} cần ${fmt(G.debt.amt)} — chạm vào thành phố của mình để bán, hoặc chọn phá sản`;
-  } else if (net.on && net.seat < 0) main = `Bạn đang xem · lượt của ${who(t)}`;
-  else main = `${who(t)}${G.seats[t].type === 'human' && seatAuto(t) ? (G.seats[t].afk ? ' (vắng mặt, máy đánh thay)' : ' (máy đánh thay)') : ''} đang chơi${DOTS}`;
+  } else if (net.on && net.seat < 0) main = `Bạn đang xem · lượt của ${whoH(t)}`;
+  else main = `${whoH(t)}${G.seats[t].type === 'human' && seatAuto(t) ? (G.seats[t].afk ? ' (vắng mặt, máy đánh thay)' : ' (máy đánh thay)') : ''} đang chơi${DOTS}`;
   if (main) st.innerHTML = main; else st.textContent = statusEv;
   st.title = st.textContent.trim();
 }

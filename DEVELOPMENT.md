@@ -72,6 +72,7 @@ node tycoon-skills/test/skills.js          # skill registry, picks, limits, mark
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
+PLAYWRIGHT_CORE=<path>/playwright-core node tests/status_xss.js  # player names in the status line are text, never HTML (needs Chrome)
 ```
 
 Server tests may need `NODE_PATH=<repo>/node_modules`.
