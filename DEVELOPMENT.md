@@ -154,8 +154,8 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `balance/compare.js`; `--lift n|all` skills per game), per-character-ability table (win rate vs fair share, events from the steps: 27 rules / 27 event kinds for 24 characters in `ABILITIES` of `skillstats.js`; the 8 characters mc / boss / fairy / tourist / rich / diva / chef (always-on modifiers) and partier (no step of its own) have no event, so win rate only), pairs (two picks), character + skill and trios (character + both picks) with a minimum
   sample (`--min-combo`, default 30) and one Bonferroni correction over all rows tested in the three tables; flags use the anomaly shape of `metrics.js` (combos are `info` only). `--skills a,b,..` limits the pick pool so
   pairs get enough games. Writes `balance/runs/<run-id>/{games.jsonl, lift.jsonl, manifest.json, skillreport.md, skillreport.json, skillreport-<table>.csv}`; resumable; `--report <dir>` rewrites the report. The manifest holds a schema version and a hash of `skillreport.js` + `skillstats.js`; a run made by another version is not resumed.
-  Picks are drawn uniformly by the tool (explicit picks), skills off runs and existing records are untouched. Status: B1 is done for the skills wired in the base (the 17 of `T.SKILLS_WIRED`
-  plus the hooked passives; unwired skills are listed with 0 picks); Team skills / S9 extend it by being wired.
+  Picks are drawn uniformly by the tool (explicit picks), skills off runs and existing records are untouched. Status: B1 is done for the wired skills (`T.SKILLS_WIRED`
+  plus the hooked passives, all 25 since S9; a skill that is not wired is listed with 0 picks).
 - `balance/metrics.js` (pure functions) and `balance/report.js` (`npm run balance:report -- <run-dir> [--format md,json,csv]
   [--out dir]`, files go to the run dir by default): metrics from `games.jsonl`, written as `report.md`, `report.json` and
   `report-<table>.csv`, with a short summary on stdout.
