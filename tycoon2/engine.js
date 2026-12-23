@@ -320,7 +320,13 @@ const cumCost = (i, from, to, G, s) => { let v = 0; for (let k = from + 1; k <= 
 const invested = (G, i) => (SQ[i].t === 'tour' ? SQ[i].price : cumCost(i, 0, G.props[i].lv));
 // mua lại đúng bằng số vốn chủ đã bỏ ra; Nhà Đầu Tư (người mua s) chỉ trả INVESTOR_RATE
 const takeoverPrice = (G, i, s) => (s !== undefined && s >= 0 && hasSkill(G, s, 'investor') ? r10(invested(G, i) * INVESTOR_RATE) : invested(G, i));
-const sellValue = (G, i) => invested(G, i) / 2;
+// H18 (S2-G): what the bank pays for property i: 50 % of the invested capital; while its owner carries the fullSale mark (Hoán Cốt Đoạt Thai; it exists only during that
+// owner's own debt: set by debtAid, cleared by clearFullSale) it pays params.sellRate (100 %). Same 2-argument signature as before (the page calls it). Skills off: invested / 2
+const SELL_RATE = 0.5;
+const sellValue = (G, i) => {
+  const S = sk(G);
+  return S && SK.hasMark(S, G.props[i].owner, 'fullSale') ? invested(G, i) * REG.byId.hoancot.params.sellRate : invested(G, i) * SELL_RATE;
+};
 // thế chấp Biểu tượng cho ngân hàng (bật khi tạo ván: G.mortOn). props[i].mort = { amt: tiền vay, from: vòng vay, due: vòng hết hạn }
 const MORT_RATE = 0.5, MORT_INT = 0.05, MORT_ROUNDS = 5;
 const mortAmt = (G, i) => r10(invested(G, i) * MORT_RATE); // nhận ngay 50% vốn đã đầu tư
@@ -1440,9 +1446,47 @@ function payRent(s, i, steps) {
   }
   charge(s, o, amt, 'rent', steps, i);
 }
+// H17 / H20 (S2-G, design §2.6, team-skills §6.8): seat s cannot pay `amt` (a forced payment in charge(), or a loan due in loanDue()). Fixed order of the `debt` hook
+// (SK.hookOrder), each skill at most once per debt: 1 Đồng Sinh Cộng Tử: the teammate (still in the game, unsealed, use left) transfers min(capV0 x V0 rounded r10, the
+// shortfall, its own cash); a transfer of 0 spends nothing; if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
+// use is spent on this debt even if nothing is sold afterwards (O11) and s carries the fullSale mark until clearFullSale. Skill money fires no payment hook (anti-loop)
+function debtAid(s, amt, steps) {
+  const S = sk(G), P = G.pl[s];
+  if (!S || P.out) return;
+  for (const id of SK.hookOrder(REG, 'debt')) {
+    if (P.cash >= amt) return;
+    if (id === 'dongsinh') {
+      const m = mateOf(G, s);
+      if (m === null || !SK.canUse(S, REG, m, 'dongsinh')) continue;
+      const give = Math.min(SK.share(S.v0, REG.byId.dongsinh.params.capV0, 10), amt - P.cash, G.pl[m].cash);
+      if (!(give > 0) || !SK.spend(S, REG, m, 'dongsinh')) continue;
+      G.pl[m].cash -= give; P.cash += give; tele('dongsinh', m, 'trigger', give);
+      steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -give], [s, give]] }));
+    } else if (id === 'hoancot') {
+      if (!SK.canUse(S, REG, s, 'hoancot') || !SK.spend(S, REG, s, 'hoancot')) continue;
+      SK.addMark(S, s, { id: 'fullSale', extra: 0 });
+      steps.push(skillStep('hoancot', s, 'effect', { what: 'fullSale' }));
+    }
+  }
+}
+// a property of s was sold to the bank for `v` (manual sale, automatic sale, rescue sale): add the extra Hoán Cốt paid over the 50 % to the mark (metric value)
+function noteSale(s, i, v) {
+  const S = sk(G), m = S && S.pl[s] && S.pl[s].fx.find(f => f.id === 'fullSale');
+  if (m) m.extra += v - invested(G, i) * SELL_RATE;
+}
+// H19 (S2-G): the debt of s is over (paid, rescued by Người Bảo Hiểm, loan settled, bankrupt): the fullSale mark goes, the metric records the extra money it brought (one
+// 'trigger' per debt), and one `end` step is pushed, only when a mark was there
+function clearFullSale(s, why, steps) {
+  const S = sk(G), m = S && S.pl[s] && S.pl[s].fx.find(f => f.id === 'fullSale');
+  if (!m) return;
+  SK.removeMarks(S, s, 'fullSale');
+  tele('hoancot', s, 'trigger', m.extra);
+  if (steps) steps.push(skillStep('hoancot', s, 'end', { what: 'fullSale', why }));
+}
 // s trả amt cho to (-1 ngân hàng); thiếu thì vào bước nợ
 function charge(s, to, amt, why, steps, i) {
   const P = G.pl[s];
+  if (P.cash < amt && sk(G)) debtAid(s, amt, steps); // H17: Đồng Sinh, then Hoán Cốt (only while still short), both before the debt step
   if (P.cash >= amt) {
     P.cash -= amt;
     const cut = to < 0 && why === 'tax' ? taxIn(s, amt) : null;
@@ -1469,12 +1513,14 @@ function liquidate(s, to, steps, amt, why, i) {
     if (G.props[i].owner !== s) continue;
     const amt = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt, auto: true, was: { ...G.props[i] } });
+    noteSale(s, i, amt);
     P.cash += amt; sold += amt; n++; resetProp(i, steps);
   }
   const cash = P.cash, paid = to >= 0 ? cash : 0;
   if (to >= 0) G.pl[to].cash += paid;
   P.cash = 0; P.hold = freshHold(); P.out = true; G.debt = null; G.visit = null; G.pick = null; G.again = false; G.step = 'roll';
   steps.push({ k: 'bankrupt', s, to, was: [], n, cash, sold, paid });
+  clearFullSale(s, 'bankrupt', steps);
   const act = active(G);
   if (G.mode === 'team') {
     // Team Mode: the last team with a member still in the game wins (winner = its richest member still playing)
@@ -1494,6 +1540,7 @@ function insure(s, to, steps, amt, why, at) {
     if (i === keep) continue;
     const v = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt: v, auto: true, was: { ...G.props[i] } });
+    noteSale(s, i, v);
     P.cash += v; resetProp(i, steps);
   }
   const own = Math.min(P.cash, amt), cover = amt - own;
@@ -1503,6 +1550,7 @@ function insure(s, to, steps, amt, why, at) {
   P.cash += INSURE_CASH;
   G.debt = null; G.visit = null; G.pick = null; G.again = false; G.step = 'roll';
   steps.push({ k: 'insure', s, to, cover, gift: INSURE_CASH, keep, tax: to < 0 && why === 'tax' });
+  clearFullSale(s, 'rescue', steps);
 }
 // s rời ván / được bảo hiểm cứu: ngân hàng thu lại các Biểu tượng s đang thế chấp
 function mortSettle(s, steps) {
@@ -1802,12 +1850,14 @@ function doPayDebt(s) {
   const steps = [{ k: 'pay', s, to: D.to, amt: D.amt, why: D.why, i: D.i }];
   if (cut) steps.push(cut);
   afterPay(s, D.to, D.amt, D.why, steps);
+  clearFullSale(s, 'paid', steps);
   finish(s, steps);
 }
 function doSell(s, i) {
   if (!okTurn(s, ['debt']) || !PROPS.includes(i) || G.props[i].owner !== s || G.props[i].mort) return;
   const amt = sellValue(G, i);
   const steps = [{ k: 'sell', s, i, amt }];
+  noteSale(s, i, amt);
   G.pl[s].cash += amt; resetProp(i, steps);
   commit({ type: 'turn', s, steps });
 }
@@ -1903,14 +1953,16 @@ function loanDue(s, steps) {
   const P = G.pl[s], amt = loanOwed(P.loan, G.round), principal = P.loan.amt;
   P.loan = null;
   steps.push({ k: 'loanDue', s, amt });
+  if (P.cash < amt && sk(G)) debtAid(s, amt, steps); // H20: the same order as charge()
   while (P.cash < amt) {
     const own = PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort);
     if (!own.length) break;
     const i = own.reduce((a, b) => (invested(G, b) < invested(G, a) ? b : a)), v = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt: v, auto: true, was: { ...G.props[i] } });
+    noteSale(s, i, v);
     P.cash += v; resetProp(i, steps);
   }
-  if (P.cash >= amt) { P.cash -= amt; steps.push({ k: 'repay', s, amt, due: true }); afterPay(s, -1, amt - principal, 'interest', steps); } // the refund is on the interest part only
+  if (P.cash >= amt) { P.cash -= amt; steps.push({ k: 'repay', s, amt, due: true }); afterPay(s, -1, amt - principal, 'interest', steps); clearFullSale(s, 'loan', steps); } // the refund is on the interest part only
   else liquidate(s, -1, steps, amt, 'loan');
 }
 function doBankrupt(s) {

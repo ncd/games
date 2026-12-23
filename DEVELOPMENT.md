@@ -82,6 +82,7 @@ node tests/tycoon_skills_bot.js            # computer use of skills (S3): the si
 node tests/tycoon_skills_room.js           # skills over the room (S3): skillsOn cfg, picks message, skill intent with seq anti-replay, go, forged / stale / replayed messages
 node tests/tycoon_skills_move.js           # movement and path of the skills (S2-E): Địa Võng cut, Mãi Lộ tolls, Tiệt Lộ salary split, Súc Địa, fly exemption
 node tests/tycoon_skills_rent.js           # rent, payments, cards and ownership of the skills (S2-F): Cửu Cung ward / Tẩu Hỏa / tickets, Cửu Chuyển / Tâm Linh after every forced payment, Thiên Hàng, Nhất Bản scan, trap / ward life cycle (no revival), owner-write sites
+node tests/tycoon_skills_debt.js           # debt and bankruptcy of the skills (S2-G): Đồng Sinh -> Hoán Cốt -> debt -> insure -> bankruptcy (2^3 matrix x 3 tiers x rent / loan due), sellValue mark, instant bankruptcy at full value, mark cleared at the four exits
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -293,7 +294,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `doBuyTour` / `doTakeover`, `legalActions`: H9-H11); a seat under Bế Quan loses no money to foes at the direct-take sites (H14a: Kẻ Cướp, Hiệp Đạo, Người Bảo
   Hiểm, Kiến Trúc Sư, Kẻ Báo Thù, Sinh nhật; the pull and the arrest still happen; Hiệp Đạo fizzles). Helpers: `mateOf(G, s)`, `windowOpen(G, s, w, id)`, `okSkill` /
   `skillWhy(G, s, a)`, `jumpTo(s, i, steps)` (controller; a flight that never calls `moveBy`), `squareEffectOf(G, 'trap' | 'ward', i)`, `dropSquareEffects` /
-  `dropSeatEffects` (Q4; **not called by the rules yet**: the ownership-change sites are S2-F, bankruptcy S2-G). **S2-E / S2-F must read traps and wards only
+  `dropSeatEffects` (Q4; called by the ownership-change sites since S2-F and by bankruptcy). **S2-E / S2-F must read traps and wards only
   through `squareEffectOf`**: it returns the entry only while the square still belongs to the player who placed it and that player is still in the game (a test
   pins that nothing else in the engine reads `G.skills.traps / wards`). The same criterion (`squareEffectLive`) decides whether an entry counts as "already there" when a
   seat places a trap / ward: an entry whose placer no longer owns the square or is out does not block the new owner, and the stale entries of that square are removed right
@@ -314,6 +315,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
     after the placement (marks carry `turn` = first and `last`). Bế Quan: `turns: 1` = until the start of the holder's next turn (§5.2); `turns: N >= 2` = N complete following
     turns, ending at the start of turn N + 1. `turns: 1` is the old behaviour; passing Start and new rounds never cut these marks.
   - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; Q10, Q11, Q13-Q18, the lock trigger, the step vocabulary, the expiry rules and traps on mortgaged properties are decided too (design document §8, §9.1). One gap is left: a trap / ward comes back to life on a buy-back, against the decision (§9.3; fix at S2-F / S2-G; tests named `PROVISIONAL` / `OPEN POINT`).
+- **Engine side (S2-G, debt).** `debtAid` (H17 / H20: Đồng Sinh, then Hoán Cốt, before the `debt` step in `charge()` and before the selling loop in `loanDue()`), `sellValue` reads the owner's `fullSale` mark (`SELL_RATE` otherwise), `clearFullSale` at `doPayDebt` / `liquidate` / `insure` / `loanDue`; details and provisional choices in `docs/design/skills-engine-integration.md` §9.5.
 - **Engine side (S2-D, dice step).** `doRoll` is split into `throwPair` (one throw: Ngộ Không's chance of a double, the even / odd loop), the commit of the throw and
   `resolveDice` (everything that follows the FINAL dice, in the old order: Ngộ Không's $50, Côn Đảo / doubles / triple doubles, Tay Đua x2, Vũ Công reverse, the move).
   With skills on, a seat that can still use a dice skill after the throw gets the waiting step `G.step = 'dice'` and `G.roll = { d, par, power, jail, stage, adj? }` (`stage` =
@@ -348,7 +350,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
   landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
   `tests/tycoon_skills_room.js`.
-- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
+- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
 
 ## Development plan (decided 2026-12-23)
 

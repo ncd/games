@@ -392,11 +392,11 @@ for (const board of BOARDS) {
   {
     // a seat played by the built-in computer alone is only stopped when its simple rules use a dice skill (S3, tests/tycoon_skills_bot.js); with picks that
     // never act at the dice step its roll resolves in one commit, so a skills game equals the skills-off game
-    const b = mk(T, { picks: [['hoancot', 'hoathach']], type: 'bot' });
+    const b = mk(T, { picks: [['dihinh', 'hoathach']], type: 'bot' });
     const st = throwAt(b, 0, [1, 2]);
     ok(b.G.step !== 'dice' && !('roll' in b.G) && st.some(x => x.k === 'move'), `${W} built-in computer: the roll resolves in one commit`);
     // botAct at a hand-built dice step goes on
-    const h = mk(T, { picks: [['hoancot', 'hoathach']], type: 'bot' }); bind(h);
+    const h = mk(T, { picks: [['dihinh', 'hoathach']], type: 'bot' }); bind(h);
     Object.assign(h.G, { turn: 0, step: 'dice', dice: [1, 2], roll: { d: [1, 2], par: null, power: null, jail: false, stage: 1 } });
     h.ctl.botAct(0);
     ok(h.G.step !== 'dice' && !('roll' in h.G) && h.log.length && h.log[h.log.length - 1].steps.some(x => x.k === 'move') && !h.S.pl[0].used.thoikhong, `${W} botAct at the dice step: go, no skill to use`);
@@ -566,7 +566,7 @@ for (const board of BOARDS) {
     const base = () => botSeats(T, n), opt = { mortOn: true, aucOn: true, loanOn: true, mode: mode === 'team' ? 'team' : undefined };
     const run = (seats, o, E = T) => { let commits = 0, tolls = 0; const r = runGame(E, { seed, seats, opts: Object.assign({}, opt, o), onMetric: ev => { if (ev.id === 'mailo') tolls++; }, onCommit: () => { commits++; } }); const G = JSON.parse(JSON.stringify(r.G)); delete G.skills; delete G.skillsOn; G.seats.forEach(x => { if (x) { delete x.name; delete x.skills; } }); return { r, commits, tolls, g: JSON.stringify(G) }; };
     const off = run(base(), {}), empty = run(base(), { skills: { picks: 'none' } });
-    const picked = base(); picked.forEach(x => { if (x) x.skills = ['hoancot', 'hoathach']; }); const on = run(picked, { skills: true });
+    const picked = base(); picked.forEach(x => { if (x) x.skills = ['dihinh', 'hoathach']; }); const on = run(picked, { skills: true });
     // (random picks are not compared any more: the built-in computer uses skills, S3)
     for (const [name, x] of [['empty picks', empty], ['picks that never act', on]]) {
       ok(x.r.hash === off.r.hash && x.r.turns === off.r.turns && x.commits === off.commits && x.g === off.g && JSON.stringify(x.r.steps) === JSON.stringify(off.r.steps), `${board} ${mode} seed ${seed}: skills on, ${name}, differs from the skills-off game`);
@@ -582,7 +582,7 @@ for (const board of BOARDS) {
   {
     // skills on, passive picks, built-in computer: the very same game as without skills (the dice step never stops a seat the computer plays alone)
     for (const seed of [1, 2, 3]) {
-      const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = ['hoancot', 'hoathach']; });
+      const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = ['dihinh', 'hoathach']; });
       const on = runGame(T, { seed, seats, opts: { skills: true, mortOn: true, aucOn: true, loanOn: true } }), off = runGame(T, { seed, seats: botSeats(T, 4), opts: { mortOn: true, aucOn: true, loanOn: true } });
       ok(on.phase === 'over' && on.hash === off.hash && on.turns === off.turns, `${board} built-in computer with passive picks: seed ${seed} differs from the game without skills`);
     }

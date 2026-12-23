@@ -1,6 +1,6 @@
 # Design: integrating the Skill Engine into the Tycoon rules (roadmap S2, task "S2-A")
 
-- Status: **approved by the owner on 2026-12-23** (decision record in §8 and §9; S2-B to S2-F and S3 are implemented, S2-G onward follow §6). The text of §0–§7 is the original S2-A proposal and keeps its wording; where it differs from §9.1, §9.1 wins.
+- Status: **approved by the owner on 2026-12-23** (decision record in §8 and §9; S2-B to S2-G and S3 are implemented, S2-H onward follow §6). The text of §0–§7 is the original S2-A proposal and keeps its wording; where it differs from §9.1, §9.1 wins.
 - Created: 2026-12-23. Base: branch `feat/balance-lab`, S1 = `e192858` + hardening `1c490bb`.
 - Inputs read in full: `docs/design/team-skills.md` (§2–§11), `docs/design/skill-names-vi.md`, `DEVELOPMENT.md`, `tycoon-skills/skills.js` + its test,
   `tycoon-hex/engine.js` (1580 lines), `tycoon2/build.js`, `tycoon2/maps.js`, `engines/_tycoon_room.js`, `engines/tycoon*.js`, `balance/runner.js`,
@@ -531,7 +531,7 @@ S2-A (this document) → owner approval → S2-B …
 | **S2-E** ✅ done 2026-12-23 (not committed yet): movement and path (M) | H6, H7 (salary split), traps cut, Mãi Lộ path part, `how:'fly'` exemption, Súc Địa through `moveBy`, `G.again` chain end | engine (+ generated), tests | cut distance and recomputed passGo, salary only if Start passed before the cut, `police` with the cut, 35 % over many seeded passes, no trap on the stop square, `partyJump` ignores traps and tolls | Section 2.2 |
 | **S3** ✅ done 2026-12-23 (not committed yet): transport and computer use (M) | `skillsOn` cfg key, lobby `picks` message, `skill` (with `seq`) and `go` intents in `engines/_tycoon_room.js`; `botSkillPick` + `botAct` / `autoAct` / `openDiceStep` | engine (+ generated), room, tests | forged / repeated / stale / wrong-seat / used-up messages leave no trace, computers play skill games to the end with every proposal a legal action, skills off and empty picks equal the golden trace | Section 3.5, 4.6 |
 | **S2-F** ✅ done 2026-12-23 (not committed yet): rent, payments, cards, ownership (M–L) | H12, H13, H14b, H15, H16 (`ownershipScan`), anti-loop | engine (+ generated), tests | pipeline order with every mix of tickets / multipliers / wards, rent charged once, refund / share / bonus never re-trigger, group payout once per group even when lost and won again, every owner-write site | Section 2.3 |
-| **S2-G** debt and bankruptcy (M) | H17–H21: Đồng Sinh → Hoán Cốt → `debt` → insure → bankruptcy, `sellValue` mark, `loanDue`, clearing sites | engine (+ generated), tests | order matrix (all 2³ combinations of teammate aid / Hoán Cốt / Người Bảo Hiểm), instant bankruptcy test uses full value, mark cleared in all four exits | Section 2.6 |
+| **S2-G** ✅ done 2026-12-23 (not committed yet): debt and bankruptcy (M) | H17–H21: Đồng Sinh → Hoán Cốt → `debt` → insure → bankruptcy, `sellValue` mark, `loanDue`, clearing sites | engine (+ generated), tests | order matrix (all 2³ combinations of teammate aid / Hoán Cốt / Người Bảo Hiểm), instant bankruptcy test uses full value, mark cleared in all four exits | Section 2.6 |
 | **S2-H** integration (M) | fuzz + invariants, `legalActions` universe, replay with `opts.skills`, runner returns `G.skills.stats`, server room smoke (cfg only, no UI), docs (`DEVELOPMENT.md` test list, team-skills §4.3 / §6.1 text, decision D17), bot defaults | `tests/tycoon_legal.js`, new `tests/tycoon_skills_fuzz.js`, `balance/runner.js`, `DEVELOPMENT.md`, `docs/design/team-skills.md`, optionally `tests/tycoon_srv.js` | section 7 | S2 acceptance below |
 
 Files that will change across S2 and what each needs:
@@ -713,3 +713,18 @@ with the decisions marked "decided" below. Every row is decided; the test labell
 | Jail roll with doubles | the window is open in Côn Đảo for Thiên Cơ and Ngục Trung (that roll is a move and the move leaves Côn Đảo); Thời Không is not | **decided 2026-12-23**: accepted. A dice skill window is open only if the seat is really allowed to roll: the dice step exists only after an accepted roll (step `roll` or `jail`), Thiên Cơ and Ngục Trung also need a move to happen (`nomove` otherwise), Thời Không never in Côn Đảo |
 | `jailExit` mark | placed only for a seat that picked Ngục Trung; never stacks; stays while the seat is re-jailed | **decided 2026-12-23**: accepted |
 | Steps | Thời Không `{ k: 'skill', outcome: 'use', d }`, Thiên Cơ / Ngục Trung `n` = the squares changed / added; payload fields of §3.5 only, no new `what` / `why` code | none |
+
+### 9.5 What S2-G implemented, and the provisional choices (status 2026-12-23)
+
+Implemented as §1.2 H17–H21 and §2.6 say. `debtAid(s, amt, steps)` runs the `debt` hook in `SK.hookOrder` order (Đồng Sinh, then Hoán Cốt, each at most once per debt, stop as soon as `P.cash >= amt`); `charge()` calls it on a shortfall before the `debt` step (so a covered debt is paid normally with `afterPay`), `loanDue()` calls it before the selling loop. `sellValue(G, i)` keeps its signature and pays `invested × sellRate` while the owner carries the `fullSale` mark (`SELL_RATE = 0.5` otherwise, bit-for-bit the old `/ 2`); `liquid` follows, so the instant-bankruptcy test uses the full value. `clearFullSale(s, why, steps)` runs at the four exits: `doPayDebt` (`why: 'paid'`), `liquidate` (`'bankrupt'`, also from `doBankrupt`), `insure` (`'rescue'`), `loanDue` settled (`'loan'`). H21: `dropSeatEffects` was already called by `liquidate` (S2-F); nothing else changed there. Skills off: no code path differs (golden trace identical).
+
+| Point | What the engine does now | Status |
+|---|---|---|
+| Đồng Sinh amount | `min(share(V0, capV0, 10), shortfall, teammate cash)`; a transfer of 0 spends nothing; the teammate must be in the game and unsealed; the debtor's own seal does not matter | provisional: r10 on the cap (V0 = 3000 gives 300) |
+| Hoán Cốt spent | on the first shortfall that Đồng Sinh did not cover, even if nothing is sold (O11); not spent while the debtor is sealed | as the design |
+| Loan due | `debtAid` before the loop; the loop sells the cheapest property while short, so a loan that cannot be covered sells every property before `liquidate` (insure then has nothing left to sell; this is the old behaviour) | as the old loop |
+| Steps | Đồng Sinh `{ k: 'skill', id: 'dongsinh', s: teammate, outcome: 'effect', what: 'aid', on: debtor, money: [[mate, -x], [debtor, +x]] }`; Hoán Cốt `outcome: 'effect', what: 'fullSale'` and, when the mark goes, `outcome: 'end', what: 'fullSale', why: 'paid' | 'bankrupt' | 'rescue' | 'loan'`; payload fields of §3.5 only | provisional |
+| Metrics | Đồng Sinh: one `trigger` with the amount; Hoán Cốt: one `trigger` per debt, emitted when the mark ends, value = the extra money the sales paid over 50 % (0 when nothing was sold) | provisional |
+| Anti-loop | Đồng Sinh's transfer, the rescue and bankruptcy payments fire no `afterPay` hook; the rent / tax paid after a covering aid does | as S2-F |
+| Test fallout | `tests/tycoon_skills_dice.js` and `tests/tycoon_skills_move.js` used `hoancot` as a pick that acts nowhere; it acts now, so they use `dihinh` (not wired yet) | test change only |
+
