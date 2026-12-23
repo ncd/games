@@ -159,4 +159,4 @@ function findAnomalies(m, th = THRESHOLDS) {
   return out;
 }
 
-module.exports = { computeMetrics, findAnomalies, wilson, quantile, summarize, THRESHOLDS, CI_Z };
+module.exports = { computeMetrics, findAnomalies, wilson, quantile, summarize, isFinished, hasWinner, playersOf, THRESHOLDS, CI_Z };

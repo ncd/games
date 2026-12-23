@@ -242,4 +242,4 @@ async function main(argv) {
 
 if (require.main === module && isMainThread) main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error('error: ' + e.message); process.exit(2); });
 
-module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, parseArgs, engineHash };
+module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, normalize, parseArgs, engineHash };

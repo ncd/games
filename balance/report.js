@@ -157,4 +157,4 @@ function main(argv) {
 
 if (require.main === module) { try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error('error: ' + e.message); process.exit(2); } }
 
-module.exports = { buildReport, renderMarkdown, tables, toCsv, writeReport, summary };
+module.exports = { buildReport, renderMarkdown, tables, toCsv, writeReport, summary, pct, num, level, table };

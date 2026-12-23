@@ -61,6 +61,7 @@ node tests/tycoon_balance.js               # balance numbers as data (BALANCE, w
 node tests/tycoon_legal.js                 # legalActions = what the rules accept; decide hook plays computer seats
 node tests/balance_cli.js                  # balance:simulate: same seeds => same games for any worker count, resume, replay
 node tests/balance_metrics.js              # balance:report: Wilson CI, metrics, anomaly flags, report files
+node tests/balance_compare.js              # balance:compare: paired CI on known data, pairing checks, identical sides, real A/B with another balance
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
@@ -100,6 +101,29 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
     interval excludes the fair share (rows with at least 30 games), a character with no win although 5+ were expected,
     unfinished games, more than half the games at the round limit, unusually short / long games.
   - Old `games.jsonl` lines (before `out` existed) are still read and replayed; the bankruptcy columns then skip them.
+- `balance/compare.js` (`npm run balance:compare -- <options>`, `--help` lists them): plays two configurations over the SAME
+  per-game seeds and reports the paired differences B - A. A side is a run dir (`--a <dir>`, nothing is played) or settings that
+  are simulated into `<compare dir>/a` or `/b`: shared options (`--board --games --seed --players --chars --max-round --cash --opts
+  --balance --workers`) plus per-side ones (`--a-balance file.json`, `--b-balance`, `--a-cash`, `--a-opts`, `--a-max-round`, same for b). A side
+  played from settings starts from the other side's run dir when that is given. Files go to `balance/runs/<compare-id>/`
+  (`--compare-id`, `--out`; an existing compare dir is resumed): `compare.md`, `compare.json`, `compare-<table>.csv` and the sides `a/`, `b/`
+  (replayable like any run).
+
+  ```sh
+  npm run balance:compare -- --board tycoon2:hex --players 2-6 --games 500 --seed 7 --b-balance candidate.json
+  npm run balance:compare -- --a balance/runs/base --b balance/runs/candidate
+  ```
+  - Before anything is compared the pairing is checked: same game indices, and for each game the same seed, table size and
+    characters on the same seats (the board, base seed, players and characters of both sides must also match). Games of A and B drift
+    apart once the change matters, so the pairing mostly fixes the table setup and the early dice; the intervals use the paired
+    differences either way.
+  - Per metric, B - A with a paired interval: win rate by character and by seat (Newcombe's paired interval, exact McNemar p-value,
+    lost / gained wins), finished rate, mean rounds and turns, bankruptcies per game (paired differences, normal interval), and the
+    number of games where the winner changed. Win rates and length use the games finished on both sides.
+  - Flags (`THRESHOLDS` at the top of `balance/compare.js`): the 99% interval of a character / seat row (32 characters at once) or the 95%
+    interval of a single metric excludes 0, for rows with at least 30 paired games.
+  - `comparePaired(recsA, recsB, { roster, thresholds, pair })` is pure (no I/O): two arrays of game records plus the fields that must match;
+    it throws when they are not the same games. The bot-vs-bot harness (V1) feeds it records played with different `decide` policies.
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
 

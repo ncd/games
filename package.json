@@ -6,7 +6,8 @@
     "start": "node server.js",
     "dev": "node server.js",
     "balance:simulate": "node balance/simulate.js",
-    "balance:report": "node balance/report.js"
+    "balance:report": "node balance/report.js",
+    "balance:compare": "node balance/compare.js"
   },
   "dependencies": {
     "serve": "^14.2.4",
