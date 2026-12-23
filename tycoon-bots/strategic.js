@@ -14,6 +14,14 @@
   // built-in computer, 2000 paired-seed games each: keeping a cash reserve LOST games (money spent on land stays in
   // net worth and loans / mortgages cover debts), so the reserve is off by default: square 4p 22.9% → 28.7%,
   // hex 4p 25.4% → 27.9%, hex 6p 17.3% → 20.0% win rate for that seat.
+  // Measured 2026-12-23 on top of that, 8000 paired games per board, new vs the version without the money decisions (the two tables
+  // share the table setup, so the difference of the seat's wins has a tight interval): `debt` + `repay` +0.1 pp hex 4p [-0.1, +0.4],
+  // +0.2 square 4p [-0.2, +0.5], +0.2 hex 6p [-0.1, +0.4] (on by default: principled, never worse). `jail` (waiting in Côn Đảo when
+  // the board is dangerous) cut the bankruptcies of the seat by 1.5-3 pp but not the wins: jailTurn 250 hex 4p -0.1 [-0.8, +0.5],
+  // square 4p +0.3 [-0.4, +0.9], hex 6p -0.5 [-1.1, +0.2] (-0.6 [0.0, +1.3] against the same bot without jail); jailTurn 0 (waits
+  // a lot) -2.1 hex / -1.3 square; jailTurn 600 (= always pay, what the built-in computer does) 0.0 / +0.2: a free turn is worth more
+  // than the rent it risks, so `jail` stays off. Tried and dropped (no effect): a loan to redeem a mortgage in its last round (the loan
+  // slot is usually taken), cash kept back for loans / mortgages falling due (+0.07 [-0.06, +0.20]).
   const WEIGHTS = Object.freeze({
     horizon: 8,          // turns of foe movement used to value a square (capped by the turns left in the game)
     reserveMin: 0,       // cash always kept
@@ -22,6 +30,21 @@
     nearWinRelax: 0.5,   // reserve factor when the move completes a goal one step from a monopoly win
     takeoverMin: 0.05,
     picks: true,         // choose festival / free upgrade / attack-card targets with the board model   // takeover when the income swing over the horizon ≥ this share of the price (or it completes / breaks a group)
+    jail: false,         // Côn Đảo: pay / use the card / wait for doubles by the rent I would pay vs what a free turn is worth
+    jailTurn: 250,       // money value of one free turn besides the salary share (development, buying chances)
+    jailEnd: 6,          // that value fades when fewer rounds than this are left
+    jailCardKeep: 50,    // use a jail card only when a free turn is worth at least this much (the card saves a later fee)
+    debt: true,          // debt: loan / mortgage first (lowest cost per money raised), then sell the square whose income I miss least
+    loanHold: 3,         // rounds a loan is expected to run (interest = LOAN_INT × (1 + this))
+    mortHold: 3,         // same for a mortgage
+    mortRisk: 1.5,       // a mortgage that is not redeemed loses the landmark: its interest counts this much more than a loan's
+    repay: true,         // repay loans / redeem mortgages by my own thresholds (the built-in ones are skipped)
+    repayKeep: 300,      // cash kept after repaying a loan
+    redeemKeep: 300,     // cash kept after redeeming a mortgage
+    repayDue: 1,         // ... or repay / redeem anyway when this many rounds or fewer are left and the cash is enough
+    bidIncome: 1,        // auction: the income the square brings me over the horizon counts this much on top of what it cost to build
+    bidKeep: 300,        // auction: cash never bid away
+    bidNear: 1.5,        // auction: the value rises by this factor when the square brings me one step from a monopoly win
   });
 
   function make(T, opts = {}) {
@@ -136,11 +159,110 @@
       if (score(i) < 0) return G.pick.optional ? { t: 'pickSkip' } : null;
       return { t: 'pick', i };
     }
-    return function decide(G, s, legal) {
+    // is `a` among the legal actions? (decisions only ever return one of them)
+    const legalOf = (legal, t, f) => legal.find(a => a.t === t && (!f || f(a)));
+
+    // Côn Đảo: leave now (card / fee) or roll for doubles. Moving normally is worth the salary share plus the value of a free turn,
+    // minus the rent and tax I expect from the squares I would land on; waiting is safe from rent (and rent still comes in).
+    function jail(G, s, legal) {
+      const pay = legalOf(legal, 'jailpay'), card = legalOf(legal, 'jailcard');
+      if (!pay && !card) return null;
+      const f = M.fromPos(T.ISLAND_POS, 1), H = G.pl[s].hold;
+      let cost = 0;
+      for (let i = 0; i < N; i++) {
+        if (!f[i]) continue;
+        if (i === T.TAX_POS) { cost += f[i] * T.netWorth(G, s) * T.TAX_RATE; continue; }
+        if (!T.isProp(i)) continue;
+        const o = G.props[i].owner;
+        if (o >= 0 && !G.pl[o].out && (T.isFoe ? T.isFoe(G, s, o) : o !== s)) cost += f[i] * T.rentFor(G, i, s);
+      }
+      cost *= H.free > 0 ? 0.3 : H.half > 0 ? 0.6 : 1; // a free ticket / half-price coupon covers a big rent
+      const left = G.maxRound ? Math.max(0, G.maxRound - G.round) : W.jailEnd;
+      const gain = T.SALARY * Math.min(1, M.rollsPerTurn * 7 / N) + W.jailTurn * Math.min(1, left / W.jailEnd) - cost;
+      const worth = gain * 5 / 6; // 1 / 6 of the waiting turns end in doubles anyway
+      if (card && worth > W.jailCardKeep) return card;
+      if (pay && worth > T.jailFeeOf(G, s)) return pay;
+      return legalOf(legal, 'roll', a => !a.par);
+    }
+
+    // debt: pay when the cash is there; otherwise raise money where it costs least per money raised
+    function debt(G, s, legal) {
+      const P = G.pl[s], D = G.debt;
+      const pay = legalOf(legal, 'pay');
+      if (pay) return pay;
+      const short = D.amt - P.cash;
+      // 1. loan or mortgage: they keep the squares (and their income), only the interest is lost
+      const cheap = [];
+      for (const a of legal) {
+        if (a.t === 'borrow') cheap.push({ a, raise: a.amt, cost: a.amt * T.LOAN_INT * (1 + W.loanHold) });
+        else if (a.t === 'mortgage') { const raise = T.mortAmt(G, a.i); cheap.push({ a, raise, cost: raise * T.MORT_INT * (1 + W.mortHold) * W.mortRisk }); }
+      }
+      const pickBest = xs => { const c = xs.filter(x => x.raise >= short); return c.length ? c.reduce((a, b) => (b.cost < a.cost ? b : a)) : xs.reduce((a, b) => (b.raise > a.raise ? b : a)); };
+      if (cheap.length) return pickBest(cheap).a;
+      // 2. sell (a landmark goes to auction: at least 80% of what it cost instead of 50%): lose the value that is not paid back
+      //    plus the income the square (and the group / tours it supports) would bring over the horizon
+      const land = foeLandings(G, s), sells = [];
+      for (const a of legal) {
+        if (a.t !== 'sell' && a.t !== 'auction') continue;
+        const i = a.i, inv = T.invested(G, i), p = G.props[i];
+        if (a.t === 'sell' && legal.some(x => x.t === 'auction' && x.i === i)) continue;
+        const raise = a.t === 'auction' ? T.aucFloor(G, i) : T.sellValue(G, i);
+        sells.push({ a, raise, cost: inv - raise + income(G, land, i, s, p.lv) - income(G, land, i, -1, p.lv) });
+      }
+      if (!sells.length) return null;
+      const cover = sells.filter(x => x.raise >= short);
+      return (cover.length ? cover.reduce((a, b) => (b.cost < a.cost ? b : a)) : sells.reduce((a, b) => (b.cost / b.raise < a.cost / a.raise ? b : a))).a;
+    }
+
+    // repay a loan / redeem mortgages when the cash allows it (interest grows every round; a mortgage that is not redeemed in time loses the landmark)
+    function liquidity(G, s, legal) {
+      const P = G.pl[s];
+      const rep = legalOf(legal, 'repay');
+      if (rep) { const owe = T.loanOwed(P.loan, G.round); if (P.cash >= owe + W.repayKeep || (P.loan.due - G.round <= W.repayDue && P.cash >= owe)) return rep; }
+      let best = null;
+      for (const a of legal) {
+        if (a.t !== 'redeem') continue;
+        const m = G.props[a.i].mort, back = T.mortBack(m, G.round), left = m.due - G.round;
+        if (!(P.cash >= back + W.redeemKeep || (left <= W.repayDue && P.cash >= back))) continue;
+        if (!best || left < best.left) best = { a, left };
+      }
+      return best ? best.a : null;
+    }
+
+    // Highest bid of seat v in the auction A of a landmark (never above the cash minus bidKeep, 0 = do not bid): what the square is
+    // worth to me = what it cost to build (it stays in net worth at that value) + the extra income it brings me (a group it completes
+    // doubles the rent of the other squares too); a bid that wins the game is worth all the cash.
+    function bidMax(G, v, A) {
+      const P = G.pl[v], i = A.i, p = G.props[i], cap = P.cash - W.bidKeep;
+      if (cap < T.aucFloor(G, i) || A.s === v) return 0;
+      const keep = { owner: p.owner, lv: p.lv }, land = foeLandings(G, v), sum = () => GROUP_IDX[SQ[i].g].reduce((t, j) => t + (G.props[j].owner === v ? T.rentBase(G, j) * land[j] : 0), 0);
+      let val, win;
+      try {
+        p.owner = -1; p.lv = 5; const without = sum();
+        p.owner = v; const gain = sum() - without;
+        win = !!T.monopolyWin(G, v);
+        val = A.val + W.bidIncome * Math.max(0, gain);
+      } finally { p.owner = keep.owner; p.lv = keep.lv; }
+      if (win) return T.r10(cap);
+      if (nearWin(G, v, i, 5)) val *= W.bidNear;
+      return Math.max(0, T.r10(Math.min(cap, val)));
+    }
+
+    function decide(G, s, legal) {
+      if (W.jail && G.step === 'jail') return jail(G, s, legal);
+      if (W.debt && G.step === 'debt' && G.debt) return debt(G, s, legal);
+      if (W.repay && (G.step === 'roll' || G.step === 'end')) {
+        const a = liquidity(G, s, legal);
+        if (a) return a;
+        if (G.step === 'roll') { const par = T.botParity(G, s); return par ? { t: 'roll', par } : { t: 'roll' }; } // the built-in repay / redeem rules are skipped
+        return null;
+      }
       if (G.step === 'visit' && G.visit) return visit(G, s, legal);
       if (W.picks && G.step === 'pick' && G.pick) return pick(G, s, legal);
       return null; // the built-in computer plays every other decision
-    };
+    }
+    decide.bidMax = bidMax; // auctions are not turns, so the controller has no hook for them yet (see docs/design/team-skills.md V3)
+    return decide;
   }
   return { make, WEIGHTS };
 });

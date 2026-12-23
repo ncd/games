@@ -157,9 +157,20 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 
 - `tycoon-bots/board-model.js`: landing probabilities of the real board (`TycoonBoardModel.of(T)`), test
   `node tycoon-bots/test/board-model.js`.
-- `tycoon-bots/strategic.js`: the strategic policy (`make(T, { weights })` returns `decide(G, s, legal)`; it only decides
-  buy / build / tour / takeover and picks, everything else is `null` = the built-in computer). Quick check:
-  `node tycoon-bots/test/strategic.js [games]`. Measure it (or any weights variant) with the Balance Lab: `npm run balance:bots`.
+- `tycoon-bots/strategic.js`: the strategic policy (`make(T, { weights })` returns `decide(G, s, legal)`). It decides buy / build /
+  tour / takeover and the picks (festival, free upgrade, attack cards) from the board model, plus the money decisions: debt (pay;
+  else a loan or a mortgage first, the lowest interest per money raised, then sell or auction the square whose income and value I
+  miss least) and loans / mortgages (repay and redeem by its own thresholds). Côn Đảo (`jail`: rent and tax expected on a normal turn
+  against the salary share and the value of a free turn) is implemented but off: it did not win more (see the measurements at the top of
+  the file). Everything else is `null` = the built-in computer plays. Every decision has a weight switch (`picks`, `debt`, `repay`,
+  `jail`) so a variant can be measured against the current one. `decide.bidMax(G, v, A)` is the auction bid cap (value of the square to
+  me, never above cash - `bidKeep`); auctions are not turns, so the controller has no hook for it and the bots still bid with
+  `botAucMax` (see V3 in the design doc).
+  Quick checks: `node tycoon-bots/test/strategic.js [games]` (never refused, games finish, the seat decides visit / debt / roll steps),
+  `node tycoon-bots/test/liquidity.js` (hand-made states: never pays a fee it cannot afford, borrows the smallest covering package,
+  mortgage before sale, repays only with spare cash, bid cap). Measure a change with the Balance Lab (`npm run balance:bots`). To
+  compare two variants of the bot directly, run both with the same `--seed --games` and diff the new seat's wins game by game (both
+  mixed tables share the table setup): that interval is 3-5 times tighter than the difference of the two lifts.
 
 ## Design docs
 
