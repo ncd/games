@@ -64,6 +64,7 @@ node tests/balance_metrics.js              # balance:report: Wilson CI, metrics,
 node tests/balance_compare.js              # balance:compare: paired CI on known data, pairing checks, identical sides, real A/B with another balance
 node tests/balance_bots.js                 # balance:bots: policy specs, per-seat policies, paired analysis on known data, mixed table on the real rules (no refused action)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
+node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -171,6 +172,26 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   mortgage before sale, repays only with spare cash, bid cap). Measure a change with the Balance Lab (`npm run balance:bots`). To
   compare two variants of the bot directly, run both with the same `--seed --games` and diff the new seat's wins game by game (both
   mixed tables share the table setup): that interval is 3-5 times tighter than the difference of the two lifts.
+
+## Skills (S1: logic and tests only, no UI)
+
+- `tycoon-skills/skills.js` (UMD like `tycoon-bots/*.js`: browser global `TycoonSkills`, Node, server; pure, no `Math.random`, no
+  clock; it does not call or change the engine, the hooks are S2). Only the 25 optional skills live here; character abilities
+  stay in `BALANCE` of `tycoon-hex/engine.js`.
+- **Registry** (`REGISTRY`, deeply frozen): per skill `id`, `num`, `name` (Hán-Việt), `nameVi` (approved, `docs/design/skill-names-vi.md`),
+  `group`, `kind`, `limit` (`per` match / lap / group / none, `n`), `tags`, `window`, `target`, `teamOnly`, `hooks` + `prio` (order of
+  §6), `params` (every number of §5 as data, with its declared `ranges`) and `variants` / `variant` (none yet).
+  `withSkillParams({ <id>: { params, variant } }[, base])` returns a new registry and rejects unknown ids / keys / variants, non-numbers,
+  non-integer counts and values outside the range (same idea as `withBalance`); `variant` can only name a variant the skill declares.
+- **State** (`newState(reg, { mode, v0, picks })`, kept by the caller as `G.skills`, plain JSON): per seat the 2 picks, uses per
+  limit (`used`, per-lap `lapUsed`, per-group `groups`), `laps` / `turns` counters, the once-per-turn flag of replace-the-roll skills and
+  `fx` marks (freeze, lock, zen, seal, rentUp, salaryCut, shield, mirror, fullSale); table-wide `traps` / `wards` per square, the
+  bounded metric event log `events` with exact totals `stats`. Helpers change the state they are given in place:
+  `validatePicks`, `canUse` / `why` / `spend` / `usesLeft`, `addMark` / `consumeMark` / `placeEffect`, `isSealed` / `isLocked` /
+  `isProtected`, `tickTurnStart` / `tickLap` / `tickRound`, `scanTraps(…, rng)`, `randomCard(hold, rng)`, `paymentHooks`,
+  `resolveTargeted` (user not sealed, target valid, mirror, shield, apply; never moves money or tokens), `metricEvent` / `record` /
+  `drainEvents`. Chances take an `rng()` from the caller (the engine's seeded RNG in S2).
+- Test: `node tycoon-skills/test/skills.js`.
 
 ## Development plan (decided 2026-12-23)
 

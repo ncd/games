@@ -1,0 +1,480 @@
+// Skill system core (roadmap S1, design: docs/design/team-skills.md §4-§6, §8): the registry of the 25 optional skills as data,
+// the per-player skill state (a plain JSON object the caller keeps in G.skills), limits, marks and durations placed on others,
+// the order of resolution of a targeted skill, and the metric events. Pure: it never calls or changes the engine, never reads a
+// clock and never uses Math.random (chances take an `rng()` in [0, 1) from the caller: the engine's seeded RNG in S2). The engine
+// hooks that apply money / position changes are S2; this module only says what is allowed, what blocks what, and what to apply.
+//   const reg = TycoonSkills.REGISTRY                       frozen: { list, byId, ids }
+//   const reg2 = TycoonSkills.withSkillParams({ kimdan: { params: { refundRate: 0.4 } } })      (throws on bad overrides)
+//   const S = TycoonSkills.newState(reg, { mode, v0, picks: [['kimdan', 'sucdia'], ...] })       // G.skills, JSON-serialisable
+//   canUse / spend / usesLeft, tickTurnStart / tickLap / tickRound, addMark / consumeMark / placeEffect, resolveTargeted, ...
+// Helpers that take the state change it in place (the engine mutates G the same way); nothing else is touched.
+// Only optional skills live here. Character abilities (the Fixed Skill) stay in BALANCE of tycoon-hex/engine.js.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TycoonSkills = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ── raw definitions ──────────────────────────────────────────────────────────────────────────────────────────
+  // p: { key: [default, min, max, 1 (integer)] }. Every number of a skill in §5 is a param (shares of V0 are fractions of V0, rates
+  // are fractions, `uses` is the count of its limit). Structural single counts (one trap per square, one salary mark per target,
+  // one toll per move is `maxPerMove`...) are not tunable unless §5 states a number for them.
+  // per: 'match' | 'lap' | 'group' | 'none' (limit window); group = §5 group number; window = where an active may be used (§4.5):
+  // 'roll' (own turn, before the roll, first roll, not in jail), 'dice' (after the dice, not in jail for 10), 'debt'.
+  // hooks + prio: where the skill takes part in §6 (HOOKS order); lower prio runs first inside one hook; prio follows the order of §6.
+  const I = (v, min, max) => [v, min, max, 1];
+  const F = (v, min, max) => [v, min, max];
+  const HOOKS = Object.freeze(['turnStart', 'roll', 'dice', 'path', 'rent', 'payment', 'owner', 'debt']);
+  const GROUPS = Object.freeze(['Sinh tồn & phòng thủ', 'Tài chính', 'Di chuyển & xúc xắc', 'Tấn công', 'Khống chế & bẫy', 'Team Mode']);
+  const RAW_DEFS = [
+    { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
+      p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1) } },
+    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Ẩn Thân', group: 1, kind: 'active', per: 'match', tags: ['self', 'replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
+    { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
+      p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1) } },
+    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: 'Vượt Ngục Bỏ Trốn', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
+      p: { uses: I(2, 1, 9), maxExtra: I(3, 1, 6) } },
+    { id: 'nhatban', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
+      p: { uses: I(1, 1, 3), rate: F(0.2, 0, 1) } },
+    { id: 'mailo', num: 6, name: 'Mãi Lộ Tiền', nameVi: 'Thu Phí Qua Đường', group: 2, kind: 'passive', per: 'none', tags: ['rent.mod'], window: [], target: null, teamOnly: false, hooks: ['path'], prio: 70,
+      p: { tollRate: F(0.1, 0, 1), maxPerMove: I(1, 1, 3) } },
+    { id: 'thienhang', num: 7, name: 'Thiên Hàng Hoành Tài', nameVi: 'Lộc Trời', group: 2, kind: 'passive', per: 'lap', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 105,
+      p: { uses: I(1, 1, 9), bonusRate: F(0.5, 0, 2) } },
+    { id: 'hoathach', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'match', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
+      p: { uses: I(1, 1, 9), amountV0: F(0.05, 0, 1) } },
+    { id: 'sucdia', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'match', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
+      p: { uses: I(1, 1, 9), minSteps: I(1, 1, 12), maxSteps: I(4, 1, 12) } },
+    { id: 'thoikhong', num: 10, name: 'Thời Không Nghịch Chuyển', nameVi: 'Đổi Vận', group: 3, kind: 'active', per: 'lap', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 150,
+      p: { uses: I(1, 1, 9) } },
+    { id: 'thienco', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'match', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
+      p: { uses: I(1, 1, 9), delta: I(1, 1, 3), minMove: I(1, 1, 12) } },
+    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'match', tags: ['attack.single', 'replaces-roll'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
+      p: { uses: I(1, 1, 9) } },
+    { id: 'phongtoa', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
+    { id: 'dieuthu', num: 14, name: 'Diệu Thủ Không Không', nameVi: 'Trộm Thẻ', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 214,
+      p: { uses: I(1, 1, 9), takeCount: I(1, 1, 3), reflectCount: I(1, 0, 3), parityCap: I(3, 1, 3) } },
+    { id: 'tauhoa', num: 15, name: 'Tẩu Hỏa Nhập Ma', nameVi: 'Tăng Giá Thuê', group: 4, kind: 'active', per: 'match', tags: ['debuff.rent'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'rent'], prio: 90,
+      p: { uses: I(1, 1, 9), rentMult: F(1.2, 1, 3) } },
+    { id: 'tietlo', num: 16, name: 'Tiệt Lộ Đoạt Lương', nameVi: 'Chặn Lương', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'path'], prio: 80,
+      p: { uses: I(1, 1, 9), cutRate: F(0.5, 0, 1) } },
+    { id: 'diavong', num: 17, name: 'Địa Võng Phược Tiên', nameVi: 'Thiên La Địa Võng', group: 5, kind: 'active', per: 'match', tags: ['trap'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'path'], prio: 50,
+      p: { uses: I(1, 1, 9), chance: F(0.35, 0, 1), laps: I(1, 1, 3) } },
+    { id: 'dinhthan', num: 18, name: 'Định Thân Pháp', nameVi: 'Đóng Băng', group: 5, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 10,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
+    { id: 'phongan', num: 19, name: 'Phong Ấn Thần Thông', nameVi: 'Khóa Kỹ Năng', group: 5, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 40,
+      p: { uses: I(1, 1, 9), maxRounds: I(3, 1, 10) } },
+    { id: 'cankhon', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'match', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
+      p: { uses: I(1, 1, 9) } },
+    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Miễn Trả Giá', group: 5, kind: 'active', per: 'match', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
+      p: { uses: I(1, 1, 9), laps: I(1, 1, 3) } },
+    { id: 'tamlinh', num: 22, name: 'Tâm Linh Tương Thông', nameVi: 'Chia Lộc', group: 6, kind: 'passive', per: 'none', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['payment'], prio: 110,
+      p: { shareRate: F(0.05, 0, 1) } },
+    { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'match', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
+      p: { uses: I(1, 1, 9), shields: I(1, 1, 3) } },
+    { id: 'dongsinh', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'match', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
+      p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1) } },
+    { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'match', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
+      p: { uses: I(1, 1, 9) } },
+  ];
+  freezeDeep(RAW_DEFS);
+  // optional per skill: variants: { name: { text } } = named alternative effects for the Lab (none yet); the selected one is def.variant.
+
+  const PER = ['match', 'lap', 'group', 'none'];
+  const KINDS = Object.freeze(['trigger', 'use', 'blocked', 'wasted']);
+  const MODES = Object.freeze(['solo', 'team']);
+  const MAX_EVENTS = 2000; // bounded event log per state; older events are dropped (counted in S.dropped), S.stats keeps exact totals
+
+  // marks / effects placed on a player (P.fx). max = how many of that kind a player can carry (null = unlimited)
+  const MARKS = Object.freeze({
+    freeze: { max: 1 },     // 18: no roll / move on the holder's next turn; consumed at that turn start (tickTurnStart)
+    lock: { max: 1 },       // 13: no buy / build / upgrade / takeover during the holder's next turn
+    zen: { max: 1 },        // 2: no money lost to foes until the start of the holder's next turn
+    seal: { max: 1 },       // 19: skills sealed until the holder passes Start or S.round reaches untilRound
+    rentUp: { max: 1 },     // 15: the next rent the holder pays is multiplied by x
+    salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
+    shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
+    mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
+    fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
+  });
+  const SHIELDED = ['attack.single', 'debuff.rent'];
+  const FORCED_PAYMENTS = Object.freeze(['rent', 'tax', 'toll', 'take', 'card', 'interest']); // forced payments (§5.3 trigger list)
+
+  // ── registry ──────────────────────────────────────────────────────────────────────────────────────────────────
+  const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  function freezeDeep(o) {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) freezeDeep(o[k]); }
+    return o;
+  }
+  function makeDef(raw) {
+    const params = {}, ranges = {};
+    for (const k of Object.keys(raw.p)) {
+      const [v, min, max, int] = raw.p[k];
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new Error('skill ' + raw.id + ': default of ' + k + ' is outside its range');
+      params[k] = v; ranges[k] = { min, max, int: !!int };
+    }
+    if (!PER.includes(raw.per)) throw new Error('skill ' + raw.id + ': bad limit ' + raw.per);
+    if (raw.per !== 'none' && !('uses' in params)) throw new Error('skill ' + raw.id + ': a limited skill needs params.uses');
+    const def = {
+      id: raw.id, num: raw.num, name: raw.name, nameVi: raw.nameVi, group: raw.group, kind: raw.kind,
+      limit: { per: raw.per, n: raw.per === 'none' ? null : params.uses },
+      tags: raw.tags.slice(), window: raw.window.slice(), target: raw.target || null, teamOnly: !!raw.teamOnly,
+      hooks: raw.hooks.slice(), prio: raw.prio, params, ranges,
+      variants: Object.assign({}, raw.variants || {}), variant: raw.variant || null,
+    };
+    if (def.variant !== null && !(def.variant in def.variants)) throw new Error('skill ' + raw.id + ': unknown variant ' + def.variant);
+    return def;
+  }
+  // buildRegistry(rawDefs) → frozen { list (by number), byId, ids }
+  function buildRegistry(rawDefs) {
+    const list = rawDefs.map(makeDef).sort((a, b) => a.num - b.num), byId = {};
+    for (const d of list) {
+      if (byId[d.id]) throw new Error('duplicate skill id ' + d.id);
+      if (list.filter(x => x.num === d.num).length > 1) throw new Error('duplicate skill number ' + d.num);
+      for (const h of d.hooks) if (!HOOKS.includes(h)) throw new Error('skill ' + d.id + ': unknown hook ' + h);
+      byId[d.id] = d;
+    }
+    return freezeDeep({ list, byId, ids: list.map(d => d.id) });
+  }
+  const REGISTRY = buildRegistry(RAW_DEFS);
+
+  // params that must hold together (checked after the overrides are applied)
+  const CROSS = { sucdia: p => p.minSteps <= p.maxSteps };
+
+  // withSkillParams(overrides[, base]) → a new frozen registry. overrides = { <skillId>: { params: { key: value }, variant: name | null } }
+  // (the candidate-file format of §8: skills.<id>.params / skills.<id>.variant). Unknown skill ids / params keys / variants, non-numbers,
+  // non-integers for counts and values outside the range declared next to the default are rejected with an Error; `base` is not changed.
+  function withSkillParams(overrides, base) {
+    base = base || REGISTRY;
+    if (!isObj(overrides)) throw new Error('withSkillParams: overrides must be an object');
+    const raws = base.list.map(d => {
+      const p = {}; for (const k of Object.keys(d.params)) p[k] = [d.params[k], d.ranges[k].min, d.ranges[k].max, d.ranges[k].int ? 1 : 0];
+      return { id: d.id, num: d.num, name: d.name, nameVi: d.nameVi, group: d.group, kind: d.kind, per: d.limit.per, tags: d.tags, window: d.window, target: d.target,
+        teamOnly: d.teamOnly, hooks: d.hooks, prio: d.prio, p, variants: d.variants, variant: d.variant };
+    });
+    for (const id of Object.keys(overrides)) {
+      const raw = raws.find(r => r.id === id), o = overrides[id];
+      if (!raw) throw new Error('withSkillParams: unknown skill id ' + id);
+      if (!isObj(o)) throw new Error('withSkillParams: ' + id + ' must be an object { params, variant }');
+      for (const k of Object.keys(o)) if (k !== 'params' && k !== 'variant') throw new Error('withSkillParams: ' + id + ': unknown field ' + k + ' (use params / variant)');
+      if (o.params !== undefined) {
+        if (!isObj(o.params)) throw new Error('withSkillParams: ' + id + '.params must be an object');
+        for (const k of Object.keys(o.params)) {
+          const v = o.params[k], spec = raw.p[k];
+          if (!spec) throw new Error('withSkillParams: ' + id + ': unknown param ' + k);
+          if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('withSkillParams: ' + id + '.' + k + ' must be a finite number');
+          if (spec[3] && !Number.isInteger(v)) throw new Error('withSkillParams: ' + id + '.' + k + ' must be an integer');
+          if (v < spec[1] || v > spec[2]) throw new Error('withSkillParams: ' + id + '.' + k + ' = ' + v + ' is outside [' + spec[1] + ', ' + spec[2] + ']');
+          spec[0] = v;
+        }
+      }
+      if (o.variant !== undefined) {
+        if (o.variant !== null && (typeof o.variant !== 'string' || !Object.prototype.hasOwnProperty.call(raw.variants, o.variant))) throw new Error('withSkillParams: ' + id + ': unknown variant ' + JSON.stringify(o.variant));
+        raw.variant = o.variant;
+      }
+    }
+    for (const r of raws) {
+      const cross = CROSS[r.id];
+      if (cross && !cross(Object.fromEntries(Object.keys(r.p).map(k => [k, r.p[k][0]])))) throw new Error('withSkillParams: ' + r.id + ': params contradict each other');
+    }
+    return buildRegistry(raws);
+  }
+
+  // hookOrder(reg, hook[, ids]) → ids of the skills that take part in a hook of §6, in prio order (each skill once)
+  function hookOrder(reg, hook, ids) {
+    if (!HOOKS.includes(hook)) throw new Error('unknown hook ' + hook);
+    return reg.list.filter(d => d.hooks.includes(hook) && (!ids || ids.includes(d.id))).sort((a, b) => a.prio - b.prio).map(d => d.id);
+  }
+  // pool(reg, mode) → ids a player may pick (Solo 21, Team 25)
+  const pool = (reg, mode) => reg.list.filter(d => mode === 'team' || !d.teamOnly).map(d => d.id);
+  // validatePicks(reg, picks, { mode }) → { ok: true } | { ok: false, error: 'count' | 'type' | 'unknown' | 'duplicate' | 'team-only', id? }
+  function validatePicks(reg, picks, opts) {
+    const mode = (opts && opts.mode) || 'solo';
+    if (!MODES.includes(mode)) throw new Error('unknown mode ' + mode);
+    if (!Array.isArray(picks) || picks.length !== 2) return { ok: false, error: 'count' };
+    for (const id of picks) { if (typeof id !== 'string') return { ok: false, error: 'type' }; if (!reg.byId[id]) return { ok: false, error: 'unknown', id }; }
+    if (picks[0] === picks[1]) return { ok: false, error: 'duplicate', id: picks[0] };
+    for (const id of picks) if (reg.byId[id].teamOnly && mode !== 'team') return { ok: false, error: 'team-only', id };
+    return { ok: true };
+  }
+  // amount helper: a share of a base (V0, a group's base price, a payment). Rounded to whole money; the engine may round differently in S2.
+  const share = (base, rate) => Math.round(base * rate);
+
+  // ── state (G.skills) ─────────────────────────────────────────────────────────────────────────────────────────
+  // {
+  //   v: 1, mode: 'solo' | 'team', v0, round,                 round = table round (G.round), updated by tickRound / tickTurnStart
+  //   pl: [ { ids: [a, b] | [],                               the 2 picks ([] = seat without skills)
+  //           laps, turns,                                    P.laps copy (tickLap) and number of turns started by the seat (tickTurnStart)
+  //           used: { id: n },                                uses this match (all limits)
+  //           lapUsed: { id: { lap, n } },                    uses in the lap `lap` (per-lap limits; stale once P.laps moves on)
+  //           groups: { id: { group: n } },                   uses per colour group (once-per-group limits)
+  //           rollSkill: bool,                                a replace-the-roll skill was used this turn (at most one per turn)
+  //           fx: [ { id: 'shield' | 'mirror' | ..., ...} ]   marks on this seat (MARKS), data in each mark
+  //   } ],
+  //   traps: { square: { owner, until } }, wards: { square: { owner, until } }     until = owner's P.laps at which it ends
+  //   events: [ { id, seat, kind, value } ], dropped, stats: { seat: { id: { kind: { n, value } } } }
+  // }
+  function newState(reg, o) {
+    o = o || {};
+    const mode = o.mode || 'solo';
+    if (!MODES.includes(mode)) throw new Error('newState: unknown mode ' + mode);
+    if (typeof o.v0 !== 'number' || !Number.isFinite(o.v0) || o.v0 < 0) throw new Error('newState: v0 must be a number >= 0');
+    const picks = o.picks || [];
+    const pl = picks.map((ids, s) => {
+      if (ids !== null && ids !== undefined) { const r = validatePicks(reg, ids, { mode }); if (!r.ok) throw new Error('newState: seat ' + s + ' picks: ' + r.error + (r.id ? ' (' + r.id + ')' : '')); }
+      return { ids: ids ? ids.slice() : [], laps: 0, turns: 0, used: {}, lapUsed: {}, groups: {}, rollSkill: false, fx: [] };
+    });
+    return { v: 1, mode, v0: o.v0, round: o.round || 0, pl, traps: {}, wards: {}, events: [], dropped: 0, stats: {} };
+  }
+  function player(S, seat) {
+    const P = S.pl[seat];
+    if (!P) throw new Error('no skill state for seat ' + seat);
+    return P;
+  }
+
+  // ── limits ────────────────────────────────────────────────────────────────────────────────────────────────────
+  // usesLeft(S, reg, seat, id[, { group }]) → uses left under the skill's limit (Infinity when unlimited). Per group needs ctx.group.
+  function usesLeft(S, reg, seat, id, ctx) {
+    const d = reg.byId[id], P = player(S, seat);
+    if (!d) throw new Error('unknown skill ' + id);
+    const n = d.limit.n;
+    switch (d.limit.per) {
+      case 'none': return Infinity;
+      case 'match': return n - (P.used[id] || 0);
+      case 'lap': { const r = P.lapUsed[id]; return n - (r && r.lap === P.laps ? r.n : 0); }
+      default: {
+        if (!ctx || ctx.group === undefined || ctx.group === null) throw new Error('skill ' + id + ' is limited per group: pass { group }');
+        return n - ((P.groups[id] || {})[String(ctx.group)] || 0);
+      }
+    }
+  }
+  // why(S, reg, seat, id[, ctx]) → null when the seat may use / trigger the skill now, else the first reason:
+  // 'unknown' | 'not-picked' | 'team-only' | 'sealed' | 'window' | 'turn' | 'limit'.  ctx = { window, group }
+  function why(S, reg, seat, id, ctx) {
+    ctx = ctx || {};
+    const d = reg.byId[id], P = S.pl[seat];
+    if (!d) return 'unknown';
+    if (!P || !P.ids.includes(id)) return 'not-picked';
+    if (d.teamOnly && S.mode !== 'team') return 'team-only';
+    if (isSealed(S, seat)) return 'sealed';
+    if (ctx.window !== undefined && !d.window.includes(ctx.window)) return 'window';
+    if (d.tags.includes('replaces-roll') && P.rollSkill) return 'turn';
+    return usesLeft(S, reg, seat, id, ctx) > 0 ? null : 'limit';
+  }
+  const canUse = (S, reg, seat, id, ctx) => why(S, reg, seat, id, ctx) === null;
+  // spend(S, reg, seat, id[, ctx]) → true and the use is counted, or false (nothing changes) when canUse is false. A sealed seat spends nothing.
+  function spend(S, reg, seat, id, ctx) {
+    if (why(S, reg, seat, id, ctx) !== null) return false;
+    const d = reg.byId[id], P = player(S, seat);
+    P.used[id] = (P.used[id] || 0) + 1;
+    if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }
+    if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }
+    if (d.tags.includes('replaces-roll')) P.rollSkill = true;
+    return true;
+  }
+
+  // ── marks (effects placed on a seat) ─────────────────────────────────────────────────────────────────────────
+  // addMark(S, seat, mark) → true, or false when the seat already carries the maximum of that kind (a second cast is wasted)
+  function addMark(S, seat, mark) {
+    const P = player(S, seat);
+    if (!isObj(mark) || !MARKS[mark.id]) throw new Error('unknown mark ' + (mark && mark.id));
+    const max = MARKS[mark.id].max;
+    if (max !== null && P.fx.filter(f => f.id === mark.id).length >= max) return false;
+    P.fx.push(JSON.parse(JSON.stringify(mark)));
+    return true;
+  }
+  const hasMark = (S, seat, id) => player(S, seat).fx.some(f => f.id === id);
+  // consumeMark(S, seat, id) → the mark that was removed (the oldest of that kind), or null. Each mark is consumed exactly once.
+  function consumeMark(S, seat, id) {
+    const P = player(S, seat), i = P.fx.findIndex(f => f.id === id);
+    return i < 0 ? null : P.fx.splice(i, 1)[0];
+  }
+  const removeMarks = (S, seat, id) => { const P = player(S, seat), n = P.fx.length; P.fx = P.fx.filter(f => f.id !== id); return n - P.fx.length; };
+  // sealed: skills cannot be used and passives do not trigger (§5.19). Ends at the next Start pass (tickLap) or when S.round reaches untilRound.
+  const isSealed = (S, seat) => { const P = S.pl[seat]; return !!P && P.fx.some(f => f.id === 'seal' && S.round < f.untilRound); };
+  // locked: during the holder's turn n the lock from skill 13 is active (placed for turn = turns + 1)
+  const isLocked = (S, seat) => { const P = player(S, seat); return P.fx.some(f => f.id === 'lock' && f.turn === P.turns); };
+  // protected (skill 2): until the start of the holder's next turn
+  const isProtected = (S, seat) => { const P = player(S, seat); return P.fx.some(f => f.id === 'zen' && f.turn > P.turns); };
+
+  // placeEffect(S, reg, id, ctx) → true when the effect was placed, false when a mark of that kind was already there (wasted).
+  // Puts the durable effect of a skill on the right seat with the numbers of its params. ctx = { by, on, square }:
+  // by = the user; on = the target seat (13, 15, 16, 18, 19) or the teammate (23); square for 17 / 21. Applies no money or position change.
+  function placeEffect(S, reg, id, ctx) {
+    const d = reg.byId[id], p = d && d.params, by = ctx.by, on = ctx.on;
+    if (!d) throw new Error('unknown skill ' + id);
+    switch (id) {
+      case 'bequan': return addMark(S, by, { id: 'zen', by, turn: player(S, by).turns + p.turns });
+      case 'phongtoa': return addMark(S, on, { id: 'lock', by, turn: player(S, on).turns + p.turns });
+      case 'dinhthan': return addMark(S, on, { id: 'freeze', by, turn: player(S, on).turns + p.turns });
+      case 'phongan': return addMark(S, on, { id: 'seal', by, untilRound: S.round + p.maxRounds });
+      case 'tauhoa': return addMark(S, on, { id: 'rentUp', by, x: p.rentMult });
+      case 'tietlo': return addMark(S, on, { id: 'salaryCut', by, rate: p.cutRate });
+      case 'cankhon': return addMark(S, by, { id: 'mirror', by });
+      case 'songlong': { let any = false; for (const s of [by, on]) for (let k = 0; k < p.shields; k++) any = addMark(S, s, { id: 'shield', by }) || any; return any; }
+      case 'diavong': return placeSquare(S, 'traps', by, ctx.square, player(S, by).laps + p.laps);
+      case 'cuucung': return placeSquare(S, 'wards', by, ctx.square, player(S, by).laps + p.laps);
+      default: throw new Error('skill ' + id + ' places no durable effect');
+    }
+  }
+  function placeSquare(S, table, owner, square, until) {
+    if (!Number.isInteger(square) || square < 0) throw new Error('placeEffect: square must be a non-negative integer');
+    if (S[table][square]) return false; // one trap / ward per square
+    S[table][square] = { owner, until };
+    return true;
+  }
+  const trapAt = (S, square) => S.traps[square] || null;
+  const wardAt = (S, square) => S.wards[square] || null;
+  // scanTraps(S, reg, path, mover, rng[, isFoe]) → { square, index, owner } of the first trap that fires, or null (§6.4). `path` = the squares the
+  // mover passes, in order, WITHOUT the square where the move would end (a trap on the stop square does not fire, O9). Only a foe's trap can
+  // fire; every eligible trap takes exactly one rng() and the first that fires (rng() < params.chance) is removed. Traps stay while their owner is sealed.
+  function scanTraps(S, reg, path, mover, rng, isFoe) {
+    if (typeof rng !== 'function') throw new Error('scanTraps: pass an rng() function');
+    const chance = reg.byId.diavong.params.chance;
+    for (let i = 0; i < path.length; i++) {
+      const t = S.traps[path[i]];
+      if (!t || t.owner === mover || (isFoe && !isFoe(t.owner, mover))) continue;
+      if (rng() < chance) { delete S.traps[path[i]]; return { square: path[i], index: i, owner: t.owner }; }
+    }
+    return null;
+  }
+  // randomCard(hold, rng) → the type of one random card taken from a hold { type: count } (each card equally likely), or null when empty
+  // (Diệu Thủ reflected: the target takes a random card from the user). Types are read in sorted order so the result only depends on rng.
+  function randomCard(hold, rng) {
+    if (typeof rng !== 'function') throw new Error('randomCard: pass an rng() function');
+    const types = Object.keys(hold).sort().filter(t => hold[t] > 0), total = types.reduce((a, t) => a + hold[t], 0);
+    if (!total) return null;
+    let r = Math.floor(rng() * total);
+    for (const t of types) { if (r < hold[t]) return t; r -= hold[t]; }
+    return types[types.length - 1];
+  }
+
+  // ── time ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  // tickRound(S, round): the table round advanced; seals that ran 3 rounds end. Returns the seats whose seal ended.
+  function tickRound(S, round) {
+    if (typeof round !== 'number' || round < S.round) throw new Error('tickRound: round must not go back');
+    S.round = round;
+    const ended = [];
+    S.pl.forEach((P, s) => { const n = P.fx.length; P.fx = P.fx.filter(f => !(f.id === 'seal' && S.round >= f.untilRound)); if (P.fx.length < n) ended.push(s); });
+    return ended;
+  }
+  // tickLap(S, seat, laps): the seat passed Start (P.laps is now `laps`): per-lap counters reset, the seal on the seat ends, and the seat's traps
+  // and wards whose lap is over disappear. Returns { seal: bool, traps: [squares], wards: [squares] } for the animation steps.
+  function tickLap(S, seat, laps) {
+    const P = player(S, seat);
+    if (!Number.isInteger(laps) || laps < P.laps) throw new Error('tickLap: laps must not go back');
+    P.laps = laps;
+    for (const id of Object.keys(P.lapUsed)) if (P.lapUsed[id].lap !== laps) delete P.lapUsed[id];
+    const n = P.fx.length; P.fx = P.fx.filter(f => f.id !== 'seal');
+    const out = { seal: P.fx.length < n, traps: [], wards: [] };
+    for (const table of ['traps', 'wards']) {
+      for (const sq of Object.keys(S[table])) if (S[table][sq].owner === seat && S[table][sq].until <= laps) { delete S[table][sq]; out[table].push(Number(sq)); }
+    }
+    return out;
+  }
+  // tickTurnStart(S, seat[, { round }]) (§6.1): a turn of the seat starts. Counts the turn, clears the once-per-turn flag of replace-the-roll skills,
+  // consumes a freeze mark (→ frozen: skip the roll and the move), ends the lock of the previous turn and the zen of skill 2.
+  // Returns { frozen: bool, expired: [mark ids] }.
+  function tickTurnStart(S, seat, ctx) {
+    const P = player(S, seat), out = { frozen: false, expired: [] };
+    if (ctx && ctx.round !== undefined) tickRound(S, ctx.round);
+    P.turns++; P.rollSkill = false;
+    P.fx = P.fx.filter(f => {
+      let keep = true;
+      if (f.id === 'freeze') { if (f.turn === P.turns) out.frozen = true; keep = f.turn > P.turns; }
+      else if (f.id === 'lock') keep = f.turn >= P.turns;
+      else if (f.id === 'zen') keep = f.turn > P.turns;
+      if (!keep) out.expired.push(f.id);
+      return keep;
+    });
+    return out;
+  }
+
+  // ── money hooks (anti-loop, §6.6) ─────────────────────────────────────────────────────────────────────────────
+  // paymentHooks(reg, S, move) → { kimdan, tamlinh }: which payment hooks a money move may fire.
+  // move = { kind, amount }. Only forced payments (rent, tax, toll, take, card, interest) can fire Cửu Chuyển, and only when amount >= minPaymentV0 × V0;
+  // only rent fires Tâm Linh. Everything else fires nothing: skill / bank money (refund, share, bonus, transfer, split), purchases, voluntary fees,
+  // bets, gifts, lost income. So a refund or a share never starts another payment hook. (Whether the owner may use the skill is canUse.)
+  function paymentHooks(reg, S, move) {
+    const out = { kimdan: false, tamlinh: false };
+    if (!move || !(move.amount > 0) || !FORCED_PAYMENTS.includes(move.kind)) return out;
+    out.kimdan = move.amount >= reg.byId.kimdan.params.minPaymentV0 * S.v0;
+    out.tamlinh = move.kind === 'rent';
+    return out;
+  }
+
+  // ── metric events (§8) ────────────────────────────────────────────────────────────────────────────────────────
+  // metricEvent(id, seat, kind, value) → { id, seat, kind, value }; value = money or squares gained by the user and lost by foes (default 0).
+  function metricEvent(id, seat, kind, value) {
+    if (typeof id !== 'string' || !id) throw new Error('metricEvent: id must be a skill id');
+    if (!Number.isInteger(seat) || seat < 0) throw new Error('metricEvent: seat must be a non-negative integer');
+    if (!KINDS.includes(kind)) throw new Error('metricEvent: kind must be one of ' + KINDS.join(', '));
+    const v = value === undefined ? 0 : value;
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('metricEvent: value must be a finite number');
+    return { id, seat, kind, value: v };
+  }
+  // record(S, ev): appends to S.events (at most MAX_EVENTS, the oldest are dropped and counted) and adds to the exact totals S.stats[seat][id][kind].
+  function record(S, ev) {
+    const e = metricEvent(ev.id, ev.seat, ev.kind, ev.value);
+    S.events.push(e);
+    if (S.events.length > MAX_EVENTS) { S.events.shift(); S.dropped++; }
+    const bySeat = S.stats[e.seat] || (S.stats[e.seat] = {}), byId = bySeat[e.id] || (bySeat[e.id] = {});
+    const c = byId[e.kind] || (byId[e.kind] = { n: 0, value: 0 });
+    c.n++; c.value += e.value;
+    return e;
+  }
+  const drainEvents = S => S.events.splice(0, S.events.length);
+
+  // ── order of resolution of a targeted skill (§6.2) ───────────────────────────────────────────────────────────
+  // resolveTargeted(S, reg, ctx) → { blocked, reflected, applied, reason, by, on, steps }. ctx = { id, user, target, window, valid, isFoe, reflected, record }:
+  //   1. the user may use it (picked, team rule, not sealed, window, once per turn for replace-the-roll, limit) → else blocked 'seal' / 'invalid' (reason),
+  //   2. the target is valid: ctx.valid !== false, a different seat, a foe when ctx.isFoe is given for a 'foe' skill → else blocked 'invalid' (reason 'target'),
+  //      from here on the use is SPENT (also when the effect is turned back or blocked),
+  //   3. Càn Khôn Kính of the target, attack.single only: the mirror is consumed, the effect now goes from the target (by) back to the user (on): reflected,
+  //   4. a shield of the seat the effect lands on (attack.single and debuff.rent): the shield is consumed → blocked 'shield', nothing applies,
+  //   5. otherwise applied: apply the effect `by` → `on` (money / position / marks are S2 and placeEffect).
+  // blocked = what stopped the original effect: 'seal' | 'invalid' | 'mirror' (turned back; applied is then true for the reflected effect on `on`) | 'shield' | null.
+  // A reflected effect is never reflected again: a mirror of the attacker stays, and ctx.reflected = true (a re-resolved reflected effect) skips steps 1-3.
+  // Nothing here moves money or tokens. Metric events (value 0, S2 adds the amounts): 'blocked' for the user's skill, 'trigger' for the mirror / shield used.
+  function resolveTargeted(S, reg, ctx) {
+    const d = reg.byId[ctx.id], out = { blocked: null, reflected: !!ctx.reflected, applied: false, reason: null, by: ctx.user, on: ctx.target, steps: [] };
+    const step = (k, ok, more) => out.steps.push(Object.assign({ k, ok }, more));
+    const rec = ctx.record !== false;
+    const stop = (blocked, reason, k) => { out.blocked = blocked; out.reason = reason; step(k, false, { reason }); return out; };
+    if (!ctx.reflected) {
+      if (!d || (d.target !== 'foe' && d.target !== 'ally')) return stop('invalid', d ? 'not-targeted' : 'unknown', 'user');
+      const w = why(S, reg, ctx.user, ctx.id, { window: ctx.window });
+      if (w === 'sealed') { if (rec) record(S, metricEvent(ctx.id, ctx.user, 'blocked')); return stop('seal', 'sealed', 'user'); }
+      if (w) return stop('invalid', w, 'user');
+      step('user', true);
+      const t = ctx.target;
+      const bad = ctx.valid === false || !Number.isInteger(t) || !S.pl[t] || t === ctx.user || (d.target === 'foe' && ctx.isFoe && !ctx.isFoe(ctx.user, t));
+      if (bad) return stop('invalid', 'target', 'target');
+      step('target', true);
+      spend(S, reg, ctx.user, ctx.id, { window: ctx.window });
+      if (d.tags.includes('attack.single') && consumeMark(S, t, 'mirror')) {
+        out.blocked = 'mirror'; out.reflected = true; out.by = t; out.on = ctx.user;
+        step('mirror', true, { by: t, on: ctx.user });
+        if (rec) { record(S, metricEvent('cankhon', t, 'trigger')); record(S, metricEvent(ctx.id, ctx.user, 'blocked')); }
+      } else if (d.tags.includes('attack.single')) step('mirror', false);
+    }
+    if (d && d.tags.some(t => SHIELDED.includes(t)) && consumeMark(S, out.on, 'shield')) {
+      out.blocked = 'shield'; step('shield', true, { on: out.on });
+      if (rec) { record(S, metricEvent('songlong', out.on, 'trigger')); if (!out.reflected) record(S, metricEvent(ctx.id, ctx.user, 'blocked')); }
+      return out;
+    }
+    if (d && d.tags.some(t => SHIELDED.includes(t))) step('shield', false);
+    out.applied = true; step('apply', true, { by: out.by, on: out.on });
+    return out;
+  }
+
+  return {
+    REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
+    buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share,
+    newState, usesLeft, why, canUse, spend,
+    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, trapAt, wardAt, scanTraps, randomCard,
+    tickRound, tickLap, tickTurnStart, paymentHooks,
+    metricEvent, record, drainEvents, resolveTargeted,
+  };
+});

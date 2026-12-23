@@ -709,7 +709,7 @@ Dependencies changed on 2026-12-23:
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
-| S1 | `tycoon-skills/skills.js`: registry (id, `name`, `nameVi`, `params`, optional `variants`), state, limits, tags, resolution order | L | L1, L2 |
+| S1 ✅ | `tycoon-skills/skills.js`: registry (id, `name`, `nameVi`, `params`, optional `variants`), state, limits, tags, resolution order (pure module, no engine calls; `withSkillParams`, `newState` / `canUse` / `spend` / marks / seals / traps, `resolveTargeted`, metric events; `tycoon-skills/test/skills.js`; hooks are S2) | L | L1, L2 |
 | S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
 | S3 | `skill` intent + `seq` anti-replay; computer skill picks and use (simple rules: the base bots pick 2 skills and use an active when its conditions hold; smarter use is V5) | M | S1 |
 | S5 | Skills 3, 5, 6, 7, 8, 1, 4 | M | S2 |
