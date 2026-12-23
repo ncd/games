@@ -57,6 +57,14 @@ const throws = async (f, m) => { try { await f(); fail(m); } catch (e) { /* expe
   let code = 0; try { execFileSync('node', ['balance/simulate.js', '--board', 'nope'], { cwd: path.join(__dirname, '..'), stdio: 'pipe' }); } catch (e) { code = e.status; }
   ok(code === 2, 'bad CLI arguments should exit with 2, got ' + code);
 
+  // 4b. a run written before the `out` field existed: its lines still replay (MATCH), and resuming it appends new-format lines
+  fs.mkdirSync(path.join(tmp, 'old')); fs.copyFileSync(path.join(tmp, 'a', 'manifest.json'), path.join(tmp, 'old', 'manifest.json'));
+  fs.writeFileSync(path.join(tmp, 'old', 'games.jsonl'), a.records.map(q => { const o = Object.assign({}, q); delete o.out; return JSON.stringify(o) + '\n'; }).join(''));
+  ok(a.records.every(q => Array.isArray(q.out) && q.out.length === q.chars.length), 'records carry no per-seat bankruptcy flags (out)');
+  ok(replay(path.join(tmp, 'old'), 4).match, 'replay of a record without `out` did not match');
+  const oldMore = await run({ games: 8 }, 'old');
+  ok(oldMore.session.played === 2 && oldMore.records.length === 8 && !('out' in oldMore.records[0]) && Array.isArray(oldMore.records[7].out), 'resume of an old-format run did not append 2 new-format games');
+
   // 5. every board, player range and characters, balance overrides
   for (const board of ['tycoon', 'tycoon-hex', 'tycoon2:hex']) {
     const id = 'board-' + board.replace(':', '-'), x = await run({ board, games: 3, workers: 2, players: '2-3' }, id), y = await run({ board, games: 3, workers: 0, players: '2-3' }, id + '-y');

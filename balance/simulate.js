@@ -63,7 +63,8 @@ function playOne(T, cfg, index) {
   const seed = gameSeed(cfg.seed, index), n = playersOf(cfg, index);
   const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts });
   return { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
-    how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)), steps: r.steps };
+    how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)),
+    out: r.G.pl.map(p => (p ? (p.out ? 1 : 0) : null)), steps: r.steps }; // out[s] = 1: seat s went bankrupt (added with the metrics; older lines lack it)
 }
 
 // ── arguments ──
@@ -214,7 +215,7 @@ function replay(target, index) {
   if (!Number.isInteger(index) || index < 0) throw new Error('--game must be a game index >= 0');
   const T = loadEngine(m.cfg.board, m.cfg.balance), got = playOne(T, m.cfg, index);
   const engineChanged = m.configHash !== sha(engineHash(m.cfg.board) + balanceHash(T));
-  return { index, seed: got.seed, got, stored: stored || null, engineChanged, match: !!stored && stored.hash === got.hash && same(stored, got) };
+  return { index, seed: got.seed, got, stored: stored || null, engineChanged, match: !!stored && stored.hash === got.hash && Object.keys(stored).every(k => same(stored[k], got[k])) }; // fields a line lacks (older runs) are not compared
 }
 
 // ── CLI ──
@@ -241,4 +242,4 @@ async function main(argv) {
 
 if (require.main === module && isMainThread) main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error('error: ' + e.message); process.exit(2); });
 
-module.exports = { simulate, replay, gameSeed, loadGames, parseArgs, engineHash };
+module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, parseArgs, engineHash };

@@ -564,7 +564,7 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 | L2 ✅ | Balance numbers as data: `BALANCE` in the engine, `withBalance(overrides)` / `forMap(key, overrides)`; test that the default game is unchanged (`tests/tycoon_balance.js`) | M | — |
 | L3 ✅ | `decide` option + `legalActions(G, s)` (`tests/tycoon_legal.js`) | M | — |
 | L4 ✅ | Runner, per-game seeds, CLI (`npm run balance:simulate`), workers, resume, manifest, replay (`balance/simulate.js`, `tests/balance_cli.js`; the runner's `runGame` is the single-game core, results are identical for any worker count) | M | L1 |
-| L5 | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies | M | L4 |
+| L5 ✅ | Metrics from steps, confidence intervals, reports (md / json / csv), anomalies (`balance/metrics.js`, `balance/report.js`, `npm run balance:report`, `tests/balance_metrics.js`; Wilson intervals, fair share handles mixed table sizes, `games.jsonl` gained `out` = bankrupt seats, older lines still read and replay) | M | L4 |
 | L6 | Personalities: Default (= today's computer), Random, Aggressive, Conservative, Investor, Tactical | M | L3 |
 | L7 | `balance:compare` (paired, same seeds) | M | L2, L5 |
 | L8 | `REVIEW.md` (AI reviewer brief), candidate format, `HISTORY.md` | S | L5 |

@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "balance:simulate": "node balance/simulate.js"
+    "balance:simulate": "node balance/simulate.js",
+    "balance:report": "node balance/report.js"
   },
   "dependencies": {
     "serve": "^14.2.4",
