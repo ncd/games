@@ -369,6 +369,8 @@ the trace must be identical except for the presence of `G.skills` (all hooks ine
 
 ### 4.1 The 12 ambiguities from S1 (mapped from the task list and `skills.js` comments) and the ones found here
 
+Decision state: see [§9](#9-decision-record-and-s1-assumptions); only ambiguity 4 (via Q3) and 8 (via Q2) have an approved decision, the others stay as S1 implemented them until the owner decides.
+
 | # | Topic | Reading in S1 | Problem seen at engine level | Recommendation (no gameplay change) |
 |---|---|---|---|---|
 | 1 | `prio` | order of skills inside one hook, lower first | for `rent` and `roll` it does not equal the pipeline order of §6.5 / the player's choice; between seats the order is undefined | `prio` only orders *passive reactions to the same event of the same seat* (turn start, payment, debt, dice stages); the rent pipeline is a fixed code order (2.3); activation order is the player's; several seats reacting to one event run in ascending seat order, as `active(G)` loops do today |
@@ -579,25 +581,65 @@ Files that will change across S2 and what each needs:
 
 ## 8. Open questions for the owner (each with a recommendation)
 
-| # | Question | Recommendation |
+Decision state (2026-12-23): **Q1, Q2, Q3, Q4, Q6, Q8, Q12 and Q20 are approved** as recommended. Q5, Q7, Q9, Q10, Q11, Q13–Q19 are **not approved**: the recommendation is only a proposal until the owner confirms it separately, and no code may rely on it as a decision. The same holds for every other recommendation in this document.
+
+| # | Question | Recommendation | Status |
+|---|---|---|---|
+| Q1 | Boundary S2 / S3 / S5–S9: should S2 already contain the controller-level `doSkill` and the dice-window appliers (10, 11, 4), leaving to S3 only transport (`seq`, room intents, cfg) and computer use, and to S5–S9 each skill's formula + tests? | Yes. Hooks cannot be tested without activation; the dice step is meaningless without its three skills | **Approved 2026-12-23** |
+| Q2 | Rounding of skill money: engine idiom `r10` (via `share(base, rate, 10)`) or S1's round-to-1? | `r10`; amounts that round to 0 do nothing (no step). Small shares (Tâm Linh on a rent of 60 = 3) vanish; accepted | **Approved 2026-12-23** |
+| Q3 | A target that already carries the mark (or a square that already has a trap / ward, a raised mirror): invalid target (refused, charge kept) or wasted charge? | Invalid. Never offer an action that burns a once-per-match charge for nothing; the Lab still records `wasted` for races | **Approved 2026-12-23** (changes the S1 contract, see §9) |
+| Q4 | Trap / ward when the property changes owner or the owner goes bankrupt: keep or dissolve? | Dissolve when `props[i].owner` is no longer the placer (swap, takeover, forced sale, foreclosure, auction, Hacker, bankruptcy); the skill says "on one of the player's properties" | **Approved 2026-12-23** |
+| Q5 | Which squares can carry a trap / ward? | Cities and tours (`PROPS`), mortgaged ones included | Open: not approved |
+| Q6 | Blocked / reflected Di Hình: does the user still lose the roll? | Yes (turn ends, nothing moves), as S1 already assumes ("the roll is replaced") | **Approved 2026-12-23** |
+| Q7 | Định Thân on a target that is in Côn Đảo or holds a bus / flight ticket by the time its turn comes | Freeze check before the ticket / jail block; ticket kept; jail counter does not advance on the frozen turn | Open: not approved |
+| Q8 | Cửu Chuyển base on a loan due: whole payment or interest part? mortgage: no payment exists | Interest part only (`amt − principal`, with the 10 % V0 minimum applied to it); treat = one aggregated payment per card | **Approved 2026-12-23** |
+| Q9 | Hiệp Đạo against a Bế Quan holder | Fizzles (no re-target); Kiến Trúc Sư still pulls the token but takes nothing (O5: money only) | Open: not approved |
+| Q10 | Ngục Trung when the first move after leaving is Súc Địa / Di Hình | Mark waits for the first dice move | Open: not approved |
+| Q11 | Tẩu Hỏa vs a Lãng Tử free pass | Not used up (same as a free ticket) | Open: not approved |
+| Q12 | Are picks, mirrors and shields public in `G` (broadcast to every client)? | Public: one view for everybody, bots and the Lab can use it; revisit only if the UI wants a hidden mirror (needs a per-seat view in the room) | **Approved 2026-12-23** |
+| Q13 | Keep the registry hook label `payment` for Thiên Hàng? | Keep (renaming only churns S1's test); the engine hook is `cardGain` | Open: not approved |
+| Q14 | `move.salary` = net amount after a Tiệt Lộ cut, cut shown as a `skill` step with `money` | Yes (keeps the page's cash mirror right) | Open: not approved |
+| Q15 | Name of the continue intent at the dice step: `{t:'go'}` | OK; the waiting `G.step` stays `'dice'` as in §4.5 (the step kind `{k:'dice'}` is a different namespace) | Open: not approved |
+| Q16 | Engine organisation: all appliers in one block of `tycoon-hex/engine.js`, formulas as pure functions in `skills.js` | Yes | Open: not approved |
+| Q17 | Where is the golden trace recorded? | At the commit that contains the S1 follow-ups of 1.4 and **before** any engine edit (the engine file is not affected by S1 edits; the trace includes the skills hash only when skills are on) | Open: not approved |
+| Q18 | Add the `skillsOn` room cfg key and picks messages now? | No: S3 (transport) and U0 (lobby); until then skills are only reachable from tests and the Lab | Open: not approved |
+| Q19 | `G.skills.events` stays empty (drained into `skill` steps)? | Yes | Open: not approved |
+| Q20 | Add a CI / script check that generated files are in sync (`node tycoon2/build.js && git diff --exit-code …`)? | Yes, as an npm script first (no CI change); CI only if you want it | **Approved 2026-12-23** |
+
+## 9. Decision record and S1 assumptions
+
+### 9.1 Decisions of 2026-12-23
+
+| Q | Decision | Consequence |
 |---|---|---|
-| Q1 | Boundary S2 / S3 / S5–S9: should S2 already contain the controller-level `doSkill` and the dice-window appliers (10, 11, 4), leaving to S3 only transport (`seq`, room intents, cfg) and computer use, and to S5–S9 each skill's formula + tests? | Yes. Hooks cannot be tested without activation; the dice step is meaningless without its three skills |
-| Q2 | Rounding of skill money: engine idiom `r10` (via `share(base, rate, 10)`) or S1's round-to-1? | `r10`; amounts that round to 0 do nothing (no step). Small shares (Tâm Linh on a rent of 60 = 3) vanish; accepted |
-| Q3 | A target that already carries the mark (or a square that already has a trap / ward, a raised mirror): invalid target (refused, charge kept) or wasted charge? | Invalid. Never offer an action that burns a once-per-match charge for nothing; the Lab still records `wasted` for races |
-| Q4 | Trap / ward when the property changes owner or the owner goes bankrupt: keep or dissolve? | Dissolve when `props[i].owner` is no longer the placer (swap, takeover, forced sale, foreclosure, auction, Hacker, bankruptcy); the skill says "on one of the player's properties" |
-| Q5 | Which squares can carry a trap / ward? | Cities and tours (`PROPS`), mortgaged ones included |
-| Q6 | Blocked / reflected Di Hình: does the user still lose the roll? | Yes (turn ends, nothing moves), as S1 already assumes ("the roll is replaced") |
-| Q7 | Định Thân on a target that is in Côn Đảo or holds a bus / flight ticket by the time its turn comes | Freeze check before the ticket / jail block; ticket kept; jail counter does not advance on the frozen turn |
-| Q8 | Cửu Chuyển base on a loan due: whole payment or interest part? mortgage: no payment exists | Interest part only (`amt − principal`, with the 10 % V0 minimum applied to it); treat = one aggregated payment per card |
-| Q9 | Hiệp Đạo against a Bế Quan holder | Fizzles (no re-target); Kiến Trúc Sư still pulls the token but takes nothing (O5: money only) |
-| Q10 | Ngục Trung when the first move after leaving is Súc Địa / Di Hình | Mark waits for the first dice move |
-| Q11 | Tẩu Hỏa vs a Lãng Tử free pass | Not used up (same as a free ticket) |
-| Q12 | Are picks, mirrors and shields public in `G` (broadcast to every client)? | Public: one view for everybody, bots and the Lab can use it; revisit only if the UI wants a hidden mirror (needs a per-seat view in the room) |
-| Q13 | Keep the registry hook label `payment` for Thiên Hàng? | Keep (renaming only churns S1's test); the engine hook is `cardGain` |
-| Q14 | `move.salary` = net amount after a Tiệt Lộ cut, cut shown as a `skill` step with `money` | Yes (keeps the page's cash mirror right) |
-| Q15 | Name of the continue intent at the dice step: `{t:'go'}` | OK; the waiting `G.step` stays `'dice'` as in §4.5 (the step kind `{k:'dice'}` is a different namespace) |
-| Q16 | Engine organisation: all appliers in one block of `tycoon-hex/engine.js`, formulas as pure functions in `skills.js` | Yes |
-| Q17 | Where is the golden trace recorded? | At the commit that contains the S1 follow-ups of 1.4 and **before** any engine edit (the engine file is not affected by S1 edits; the trace includes the skills hash only when skills are on) |
-| Q18 | Add the `skillsOn` room cfg key and picks messages now? | No: S3 (transport) and U0 (lobby); until then skills are only reachable from tests and the Lab |
-| Q19 | `G.skills.events` stays empty (drained into `skill` steps)? | Yes |
-| Q20 | Add a CI / script check that generated files are in sync (`node tycoon2/build.js && git diff --exit-code …`)? | Yes, as an npm script first (no CI change); CI only if you want it |
+| Q1 | S2 contains `doSkill` and the dice-window appliers (skills 10, 11, 4); S3 keeps transport (`seq`, room intents, cfg) and computer use | S2-C / S2-D scope |
+| Q2 | Skill money is rounded with the engine idiom `r10`, through `share(base, rate, 10)`; an amount that rounds to 0 does nothing (no step) | S1 `share` gets a `unit` argument (S1-a); ambiguity 8 is decided |
+| Q3 | A target that already carries a mark of the same kind (a square that already has a trap / ward, a raised mirror) is an **invalid target**: the action is refused and **the use is not spent** | **Changes the S1 contract**: S1 used to spend the use and report a wasted charge (ambiguity 4). `resolveTargeted` / `why` / `canUse` must report the target as invalid before anything is spent; tests and docs of S1 follow |
+| Q4 | A trap / ward is dissolved when its property changes owner or the owner goes bankrupt | S1-c helpers (`removeSquareEffect`, `clearSeat`) are needed by S2-F / S2-G |
+| Q6 | A blocked or reflected Di Hình still costs the roll and ends the turn | as S1 assumed |
+| Q8 | Cửu Chuyển on a due loan refunds the interest part only; a mortgage has no forced payment to hook | S2-G / S5 |
+| Q12 | Picks, mirrors and shields are public in `G` | no per-seat view for now |
+| Q20 | An npm script checks that generated files are in sync (`node tycoon2/build.js` then `git diff --exit-code …`); no CI change | S2-B or S2-H |
+
+Not decided: Q5, Q7, Q9, Q10, Q11, Q13–Q19. Their recommendations stay proposals.
+
+### 9.2 The 12 assumptions S1 made (report of the S1 work, recorded here because they were not written anywhere in the repo)
+
+Each reading is what `tycoon-skills/skills.js` implements. A skill's reading is **not** an approved rule unless the status says so.
+
+| # | Topic | What S1 assumed | Alternative reading | Status |
+|---|---|---|---|---|
+| 1 | `prio` | not defined in §5; derived from the order of §6; roll-window actives ordered by skill number (meaningless for them) | give those actives no order | Open |
+| 2 | Hook point of Thiên Hàng (7) | not in §6; put under `payment`, right after Cửu Chuyển | a separate card-gain hook | Open (Q13) |
+| 3 | Seal, trap and ward expiry | literal §5.19 / §5.17: ends when the owner passes Start (`tickLap`); a seal cast in round r lasts until `G.round` reaches r + 3 (`untilRound`, set in `placeEffect`) | §6.1: ends at the next turn start | Open |
+| 4 | Stacking of same-kind placed effects | at most one for freeze, lock, seal, rentUp, salaryCut, mirror and zen; a second cast was "wasted" and the use still spent; shields are unlimited (two teammates casting Song Long give two shields); caps in the `MARKS` table | some effects stack | **Decided by Q3**: the second cast is an invalid target and the use is not spent. Shield stacking unchanged (open) |
+| 5 | `applied` when Càn Khôn reflects | `blocked:'mirror'`, `reflected:true`, `applied:true`, `on` = the attacker; `applied` means "some effect, original or reflected, is to be applied"; with the attacker's shield the result is `blocked:'shield'`, `applied:false`; a reflected Di Hình is a no-op for S2 (§5.12) | `applied` = original effect landed | Open |
+| 6 | Mãi Lộ toll vs the anti-loop rule | tolls count for Cửu Chuyển (§5.3 is explicit) and do not fire Tâm Linh (not rent); refunds, shares, bonuses, transfers and the Tiệt Lộ split fire nothing | skill money moves never fire any hook, tolls would not count for Cửu Chuyển | Open |
+| 7 | Reflected Diệu Thủ "one random card" | every card equally likely (`randomCard`) | random type, then a card of it | Open |
+| 8 | Rounding of V0 shares and refunds | `Math.round` to 1 (`share()`) | engine idiom `r10` | **Decided by Q2**: `r10` |
+| 9 | `lapUsed` | `{ lap, n }` so an override with `uses > 1` per lap still works | store the last lap only | Open |
+| 10 | Structural counts | not params: one trap / ward per square, one salary mark per target, Phong Ấn "or next Start pass" | make them params | Open |
+| 11 | Windows | "not in jail" and "first roll of the turn" are game-state conditions left to S2; skill 4 is passive with window `dice` (§4.5) | check them in S1 | Open |
+| 12 | Lock and zen turns | use the target's or the user's own turn counter (`turns`) advanced by `tickTurnStart`; Phong Tỏa "next turn" = turn + 1 from the cast | table-round based | Open |
+
+Statuses: "Decided" rows follow the approved questions above; "Open" rows stay as S1 implemented them until the owner decides.
