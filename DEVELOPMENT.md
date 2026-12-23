@@ -172,6 +172,18 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   compare two variants of the bot directly, run both with the same `--seed --games` and diff the new seat's wins game by game (both
   mixed tables share the table setup): that interval is 3-5 times tighter than the difference of the two lifts.
 
+## Development plan (decided 2026-12-23)
+
+1. **Skill Engine** (logic and tests, no UI): S1 → S2 → S3 → S5–S9.
+2. **Simulate and test the skills with the base bots** (Thường, the strategic bot as it is, Lab personalities): L6, T4, B0.
+3. **Bot v2 Khó (Hard)**, stable in the browser (Web Worker and benchmark V9; acceptance criteria only after real numbers): V3b, V4, V5, V9, V8.
+4. **Balance Lab tunes bot and skills together**: L8, B1, B2, B3.
+5. **UI**: U0–U3, only after step 4.
+
+Not in the plan: Nightmare (end of `docs/backlog.md`, no dependency on it) and the PWA work (`docs/design/pwa.md`, backlog).
+The dependency graph and the task list are in `docs/design/team-skills.md` §11.
+
 ## Design docs
 
 - `docs/design/team-skills.md`: Team Mode, Skill System and Balance Lab (decisions and roadmap).
+- `docs/backlog.md`: ideas not scheduled (PWA, Nightmare); `docs/design/pwa.md`: approved PWA architecture.

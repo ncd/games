@@ -1,7 +1,8 @@
 # Backlog
 
 Ideas that are decided in principle but not scheduled. Move an item into a design doc and a roadmap when it is
-picked up. Newest first.
+picked up. Listed by priority, highest first; **Nightmare is last on purpose** (decision D16, 2026-12-23). The active
+plan and its dependency graph are in [design/team-skills.md §11](design/team-skills.md#11-roadmap).
 
 ## PWA app for all games, landscape only on mobile
 
@@ -28,3 +29,25 @@ picked up. Newest first.
   - HTTPS hosting is required for install.
   - Landscape layouts for every game, in order of use; the Tycoon boards and player cards come first.
 - Not blocked by, and does not block, the Balance Lab / skill work.
+
+## Nightmare: a top difficulty level above Khó (Hard)
+
+- Added: 2026-12-23. Status: **not planned, research only**.
+- Nightmare is a **broader initiative**: a computer level clearly stronger than Hard. It is not the same thing as
+  Monte Carlo. The old roadmap task V6 (short Monte Carlo rollouts on copies of the rules for big decisions:
+  takeover, Landmark, auction, skill target) moved here as **one research candidate**, next to other possible
+  directions (deeper lookahead on fewer decisions, opponent modelling, learned weights per character, …). None of
+  them is chosen.
+- Not on the critical path and not a release dependency. Nothing in the roadmap depends on it. No code, no
+  difficulty button, no engine API and no hook is created for it. Bot v2 (Khó) is **not** made more complex to
+  prepare for it: no copyable game state API, no search interfaces, no extra decision plumbing.
+- Study it again only when both exist: (1) the browser benchmark of Hard (roadmap V9: decision latency p50 / p95 /
+  p99 at normal CPU and 4× / 6× slowdown, timeouts, decision quality, Web Worker) and (2) a measured gap that Hard
+  cannot close with rules and tuned weights.
+- If any search-style technique is ever built, these are mandatory, not optional:
+  1. a **compute budget** per decision (iterations / simulated turns, fixed and written down);
+  2. a **timeout** (wall clock, checked inside the loop, so a slow phone cannot freeze the page);
+  3. **best-so-far**: the search returns the best move found when the budget or timeout ends;
+  4. **fallback to Hard**: if the budget is zero, the timeout hits before one full iteration, or anything throws,
+     the move comes from Hard, so a Nightmare seat never plays worse than Khó or blocks the game.
+  It would also have to run off the main thread (Web Worker) and be judged with the V9 numbers.

@@ -1,7 +1,7 @@
 # Design: Team Mode, Skill System and Balance Lab (all Tycoon games)
 
-- Status: design approved (all open points resolved 2026-12-22, see [§9](#9-resolved-points)); implementation starts with the Balance Lab
-- Created: 2026-12-22 · Last update: 2026-12-22
+- Status: design approved (all open points resolved 2026-12-22, see [§9](#9-resolved-points)); Balance Lab core, Team Mode rules and Bot v2 base are built; execution order changed 2026-12-23 (see [§11](#11-roadmap), decision D16)
+- Created: 2026-12-22 · Last update: 2026-12-23
 - Scope: Tycoon 4 (`tycoon/`, Tycoon 2 square board) and Tycoon 6 (`tycoon-hex/`, Tycoon 2 hex board),
   i.e. all three pages, online (server) and offline (browser vs computer)
 
@@ -573,12 +573,114 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D11 | 2026-12-22 | Build the Balance Lab core first, then the Team/Skill engine | The Lab becomes the test harness for the skill work |
 | D12 | 2026-12-22 | Open points O1–O12 accepted as proposed (§9) | Simplest consistent rules; numbers are checked later by the Balance Lab |
 | D13 | 2026-12-22 | Engine infrastructure for the Lab: pluggable RNG, balance numbers as data (`BALANCE` + overrides), `decide` option, `legalActions` | Needed for reproducible runs and baseline/candidate comparison; default game behaviour unchanged |
-| D15 | 2026-12-23 | Character abilities keep their effect and only get new values; optional skills may also change effect; the Lab measures both and the AI reviewer proposes candidates the user decides on; skills get a plain-Vietnamese `nameVi` next to the Hán-Việt `name` (UI can show either later) | Abilities define the characters; optional skills are the tuning surface |
 | D14 | 2026-12-23 | Add Bot v2 (phase V): a stronger rule-based computer for the real game, measured and tuned with the Balance Lab, offered as a difficulty level (Thường = today's computer, Khó = Bot v2; no easier level, Thường is already easy) | Today's computer is one fixed-threshold policy for every character; Lab results are only as realistic as the computer players |
+| D15 | 2026-12-23 | Character abilities keep their effect and only get new values; optional skills may also change effect; the Lab measures both and the AI reviewer proposes candidates the user decides on; skills get a plain-Vietnamese `nameVi` next to the Hán-Việt `name` (UI can show either later) | Abilities define the characters; optional skills are the tuning surface |
+| D16 | 2026-12-23 | New execution order: (1) finish the Skill Engine (logic + tests, no UI), (2) simulate and test the skills with the existing base bots, (3) Bot v2 "Khó" (Hard) with a browser performance budget, (4) Balance Lab tunes bot and skills together, then (5) UI. "Nightmare" (search-based level above Khó; was V6) goes to the end of the backlog: not on the critical path, no dependency, no hooks in Bot v2 | Skills change the economy, so bot tuning only pays off on the game with skills; Hard must run well in the browser (Web Worker, benchmarked); Nightmare is only worth studying once there is a browser benchmark |
 
 ## 11. Roadmap
 
 Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
+
+### Execution order and dependency graph (decided 2026-12-23, D16)
+
+| Stage | Goal | Tasks | Done when |
+|---|---|---|---|
+| 1. Skill Engine | All 25 skills work in the rules, logic and tests only, no UI | S1 → S2 → S3 → S5–S9 | Every skill passes its unit tests; a computer-only game with skills finishes |
+| 2. Simulate and test skills with the base bots | Today's computer (Thường), the strategic bot as it is, and the Lab personalities play skill games; the Lab checks invariants and that every skill fires | L6, T4, B0 | B0 invariants hold over thousands of seeded games (Solo and Team, both boards) |
+| 3. Bot v2 "Khó" (Hard) | Stronger rule-based bot that uses skills and characters, **stable in the browser** | V3b, V4, V5, V9, V8 | Hard beats the base bots with a paired CI, runs in a Web Worker in the browser, and meets the browser acceptance criteria proposed from the V9 numbers |
+| 4. Balance Lab, bot and skills together | Statistics and AI review of abilities and skills, tuned together with the bot weights | L8, B1, B2, B3 | Baseline reviewed, candidates decided by the owner, regression runs green |
+| 5. UI | Lobby picker, skill bar, animations, phone layout | U0–U3 | Starts only after stage 4 |
+
+Not in these stages: **Nightmare** (end of [backlog](../backlog.md), no dependency on it anywhere); the PWA work
+([pwa.md](pwa.md), also backlog).
+
+```mermaid
+graph LR
+  subgraph Done
+    L1[L1-L5, L7 Lab core] --> V1[V1 bot harness]
+    T3[T1-T3 Team rules] --> S1
+    V2[V2 board model] --> V3[V3 strategic bot, base]
+    L3[L3 decide] --> V3
+  end
+  subgraph Stage1[1 Skill Engine]
+    S1 --> S2[S2 engine hooks] --> S3[S3 intent + computer picks] --> S59[S5-S9 skills]
+  end
+  subgraph Stage2[2 Simulate with base bots]
+    L6[L6 personalities]
+    T4[T4 Team Player + team reports]
+    B0[B0 skill simulation + invariants]
+  end
+  subgraph Stage3[3 Bot v2 Hard]
+    V3b[V3b monopoly race + end game]
+    V4[V4 characters + team play]
+    V9[V9 browser benchmark + Web Worker]
+    V5[V5 skill use by EV]
+    V8[V8 weight tuning]
+  end
+  subgraph Stage4[4 Balance Lab, bot + skills]
+    L8[L8 REVIEW + candidates]
+    B1[B1 skill metrics]
+    B2[B2 baseline + AI review]
+    B3[B3 joint tuning]
+  end
+  subgraph Stage5[5 UI]
+    U0[U0 lobby picker] --> U1[U1 skill bar] --> U3[U3 phone]
+    U2[U2 animations]
+  end
+  S3 --> B0
+  S59 --> B0
+  L6 --> B0
+  T4 --> B0
+  T3 --> T4
+  L6 --> T4
+  L3 --> L6
+  B0 --> V3b & V4 & V5
+  V3 --> V9
+  V3 --> V3b
+  V3 --> V4
+  S59 --> V5
+  V9 --> V8
+  V1 --> V8
+  V3b --> V8
+  V4 --> V8
+  V5 --> V8
+  L5[L5] --> L8
+  L5 --> B1
+  L7[L7] --> B1
+  S59 --> B1
+  B1 --> B2
+  L8 --> B2
+  V5 --> B2
+  V9 --> B2
+  B2 --> B3
+  V8 --> B3
+  B3 --> U0
+  S1 --> U0
+  S59 --> U2
+  B3 --> U2
+```
+
+Critical path: S1 → S2 → S3 → S5–S9 → B0 → V5 → B2 → B3 → UI. V3b, V4, V9 and L8 run beside it.
+Browser stability is a gate, not a task at the end: every Hard change (V3b, V4, V5, V8) reports its V9 numbers, and the acceptance criteria are fixed by the owner once the first measurements exist.
+
+Dependencies changed on 2026-12-23:
+
+| Change | Before | After |
+|---|---|---|
+| S4 lobby skill picker | S4, depends S1 | **moved to phase U as U0** (UI), depends S1, scheduled after B3 |
+| U1, U2, U3 | start after S3 / S5–S9 | scheduled after B3 (technical dependencies unchanged) |
+| V6 Monte Carlo rollouts | V6, depends V3 | **removed from the roadmap, becomes "Nightmare" at the end of the backlog**; nothing depended on it |
+| V3 | 🟡, item 4 open | ✅ base; item 4 becomes **V3b**, auction bid cap stays unwired (no measured gain), jail stays off until re-measured with skills |
+| V4 | V3, T3 | V3, T3, **B0** |
+| V5 | V3, S5–S9 | V3, S5–S9, **B0** |
+| V8 | V1, V3 | V1, V3b, V4, V5, **V9** (tuning happens on the game with skills) |
+| V9 (new) | — | browser benchmark + Web Worker for Hard, depends V3 |
+| B0 (new) | — | skill simulation and invariants, depends S3, S5–S9, L6, T4 |
+| B1 | L5, L7, S5–S9 | unchanged |
+| B2 | B1, L8 | B1, L8, **V5, V9** (skill balance is only trustworthy with a bot that plays skills well and runs acceptably in the browser) |
+| B3 (new) | — | joint tuning of bot weights and skill candidates, depends B2, V8 |
+| T4 | T3, L6 | unchanged, now explicitly part of stage 2 |
+| L6 | L3 | unchanged, now explicitly part of stage 2 (the Random personality is the fuzz player of B0) |
 
 ### Phase L – Balance Lab core (first, works with the 32 characters)
 
@@ -609,50 +711,57 @@ Sizes: S ≤ 1 day, M 1–3 days, L 3–5 days.
 |---|---|---|---|
 | S1 | `tycoon-skills/skills.js`: registry (id, `name`, `nameVi`, `params`, optional `variants`), state, limits, tags, resolution order | L | L1, L2 |
 | S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
-| S3 | `skill` intent + `seq` anti-replay; computer skill picks and use | M | S1 |
-| S4 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off | M | S1 |
+| S3 | `skill` intent + `seq` anti-replay; computer skill picks and use (simple rules: the base bots pick 2 skills and use an active when its conditions hold; smarter use is V5) | M | S1 |
 | S5 | Skills 3, 5, 6, 7, 8, 1, 4 | M | S2 |
 | S6 | Skills 9, 12, 10, 11 | M | S2 |
 | S7 | Skills 13, 14, 15, 16, 2, 20 | M | S2 |
 | S8 | Skills 17, 18, 19, 21 | M | S2 |
 | S9 | Skills 22–25 | M | S2, T3 |
 
-### Phase U – UI (web + phone)
+S4 (lobby skill picker) is a UI task and moved to phase U as U0 (D16); the number S4 is not reused. Phase S is logic and tests only.
+
+### Phase U – UI (web + phone) — last, only after stage 4
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
-| U1 | Skill bar (ready / used / waiting for a target), target picking on the board | M | S3 |
-| U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9 |
-| U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1 |
+| U0 | Lobby skill picker (2 of the pool, Team skills only in Team Mode), on/off (was S4) | M | S1; scheduled after B3 |
+| U1 | Skill bar (ready / used / waiting for a target), target picking on the board | M | S3; scheduled after B3 |
+| U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9; scheduled after B3 |
+| U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1; scheduled after B3 |
 
-### Phase B – Balance
+### Phase B – Skill simulation and balance (stages 2 and 4)
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
+| B0 | Skill simulation with the base bots (Thường, strategic as it is, Lab personalities incl. Random as fuzz player): all-computer games with skills on, Solo and Team, both boards; invariants per game (no refused action, game finishes, bank money balances, limits / durations respected, no double trigger, same seed ⇒ same game) and coverage (each of the 25 skills fires, is blocked and is wasted at least once over N games); regression test that runs in CI-size (a few seconds) | M | S3, S5–S9, L6, T4 |
 | B1 | Skill and character-ability metrics (metric events, per-skill report, paired lift with the skill disabled), pairs, trios, regression in the Lab | M | L5, L7, S5–S9 |
-| B2 | Baseline runs (Solo / Team), AI review of abilities (values only) and optional skills (values or effect), candidates, user decisions | M | B1, L8 |
+| B2 | Baseline runs (Solo / Team), AI review of abilities (values only) and optional skills (values or effect), candidates, user decisions | M | B1, L8, V5, V9 |
+| B3 | Joint tuning: alternate bot weights (V8) and accepted skill / ability candidates, always re-measured on fresh held-out seeds and against more than one bot type (Thường, Khó, personalities) so a skill is not tuned to one bot's habits | M | B2, V8 |
 
-### Phase V – Bot v2 (stronger computer players, no AI at play time)
+### Phase V – Bot v2 "Khó" / Hard (stronger computer players, no AI at play time; stage 3)
 
 Today's computer (`botAct`) is hand-written rules with fixed thresholds and greedy scoring plus random noise
 (reserve `250 + round × 10`, takeover if it completes / breaks a group or costs ≤ 35% of cash, one-step expected
 value only for the even/odd card), the same for every character. Bot v2 stays rule-based and cheap enough for the
-browser and the server, plugs in through `decide`, and every change must beat the previous bot in Lab runs.
+browser and the server, plugs in through `decide`, and every change must beat the previous bot in Lab runs **and
+report the browser numbers of V9** (acceptance criteria follow from the measured data). Bot v2 is not designed around any search-based level: no state-copy API, no
+search hooks (see Nightmare in the backlog).
 
 | # | Task | Size | Depends on |
 |---|---|---|---|
 | V1 ✅ | Lab harness for bots: mixed tables (new vs current), paired seeds, win-rate lift with CI, game length, bankruptcies (`balance/policies.js` registry of named policies with weights specs, per-seat policies in `simulate.js`, `balance/bots.js` / `npm run balance:bots`, `tests/balance_bots.js`; strategic vs built-in over 1000 paired games, 4 players: hex +3.3 pp [+0.7, +5.9], square +6.2 pp [+3.2, +9.1]) | S | L4, L5, L7 |
 | V2 ✅ | Board model (`tycoon-bots/board-model.js`): Markov chain of dice, doubles, Côn Đảo, Bến Xe and go-to cards → long-run landing shares and `fromPos(pos, turns)` expected landings over the next turns (`tycoon-bots/test/board-model.js`: agrees with Monte Carlo; real games correlation 0.86 hex / 0.72 square) | M | — |
-| V3 🟡 | Strategic policy (`tycoon-bots/strategic.js`, tests `tycoon-bots/test/strategic.js` and `liquidity.js`). Done and measured with `balance:bots` (one strategic seat vs the built-in computer, 8000 paired games per board, seed 1, lift of that seat): income-based buy / build / tour / takeover and picks with the board model, plus debt (loan or mortgage first, then sell / auction the square whose income I miss least) and repaying loans / redeeming mortgages: **hex 4p +3.8 pp [+2.8, +4.8], square 4p +4.7 pp [+3.7, +5.7], hex 6p +4.2 pp [+3.3, +5.1]**; before the money decisions +3.7 [+2.7, +4.7], +4.5 [+3.5, +5.5], +4.1 [+3.1, +5.0], so the money decisions add +0.1 to +0.2 pp (not significant, paired difference of the seat's wins [-0.1, +0.5]; debts happen about 1.7 times per seat and game and the built-in rules are already close). Measured and kept **off**: Côn Đảo (`jail`: pay / card / wait by expected rent, tax and the value of a free turn) lowers the seat's bankruptcies by 1.5-3 pp but not its wins (hex 6p -0.5 pp [-1.1, +0.2]; always paying, like the built-in computer, is as good as anything); the cash reserve (see the weights). **Auctions:** the bid cap `decide.bidMax` (value of the square to me = cost + income + group completion, never above cash minus a reserve) exists and is tested, but an auction is not a turn, so `decide` never sees it and the controller bids for every computer seat with `botAucMax`; wiring it needs a one-line hook in `createController` (`aucMax[v] = o.bidMax(G, v, A) ?? botAucMax(...)`), i.e. a change to `tycoon-hex/engine.js` + `node tycoon2/build.js`, which was out of scope. Measured on a scratch copy of the engines with that hook (6600 games per board): +0.06 pp [-0.13, +0.25] hex, -0.02 pp [-0.23, +0.20] square: bots only auction a landmark in debt (about 0.2 auctions per game), so there is nothing to gain; adopt the hook only together with human-started auctions. Not done: monopoly race (block a foe one step from a win, push own near-wins), end-of-game mode. The cash reserve turned out to hurt and is off by default | L | V2, L3 |
-| V4 | Character-aware play (Hacker, Kiến Trúc Sư, Thần Bài, Phú Bà, Phi Công, …) and Team Mode cooperation (support a teammate in danger, no group competition with the teammate) | M | V3, T3 |
-| V5 | Skill use by expected value with one-step lookahead | M | V3, S5–S9 |
-| V6 | Optional for Khó: short Monte Carlo rollouts on copies of the rules for big decisions (takeover, Landmark, auction), with a time budget per decision | M | V3 |
+| V3 ✅ | Strategic policy (`tycoon-bots/strategic.js`, tests `tycoon-bots/test/strategic.js` and `liquidity.js`). Done and measured with `balance:bots` (one strategic seat vs the built-in computer, 8000 paired games per board, seed 1, lift of that seat): income-based buy / build / tour / takeover and picks with the board model, plus debt (loan or mortgage first, then sell / auction the square whose income I miss least) and repaying loans / redeeming mortgages: **hex 4p +3.8 pp [+2.8, +4.8], square 4p +4.7 pp [+3.7, +5.7], hex 6p +4.2 pp [+3.3, +5.1]**; before the money decisions +3.7 [+2.7, +4.7], +4.5 [+3.5, +5.5], +4.1 [+3.1, +5.0], so the money decisions add +0.1 to +0.2 pp (not significant, paired difference of the seat's wins [-0.1, +0.5]; debts happen about 1.7 times per seat and game and the built-in rules are already close). Measured and kept **off**: Côn Đảo (`jail`: pay / card / wait by expected rent, tax and the value of a free turn) lowers the seat's bankruptcies by 1.5-3 pp but not its wins (hex 6p -0.5 pp [-1.1, +0.2]; always paying, like the built-in computer, is as good as anything); the cash reserve (see the weights). **Auctions:** the bid cap `decide.bidMax` (value of the square to me = cost + income + group completion, never above cash minus a reserve) exists and is tested, but an auction is not a turn, so `decide` never sees it and the controller bids for every computer seat with `botAucMax`; wiring it needs a one-line hook in `createController` (`aucMax[v] = o.bidMax(G, v, A) ?? botAucMax(...)`), i.e. a change to `tycoon-hex/engine.js` + `node tycoon2/build.js`, which was out of scope. Measured on a scratch copy of the engines with that hook (6600 games per board): +0.06 pp [-0.13, +0.25] hex, -0.02 pp [-0.23, +0.20] square: bots only auction a landmark in debt (about 0.2 auctions per game), so there is nothing to gain; adopt the hook only together with human-started auctions. Not done: monopoly race (block a foe one step from a win, push own near-wins), end-of-game mode. The cash reserve turned out to hurt and is off by default Base version finished 2026-12-23; the open item (monopoly race, end-of-game mode) is V3b, the auction cap is not wired and jail is off until re-measured with skills (V8). | L | V2, L3 |
+| V3b | Monopoly race (block a foe one step from a win, push own near-wins) and end-of-game mode when few rounds are left; measured with `balance:bots` on the game with skills (was item 4 of V3) | M | V3, B0 |
+| V4 | Character-aware play (Hacker, Kiến Trúc Sư, Thần Bài, Phú Bà, Phi Công, …) and Team Mode cooperation (support a teammate in danger, no group competition with the teammate) | M | V3, T3, B0 |
+| V5 | Skill use by expected value with one-step lookahead (cheap: no copies of the game, no search) | M | V3, S5–S9, B0 |
 | V7 ✅ | Difficulty setting in "Ván mới" and the lobby: Thường (today's computer) / Khó (Bot v2, `G.botHard`); no easier level; server and offline; Khó also plays seats taken over for absent players | M | V3 |
-| V8 | Weight tuning by batch simulation (local search over the bot's weights, results reviewed like balance candidates) | M | V1, V3 |
+| V8 | Weight tuning by batch simulation on the game with skills (local search over the bot's weights, results reviewed like balance candidates; re-checks the jail weight, which is off today) | M | V1, V3b, V4, V5, V9 |
+| V9 | Browser benchmark and Web Worker for Hard. (1) Hard runs in a **Web Worker** by default in the browser (the server runs it in Node as today). Today `decide(G, s, legal)` is synchronous, so the worker needs an async decision path in the controller; design it here, small, before more Hard features land (an engine change that needs approval). (2) Benchmark, in Node as a proxy and in Chrome via Playwright, at normal CPU and with CPU slowdown 4× and 6×: **decision latency p50 / p95 / p99** (worker round trip included), CPU time per game, memory, **timeouts** and **decision quality** (paired win-rate lift of the throttled / timed-out Hard against unthrottled Hard, and the share of decisions that fell back to the built-in computer). (3) **p95 ≤ 16 ms is a target for blocking the main thread** (what the page itself spends on a decision: message passing and applying the move), not a hard limit on total decision latency, which is allowed to be longer inside the worker. (4) **No acceptance criteria are fixed now**: they are proposed to the owner only after the real numbers exist; until then every Hard change (V3b, V4, V5, V8) reports its V9 numbers next to its win-rate lift | S–M | V3 |
 
-Order: after L4–L7 (needs the Lab to measure), in parallel with phase S. Estimate: V1–V5 + V7 ≈ 12–18 h, V6 ≈ 4–6 h.
+Order (D16): stage 3, after skills are finished and simulated with the base bots (B0). Estimate: V3b + V4 + V5 + V9 ≈ 10–15 h, V8 ≈ 4–6 h. V1, V2, V3 and V7 are done.
 
-Playable early: L → T → S1–S4 + S5 + S7, then the remaining skills, UI polish and balance.
+Order of work (D16): Skill Engine (S1–S3, S5–S9) → simulate with base bots (L6, T4, B0) → Bot v2 Hard (V3b, V4, V5, V9, V8) → Balance Lab on bot and skills together (L8, B1, B2, B3) → UI (U0–U3). Nightmare is last in the backlog.
 
 ## 12. Tests
 
