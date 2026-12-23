@@ -11,6 +11,17 @@ const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const Strategic = require('../tycoon-bots/strategic.js');
 
 module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = null, mapKey: firstMap = null, cfgKeys, extraIntents = {} }) {
+  // Optional skills (S3): `skill` carries the `seq` the player saw (a stale or repeated message is ignored: no commit, G.seq unchanged); `go` (leave the dice step) carries `seq` too
+  // (missing or stale: ignored). Only the operands of a skill are passed on (the engine validates them). Games add their own intents (borrow, repay) on top
+  extraIntents = Object.assign({
+    skill: (ctl, s, d, G) => {
+      if (d.seq !== G.seq || typeof d.id !== 'string') return;
+      const a = { t: 'skill', id: d.id };
+      for (const k of ['target', 'i', 'opt']) if (d[k] !== undefined) a[k] = d[k];
+      ctl.doSkill(s, a);
+    },
+    go: (ctl, s, d, G) => { if (d.seq !== G.seq) return; ctl.doGo(s); },
+  }, extraIntents);
   const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
 
   return {
@@ -147,8 +158,13 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
       function startGame(restart, d) {
         const len = LENS.some(x => x.key === d.len) ? d.len : 'mid', cash = CASHES.some(x => x.key === d.cash) ? d.cash : 'luck', f = flags();
         const owner = ownerDev ? seatOfDev(ownerDev) : -1;
+        // optional skills: cfg key `skillsOn` (G.skillsOn) when the engine has them. Picks that are not valid for the final mode (e.g. a team skill after Team Mode was
+        // switched off) are dropped, so that seat gets random picks; a game without skills must not keep the skills of the previous game
+        const skillsOn = !!G.skillsOn && !!T.SKILLS, fresh = Object.assign({}, f, skillsOn ? { skills: { picks: 'random' } } : {});
+        delete G.skills; delete G.roll;
+        const cleanPicks = seats => { for (const x of seats) if (x && x.skills && !T.skillPicksOk(x.skills, f.mode)) delete x.skills; return seats; };
         if (restart) {
-          Object.assign(G, T.freshGame(G.seats, roundsOf(len), cash, f), { seq: G.seq }, f);
+          Object.assign(G, T.freshGame(cleanPicks(G.seats), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         } else {
           let seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
           if (G.teamMode) {
@@ -161,7 +177,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           if (seats.filter(Boolean).length < 2) return;
           if (seats.some((x, k) => x && x.remote && k !== owner && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)
           if (G.charRand) for (const x of seats) if (x) x.char = null; // nhân vật ngẫu nhiên: freshGame chia lại, không trùng nhau
-          Object.assign(G, T.freshGame(seats, roundsOf(len), cash, f), { seq: G.seq }, f);
+          Object.assign(G, T.freshGame(cleanPicks(seats), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         }
         ctl.commit({ type: 'start', steps: T.startSteps(G) });
       }
@@ -198,6 +214,11 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           case 'name': if (G.phase === 'lobby') { const nm = cleanName(d.name); if (nm) { x.name = nm; commitLobby(); } } return;
           case 'char': if (G.phase === 'lobby' && !G.charRand) { const ch = cleanChar(d.c); if (ch && freeChar(ch, s) === ch) { x.char = ch; G.pl[s].char = ch; commitLobby(); } } return;
           case 'color': if (G.phase === 'lobby') { const c = cleanColor(d.c); if (c !== null && freeColor(c, s) === c) { x.color = c; commitLobby(); } } return;
+          // optional skills (S3): the seat's two picks for the next game ([] / null = random), public like the rest of G.seats; checked again at start
+          case 'picks':
+            if (G.phase === 'lobby' && (d.ids === null || (Array.isArray(d.ids) && d.ids.length === 0))) { delete x.skills; commitLobby(); }
+            else if (G.phase === 'lobby' && Array.isArray(d.ids) && d.ids.every(v => typeof v === 'string') && T.skillPicksOk(d.ids, G.teamMode ? 'team' : 'solo')) { x.skills = d.ids.slice(); commitLobby(); }
+            return;
           case 'ready': if (G.phase === 'lobby') { x.ready = !!d.v; commitLobby(); } return;
           case 'cfg': if (G.phase === 'lobby' && isOwner(dev)) { applyCfg(d); commitLobby(); } return;
           // Team Mode: the owner puts a player in a team (d.team 0..3, or null = automatic); checked again at start (assignTeams)
@@ -232,7 +253,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
             case 'mortgage': return ctl.doMortgage(s, i); case 'redeem': return ctl.doRedeem(s, i); case 'auction': return ctl.doAuction(s, i);
           }
         }
-        if (extraIntents[d.t] && play && G.turn === s) extraIntents[d.t](ctl, s, d);
+        if (Object.prototype.hasOwnProperty.call(extraIntents, d.t) && play && G.turn === s) extraIntents[d.t](ctl, s, d, G);
       }
 
       function onLeave(wc) {

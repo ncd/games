@@ -72,8 +72,10 @@ function play(T, c, variant) {
     return v;
   };
   const opts = Object.assign({}, c.opts, variant === 'empty' ? { skills: { picks: 'none' } } : variant === 'random' ? { skills: true } : {});
+  let events = 0;
   try {
     const r = runGame(T, { seed: c.seed, seats: botSeats(T, c.players, c.chars), maxRound: c.maxRound, cash: c.cash, opts,
+      onMetric: variant === 'random' ? () => { events++; } : null,
       onCommit: (ev, G) => {
         curG = G;
         const evS = JSON.stringify(ev, strip), gS = JSON.stringify(G, strip), gh = sha(gS);
@@ -93,6 +95,7 @@ function play(T, c, variant) {
     };
     if (c.full) out.commitsFull = full;
     out.hasSkills = [!!G.skills, G.skillsOn === true, Object.keys(G).filter(k => SKILL_KEYS.includes(k)).length];
+    if (variant === 'random') out.events = events;
     return out;
   } finally { T.setRng = origSetRng; }
 }
@@ -155,7 +158,7 @@ function verify(board) {
   const gold = JSON.parse(fs.readFileSync(FILE(board), 'utf8')), T = load(board), cases = casesOf(T);
   if (gold.cases.length !== cases.length || cases.some((c, i) => gold.cases[i].id !== c.id)) { fail(`${board}: the golden file does not list the games this test plays (re-record only if the matrix changed on purpose)`); return; }
   const skills = !!T.SKILLS;
-  let nOff = 0, nEmpty = 0, nRandom = 0, commits = 0;
+  let nOff = 0, nEmpty = 0, nRandom = 0, nUsed = 0, commits = 0;
   for (let i = 0; i < cases.length; i++) {
     const c = cases[i], want = gold.cases[i], where = `${board} ${c.id}`;
     const off = play(T, c, 'off');
@@ -169,17 +172,19 @@ function verify(board) {
     for (const m of diff(want, e, false)) fail(`${where} [skills on, empty picks]: ${m}`);
     if (e.draws.skillpick) fail(`${where} [skills on, empty picks]: drew from the 'skillpick' stream`);
     nEmpty++;
-    // random picks: the built-in computer never uses a skill (S3), and no passive hook is wired yet, so no mark ever exists: nothing but the 'skillpick'
-    // draws (players x pool size values) differs from the skills-off trace
+    // random picks: the built-in computer now uses skills (S3, simple rules) and some passive skills act without a choice (Mãi Lộ), so a game where any skill fired
+    // (a telemetry event) is a different game on purpose: it must only finish. A game where nothing fired is the skills-off game except for the 'skillpick' draws
+    // (players x pool size values)
     {
       const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 25 : 21) * c.players;
-      for (const m of diff(want, r, true)) fail(`${where} [skills on, random picks]: ${m}`);
+      if (r.events) { nUsed++; if (r.phase !== 'over') fail(`${where} [skills on, random picks]: a game where skills fired did not finish`); }
+      else for (const m of diff(want, r, true)) fail(`${where} [skills on, random picks]: ${m}`);
       if (!r.draws.skillpick || r.draws.skillpick[0] !== pool || r.draws.skillpick[1] !== c.players) fail(`${where} [random picks]: 'skillpick' draws ${brief(r.draws.skillpick)}, want [${pool}, ${c.players}]`);
       nRandom++;
     }
   }
   console.log(`${board}: ${nOff} games / ${commits} commits identical to the golden trace (skills off)` +
-    (skills ? `; skills on with empty picks: ${nEmpty} identical; with random picks: ${nRandom} identical (only 'skillpick' draws added)` : '; engine has no skills yet'));
+    (skills ? `; skills on with empty picks: ${nEmpty} identical; with random picks: ${nRandom - nUsed} identical (only 'skillpick' draws added), ${nUsed} with skills fired (finished)` : '; engine has no skills yet'));
 }
 
 // ── B. S2-B scaffolding: loading, the reserved `skills` key, freshGame picks, the Lab ──
@@ -276,7 +281,7 @@ async function scaffold() {
       const hs = r => r.records.map(x => x.hash).join();
       okB(off.records.every(x => x.phase === 'over') && none.records.every(x => x.phase === 'over') && rnd.records.every(x => x.phase === 'over'), `${board}: Lab games with skills on did not finish`);
       okB(hs(none) === hs(off), `${board}: Lab games with skills on and no picks differ from skills off`);
-      okB(hs(rnd) === hs(off), `${board}: Lab games with random picks differ from skills off (no skill is used by the built-in computer)`);
+      // (no equality of the random-picks games with skills off any more: the built-in computer uses skills, S3)
       okB(none.manifest.engineHash !== off.manifest.engineHash && none.manifest.cfg.opts.skills.picks === 'none' && !('skills' in off.manifest.cfg.opts), `${board}: manifest of a skills run`);
       for (const [name, i] of [['off', 1], ['none', 2], ['rnd', 3]]) okB(S.replay(path.join(tmp, id(name)), i).match, `${board}: replay of the ${name} run, game ${i}`);
       // the reserved key through the Lab's balance file

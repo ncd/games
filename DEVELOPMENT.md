@@ -78,6 +78,10 @@ node tests/tycoon_golden.js                # golden trace: all-computer games mu
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
 node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, jailExit mark, built-in computer / AFK, fuzz
+node tests/tycoon_skills_bot.js            # computer use of skills (S3): the simple rules per skill, games with random picks, strategic computer, skills off
+node tests/tycoon_skills_room.js           # skills over the room (S3): skillsOn cfg, picks message, skill intent with seq anti-replay, go, forged / stale / replayed messages
+node tests/tycoon_skills_move.js           # movement and path of the skills (S2-E): Địa Võng cut, Mãi Lộ tolls, Tiệt Lộ salary split, Súc Địa, fly exemption
+node tests/tycoon_skills_rent.js           # rent, payments, cards and ownership of the skills (S2-F): Cửu Cung ward / Tẩu Hỏa / tickets, Cửu Chuyển / Tâm Linh after every forced payment, Thiên Hàng, Nhất Bản scan, trap / ward life cycle (no revival), owner-write sites
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -94,8 +98,8 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   a virtual clock; `botSeats(T, n, chars)`. `opts.skills` (`true` or `{ picks: 'random' | 'none' }`, also `--opts` /
   `cfg.opts` of `simulate.js`) switches the optional skills on: `G.skills` / `G.skillsOn` exist, the picks come from the
   random stream `'skillpick'`, and the engine hash then includes `tycoon-skills/skills.js`. Skills off (the default) adds no key to `G`, no draw,
-  no step. A skills game plays differently only when a skill is used (`decide` or a test through `apply`, S2-C): the built-in computer never uses
-  one (S3), so with the built-in computer a game with random picks still equals the skills-off trace except the `skillpick` draws.
+  no step. A skills game plays differently only when a skill is used: since S3 the built-in computer uses its picks by simple rules (`botSkillPick`), so a game
+  with random picks is no longer the skills-off game (skills on with empty picks still is, and the golden test only requires the random-picks games to finish).
   `onMetric(event)` (optional) receives the skill metric events `{ id, seat, kind, value }` of the run (engine telemetry sink, see the Skills section).
   With skills on, the config hash of a run (`manifest.configHash`) also covers the effective skill params (`manifest.skillsHash`,
   `skillsEffective`; the registry written canonically, so key order and explicit defaults do not matter); skills off keeps the old hash.
@@ -233,6 +237,14 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   mortgage before sale, repays only with spare cash, bid cap). Measure a change with the Balance Lab (`npm run balance:bots`). To
   compare two variants of the bot directly, run both with the same `--seed --games` and diff the new seat's wins game by game (both
   mixed tables share the table setup): that interval is 3-5 times tighter than the difference of the two lifts.
+- Hard in a Web Worker (V9): `createController` takes an optional `decideAsync(G, s, legal)` -> Promise<action | null> next to the unchanged
+  synchronous `decide`; it wins when both are given. The controller applies the answer only if the game is still at the same `G.seq`, turn and
+  controller (a late answer is dropped, `stop()` drops pending ones); a rejection or null = the built-in computer. `tycoon-bots/worker.js` runs
+  `strategic.js` on a snapshot (never touches the page's game); `tycoon-bots/async.js` (`TycoonAsyncBot.make({ worker, sync, timeoutMs, map })`)
+  adds the timeout (400 ms in the page), worker error handling (the worker is dropped for good) and the fallback to the synchronous bot. The page
+  (`hardDecide` in `tycoon-hex/index.html`, so also tycoon2/ and tycoon/) creates the worker lazily on the first Hard decision; without Worker
+  support (or on a blocked `file://`) Hard just runs synchronously as before. Tests: `node tycoon-bots/test/async.js` (success, timeout, error,
+  stale, fallback), `node tycoon-bots/test/worker.js`.
 
 ## Skills (S1: logic and tests only, no UI)
 
@@ -323,7 +335,20 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `botAct` know the step: the built-in computer and an AFK human continue with `go` (never a skill). A seat that only the built-in computer plays (no `decide` hook) is not
   stopped at all (its roll resolves in the same commit), so a skills game with the built-in computer is still the skills-off game (golden trace); a seat with a `decide`
   hook (Lab personality) or a human stops like any other. `stepMs`: a reroll lasts as long as a throw.
-- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`.
+- **Skills over the room and the computer (S3).** Room (`engines/_tycoon_room.js`, shared by the three Tycoon games): cfg key `skillsOn` (owner, lobby; applied only when the
+  engine has the skills module), lobby message `{ t: 'picks', ids: [idA, idB] }` (a seat's two picks, public in `G.seats[s].skills`; `ids: null` or `[]` clears them; invalid
+  picks for the current mode are ignored, and picks that stopped being valid at the start, e.g. a team skill after Team Mode was switched off, are dropped so the seat gets random
+  ones), the `skill` intent `{ t: 'skill', id, target?, i?, opt?, seq }` (accepted only when `seq === G.seq`; a stale, repeated or forged message changes nothing and sends nothing;
+  only `id`, `target`, `i`, `opt` are passed on, the engine validates them) and `{ t: 'go', seq }` (same rule: missing or stale `seq` is ignored). A game started without `skillsOn` has no `G.skills` /
+  `G.roll` (also after a restart). Computers: picks come from `freshGame` (random, stream `'skillpick'`); use is `T.botSkillPick(G, s)` (exported, deterministic, no random draw,
+  returns an action of `legalSkills` or null): `botAct` asks it at the `roll` and `dice` steps for a seat with no `decide` hook (computer, AFK human); a seat played by a `decide` hook (Hard, Lab personalities) never gets these rules and chooses its own skills (owner decision), and a
+  built-in computer seat is stopped at the dice step only when it wants a dice skill (otherwise its roll resolves in one commit as before). Rules, in this order, each only
+  for skills in `SKILLS_WIRED`: Càn Khôn Kính / Song Long (while a foe still has an attack or Tẩu Hỏa), Định Thân (a foe at least as rich as me, the richest), Phong Tỏa (a foe with
+  a third of the starting capital), Phong Ấn (the foe with the most unused actives), Tiệt Lộ (a foe within one roll of Start), Tẩu Hỏa (the foe with most of my squares one roll
+  ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
+  landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
+  `tests/tycoon_skills_room.js`.
+- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
 
 ## Development plan (decided 2026-12-23)
 

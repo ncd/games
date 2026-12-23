@@ -712,6 +712,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <script src="../ws-adapter.js"></script>
 <script src="../tycoon-bots/board-model.js"></script>
 <script src="../tycoon-bots/strategic.js"></script>
+<script src="../tycoon-bots/async.js"></script>
 <script src="../tycoon-skills/skills.js"></script>
 <script src="engine.js"></script>
 </head>
@@ -1209,8 +1210,20 @@ const festFee = s => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 : FEST_
 // luật chạy trong engine.js; chơi với máy thì bộ điều khiển chạy ngay trên máy này, online thì máy chủ giữ ván (engines/tycoon-hex.js)
 // máy chơi Khó (Bot v2): quyết định thay cho máy có sẵn ở những bước nó biết làm; Thường = máy có sẵn
 const hardBot = typeof TycoonStrategicBot !== 'undefined' ? TycoonStrategicBot.make(TycoonHexEngine) : null;
+// Khó chạy trong Web Worker (V9): decideAsync gửi ảnh chụp ván cho worker; quá hạn / lỗi / không có Worker thì hardBot (cùng thuật toán) quyết ngay trên trang
+let hardAsync = null;
+function hardDecide(g, s, legal) {
+  if (!hardBot || !g.botHard) return null;
+  if (typeof TycoonAsyncBot === 'undefined') return hardBot(g, s, legal);
+  if (!hardAsync) {
+    let w = null;
+    try { w = typeof Worker !== 'undefined' ? new Worker('../tycoon-bots/worker.js') : null; } catch (e) {}
+    hardAsync = TycoonAsyncBot.make({ worker: w, sync: hardBot, timeoutMs: 400, map: typeof MAP_KEY !== 'undefined' ? MAP_KEY : null });
+  }
+  return hardAsync(g, s, legal);
+}
 const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) store.set('typhu6.game', G.phase === 'play' ? G : null); safeShow(G, ev); },
-  decide: (g, s, legal) => (hardBot && g.botHard ? hardBot(g, s, legal) : null) });
+  decideAsync: hardDecide });
 const { commit, drive, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay } = ctl;
 function safeShow(ng, ev) {
   try { show(ng, ev); }

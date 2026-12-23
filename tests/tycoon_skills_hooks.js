@@ -18,6 +18,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
 const WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong']; // the S2-C skills (the dice skills of S2-D are tested in tests/tycoon_skills_dice.js)
 const DICE_WIRED = ['thoikhong', 'thienco', 'nguctrung'];
+const MOVE_WIRED = ['sucdia']; // S2-E (tested in tests/tycoon_skills_move.js)
 
 // ── harness ──
 // seeded random with a script: rng.queue.dice = [0..5, 0..5] feeds the next two dice faces (value + 1), rng.queue.proc = [..] the next chances
@@ -57,8 +58,12 @@ function accepts(h, s, a, m) {
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
 const skillSteps = (steps, f) => steps.filter(x => x.k === 'skill' && (!f || f(x)));
 const turnOf = h => h.G.turn;
-// the computer plays until the turn changes (G.turnNo moves with every turn change, also when a frozen seat is skipped and the same seat comes back)
-function playOut(h, guard = 80) { bind(h); const t0 = h.G.turnNo; while (h.G.phase === 'play' && h.G.turnNo === t0 && guard-- > 0) h.ctl.botAct(h.G.turn); }
+// the computer plays until the turn changes (G.turnNo moves with every turn change, also when a frozen seat is skipped and the same seat comes back).
+// It plays WITHOUT skills here: since S3 the built-in computer uses its picks, so the list of wired skills is emptied for the turn (tests/tycoon_skills_bot.js covers its use)
+function playOut(h, guard = 80) {
+  bind(h); const t0 = h.G.turnNo, wired = h.T.SKILLS_WIRED.splice(0);
+  try { while (h.G.phase === 'play' && h.G.turnNo === t0 && guard-- > 0) h.ctl.botAct(h.G.turn); } finally { h.T.SKILLS_WIRED.push(...wired); }
+}
 // seat s (made the player to move, first roll) rolls the scripted dice from the square `sum` before `target`; returns the steps of that roll
 function rollTo(h, s, target, dice = [1, 2]) {
   const { G, T } = h, sum = dice[0] + dice[1], n = h.log.length;
@@ -591,11 +596,12 @@ for (const board of BOARDS) {
     ok(h2.S.traps[c1] && h2.S.wards[c1] && !s1.some(x => x.k === 'skill' && x.outcome === 'end'), `${W} param laps = 2: still there after the first pass`);
     s1 = rollTo(h2, 0, 0); h2.G.pl[0].pos = 0;
     ok(!h2.S.traps[c1] && !h2.S.wards[c1], `${W} param laps = 2: gone after the second pass`);
-    // PROVISIONAL (Q4 call sites are S2-F / S2-G): the rules do not dissolve a trap when the property is sold; the helpers do
+    // S2-F (Q4): the rules dissolve a trap and a ward when the property is sold; the helpers do the same by hand (details: tests/tycoon_skills_rent.js)
     const p = mk(T, { n: 2, picks: [['diavong', 'cuucung'], null] }); p.G.props[c1].owner = 0; p.G.props[c1].lv = 2;
     p.ctl.apply(0, { t: 'skill', id: 'diavong', i: c1 }); p.ctl.apply(0, { t: 'skill', id: 'cuucung', i: c1 });
-    p.G.turn = 0; p.G.step = 'debt'; p.G.debt = { to: -1, amt: 99999, why: 'tax' }; p.ctl.doSell(0, c1);
-    ok(p.G.props[c1].owner === -1 && p.S.traps[c1] && p.S.wards[c1], `${W} PROVISIONAL: a sold property keeps its trap and ward until S2-F wires dropSquareEffects`);
+    p.G.turn = 0; p.G.step = 'debt'; p.G.debt = { to: -1, amt: 99999, why: 'tax' }; const nSell = p.log.length; p.ctl.doSell(0, c1);
+    ok(p.G.props[c1].owner === -1 && !p.S.traps[c1] && !p.S.wards[c1] && stepsFrom(p, nSell).filter(x => x.k === 'skill' && x.outcome === 'end' && x.why === 'owner').length === 2, `${W} a sold property loses its trap and ward (two end steps)`);
+    p.S.traps[c1] = { owner: 0, until: 9 }; p.S.wards[c1] = { owner: 0, until: 9 };
     const ds = []; T.dropSquareEffects(p.G, c1, ds);
     ok(!p.S.traps[c1] && !p.S.wards[c1] && ds.length === 2 && ds.every(x => x.k === 'skill' && x.outcome === 'end' && x.i === c1 && x.s === 0 && x.why === 'owner'), `${W} dropSquareEffects removes both and writes end steps ${JSON.stringify(ds)}`);
     // dropSeatEffects (bankrupt seat): its traps and wards go, marks and stats stay
@@ -619,20 +625,22 @@ for (const board of BOARDS) {
       ok(T.squareEffectOf(h.G, 'trap', c1) && T.squareEffectOf(h.G, 'ward', c1) && T.squareEffectOf(h.G, 'trap', c1).owner === 0, `${W} ownership: control: active while the placer owns the square`);
       return h;
     };
-    const inactive = (h, label, sq = c1) => {
-      ok(h.S.traps[sq] && h.S.wards[sq] && h.S.traps[sq].owner === 0 && h.S.wards[sq].owner === 0, `${W} ${label}: nothing dissolves them yet (still in G.skills)`);
+    const inactive = (h, label, sq = c1, kept = false) => {
+      if (kept) ok(h.S.traps[sq] && h.S.wards[sq] && h.S.traps[sq].owner === 0 && h.S.wards[sq].owner === 0, `${W} ${label}: kept`);
+      else ok(!h.S.traps[sq] && !h.S.wards[sq], `${W} ${label}: dissolved by the rules (S2-F)`);
       ok(T.squareEffectOf(h.G, 'trap', sq) === null && T.squareEffectOf(h.G, 'ward', sq) === null, `${W} ${label}: the accessor reports them inactive (owner now ${h.G.props[sq].owner}, placer out: ${h.G.pl[0].out})`);
     };
     const buy = (h, who = 1, sq = c1) => { h.G.props[sq].owner = who; h.G.props[sq].lv = 1; h.G.pl[who].cash = 5000; }; // the bank sells it to `who`
-    const newOwnerPlaces = (h, label, buyer = 1, sq = c1) => {
+    const newOwnerPlaces = (h, label, buyer = 1, sq = c1, stale = false) => { // stale: a hand-made owner write left the old entries behind (the rules never do)
       const G = h.G;
       G.turn = buyer; G.step = 'roll'; G.again = false; G.doubles = 0; G.pick = null; G.visit = null; G.debt = null; G.auc = null; G.pl[buyer].jail = 0; G.pl[buyer].bus = false; G.pl[buyer].fly = false;
-      ok(G.props[sq].owner === buyer && h.S.traps[sq] && h.S.wards[sq] && h.S.traps[sq].owner !== buyer, `${W} ${label}: new owner ${buyer}, the old entries are still in G.skills`);
+      if (stale) ok(G.props[sq].owner === buyer && h.S.traps[sq] && h.S.wards[sq] && h.S.traps[sq].owner !== buyer, `${W} ${label}: new owner ${buyer}, the old entries are still in G.skills`);
+      else ok(G.props[sq].owner === buyer && !h.S.traps[sq] && !h.S.wards[sq], `${W} ${label}: new owner ${buyer}, nothing of the old owner is left`);
       const trap = { t: 'skill', id: 'diavong', i: sq }, ward = { t: 'skill', id: 'cuucung', i: sq }, before = snap(G);
       const wt = T.skillWhy(G, buyer, trap), ww = T.skillWhy(G, buyer, ward), la = T.legalActions(G, buyer), okt = T.okSkill(G, buyer, trap);
       ok(snap(G) === before, `${W} ${label}: checking and listing leave no trace`);
       ok(wt === null && ww === null && okt && la.some(a => a.id === 'diavong' && a.i === sq) && la.some(a => a.id === 'cuucung' && a.i === sq), `${W} ${label}: the new owner may place a trap and a ward (${wt} / ${ww})`);
-      ok(T.squareEffectOf(G, 'trap', sq) === null && T.squareEffectOf(G, 'ward', sq) === null, `${W} ${label}: in between, the old entries are not counted as effects`);
+      ok(T.squareEffectOf(G, 'trap', sq) === null && T.squareEffectOf(G, 'ward', sq) === null, `${W} ${label}: in between, nothing counts as an effect`);
       exactSkills(T, G, buyer, `${W} ${label} (new owner)`);
       ok(snap(G) === before, `${W} ${label}: exactness probing left no trace`);
       ok(use(h, buyer, trap) && use(h, buyer, ward), `${W} ${label}: placed`);
@@ -646,14 +654,13 @@ for (const board of BOARDS) {
     // the lap tick still expires entries, stale ones too: the old owner (still in the game) passes Start
     h = trapped(); h.G.props[c1].owner = 1; const ls = rollTo(h, 0, 0);
     ok(!h.S.traps[c1] && !h.S.wards[c1] && skillSteps(ls, x => x.outcome === 'end' && x.why === 'lap' && x.i === c1).length === 2, `${W} the lap tick expires stale entries too`);
-    // buy-back by the ORIGINAL placer: with the one criterion the old entries match the owner again and count again (a revival). The engine has no ownership-change
-    // stamp until S2-F, so nothing says the square changed hands in between: left as it is, for the owner to decide
-    h = trapped(); h.G.props[c1].owner = 1; ok(T.squareEffectOf(h.G, 'trap', c1) === null, `${W} (sold: inactive)`); h.G.props[c1].owner = 0;
-    ok(T.squareEffectOf(h.G, 'trap', c1) === h.S.traps[c1] && T.squareEffectOf(h.G, 'ward', c1) === h.S.wards[c1], `${W} PROVISIONAL (until S2-F dissolves on ownership change): bought back by the original placer, the old trap and ward are active again`);
-    h.S.pl[0].used = {}; h.G.turn = 0; h.G.step = 'roll'; h.G.again = false; h.G.doubles = 0;
-    ok(T.skillWhy(h.G, 0, { id: 'diavong', i: c1 }) === 'marked', `${W} PROVISIONAL (until S2-F dissolves on ownership change): ... and count as "already marked" for a new placement`);
-    // ... but a NEW owner in between who placed its own removed them: no revival
-    h = trapped(); h.G.props[c1].owner = 1; newOwnerPlaces(h, 'sold then placed'); h.G.props[c1].owner = 0;
+    // buy-back by the ORIGINAL placer (owner decision 2026-12-23, done in S2-F): the rules dissolved the entries when the property was sold, so nothing comes back to life
+    h = trapped(); h.G.step = 'debt'; h.G.debt = { to: -1, amt: 99999, why: 'tax' }; h.ctl.doSell(0, c1); h.G.props[c1].owner = 0; h.G.props[c1].lv = 1; h.G.debt = null; h.G.step = 'roll';
+    ok(!h.S.traps[c1] && !h.S.wards[c1] && T.squareEffectOf(h.G, 'trap', c1) === null && T.squareEffectOf(h.G, 'ward', c1) === null, `${W} bought back by the original placer: no trap, no ward (no revival)`);
+    h.S.pl[0].used = {}; h.G.turn = 0; h.G.again = false; h.G.doubles = 0;
+    ok(T.skillWhy(h.G, 0, { id: 'diavong', i: c1 }) === null, `${W} ... and the square is free for a new placement`);
+    // a hand-made owner write (a stale entry the rules never leave): a NEW owner places its own, which removes the stale ones; the original placer's buy-back then revives nothing
+    h = trapped(); h.G.props[c1].owner = 1; newOwnerPlaces(h, 'hand-made sale, then placed', 1, c1, true); h.G.props[c1].owner = 0;
     ok(T.squareEffectOf(h.G, 'trap', c1) === null && h.S.traps[c1].owner === 1, `${W} after a new owner placed its own, the original placer's buy-back revives nothing`);
     // Hacker takeover
     h = trapped({ chars: ['boss', 'hacker', 'fairy'] }); h.rng.queue.proc = [0]; const hs = rollTo(h, 1, c1);
@@ -681,7 +688,7 @@ for (const board of BOARDS) {
     ok(use(h, 0, { t: 'skill', id: 'diavong', i: c2 }) && use(h, 0, { t: 'skill', id: 'cuucung', i: c1 }), `${W} insurer: effects placed`);
     h.G.step = 'debt'; h.G.debt = { to: 1, amt: 99999, why: 'rent', i: c1 }; h.ctl.doBankrupt(0);
     ok(!h.G.pl[0].out && h.G.pl[0].insured && h.G.props[c1].owner === 0 && h.G.props[c2].owner === -1, `${W} insurer rescue: the cheapest property is kept, the other sold`);
-    ok(h.S.traps[c2] && h.S.wards[c1], `${W} insurer rescue: nothing dissolves them yet`);
+    ok(!h.S.traps[c2] && h.S.wards[c1], `${W} insurer rescue: the sold property's trap is dissolved, the kept property's ward stays`);
     ok(T.squareEffectOf(h.G, 'ward', c1) && T.squareEffectOf(h.G, 'ward', c1).owner === 0 && T.squareEffectOf(h.G, 'trap', c2) === null, `${W} insurer rescue: the kept property's ward is active, the sold property's trap is not`);
     // auction: bought by a bidder, and bought by the bank at the floor
     for (const bid of [true, false]) {
@@ -699,10 +706,11 @@ for (const board of BOARDS) {
     // loan due: the cheapest property is sold at the placer's turn start
     h = trapped({ opts: { loanOn: true, mortOn: true } }); h.G.pl[0].cash = 0; h.G.pl[0].loan = { amt: 100, from: 1, due: 1 }; h.G.props[c1].lv = 5; h.G.turn = 1; h.G.step = 'roll'; h.G.again = false; h.G.doubles = 0; playOut(h); playOut(h);
     ok(h.G.props[c1].owner === -1 && h.G.pl[0].loan === null && stepsFrom(h, 0).some(x => x.k === 'loanDue'), `${W} loan due sold the property`); inactive(h, 'loan due sale');
-    // the engine reads traps and wards nowhere but in squareEffectOf (and the two drop helpers): S2-E / S2-F must keep it that way
+    // the engine reads traps and wards nowhere but in squareEffectOf (and the two drop helpers): S2-E / S2-F must keep it that way. S2-E adds exactly two lines in the
+    // path scan (pathScan): scanTraps is given a view built from squareEffectOf (never G.skills.traps), and the fired trap is deleted (the one write)
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'tycoon-hex', 'engine.js'), 'utf8').split('\n');
     const reads = src.map((l, n) => [l, n]).filter(([l]) => !/^\s*\/\//.test(l) && /\bS\.(traps|wards)\b|trapAt|wardAt|scanTraps/.test(l)).map(([l]) => l.trim());
-    ok(reads.length === 1 && /\(kind === 'trap' \? S\.traps : S\.wards\)\[i\]/.test(reads[0]), `${W} no other code reads G.skills.traps / wards: ${JSON.stringify(reads)}`);
+    ok(reads.length === 3 && /\(kind === 'trap' \? S\.traps : S\.wards\)\[i\]/.test(reads[0]) && /^const hit = any \? SK\.scanTraps\(live, REG, path, s,/.test(reads[1]) && /^delete S\.traps\[hit\.square\];$/.test(reads[2]), `${W} no other code reads G.skills.traps / wards: ${JSON.stringify(reads)}`);
   }
 
   // ═══ 8. mirror (20), shield (23), debuff.rent (15), salary cut (16): placement and consumption through doSkill ═══
@@ -919,7 +927,7 @@ for (const board of BOARDS) {
     eq(m, { k: 'skill', id: 'kimdan', s: 2, outcome: 'effect', money: [[1, -30], [2, 30]], by: 1 }, `${W} skillStep keeps non-zero money deltas, no metric field`);
     ok(!('money' in T.skillStep('kimdan', 2, 'effect', { money: [[1, 0]] })) && !('money' in T.skillStep('kimdan', 2, 'use')) && !('value' in T.skillStep('kimdan', 2, 'use')), `${W} skillStep: an amount that rounds to 0 writes no money`);
     ok(T.stepMs({ k: 'skill', outcome: 'use' }) > 0 && T.stepMs({ k: 'skill', outcome: 'end' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', what: 'frozen' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', money: [[0, 1]] }) > T.stepMs({ k: 'skill', outcome: 'use' }), `${W} stepMs of skill steps`);
-    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED], `${W} wired skills`);
+    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED, ...MOVE_WIRED], `${W} wired skills`);
   }
 }
 
@@ -966,7 +974,7 @@ for (const board of BOARDS) {
         for (const x of ev.steps || []) if (x.k === 'skill') {
           if (!REG.byId[x.id] || !Number.isInteger(x.s) || !OUTCOMES.includes(x.outcome) || 'value' in x || 'kind' in x) fail(`${board} fuzz: bad skill step ${JSON.stringify(x)}`);
           if (x.outcome === 'use') { stats.used[x.id] = (stats.used[x.id] || 0) + 1; usedHere[x.id] = (usedHere[x.id] || 0) + 1; }
-          if ('money' in x) fail(`${board} fuzz: a skill of S2-C moved money ${JSON.stringify(x)}`);
+          if ('money' in x && !(x.outcome === 'effect' && (x.id === 'tietlo' || x.id === 'mailo'))) fail(`${board} fuzz: a skill moved money outside the Tiệt Lộ cut / Mãi Lộ toll steps of S2-E ${JSON.stringify(x)}`);
         }
         S.pl.forEach((P, s) => {
           if (G.pl[s] && P.laps !== G.pl[s].laps) fail(`${board} fuzz: S.laps != P.laps seat ${s}`);
@@ -1011,10 +1019,10 @@ for (const board of BOARDS) {
     try { T.setTelemetry(5); fail('setTelemetry(5) did not throw'); } catch (e) { ok(e instanceof TypeError, `${board}: setTelemetry(5) threw ${e}`); }
     T.setTelemetry(undefined); T.setTelemetry(null);
   }
-  // the built-in computer (no decide) never uses a skill, even with picks
+  // the built-in computer (no decide) uses its picks by the simple rules of S3 (details in tests/tycoon_skills_bot.js); here only that a game finishes and it does use one
   const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = ['phongtoa', 'dinhthan']; });
-  let uses = 0; runGame(T, { seed: 5, seats, opts: { skills: true, mortOn: true }, onCommit: ev => { uses += (ev.steps || []).filter(x => x.k === 'skill').length; } });
-  ok(uses === 0, `${board}: the built-in computer used a skill (${uses} skill steps)`);
+  let uses = 0; const bot = runGame(T, { seed: 5, seats, opts: { skills: true, mortOn: true }, onCommit: ev => { uses += (ev.steps || []).filter(x => x.k === 'skill' && x.outcome === 'use').length; } });
+  ok(bot.phase === 'over' && uses > 0, `${board}: the built-in computer with attack picks: phase ${bot.phase}, ${uses} skill uses`);
   console.log(`${board}: ${stats.games} fuzz games (${stats.finished} finished, ${stats.refused} refused actions), ${stats.decisions} decisions, ${stats.commits} commits, ${stats.events} telemetry events, ${stats.checked} states checked for exact listing; uses ${JSON.stringify(stats.used)}`);
 }
 

@@ -4,6 +4,9 @@
 // createController(o): o = { onCommit(ev, G), setTimeout, clearTimeout, now, canDrive(), decide, onReject }
 //   decide(G, s, legal) (optional, Balance Lab): chooses the action of a computer-played seat among legalActions;
 //   null / undefined = the built-in computer (botAct). onReject(s, action): decide returned an action the rules refused — giữ G, chạy luật, đánh thay máy / người vắng mặt.
+//   decideAsync(G, s, legal) → Promise<action | null> (optional, V9 Web Worker bot): the same decision made off the main thread; preferred over `decide` when both are given.
+//   It must not change G. The answer is applied only if the game is still at the same G.seq, turn and controller (a late answer is dropped, the seat is retried once the
+//   game moves on); a rejected promise or null = the built-in computer. Timeout / fallback to a synchronous bot belong to the hook (tycoon-bots/async.js).
 // forMap(key, overrides): engine of one board; with overrides (Balance Lab) a fresh engine using other balance numbers.
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports, M = node ? require('./maps.js') : root.Tycoon2Maps, cache = {};
@@ -371,7 +374,10 @@ function rentBase(G, i) {
 const festMult = (G, i) => { const p = G.props[i]; return Math.pow(p.owner >= 0 && hasSkill(G, p.owner, 'diva') ? DIVA_MULT : 2, p.fest || 0); };
 const festCity = G => { let best = -1; for (const i of PROPS) if (G.props[i].fest && (best < 0 || G.props[i].fest > G.props[best].fest)) best = i; return best; };
 // Cô Tiên giảm 20% mọi phí; Du Khách giảm một nửa phí ở điểm du lịch
-const rentFor = (G, i, payer) => r10(rentBase(G, i) * (hasSkill(G, payer, 'fairy') ? 1 - FAIRY_OFF : 1) * (SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 0.5 : 1));
+// H12 (S2-F): a live Cửu Cung Trận ward of the OWNER on the square (squareEffectOf, never G.skills.wards) makes a foe pay the full rent: the payer discounts above are skipped
+const wardFor = (G, i, payer) => { const w = squareEffectOf(G, 'ward', i); return w && isFoe(G, w.owner, payer) ? w : null; };
+const rentWith = (G, i, payer, ward) => r10(rentBase(G, i) * (!ward && hasSkill(G, payer, 'fairy') ? 1 - FAIRY_OFF : 1) * (!ward && SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 0.5 : 1));
+const rentFor = (G, i, payer) => rentWith(G, i, payer, wardFor(G, i, payer));
 // cấp cao nhất có thể xây ở thành phố i trong lượt này
 function maxLevel(G, s, i) {
   const P = G.pl[s], lv = G.props[i].lv;
@@ -633,8 +639,8 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
-// ones, S2-C, and the three dice skills, S2-D); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung'];
+// ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -715,6 +721,7 @@ function skillWhy(G, s, a) {
   if (w === 'dice') { const r = diceWhy(G, s, a); if (r) return r; }
   else if (d.target === 'foe') { if (has('i') || has('opt') || !foeOk(G, s, a.id, a.target)) return 'target'; ctx.target = a.target; }
   else if (d.target === 'square') { if (has('target') || has('opt') || !trapSquareOk(G, s, a.i)) return 'target'; ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); }
+  else if (a.id === 'sucdia') { if (has('target') || has('i') || !sucdiaOk(a.opt)) return 'opt'; } // Súc Địa: opt = how many squares forward (params.minSteps .. maxSteps)
   else if (has('target') || has('i') || has('opt')) return 'target';
   return SK.why(S, REG, s, a.id, ctx);
 }
@@ -746,6 +753,9 @@ function diceWhy(G, s, a) {
   }
   return 'unsupported';
 }
+const sucdiaOk = k => { const p = REG.byId.sucdia.params; return Number.isInteger(k) && k >= p.minSteps && k <= p.maxSteps; };
+// true when `ids` is a valid pair of picks for the mode ('solo' | 'team'); false also when the skills module is not loaded (the room checks lobby picks with it)
+const skillPicksOk = (ids, mode) => !!SK && !!REG && Array.isArray(ids) && SK.validatePicks(REG, ids, { mode: mode === 'team' ? 'team' : 'solo' }).ok;
 const okSkill = (G, s, a) => skillWhy(G, s, a) === null;
 // the skill actions of seat s that the rules accept now (legalActions appends them)
 function legalSkills(G, s) {
@@ -756,6 +766,7 @@ function legalSkills(G, s) {
     const cand = [], t = REG.byId[id].target;
     if (id === 'thienco') cand.push({ t: 'skill', id, opt: 1 }, { t: 'skill', id, opt: -1 });
     else if (id === 'nguctrung') for (let k = 0; k <= REG.byId[id].params.maxExtra; k++) cand.push({ t: 'skill', id, opt: k });
+    else if (id === 'sucdia') for (let k = REG.byId[id].params.minSteps; k <= REG.byId[id].params.maxSteps; k++) cand.push({ t: 'skill', id, opt: k });
     else if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
     else if (t === 'square') for (const i of PROPS) cand.push({ t: 'skill', id, i });
     else cand.push({ t: 'skill', id });
@@ -763,8 +774,90 @@ function legalSkills(G, s) {
   }
   return out;
 }
-// Q4 (the property changed owner / its owner went bankrupt): the trap and the ward of square i, or every trap and ward of seat s, dissolve. The rules do
-// not call these yet (the ownership-change sites are S2-F, bankruptcy S2-G); they write the 'end' steps when `steps` is given
+// ── computer use of skills (S3, simple rules; smarter use is V5) ──
+// botSkillPick(G, s) = the skill action the built-in rules give a computer seat now, or null (play on). Deterministic: it draws no random number, reads only G and
+// picks among legalSkills, so every action it returns is accepted by doSkill. It only knows the skills in SKILLS_WIRED (legalSkills lists nothing else). Used by botAct
+// (step roll and dice), by autoAct when a decide hook only wants a plain roll, and by openDiceStep to know whether a computer seat needs the dice step at all
+const BOT_ATTACKS = ['phongtoa', 'tietlo', 'dinhthan', 'phongan', 'dihinh', 'dieuthu', 'tauhoa'];
+// how a landing on square `to` looks to seat s: > 0 a square it can buy (or its own), < 0 a foe's rent as a share of its cash, 0 nothing
+function landScore(G, s, to) {
+  const p = G.props[to];
+  if (!p || !PROPS.includes(to)) return 0;
+  const P = G.pl[s];
+  if (p.owner < 0) return !lockedSeat(G, s) && P.cash >= (SQ[to].t === 'tour' ? tourPrice(G, s, to) : cumCost(to, 0, 1, G, s)) ? 0.3 : 0;
+  if (p.owner === s) return 0.1;
+  if (!isFoe(G, s, p.owner) || p.mort) return 0;
+  return -Math.min(2, rentFor(G, to, s) / Math.max(1, P.cash));
+}
+// the distance from `pos` forward to square i (a normal roll covers 2 .. 12)
+const fwd = (pos, i) => (((i - pos) % N) + N) % N;
+const unusedSkills = (G, v) => { const S = sk(G); return S.pl[v] ? S.pl[v].ids.filter(id => REG.byId[id].kind === 'active' && SK.usesLeft(S, REG, v, id) > 0).length : 0; };
+function botSkillPick(G, s) {
+  const S = sk(G);
+  if (!S || G.turn !== s) return null;
+  const P = G.pl[s], L = legalSkills(G, s);
+  if (!L.length) return null;
+  const has = id => L.filter(a => a.id === id);
+  const foes = active(G).filter(v => isFoe(G, s, v));
+  if (G.step === 'dice') {
+    const R = G.roll, base = R.d[0] + R.d[1] + (R.adj || 0), cur = landScore(G, s, (P.pos + base) % N);
+    // Thời Không: a roll that lands on a rent worth a fifth of my cash or more
+    if (has('thoikhong').length && cur <= -0.2) return has('thoikhong')[0];
+    // Thiên Cơ / Ngục Trung: the best landing within reach, only when it beats the roll (keeping what they do to the total in step with doDiceSkill)
+    let best = null, bestScore = cur + 0.05;
+    for (const a of has('thienco')) {
+      const to = a.opt > 0 ? base + REG.byId.thienco.params.delta : Math.min(base, Math.max(REG.byId.thienco.params.minMove, base - REG.byId.thienco.params.delta));
+      const sc = landScore(G, s, (P.pos + to) % N);
+      if (sc > bestScore) { best = a; bestScore = sc; }
+    }
+    if (best) return best;
+    for (const a of has('nguctrung')) {
+      if (a.opt === 0) continue;
+      const sc = landScore(G, s, (P.pos + base + a.opt) % N);
+      if (sc > bestScore) { best = a; bestScore = sc; }
+    }
+    return best;
+  }
+  if (G.step !== 'roll') return null;
+  const richest = list => list.sort((a, b) => G.pl[b.target].cash - G.pl[a.target].cash || a.target - b.target)[0];
+  // Càn Khôn Kính / Song Long Hợp Bích: raised in advance, only while a foe still has an attack (or a rent curse) left to use
+  const threat = foes.some(v => S.pl[v] && S.pl[v].ids.some(id => BOT_ATTACKS.includes(id) && SK.usesLeft(S, REG, v, id) > 0));
+  if (threat) {
+    if (has('cankhon').length) return has('cankhon')[0];
+    if (has('songlong').length && mateOf(G, s) !== null) return has('songlong')[0];
+  }
+  // Định Thân: freeze the foe who is at least as rich as I am (the leader)
+  const mine = netWorth(G, s);
+  const lead = has('dinhthan').filter(a => netWorth(G, a.target) >= mine);
+  if (lead.length) return lead.sort((a, b) => netWorth(G, b.target) - netWorth(G, a.target) || a.target - b.target)[0];
+  // Phong Tỏa: a foe with cash to invest (a third of the starting capital or more)
+  const rich = has('phongtoa').filter(a => G.pl[a.target].cash >= startCapital(G) / 3);
+  if (rich.length) return richest(rich);
+  // Phong Ấn: the foe with the most skills still to use
+  const sealT = has('phongan').filter(a => unusedSkills(G, a.target) > 0);
+  if (sealT.length) return sealT.sort((a, b) => unusedSkills(G, b.target) - unusedSkills(G, a.target) || a.target - b.target)[0];
+  // Tiệt Lộ: the foe who passes Start within one roll
+  const near = has('tietlo').filter(a => !G.pl[a.target].jail && G.pl[a.target].pos > 0 && N - G.pl[a.target].pos <= 12);
+  if (near.length) return near.sort((a, b) => G.pl[b.target].pos - G.pl[a.target].pos || a.target - b.target)[0];
+  // Tẩu Hỏa Nhập Ma: the foe with the most of my rents ahead of it within one roll
+  const ahead = v => PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort && fwd(G.pl[v].pos, i) >= 2 && fwd(G.pl[v].pos, i) <= 12).length;
+  const curse = has('tauhoa').filter(a => !G.pl[a.target].jail && ahead(a.target) > 0);
+  if (curse.length) return curse.sort((a, b) => ahead(b.target) - ahead(a.target) || a.target - b.target)[0];
+  // Địa Võng / Cửu Cung: my dearest property that a foe can reach with one roll (trap: pass it, ward: stop on it)
+  for (const [id, lo] of [['diavong', 2], ['cuucung', 2]]) {
+    const worth = i => foes.filter(v => !G.pl[v].jail && fwd(G.pl[v].pos, i) >= lo && fwd(G.pl[v].pos, i) <= 12).length * rentBase(G, i);
+    const sq = has(id).filter(a => worth(a.i) > 0);
+    if (sq.length) return sq.sort((a, b) => worth(b.i) - worth(a.i) || a.i - b.i)[0];
+  }
+  // Bế Quan: hide when short of cash; Súc Địa: a short hop that lands on a square worth having
+  if (has('bequan').length && P.cash < startCapital(G) / 4) return has('bequan')[0];
+  let hop = null, hopScore = 0.25;
+  for (const a of has('sucdia')) { const sc = landScore(G, s, (P.pos + a.opt) % N); if (sc > hopScore) { hop = a; hopScore = sc; } }
+  return hop;
+}
+// Q4 (the property changed owner / its owner went bankrupt): the trap and the ward of square i, or every trap and ward of seat s, dissolve FOR GOOD (an entry is deleted, so
+// a buy-back by the original placer never brings it back). Called by every owner write (resetProp, buy, tour, takeover, Hacker, both squares of a swap, the auction buyer: S2-F) and
+// by the bankruptcy (liquidate, before the properties are reset); they write the 'end' steps when `steps` is given
 function dropSquareEffects(G, i, steps) {
   const S = sk(G);
   if (!S) return;
@@ -890,6 +983,101 @@ function skillLapSteps(s, r, steps) {
   for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'lap' }));
   for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'ward', i, why: 'lap' }));
 }
+// H6 (S2-E, design §2.2 / team-skills §6.4): the path scan of a step move of seat s (moveBy, not a flight, not a zero move). The squares passed (the stop square
+// excluded, in the direction of n) are scanned for a trap of a foe (Địa Võng, seeded 'skill' stream, one draw per eligible trap, the first that fires cuts the move
+// there: the trap square is the new stop square and is resolved normally; the trap is used up and the doubles chain ends); then the Landmarks passed BEFORE the cut
+// pay Mãi Lộ tolls. Returns the (possibly cut) n. A trap is read only through squareEffectOf (scanTraps gets a view of the live entries); the one write is the removal of the fired trap
+function pathScan(s, from, n, steps) {
+  const S = sk(G), dir = n < 0 ? -1 : 1, len = Math.abs(n), path = [], live = { traps: {} };
+  let any = false, end = len - 1;
+  for (let k = 1; k < len; k++) path.push(((from + dir * k) % N + N) % N);
+  for (const q of path) { const e = squareEffectOf(G, 'trap', q); if (e) { live.traps[q] = e; any = true; } }
+  const hit = any ? SK.scanTraps(live, REG, path, s, () => RNG.random('skill'), (a, b) => isFoe(G, a, b)) : null;
+  if (hit) {
+    delete S.traps[hit.square];
+    end = hit.index; n = dir * (hit.index + 1); G.again = false;
+    tele('diavong', hit.owner, 'trigger', len - (hit.index + 1));
+    steps.push(skillStep('diavong', s, 'effect', { what: 'trap', by: hit.owner, i: hit.square })); // the effect step of a trap means "it fired and is used up"
+  }
+  tollsOf(s, path.slice(0, end), steps);
+  return n;
+}
+// Mãi Lộ (6): the foes of s that own a Landmark (a city of level 5; mortgaged ones still collect) among the squares passed and have an unsealed Mãi Lộ; the highest
+// rentBase first (a tie: the earliest on the path), at most params.maxPerMove tolls per move; the toll is share(rentBase, tollRate, 10) (an amount that rounds to 0 is no
+// toll). The mover pays what it has (never debt), the owner is paid; skill money: no Tâm Linh, no other money hook (afterToll is the seam of S2-F)
+function tollsOf(s, passed, steps) {
+  const S = sk(G), p = REG.byId.mailo.params, P = G.pl[s], cand = [];
+  for (const q of passed) {
+    const pr = G.props[q], o = pr ? pr.owner : -1;
+    if (!pr || pr.lv !== 5 || o < 0 || !isFoe(G, o, s) || G.pl[o].out || !SK.canUse(S, REG, o, 'mailo')) continue;
+    const base = rentBase(G, q), toll = SK.share(base, p.tollRate, 10);
+    if (toll > 0) cand.push({ q, o, base, toll });
+  }
+  cand.sort((a, b) => b.base - a.base);
+  for (const c of cand.slice(0, p.maxPerMove)) {
+    const amt = Math.min(Math.max(P.cash, 0), c.toll);
+    if (amt <= 0) continue;
+    P.cash -= amt; G.pl[c.o].cash += amt;
+    tele('mailo', c.o, 'trigger', amt);
+    steps.push(skillStep('mailo', s, 'effect', { by: c.o, i: c.q, money: [[s, -amt], [c.o, amt]] }));
+    afterToll(s, c.o, amt, steps);
+  }
+}
+// H13 (S2-F, design §2.3, team-skills §6.6): `v` has just paid `amt` to seat `to` (-1 = bank) as a forced payment of `kind` ('rent' | 'tax' | 'toll' | 'take' | 'card' |
+// 'interest'); call it right after the payment's own step. tycoon-skills paymentHooks decides which hooks may fire: Cửu Chuyển (payer v: the bank refunds refundRate of the
+// payment, 2 per match, only when amt >= minPaymentV0 x V0) then, for rent only, Tâm Linh (the RECEIVER's skill: the bank pays the receiver's teammate shareRate of it).
+// ANTI-LOOP: the refund and the share are bank money and are never passed to afterPay (nor are Nhất Bản / Thiên Hàng bonuses, Tiệt Lộ's cut, Đồng Sinh's transfer, the Tiệt Lộ
+// split): no skill money move fires a payment hook. A payment that rounds the refund / share to 0 spends nothing
+function afterPay(v, to, amt, kind, steps) {
+  const S = sk(G);
+  if (!S || !(amt > 0) || !G.seats[v]) return;
+  const hooks = SK.paymentHooks(REG, S, { kind, amount: amt });
+  if (hooks.kimdan && !G.pl[v].out && SK.canUse(S, REG, v, 'kimdan')) {
+    const back = SK.share(amt, REG.byId.kimdan.params.refundRate, 10);
+    if (back > 0 && SK.spend(S, REG, v, 'kimdan')) { G.pl[v].cash += back; tele('kimdan', v, 'trigger', back); steps.push(skillStep('kimdan', v, 'effect', { what: 'refund', money: [[v, back]] })); }
+  }
+  if (hooks.tamlinh && to >= 0 && G.seats[to] && !G.pl[to].out && SK.canUse(S, REG, to, 'tamlinh')) {
+    const mate = mateOf(G, to), part = mate === null ? 0 : SK.share(amt, REG.byId.tamlinh.params.shareRate, 10);
+    if (part > 0) { G.pl[mate].cash += part; tele('tamlinh', to, 'trigger', part); steps.push(skillStep('tamlinh', to, 'effect', { what: 'share', on: mate, money: [[mate, part]] })); }
+  }
+}
+// a Mãi Lộ toll was paid: it counts for Cửu Chuyển (the payer's forced-payment refund, kind 'toll', on the amount actually paid) and fires no Chia Lộc (not rent), S1 assumption 6
+const afterToll = (s, o, amt, steps) => afterPay(s, o, amt, 'toll', steps);
+// H15 (S2-F): seat s has just been paid `amt` by a card (Quỹ Thuế pot, Sinh nhật): Thiên Hàng adds bonusRate of it from the bank, once per lap. Not a payment (no hook fires), not for
+// event gifts or salary. Call it after the card's own step
+function cardGain(s, amt, steps) {
+  const S = sk(G);
+  if (!S || !(amt > 0) || G.pl[s].out || !SK.canUse(S, REG, s, 'thienhang')) return;
+  const extra = SK.share(amt, REG.byId.thienhang.params.bonusRate, 10);
+  if (extra > 0 && SK.spend(S, REG, s, 'thienhang')) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'bonus', money: [[s, extra]] })); }
+}
+// H16 (S2-F): a SCAN, not a hook on every owner write, so every owner write is covered (buy, takeover, Hacker, both sides of a swap, the auction buyer, Nhà Đầu Tư): each seat
+// still in the game that picked Nhất Bản and owns a whole colour group is paid rate of the total `base` price of every property of the group (owner decision; a group holds only its cities today), rounded r10, by the bank, once per group and match
+// (spend with { group }: a group lost and won again pays nothing more; a sealed seat is paid at the first scan after the seal ends while it still owns the group). Runs before
+// the monopoly check, in turn order from the player on turn
+function ownershipScan(steps) {
+  const S = sk(G);
+  if (!S) return;
+  const order = [G.turn, ...active(G).filter(o => o !== G.turn)], rate = REG.byId.nhatban.params.rate;
+  for (const s of order) {
+    if (!G.seats[s] || G.pl[s].out || !S.pl[s] || !S.pl[s].ids.includes('nhatban')) continue;
+    for (let g = 0; g < GROUP_IDX.length; g++) {
+      if (!ownsGroup(G, s, g) || !SK.canUse(S, REG, s, 'nhatban', { group: g })) continue;
+      const amt = SK.share(GROUP_IDX[g].reduce((t, i) => t + SQ[i].base, 0), rate, 10);
+      if (amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g })) { G.pl[s].cash += amt; tele('nhatban', s, 'trigger', amt); steps.push(skillStep('nhatban', s, 'effect', { what: 'group', n: g, money: [[s, amt]] })); }
+    }
+  }
+}
+// H7 (S2-E): seat s passes Start with `salary` (after MC / Tết / Phượng, before Nhà Sưu Tầm's bonus). A salaryCut mark (Tiệt Lộ) on s is used up by this salary: the cut =
+// share(salary, mark.rate, 10) goes to the seat that cast it. Returns null (no mark) or { by, amt }; amt 0 = nothing taken (the cut rounds to 0, or the caster is out of
+// the game: OPEN POINT, the mark is used up anyway)
+function salaryCut(s, salary) {
+  const mark = SK.consumeMark(sk(G), s, 'salaryCut');
+  if (!mark) return null;
+  const by = mark.by, amt = Number.isInteger(by) && G.seats[by] && !G.pl[by].out ? SK.share(salary, mark.rate, 10) : 0;
+  if (amt > 0) { G.pl[by].cash += amt; tele('tietlo', by, 'trigger', amt); }
+  return { by, amt };
+}
 // par: 'even' / 'odd' dùng một thẻ Chẵn/Lẻ, tung lại đến khi tổng đúng chẵn hoặc lẻ
 // tung theo lực (0..1, giữ nút ĐỔ): tổng điểm nghiêng về 2 + 10 × lực, vẫn còn may rủi
 // (mỗi cặp xúc xắc nặng theo hình chuông quanh tổng mong muốn); không có lực thì tung ngẫu nhiên
@@ -943,15 +1131,14 @@ function doRoll(s, par, power) {
 }
 // optional skills (S2-D, design §2.2): after the throw, a seat that can still use a dice skill (Thời Không 10, Thiên Cơ 11, Ngục Trung 4) gets the waiting step
 // G.step = 'dice', G.roll = { d, par, power, jail, stage }; the throw is committed (the one { k: 'dice' } animation step of this roll) and the rules wait for
-// { t: 'skill', ... } or { t: 'go' }. true = the step is open (the roll is committed). A seat played by the built-in computer alone (it never uses a skill,
-// botAct would only continue) is not stopped: its roll resolves in this very commit, so the game is the one without skills (golden trace). A computer seat with a
+// { t: 'skill', ... } or { t: 'go' }. true = the step is open (the roll is committed). A seat played by the built-in computer alone is only stopped when its rules (botSkillPick) use a dice skill now; otherwise its roll resolves in this very commit, so the game is the one without skills (golden trace). A computer seat with a
 // decide hook (Balance Lab personality) is stopped like a human
 function openDiceStep(s, power, steps) {
-  if (seatAuto(s) && !o.decide) return false;
-  const P = G.pl[s], was = G.step;
+  const P = G.pl[s], was = G.step, plain = seatAuto(s) && !o.decide && !o.decideAsync;
   G.roll = { d: G.dice.slice(), par: steps[0].par, power: typeof power === 'number' && power >= 0 && power <= 1 ? power : null, jail: !!P.jail, stage: 1 };
   G.step = 'dice';
-  if (!legalSkills(G, s).length) { G.step = was; delete G.roll; return false; }
+  // the built-in computer is only stopped when its simple rules (botSkillPick) want a dice skill for this very roll, otherwise it plays as without skills
+  if (!(plain ? botSkillPick(G, s) : legalSkills(G, s).length)) { G.step = was; delete G.roll; return false; }
   commit({ type: 'turn', s, steps, won: false });
   return true;
 }
@@ -989,15 +1176,25 @@ function doGo(s) {
 }
 // đi n bước; qua hoặc dừng ở Bắt Đầu thì nhận lương
 // how: cách đi để hoạt hoạ (mặc định nhảy từng ô; 'bus' = ngồi xe chạy dọc đường)
+// optional skills (S2-E): a step move (anything but how === 'fly', and not a zero move) first goes through the path scan (H6: a foe's Địa Võng trap may cut the move,
+// Mãi Lộ tolls of the Landmarks passed before the cut); n, to and passGo below are then the CUT values. Salary: Tiệt Lộ splits it (H7, `move.salary` is the net amount)
 function moveBy(s, n, steps, how) {
-  const P = G.pl[s], from = P.pos, to = ((from + n) % N + N) % N;
+  const P = G.pl[s], from = P.pos;
+  if (n !== 0 && how !== 'fly' && sk(G)) n = pathScan(s, from, n, steps);
+  const to = ((from + n) % N + N) % N;
   // qua Bắt Đầu (kể cả Vũ Công đi lùi qua) thì nhận lương
   const passGo = n > 0 ? from + n >= N : n < 0 && from + n < 0;
   P.pos = to;
-  let salary = 0, lapEnd = null;
+  let salary = 0, lapEnd = null, cut = null;
   const fire = passGo && phoenixOn(G, s); // xét trước khi cộng lương
-  if (passGo) { P.laps++; if (sk(G)) lapEnd = SK.tickLap(sk(G), s, P.laps); salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1)); P.cash += salary; }
+  if (passGo) {
+    P.laps++; if (sk(G)) lapEnd = SK.tickLap(sk(G), s, P.laps);
+    salary = r10(SALARY * (hasSkill(G, s, 'mc') ? MC_MULT : 1) * (evOn(G, 'tet') ? 2 : 1) * (fire ? PHOENIX_MULT : 1));
+    if (sk(G)) { cut = salaryCut(s, salary); if (cut) salary -= cut.amt; } // Tiệt Lộ: the mover keeps the net amount
+    P.cash += salary;
+  }
   steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
+  if (cut && cut.amt > 0) steps.push(skillStep('tietlo', s, 'effect', { by: cut.by, money: [[cut.by, cut.amt]] })); // the cut is its own step (Q14): the move step shows the net salary
   if (lapEnd) skillLapSteps(s, lapEnd, steps); // optional skills: seal / traps / wards that end with this lap
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
   if (passGo && hasSkill(G, s, 'wizard') && RNG.random('proc') < WIZARD_CHANCE) for (let k = 0; k < WIZARD_HITS; k++) hex(s, steps);
@@ -1047,6 +1244,7 @@ function magnet(s, i, steps) {
     const V = G.pl[v], from = V.pos, full = Math.min(V.cash, rentFor(G, i, v)), amt = zenBlocks(s, v, full, steps) ? 0 : full; // Bế Quan (O5: money only): the pull still moves the token, no money is taken (Q9, decided 2026-12-23)
     V.pos = i; V.bus = false; V.cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'pull', s, v, i, from, amt });
+    afterPay(v, s, amt, 'take', steps);
   }
 }
 // Nhà Báo vào đất đối thủ đang có lễ hội: hủy lễ hội trước khi tính phí, nhận nhuận bút từ ngân hàng
@@ -1063,6 +1261,7 @@ function lawyerBlock(s, o, i, steps) {
   if (zenBlocks(o, s, amt, steps)) amt = 0;
   G.pl[s].cash -= amt; G.pl[o].cash += amt;
   steps.push({ k: 'lawyer', s: o, i, by: s, amt });
+  afterPay(s, o, amt, 'take', steps);
   return true;
 }
 // thuế s vừa nộp amt: Thu Ngân (đối thủ) lấy CASHIER_CUT, phần còn lại vào Quỹ Thuế; trả về bước hoạt hoạ (nếu có)
@@ -1090,6 +1289,7 @@ function rob(s, steps) {
     if (amt <= 0 || zenBlocks(s, v, amt, steps)) continue;
     G.pl[v].cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'rob', s, v, amt });
+    afterPay(v, s, amt, 'take', steps);
   }
 }
 // Người Bảo Hiểm qua Bắt Đầu: mỗi đối thủ đóng INSURE_PREMIUM (thiếu thì đóng hết tiền mặt đang có)
@@ -1102,6 +1302,7 @@ function premium(s, steps) {
     G.pl[v].cash -= amt; G.pl[s].cash += amt; from.push([v, amt]);
   }
   if (from.length) steps.push({ k: 'premium', s, from, amt: from.reduce((t, x) => t + x[1], 0) });
+  for (const [v, amt] of from) afterPay(v, s, amt, 'take', steps);
 }
 // Hiệp Đạo: lấy 8% tiền mặt của đối thủ giàu nhất (theo tổng tài sản), chỉ khi họ giàu hơn mình
 function robin(s, steps) {
@@ -1111,6 +1312,7 @@ function robin(s, steps) {
   if (amt <= 0 || robinFizzles(s, v, amt, steps)) return;
   G.pl[v].cash -= amt; G.pl[s].cash += amt;
   steps.push({ k: 'rob', s, v, amt, robin: true });
+  afterPay(v, s, amt, 'take', steps);
 }
 const moveTo = (s, to, steps, how) => moveBy(s, (to - G.pl[s].pos + N) % N, steps, how);
 function setPick(s, kind, opts, optional, data) { G.step = 'pick'; G.pick = { kind, opts, optional: !!optional, data: data || null }; }
@@ -1140,19 +1342,19 @@ function land(s, steps) {
         // Hacker: 10% chiếm luôn thành phố, khỏi trả phí; khiên của chủ chặn được
         const o = p.owner;
         if (hasSkill(G, s, 'hacker') && canTakeover(G, s, i) && RNG.random('proc') < HACK_CHANCE && !lockBlocks(s, i, 'hack', steps) && !shielded(o, i, steps)) {
-          p.owner = s; steps.push({ k: 'hack', s, i, o }); cure();
+          p.owner = s; steps.push({ k: 'hack', s, i, o }); dropSquareEffects(G, i, steps); cure();
           if (p.lv < maxLevel(G, s, i)) { G.step = 'visit'; G.visit = { i, mode: 'upgrade' }; }
           break;
         }
         payRent(s, i, steps);
-        const last = steps[steps.length - 1], paid = last.k === 'pay' && last.why === 'rent';
+        const last = steps.filter(x => x.k !== 'skill').pop(), paid = last.k === 'pay' && last.why === 'rent'; // (skill steps of the payment hooks come after the pay step)
         cure();
         if (P.out) break; // vừa phá sản vì không trả nổi
         // Kẻ Báo Thù: trả phí xong, AVENGER_CHANCE đập một cấp nhà và đòi lại AVENGER_BACK phần phí (Biểu tượng không bị đập, khiên chặn được)
         if (G.step !== 'debt' && paid && hasSkill(G, s, 'avenger') && p.lv >= 2 && p.lv < 5 && RNG.random('proc') < AVENGER_CHANCE && !shielded(o, i, steps)) {
           p.lv--; steps.push({ k: 'destroy', s, i, o, lv: p.lv, rev: true });
           const back = Math.min(G.pl[o].cash, r10(last.amt * AVENGER_BACK));
-          if (back > 0 && !zenBlocks(s, o, back, steps)) { G.pl[o].cash -= back; P.cash += back; steps.push({ k: 'pay', s: o, to: s, amt: back, why: 'revenge', i }); }
+          if (back > 0 && !zenBlocks(s, o, back, steps)) { G.pl[o].cash -= back; P.cash += back; steps.push({ k: 'pay', s: o, to: s, amt: back, why: 'revenge', i }); afterPay(o, s, back, 'take', steps); }
         }
         if (G.step !== 'debt' && canTakeover(G, s, i)) {
           const need = takeoverPrice(G, i, s);
@@ -1212,18 +1414,30 @@ function homePay(s, i, steps) {
 }
 // trả phí tham quan ở ô i; dùng vé miễn phí / phiếu giảm giá nếu có
 function payRent(s, i, steps) {
-  let amt = rentFor(G, i, s);
-  const o = G.props[i].owner, H = G.pl[s].hold;
+  const S = sk(G), o = G.props[i].owner, H = G.pl[s].hold, ward = wardFor(G, i, s);
+  let amt = rentFor(G, i, s), gain = 0; // gain = what the ward of the owner made the payer pay more (telemetry only)
   if (amt <= 0) { steps.push({ k: 'norent', s, i, o }); return; }
-  // Lãng Tử: 25% được miễn phí tham quan
-  if (hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE) { steps.push({ k: 'charmFree', s, i, o, amt }); return; }
+  if (ward) gain = amt - rentWith(G, i, s, null);
+  // Lãng Tử: 25% được miễn phí tham quan (a ward ignores it; the random number is drawn anyway, same stream order)
+  if (hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE) { if (!ward) { steps.push({ k: 'charmFree', s, i, o, amt }); return; } gain += amt; }
   // Thần Bài: 25% khách phải trả gấp đôi
   if (hasSkill(G, o, 'gambler') && RNG.random('proc') < GAMBLER_CHANCE) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
   // Phượng Hoàng đang ở nhóm nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
   if (phoenixOn(G, o)) { amt = r10(amt * PHOENIX_MULT); steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' }); }
-  // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền
-  if (H.free > 0 && (amt >= 100 || amt > G.pl[s].cash)) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
-  if (H.half > 0 && amt >= 100) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); }
+  // Tẩu Hỏa (S2-F, Q11): the rentUp mark of the payer multiplies the rent after Phượng Hoàng and before the tickets; it is used up only when the rent is charged below
+  const up = S && amt > 0 ? S.pl[s].fx.find(f => f.id === 'rentUp') : null;
+  let extra = 0;
+  if (up) { const was = amt; amt = r10(amt * up.x); extra = amt - was; }
+  // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền (a ward: no ticket is used or spent)
+  const freeOk = H.free > 0 && (amt >= 100 || amt > G.pl[s].cash);
+  if (freeOk && !ward) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
+  if (freeOk) gain += amt;
+  else if (H.half > 0 && amt >= 100) { if (!ward) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); } else gain += amt - r10(amt / 2); }
+  if (ward && gain > 0) { tele('cuucung', ward.owner, 'trigger', gain); steps.push(skillStep('cuucung', ward.owner, 'effect', { what: 'ward', on: s, i })); }
+  if (up) {
+    SK.consumeMark(S, s, 'rentUp');
+    if (Number.isInteger(up.by) && G.seats[up.by]) { tele('tauhoa', up.by, 'trigger', extra); steps.push(skillStep('tauhoa', up.by, 'effect', { what: 'rentUp', on: s, i })); }
+  }
   charge(s, o, amt, 'rent', steps, i);
 }
 // s trả amt cho to (-1 ngân hàng); thiếu thì vào bước nợ
@@ -1234,6 +1448,7 @@ function charge(s, to, amt, why, steps, i) {
     const cut = to < 0 && why === 'tax' ? taxIn(s, amt) : null;
     if (to >= 0) G.pl[to].cash += amt;
     steps.push({ k: 'pay', s, to, amt, why, i }); if (cut) steps.push(cut);
+    afterPay(s, to, amt, why, steps);
     return;
   }
   steps.push({ k: 'debt', s, to, amt, why, i });
@@ -1246,6 +1461,7 @@ function charge(s, to, amt, why, steps, i) {
 function liquidate(s, to, steps, amt, why, i) {
   const P = G.pl[s];
   if (hasSkill(G, s, 'insurer') && !P.insured && amt > 0) { insure(s, to, steps, amt, why, i); return; }
+  dropSeatEffects(G, s, steps); // Q4: a bankrupt seat's traps and wards go before its properties are reset (why 'bankrupt', not 'owner')
   mortSettle(s, steps);
   P.loan = null; // phá sản thì ngân hàng mất khoản cho vay
   let sold = 0, n = 0;
@@ -1253,7 +1469,7 @@ function liquidate(s, to, steps, amt, why, i) {
     if (G.props[i].owner !== s) continue;
     const amt = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt, auto: true, was: { ...G.props[i] } });
-    P.cash += amt; sold += amt; n++; resetProp(i);
+    P.cash += amt; sold += amt; n++; resetProp(i, steps);
   }
   const cash = P.cash, paid = to >= 0 ? cash : 0;
   if (to >= 0) G.pl[to].cash += paid;
@@ -1278,7 +1494,7 @@ function insure(s, to, steps, amt, why, at) {
     if (i === keep) continue;
     const v = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt: v, auto: true, was: { ...G.props[i] } });
-    P.cash += v; resetProp(i);
+    P.cash += v; resetProp(i, steps);
   }
   const own = Math.min(P.cash, amt), cover = amt - own;
   P.cash -= own;
@@ -1295,7 +1511,7 @@ function mortSettle(s, steps) {
 // siết nợ: ngân hàng thu lại Biểu tượng, thành đất trống
 function foreclose(i, steps) {
   const o = G.props[i].owner;
-  resetProp(i); steps.push({ k: 'foreclose', s: o, i });
+  steps.push({ k: 'foreclose', s: o, i }); resetProp(i, steps);
 }
 function toIsland(s, steps) { const P = G.pl[s]; P.pos = ISLAND_POS; P.jail = 1; G.again = false; steps.push({ k: 'island', s }); }
 const pickOpts = (s, kind) => pickOptsOf(G, s, kind);
@@ -1328,7 +1544,7 @@ function applyCard(s, c, steps) {
   else if (a.pot) {
     // thẻ Quỹ Thuế: nhận toàn bộ tiền thuế đã dồn lại
     const pot = G.pot || 0;
-    if (pot > 0) { P.cash += pot; G.pot = 0; steps.push({ k: 'pot', s, amt: pot }); } else steps.push({ k: 'nothing', s });
+    if (pot > 0) { P.cash += pot; G.pot = 0; steps.push({ k: 'pot', s, amt: pot }); cardGain(s, pot, steps); } else steps.push({ k: 'nothing', s });
   }
   else if (a.pick) { const opts = pickOpts(s, a.pick); if (opts.length) setPick(s, a.pick, opts, a.pick === 'swapMine' || a.pick === 'flyAny'); else steps.push({ k: 'nothing', s }); }
   else if (a.fn) cardFn(s, a.fn, steps);
@@ -1340,12 +1556,13 @@ function cardFn(s, fn, steps) {
     case 'bday': {
       // ai không đủ tiền thì tặng hết số đang có
       steps.push({ k: 'bday', s });
-      let got = 0;
+      let got = 0, sum = 0;
       for (const o of others) {
         const amt = Math.min(BDAY_GIFT, Math.max(0, G.pl[o].cash));
-        if (amt > 0 && !zenBlocks(s, o, amt, steps)) { G.pl[o].cash -= amt; P.cash += amt; got++; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); }
+        if (amt > 0 && !zenBlocks(s, o, amt, steps)) { G.pl[o].cash -= amt; P.cash += amt; got++; sum += amt; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); afterPay(o, s, amt, 'card', steps); }
       }
       if (!got) steps.push({ k: 'nothing', s });
+      else cardGain(s, sum, steps);
       break;
     }
     case 'treat': {
@@ -1354,6 +1571,7 @@ function cardFn(s, fn, steps) {
       const per = others.length ? Math.min(TREAT_PAY, Math.floor(Math.max(0, P.cash) / others.length / 10) * 10) : 0;
       if (per <= 0) { steps.push({ k: 'nothing', s }); break; }
       for (const o of others) { P.cash -= per; G.pl[o].cash += per; steps.push({ k: 'gift', s, to: o, amt: per, quick: true }); }
+      afterPay(s, -1, per * others.length, 'card', steps); // one aggregated payment per card (design H14)
       break;
     }
   }
@@ -1363,15 +1581,17 @@ function shielded(o, i, steps) {
   if (G.pl[o].hold.shield > 0) { G.pl[o].hold.shield--; steps.push({ k: 'shield', s: o, i }); return true; }
   return false;
 }
-function resetProp(i) {
+function resetProp(i, steps) {
   const p = G.props[i];
   p.owner = -1; delete p.mort;
+  dropSquareEffects(G, i, steps); // Q4: the trap / ward of the square dissolve with its owner (never revived by a buy-back)
   p.fest = 0; p.visits = 0;
   if (G.lift === i) G.lift = -1;
   if (SQ[i].t === 'city') { p.lv = 0; p.plague = 0; p.blackout = 0; }
 }
 // sau mỗi thay đổi: ai đạt độc quyền thì thắng ngay, không thì chốt bước tiếp theo
 function finish(s, steps) {
+  if (G.phase === 'play') ownershipScan(steps); // H16: before every monopoly check of this call
   if (G.phase === 'play' && !checkMonopoly(steps)) { partyJump(steps); if (G.phase === 'play' && !checkMonopoly(steps)) settle(steps); }
   commit({ type: 'turn', s, steps, won: G.phase === 'over' });
 }
@@ -1463,6 +1683,7 @@ function doPick(s, i) {
       if (G.props[mine].owner !== s || lawyerBlock(s, o, i, steps) || shielded(o, i, steps)) break;
       G.props[mine].owner = o; G.props[i].owner = s;
       steps.push({ k: 'swap', s, mine, theirs: i, o });
+      dropSquareEffects(G, mine, steps); dropSquareEffects(G, i, steps);
       break;
     }
     case 'forceSell': {
@@ -1470,8 +1691,7 @@ function doPick(s, i) {
       G.pick = null; G.step = 'roll';
       if (lawyerBlock(s, o, i, steps) || shielded(o, i, steps)) break;
       const amt = sellValue(G, i);
-      G.pl[o].cash += amt; resetProp(i);
-      steps.push({ k: 'forceSell', s, i, o, amt });
+      G.pl[o].cash += amt; steps.push({ k: 'forceSell', s, i, o, amt }); resetProp(i, steps);
       break;
     }
     case 'destroy': {
@@ -1521,6 +1741,7 @@ function doBuy(s, lv) {
   if (G.party === s) G.partyGo = true; // Dân Chơi đã nâng cấp
   G.visit = null; G.step = 'roll';
   const steps = [{ k: 'build', s, i, from, to: lv, cost }];
+  if (from === 0) dropSquareEffects(G, i, steps); // bought from the bank: nothing of an earlier owner may be left on the square
   if (lv === 5 && hasSkill(G, s, 'architect')) magnet(s, i, steps);
   finish(s, steps);
 }
@@ -1530,7 +1751,9 @@ function doBuyTour(s) {
   if (G.props[i].owner >= 0 || P.cash < cost) return;
   P.cash -= cost; G.props[i].owner = s;
   G.visit = null; G.step = 'roll';
-  finish(s, [{ k: 'buyTour', s, i, cost, n: countOwned(G, s, TOURS) }]);
+  const steps = [{ k: 'buyTour', s, i, cost, n: countOwned(G, s, TOURS) }];
+  dropSquareEffects(G, i, steps);
+  finish(s, steps);
 }
 function doTakeover(s) {
   if (!okTurn(s, ['visit']) || !G.visit || G.visit.mode !== 'takeover' || lockedSeat(G, s)) return;
@@ -1539,6 +1762,7 @@ function doTakeover(s) {
   P.cash -= price; G.pl[o].cash += price; p.owner = s;
   if (G.party === s) G.partyGo = true; // Dân Chơi đã mua lại
   const steps = [{ k: 'takeover', s, i, o, price }];
+  dropSquareEffects(G, i, steps);
   if (hasSkill(G, s, 'investor') && p.lv < Math.min(INVESTOR_TOP, maxLevel(G, s, i))) { p.lv++; steps.push({ k: 'build', s, i, from: p.lv - 1, to: p.lv, cost: 0, free: true }); }
   if (p.lv < maxLevel(G, s, i)) G.visit = { i, mode: 'upgrade' }; else { G.visit = null; G.step = 'roll'; }
   finish(s, steps);
@@ -1577,13 +1801,15 @@ function doPayDebt(s) {
   G.debt = null; G.step = 'roll';
   const steps = [{ k: 'pay', s, to: D.to, amt: D.amt, why: D.why, i: D.i }];
   if (cut) steps.push(cut);
+  afterPay(s, D.to, D.amt, D.why, steps);
   finish(s, steps);
 }
 function doSell(s, i) {
   if (!okTurn(s, ['debt']) || !PROPS.includes(i) || G.props[i].owner !== s || G.props[i].mort) return;
   const amt = sellValue(G, i);
-  G.pl[s].cash += amt; resetProp(i);
-  commit({ type: 'turn', s, steps: [{ k: 'sell', s, i, amt }] });
+  const steps = [{ k: 'sell', s, i, amt }];
+  G.pl[s].cash += amt; resetProp(i, steps);
+  commit({ type: 'turn', s, steps });
 }
 // thế chấp Biểu tượng i cho ngân hàng: nhận tiền ngay
 function doMortgage(s, i) {
@@ -1618,10 +1844,11 @@ function doAucEnd(id) {
     if (A.by >= 0 && !G.pl[A.by].out && G.pl[A.by].cash >= A.bid) {
       G.pl[A.by].cash -= A.bid; G.pl[A.s].cash += A.bid; p.owner = A.by;
       steps.push({ k: 'aucWin', s: A.s, to: A.by, i: A.i, amt: A.bid });
+      dropSquareEffects(G, A.i, steps);
+      ownershipScan(steps); // H16: Nhất Bản of the buyer (and any seat that owns a whole group) before the monopoly check
       checkMonopoly(steps); // người mua có thể vừa đủ Biểu tượng / nhóm màu để thắng
     } else {
-      G.pl[A.s].cash += A.floor; resetProp(A.i);
-      steps.push({ k: 'aucBank', s: A.s, i: A.i, amt: A.floor });
+      G.pl[A.s].cash += A.floor; steps.push({ k: 'aucBank', s: A.s, i: A.i, amt: A.floor }); resetProp(A.i, steps);
     }
   }
   commit({ type: 'turn', s: A.s, steps, won: G.phase === 'over' });
@@ -1673,7 +1900,7 @@ function doRepay(s) {
 }
 // khoản vay đến hạn: ngân hàng tự thu; thiếu tiền thì bán đất (rẻ nhất trước), bán hết vẫn thiếu thì phá sản
 function loanDue(s, steps) {
-  const P = G.pl[s], amt = loanOwed(P.loan, G.round);
+  const P = G.pl[s], amt = loanOwed(P.loan, G.round), principal = P.loan.amt;
   P.loan = null;
   steps.push({ k: 'loanDue', s, amt });
   while (P.cash < amt) {
@@ -1681,9 +1908,9 @@ function loanDue(s, steps) {
     if (!own.length) break;
     const i = own.reduce((a, b) => (invested(G, b) < invested(G, a) ? b : a)), v = sellValue(G, i);
     steps.push({ k: 'sell', s, i, amt: v, auto: true, was: { ...G.props[i] } });
-    P.cash += v; resetProp(i);
+    P.cash += v; resetProp(i, steps);
   }
-  if (P.cash >= amt) { P.cash -= amt; steps.push({ k: 'repay', s, amt, due: true }); }
+  if (P.cash >= amt) { P.cash -= amt; steps.push({ k: 'repay', s, amt, due: true }); afterPay(s, -1, amt - principal, 'interest', steps); } // the refund is on the interest part only
   else liquidate(s, -1, steps, amt, 'loan');
 }
 function doBankrupt(s) {
@@ -1786,6 +2013,7 @@ function doJailCard(s) {
 function doSkill(s, a) {
   if (!okSkill(G, s, a)) return;
   if (G.step === 'dice') return doDiceSkill(s, a);
+  if (a.id === 'sucdia') return doSucDia(s, a);
   const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
   let on = null, more = {}, placed = true;
   if (d.target === 'foe') {
@@ -1818,6 +2046,17 @@ function doSkill(s, a) {
   else commit({ type: 'turn', s, steps });
 }
 
+// Súc Địa Thành Thốn (9, S2-E): instead of rolling, move opt (minSteps .. maxSteps) squares forward through moveBy: the path scan (traps, tolls), salary, Tiệt Lộ, the passing
+// effects, police, robber and the landing all apply. It is NOT a dice move: no dice step, no P.rolls, no Tay Đua / Vũ Công / Ngộ Không, the jailExit mark (Ngục Trung) is not
+// consumed; it counts as a non-double move (the doubles chain ends) and uses the roll of the turn like the other replace-the-roll skills
+function doSucDia(s, a) {
+  if (!SK.spend(sk(G), REG, s, 'sucdia', { window: 'roll' })) throw new Error('doSucDia: okSkill and spend disagree');
+  tele('sucdia', s, 'use', a.opt);
+  const steps = [skillStep('sucdia', s, 'use', { n: a.opt })];
+  G.again = false;
+  moveBy(s, a.opt, steps);
+  finish(s, steps);
+}
 // A dice skill at the dice step (S2-D, §2.2; okSkill already checked the stage and the operands). Stages only go forward: Thời Không (reroll both dice, same throw
 // power, no even / odd card, P.rolls not counted again) -> Thiên Cơ (opt +1 / -1 times params.delta, never below params.minMove) -> Ngục Trung (opt 0..maxExtra extra
 // squares, last; 0 uses no charge and writes no step). Doubles come from the dice faces only. When no dice skill is left to use the roll resolves in this same commit
@@ -1900,10 +2139,23 @@ function apply(s, a) {
 }
 // computer-played seat: decide (Balance Lab personality) if given, else the built-in computer. A refused decision
 // falls back to the built-in computer so the game never stalls
+const decided = s => !!(o.decide || o.decideAsync) && seatAuto(s); // a computer seat played by a decide hook (Balance Lab personality, Hard): it never gets the built-in skill rules
+let autoTok = 0; // bumped by stop(): an answer of decideAsync that arrives after it is dropped
 function autoAct(s) {
-  if (!o.decide) return botAct(s);
+  if (!o.decide && !o.decideAsync) return botAct(s);
   if (!G || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return;
-  const a = o.decide(G, s, legalActions(G, s));
+  if (o.decideAsync) {
+    const g = G, seq = G.seq, tok = autoTok;
+    let p; try { p = Promise.resolve(o.decideAsync(G, s, legalActions(G, s))); } catch (e) { p = Promise.reject(e); }
+    p.then(a => a, () => null).then(a => {
+      if (G !== g || G.seq !== seq || tok !== autoTok || G.phase !== 'play' || G.turn !== s || !seatAuto(s) || G.auc) return; // stale: never act for an old turn
+      autoDone(s, a);
+    });
+    return;
+  }
+  autoDone(s, o.decide(G, s, legalActions(G, s)));
+}
+function autoDone(s, a) {
   if (a === null || a === undefined) return botAct(s);
   const seq = G.seq;
   apply(s, a);
@@ -1918,6 +2170,7 @@ function botAct(s) {
       if (jailFee(s) === 0 || (P.cash >= jailFee(s) + 300 && G.round < 20)) return doJailPay(s);
       return doRoll(s);
     case 'roll': {
+      if (sk(G) && !decided(s)) { const a = botSkillPick(G, s); if (a) return doSkill(s, a); } // simple skill rules (S3): not for a seat a decide hook plays (the hook, e.g. Hard, chooses its own skills)
       // trả nợ ngân hàng khi dư tiền, hoặc sắp đến hạn mà đủ tiền
       if (P.loan) { const owe = loanOwed(P.loan, G.round); if (P.cash >= owe + 800 || (P.loan.due - G.round <= 1 && P.cash >= owe)) return doRepay(s); }
       const r = botRedeemPick(G, s); return r >= 0 ? doRedeem(s, r) : doRoll(s, botParity(G, s));
@@ -1946,16 +2199,16 @@ function botAct(s) {
       if (i >= 0 && canAuction(G, s, i)) return doAuction(s, i); // sắp phải bán Biểu tượng: đấu giá được ít nhất giá sàn, hơn bán cho ngân hàng
       return i >= 0 ? doSell(s, i) : doBankrupt(s);
     }
-    case 'dice': return doGo(s); // the built-in computer never uses a skill: it goes on with the dice as they are (also an AFK human)
+    case 'dice': { const a = decided(s) ? null : botSkillPick(G, s); return a ? doSkill(s, a) : doGo(s); } // simple skill rules (S3), else on with the dice as they are (also an AFK human)
     case 'end': return doEnd(s);
   }
 }
 
-  const stop = () => { clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
+  const stop = () => { autoTok++; clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
   return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct, apply,
     doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo, jumpTo };
 }
 
-return { MAP, BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry };
+return { MAP, BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, botSkillPick, skillPicksOk, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry };
 });
