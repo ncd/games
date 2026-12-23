@@ -397,7 +397,8 @@ and each skill fires at most once per hook call.
 2. **Before rolling** (`roll` window)
    - Actives. A targeted skill is resolved like this:
      1. the user is not sealed;
-     2. the target is valid (a foe, in the game, meets the skill's conditions);
+     2. the target is valid (a foe, in the game, meets the skill's conditions, and does not already carry a mark of the kind the skill
+        places: a target, square or user that already has it is an invalid target, the action is refused and the use is not spent, decision Q3);
      3. Càn Khôn Kính of the target (`attack.single` only);
      4. Song Long shield (`attack.single`, `debuff.rent`);
      5. the effect applies.

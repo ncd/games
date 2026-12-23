@@ -7,6 +7,8 @@
 //   const reg2 = TycoonSkills.withSkillParams({ kimdan: { params: { refundRate: 0.4 } } })      (throws on bad overrides)
 //   const S = TycoonSkills.newState(reg, { mode, v0, picks: [['kimdan', 'sucdia'], ...] })       // G.skills, JSON-serialisable
 //   canUse / spend / usesLeft, tickTurnStart / tickLap / tickRound, addMark / consumeMark / placeEffect, resolveTargeted, ...
+// A target that already carries the mark a skill would place (and a square that already has a trap / ward, a seat whose zen / mirror is up) is an
+// invalid target: why() answers 'marked' once the target is known, resolveTargeted() blocks it as invalid / 'marked', and nothing is spent (Q3).
 // Helpers that take the state change it in place (the engine mutates G the same way); nothing else is touched.
 // Only optional skills live here. Character abilities (the Fixed Skill) stay in BALANCE of tycoon-hex/engine.js.
 (function (root, factory) {
@@ -97,6 +99,7 @@
     shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
     mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
+    jailExit: { max: 1 },   // 4: the seat just left Côn Đảo and its first dice move is still to come (placed / consumed by the engine; no behaviour here)
   });
   const SHIELDED = ['attack.single', 'debuff.rent'];
   const FORCED_PAYMENTS = Object.freeze(['rent', 'tax', 'toll', 'take', 'card', 'interest']); // forced payments (§5.3 trigger list)
@@ -199,8 +202,14 @@
     for (const id of picks) if (reg.byId[id].teamOnly && mode !== 'team') return { ok: false, error: 'team-only', id };
     return { ok: true };
   }
-  // amount helper: a share of a base (V0, a group's base price, a payment). Rounded to whole money; the engine may round differently in S2.
-  const share = (base, rate) => Math.round(base * rate);
+  // amount helper: a share of a base (V0, a group's base price, a payment), rounded to a multiple of `unit` (default 1 = whole money). The engine's
+  // money idiom is r10, so it passes unit 10: share(130, 0.05, 10) = 10, share(40, 0.05, 10) = 0 (an amount that rounds to 0 does nothing).
+  // Same rounding as the engine's r10 = Math.round(v / 10) * 10. unit must be a positive finite number.
+  function share(base, rate, unit) {
+    const u = unit === undefined ? 1 : unit;
+    if (typeof u !== 'number' || !Number.isFinite(u) || u <= 0) throw new Error('share: unit must be a positive number');
+    return Math.round(base * rate / u) * u;
+  }
 
   // ── state (G.skills) ─────────────────────────────────────────────────────────────────────────────────────────
   // {
@@ -216,26 +225,39 @@
   //   traps: { square: { owner, until } }, wards: { square: { owner, until } }     until = owner's P.laps at which it ends
   //   events: [ { id, seat, kind, value } ], dropped, stats: { seat: { id: { kind: { n, value } } } }
   // }
+  // newState(reg, { mode, v0, picks, round }): `picks` has one entry per seat of the game, so the state exists for every seat: the entry of a seat
+  // that has no skills (an empty seat, a player who picked none) is null / undefined and gives { ids: [] }. The engine always passes picks of
+  // length NS (null for empty seats). A seat index outside `picks` has no state: the readers (hasMark, isLocked, isProtected, isSealed, why,
+  // consumeMark, removeMarks, tickTurnStart, tickLap, clearSeat) treat it as "nothing there" instead of throwing; the writers that need a state
+  // (usesLeft, spend, addMark, placeEffect) still throw, which is a bug in the caller.
   function newState(reg, o) {
     o = o || {};
     const mode = o.mode || 'solo';
     if (!MODES.includes(mode)) throw new Error('newState: unknown mode ' + mode);
     if (typeof o.v0 !== 'number' || !Number.isFinite(o.v0) || o.v0 < 0) throw new Error('newState: v0 must be a number >= 0');
     const picks = o.picks || [];
-    const pl = picks.map((ids, s) => {
+    if (!Array.isArray(picks)) throw new Error('newState: picks must be an array with one entry per seat');
+    const pl = Array.from({ length: picks.length }, (_, s) => { // Array.from: a hole in `picks` is a seat without skills, not a missing seat
+      const ids = picks[s];
       if (ids !== null && ids !== undefined) { const r = validatePicks(reg, ids, { mode }); if (!r.ok) throw new Error('newState: seat ' + s + ' picks: ' + r.error + (r.id ? ' (' + r.id + ')' : '')); }
       return { ids: ids ? ids.slice() : [], laps: 0, turns: 0, used: {}, lapUsed: {}, groups: {}, rollSkill: false, fx: [] };
     });
     return { v: 1, mode, v0: o.v0, round: o.round || 0, pl, traps: {}, wards: {}, events: [], dropped: 0, stats: {} };
   }
+  // seatOf(S, seat) → the state of the seat, or null when it has none (a seat outside the `picks` given to newState, or not a seat at all)
+  const seatOf = (S, seat) => (Number.isInteger(seat) && seat >= 0 ? S.pl[seat] || null : null);
   function player(S, seat) {
-    const P = S.pl[seat];
+    const P = seatOf(S, seat);
     if (!P) throw new Error('no skill state for seat ' + seat);
     return P;
   }
 
   // ── limits ────────────────────────────────────────────────────────────────────────────────────────────────────
   // usesLeft(S, reg, seat, id[, { group }]) → uses left under the skill's limit (Infinity when unlimited). Per group needs ctx.group.
+  // A skill limited per colour group (nhatban) THROWS without { group }, and so do canUse / why (after the cheaper checks: a seat that did not pick
+  // it, a sealed seat, a team-only skill in Solo or a wrong window answer 'not-picked' / 'sealed' / 'team-only' / 'window' first) and spend. It is a
+  // bug of the caller, not a game state: nhatban is passive, so legalActions never lists it and never calls these without a group; the engine passes
+  // the colour group of the completed set at its only hook (ownership change).
   function usesLeft(S, reg, seat, id, ctx) {
     const d = reg.byId[id], P = player(S, seat);
     if (!d) throw new Error('unknown skill ' + id);
@@ -250,21 +272,42 @@
       }
     }
   }
+  // Where the durable effect of a skill lands (what placeEffect writes): the mark it adds and on whom ('self' = the user, 'target' = ctx.target),
+  // or the table of the square it writes. Q3 (approved 2026-12-23): a target that already carries a mark of that kind, a square that already has a
+  // trap / ward and a seat that already has its zen / mirror up is an INVALID target: the action is refused and no use is spent.
+  const PLACES = freezeDeep({
+    bequan: { mark: 'zen', at: 'self' }, cankhon: { mark: 'mirror', at: 'self' },
+    phongtoa: { mark: 'lock', at: 'target' }, dinhthan: { mark: 'freeze', at: 'target' }, phongan: { mark: 'seal', at: 'target' },
+    tauhoa: { mark: 'rentUp', at: 'target' }, tietlo: { mark: 'salaryCut', at: 'target' },
+    diavong: { table: 'traps', at: 'square' }, cuucung: { table: 'wards', at: 'square' },
+  });
+  // carries(S, user, id, ctx) → true when the effect of skill `id` is already there: on the user (self skills), on ctx.target, or on ctx.square.
+  // A target / square that ctx does not name is unknown, so nothing is reported (the engine passes it as soon as it knows it). Shields are unlimited.
+  function carries(S, user, id, ctx) {
+    const pl = Object.prototype.hasOwnProperty.call(PLACES, id) ? PLACES[id] : null;
+    if (!pl) return false;
+    if (pl.at === 'square') { const sq = ctx && ctx.square; return Number.isInteger(sq) && !!S[pl.table][sq]; }
+    const P = seatOf(S, pl.at === 'self' ? user : ctx && ctx.target);
+    return !!P && P.fx.some(f => f.id === pl.mark);
+  }
   // why(S, reg, seat, id[, ctx]) → null when the seat may use / trigger the skill now, else the first reason:
-  // 'unknown' | 'not-picked' | 'team-only' | 'sealed' | 'window' | 'turn' | 'limit'.  ctx = { window, group }
+  // 'unknown' | 'not-picked' | 'team-only' | 'sealed' | 'window' | 'turn' | 'limit' | 'marked'.  ctx = { window, group, target, square }
+  // 'marked' (last, Q3): the effect is already there, on the user (bequan, cankhon), on ctx.target (13, 15, 16, 18, 19) or on ctx.square (17, 21).
   function why(S, reg, seat, id, ctx) {
     ctx = ctx || {};
-    const d = reg.byId[id], P = S.pl[seat];
+    const d = reg.byId[id], P = seatOf(S, seat);
     if (!d) return 'unknown';
     if (!P || !P.ids.includes(id)) return 'not-picked';
     if (d.teamOnly && S.mode !== 'team') return 'team-only';
     if (isSealed(S, seat)) return 'sealed';
     if (ctx.window !== undefined && !d.window.includes(ctx.window)) return 'window';
     if (d.tags.includes('replaces-roll') && P.rollSkill) return 'turn';
-    return usesLeft(S, reg, seat, id, ctx) > 0 ? null : 'limit';
+    if (usesLeft(S, reg, seat, id, ctx) <= 0) return 'limit';
+    return carries(S, seat, id, ctx) ? 'marked' : null;
   }
   const canUse = (S, reg, seat, id, ctx) => why(S, reg, seat, id, ctx) === null;
-  // spend(S, reg, seat, id[, ctx]) → true and the use is counted, or false (nothing changes) when canUse is false. A sealed seat spends nothing.
+  // spend(S, reg, seat, id[, ctx]) → true and the use is counted, or false (nothing changes) when canUse is false. A sealed seat spends nothing,
+  // and neither does a use on a target / square that already carries the effect (pass ctx.target / ctx.square when they are known: Q3).
   function spend(S, reg, seat, id, ctx) {
     if (why(S, reg, seat, id, ctx) !== null) return false;
     const d = reg.byId[id], P = player(S, seat);
@@ -276,7 +319,9 @@
   }
 
   // ── marks (effects placed on a seat) ─────────────────────────────────────────────────────────────────────────
-  // addMark(S, seat, mark) → true, or false when the seat already carries the maximum of that kind (a second cast is wasted)
+  // addMark(S, seat, mark) → true, or false when the seat already carries the maximum of that kind. The engine never gets here on a legal path
+  // (why / resolveTargeted refuse a target that already carries the mark before anything is spent, Q3): false remains for a reflected effect that
+  // lands on an attacker who carries the mark already (the use is then spent and the engine records 'wasted').
   function addMark(S, seat, mark) {
     const P = player(S, seat);
     if (!isObj(mark) || !MARKS[mark.id]) throw new Error('unknown mark ' + (mark && mark.id));
@@ -285,23 +330,27 @@
     P.fx.push(JSON.parse(JSON.stringify(mark)));
     return true;
   }
-  const hasMark = (S, seat, id) => player(S, seat).fx.some(f => f.id === id);
+  // The readers below never throw for a seat without state (see newState): such a seat has no marks.
+  const hasMark = (S, seat, id) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === id); };
   // consumeMark(S, seat, id) → the mark that was removed (the oldest of that kind), or null. Each mark is consumed exactly once.
   function consumeMark(S, seat, id) {
-    const P = player(S, seat), i = P.fx.findIndex(f => f.id === id);
+    const P = seatOf(S, seat), i = P ? P.fx.findIndex(f => f.id === id) : -1;
     return i < 0 ? null : P.fx.splice(i, 1)[0];
   }
-  const removeMarks = (S, seat, id) => { const P = player(S, seat), n = P.fx.length; P.fx = P.fx.filter(f => f.id !== id); return n - P.fx.length; };
+  const removeMarks = (S, seat, id) => { const P = seatOf(S, seat); if (!P) return 0; const n = P.fx.length; P.fx = P.fx.filter(f => f.id !== id); return n - P.fx.length; };
   // sealed: skills cannot be used and passives do not trigger (§5.19). Ends at the next Start pass (tickLap) or when S.round reaches untilRound.
-  const isSealed = (S, seat) => { const P = S.pl[seat]; return !!P && P.fx.some(f => f.id === 'seal' && S.round < f.untilRound); };
+  const isSealed = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'seal' && S.round < f.untilRound); };
   // locked: during the holder's turn n the lock from skill 13 is active (placed for turn = turns + 1)
-  const isLocked = (S, seat) => { const P = player(S, seat); return P.fx.some(f => f.id === 'lock' && f.turn === P.turns); };
+  const isLocked = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'lock' && f.turn === P.turns); };
   // protected (skill 2): until the start of the holder's next turn
-  const isProtected = (S, seat) => { const P = player(S, seat); return P.fx.some(f => f.id === 'zen' && f.turn > P.turns); };
+  const isProtected = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'zen' && f.turn > P.turns); };
 
-  // placeEffect(S, reg, id, ctx) → true when the effect was placed, false when a mark of that kind was already there (wasted).
+  // placeEffect(S, reg, id, ctx) → true when the effect was placed, false when a mark of that kind was already there. A false result is not a normal
+  // outcome any more (Q3): the caller refuses such a target before spending (why / canUse with ctx.target / ctx.square, resolveTargeted), so it only
+  // happens for an effect reflected onto an attacker who carries the mark already. Shields are the exception: they are unlimited.
   // Puts the durable effect of a skill on the right seat with the numbers of its params. ctx = { by, on, square }:
-  // by = the user; on = the target seat (13, 15, 16, 18, 19) or the teammate (23); square for 17 / 21. Applies no money or position change.
+  // by = the user; on = the target seat (13, 15, 16, 18, 19) or the teammate (23: missing / null / equal to `by` = the teammate is out, only `by`
+  // gets the shields); square for 17 / 21. Applies no money or position change.
   function placeEffect(S, reg, id, ctx) {
     const d = reg.byId[id], p = d && d.params, by = ctx.by, on = ctx.on;
     if (!d) throw new Error('unknown skill ' + id);
@@ -313,7 +362,7 @@
       case 'tauhoa': return addMark(S, on, { id: 'rentUp', by, x: p.rentMult });
       case 'tietlo': return addMark(S, on, { id: 'salaryCut', by, rate: p.cutRate });
       case 'cankhon': return addMark(S, by, { id: 'mirror', by });
-      case 'songlong': { let any = false; for (const s of [by, on]) for (let k = 0; k < p.shields; k++) any = addMark(S, s, { id: 'shield', by }) || any; return any; }
+      case 'songlong': { let any = false; for (const s of on === undefined || on === null || on === by ? [by] : [by, on]) for (let k = 0; k < p.shields; k++) any = addMark(S, s, { id: 'shield', by }) || any; return any; }
       case 'diavong': return placeSquare(S, 'traps', by, ctx.square, player(S, by).laps + p.laps);
       case 'cuucung': return placeSquare(S, 'wards', by, ctx.square, player(S, by).laps + p.laps);
       default: throw new Error('skill ' + id + ' places no durable effect');
@@ -324,6 +373,21 @@
     if (S[table][square]) return false; // one trap / ward per square
     S[table][square] = { owner, until };
     return true;
+  }
+  // removeSquareEffect(S, square) → { trap, ward }: removes the trap and the ward of a square because its property changed owner (Q4) and returns what
+  // was removed ({ owner, until } or null). A square that has neither is not an error. Called by the engine at S2-F, not by anything here.
+  function removeSquareEffect(S, square) {
+    if (!Number.isInteger(square) || square < 0) throw new Error('removeSquareEffect: square must be a non-negative integer');
+    const out = { trap: S.traps[square] || null, ward: S.wards[square] || null };
+    delete S.traps[square]; delete S.wards[square];
+    return out;
+  }
+  // clearSeat(S, seat) → { traps: [squares], wards: [squares] }: the seat went bankrupt (Q4): the traps and wards it owns are dropped. Its state (picks,
+  // uses, stats) stays, and so do its marks and the marks it placed on others. Never throws, also for a seat without state. Called by the engine at S2-G.
+  function clearSeat(S, seat) {
+    const out = { traps: [], wards: [] };
+    for (const table of ['traps', 'wards']) for (const sq of Object.keys(S[table])) if (S[table][sq].owner === seat) { delete S[table][sq]; out[table].push(Number(sq)); }
+    return out;
   }
   const trapAt = (S, square) => S.traps[square] || null;
   const wardAt = (S, square) => S.wards[square] || null;
@@ -363,7 +427,8 @@
   // tickLap(S, seat, laps): the seat passed Start (P.laps is now `laps`): per-lap counters reset, the seal on the seat ends, and the seat's traps
   // and wards whose lap is over disappear. Returns { seal: bool, traps: [squares], wards: [squares] } for the animation steps.
   function tickLap(S, seat, laps) {
-    const P = player(S, seat);
+    const P = seatOf(S, seat);
+    if (!P) return { seal: false, traps: [], wards: [] }; // a seat without state has nothing to tick
     if (!Number.isInteger(laps) || laps < P.laps) throw new Error('tickLap: laps must not go back');
     P.laps = laps;
     for (const id of Object.keys(P.lapUsed)) if (P.lapUsed[id].lap !== laps) delete P.lapUsed[id];
@@ -378,8 +443,9 @@
   // consumes a freeze mark (→ frozen: skip the roll and the move), ends the lock of the previous turn and the zen of skill 2.
   // Returns { frozen: bool, expired: [mark ids] }.
   function tickTurnStart(S, seat, ctx) {
-    const P = player(S, seat), out = { frozen: false, expired: [] };
+    const P = seatOf(S, seat), out = { frozen: false, expired: [] };
     if (ctx && ctx.round !== undefined) tickRound(S, ctx.round);
+    if (!P) return out; // a seat without state has no turns to count
     P.turns++; P.rollSkill = false;
     P.fx = P.fx.filter(f => {
       let keep = true;
@@ -431,11 +497,13 @@
   // resolveTargeted(S, reg, ctx) → { blocked, reflected, applied, reason, by, on, steps }. ctx = { id, user, target, window, valid, isFoe, reflected, record }:
   //   1. the user may use it (picked, team rule, not sealed, window, once per turn for replace-the-roll, limit) → else blocked 'seal' / 'invalid' (reason),
   //   2. the target is valid: ctx.valid !== false, a different seat, a foe when ctx.isFoe is given for a 'foe' skill → else blocked 'invalid' (reason 'target'),
+  //      and it does not already carry the mark this skill places (freeze, lock, seal, rentUp, salaryCut) → else blocked 'invalid' (reason 'marked'; Q3),
   //      from here on the use is SPENT (also when the effect is turned back or blocked),
   //   3. Càn Khôn Kính of the target, attack.single only: the mirror is consumed, the effect now goes from the target (by) back to the user (on): reflected,
   //   4. a shield of the seat the effect lands on (attack.single and debuff.rent): the shield is consumed → blocked 'shield', nothing applies,
   //   5. otherwise applied: apply the effect `by` → `on` (money / position / marks are S2 and placeEffect).
   // blocked = what stopped the original effect: 'seal' | 'invalid' | 'mirror' (turned back; applied is then true for the reflected effect on `on`) | 'shield' | null.
+  // 'invalid' never spends the use; its reason says why: 'unknown' / 'not-targeted' / canUse's reasons / 'target' (bad seat) / 'marked' (already carries it).
   // A reflected effect is never reflected again: a mirror of the attacker stays, and ctx.reflected = true (a re-resolved reflected effect) skips steps 1-3.
   // Nothing here moves money or tokens. Metric events (value 0, S2 adds the amounts): 'blocked' for the user's skill, 'trigger' for the mirror / shield used.
   function resolveTargeted(S, reg, ctx) {
@@ -452,6 +520,7 @@
       const t = ctx.target;
       const bad = ctx.valid === false || !Number.isInteger(t) || !S.pl[t] || t === ctx.user || (d.target === 'foe' && ctx.isFoe && !ctx.isFoe(ctx.user, t));
       if (bad) return stop('invalid', 'target', 'target');
+      if (carries(S, ctx.user, ctx.id, { target: t })) return stop('invalid', 'marked', 'target'); // Q3: refused, nothing spent
       step('target', true);
       spend(S, reg, ctx.user, ctx.id, { window: ctx.window });
       if (d.tags.includes('attack.single') && consumeMark(S, t, 'mirror')) {
@@ -474,7 +543,7 @@
     REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share,
     newState, usesLeft, why, canUse, spend,
-    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, trapAt, wardAt, scanTraps, randomCard,
+    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, scanTraps, randomCard,
     tickRound, tickLap, tickTurnStart, paymentHooks,
     metricEvent, record, drainEvents, resolveTargeted,
   };

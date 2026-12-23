@@ -485,6 +485,135 @@ const clone = x => JSON.parse(JSON.stringify(x));
   ok(({}).polluted === undefined && Object.keys(Object).length === 0, 'no global object was touched');
 }
 
+// ── 13c. S2-B: Q3 (a target that already carries the mark is invalid: refused, use kept), Q2 (share unit), follow-ups S1-a..f ──
+{
+  // Q3, targeted skills that put a mark on the target: second cast on the same target is refused and costs nothing
+  const MARK_OF = { phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' };
+  for (const [id, mark] of Object.entries(MARK_OF)) {
+    const S = mk([[id, 'kimdan'], [id, 'kimdan'], ['kimdan', 'sucdia'], ['kimdan', 'sucdia']], { round: 1 });
+    ok(K.placeEffect(S, R, id, { by: 0, on: 2 }) && K.hasMark(S, 2, mark), `${id}: first cast puts ${mark} on seat 2`);
+    K.addMark(S, 2, { id: 'mirror' }); K.addMark(S, 2, { id: 'shield' });
+    // why / canUse report it once the target is known; before that it is not known
+    eq(K.why(S, R, 1, id, { window: 'roll', target: 2 }), 'marked', `${id}: why says marked for a target that carries ${mark}`);
+    ok(!K.canUse(S, R, 1, id, { window: 'roll', target: 2 }) && K.canUse(S, R, 1, id, { window: 'roll' }) && K.canUse(S, R, 1, id, { window: 'roll', target: 3 }), `${id}: canUse false for the marked target only`);
+    ok(!K.spend(S, R, 1, id, { window: 'roll', target: 2 }) && S.pl[1].used[id] === undefined, `${id}: spend refuses the marked target and counts nothing`);
+    const before = JSON.stringify(S);
+    const o = K.resolveTargeted(S, R, { id, user: 1, target: 2, window: 'roll' });
+    eq([o.blocked, o.reason, o.applied, o.reflected], ['invalid', 'marked', false, false], `${id}: resolveTargeted blocks the marked target as invalid / marked`);
+    eq(o.steps.map(x => [x.k, x.ok]), [['user', true], ['target', false]], `${id}: steps stop at the target`);
+    eq(JSON.stringify(S), before, `${id}: refused with no trace at all (use, mirror, shield, events, rollSkill untouched)`);
+    ok(K.hasMark(S, 2, 'mirror') && K.hasMark(S, 2, 'shield'), `${id}: the target's mirror and shield are not consumed by a refused cast`);
+    // another target is still fine; once the mark is gone the same target is valid again
+    ok(K.resolveTargeted(S, R, { id, user: 1, target: 3, window: 'roll' }).blocked !== 'invalid', `${id}: another target is valid`);
+    ok(S.pl[1].used[id] === 1, `${id}: and that one cast spent the use`);
+    const S2 = mk([[id, 'kimdan'], [id, 'kimdan'], ['kimdan', 'sucdia']], { round: 1 }); K.placeEffect(S2, R, id, { by: 0, on: 2 }); K.consumeMark(S2, 2, mark);
+    ok(K.resolveTargeted(S2, R, { id, user: 1, target: 2, window: 'roll' }).applied, `${id}: valid again after the mark was consumed`);
+  }
+  // sealed user beats a marked target (user checks first); a bad seat beats 'marked' (reason 'target')
+  { const S = mk([['phongtoa', 'kimdan'], ['phongtoa', 'kimdan'], ['kimdan', 'sucdia']], { round: 1 }); K.placeEffect(S, R, 'phongtoa', { by: 0, on: 2 }); K.placeEffect(S, R, 'phongan', { by: 2, on: 1 });
+    eq(K.resolveTargeted(S, R, { id: 'phongtoa', user: 1, target: 2, window: 'roll' }).reason, 'sealed', 'sealed user is stopped before the target is looked at');
+    const S2 = mk([['phongtoa', 'kimdan'], ['kimdan', 'sucdia']], { round: 1 }); K.placeEffect(S2, R, 'phongtoa', { by: 0, on: 1 });
+    eq(K.resolveTargeted(S2, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll', valid: false }).reason, 'target', 'a target the engine calls invalid keeps reason target'); }
+  // the race that remains: a reflected effect lands on an attacker who carries the mark already -> placeEffect false (the engine records 'wasted'), use spent
+  { const S = mk([['phongtoa', 'kimdan'], ['cankhon', 'kimdan'], ['phongtoa', 'kimdan']], { round: 1 });
+    K.placeEffect(S, R, 'phongtoa', { by: 2, on: 0 }); K.addMark(S, 1, { id: 'mirror' });
+    const o = K.resolveTargeted(S, R, { id: 'phongtoa', user: 0, target: 1, window: 'roll' });
+    eq([o.blocked, o.reflected, o.applied, o.on, S.pl[0].used.phongtoa], ['mirror', true, true, 0, 1], 'reflected onto an attacker that is already locked: spent');
+    ok(!K.placeEffect(S, R, 'phongtoa', { by: o.by, on: o.on }), 'placeEffect still reports wasted for that race'); }
+  // self skills: Bế Quan (zen) and Càn Khôn (mirror)
+  { const S = mk([['bequan', 'cankhon'], null]);
+    ok(K.canUse(S, R, 0, 'bequan', { window: 'roll' }) && K.canUse(S, R, 0, 'cankhon', { window: 'roll' }), 'self skills usable without their mark');
+    K.addMark(S, 0, { id: 'mirror' }); K.addMark(S, 0, { id: 'zen', turn: 5 });
+    eq([K.why(S, R, 0, 'cankhon', { window: 'roll' }), K.why(S, R, 0, 'bequan', { window: 'roll' })], ['marked', 'marked'], 'a raised mirror / zen already up: marked');
+    ok(!K.spend(S, R, 0, 'cankhon', { window: 'roll' }) && !K.spend(S, R, 0, 'bequan', { window: 'roll' }), 'refused'); eq(S.pl[0].used, {}, 'nothing spent');
+    K.consumeMark(S, 0, 'mirror'); ok(K.spend(S, R, 0, 'cankhon', { window: 'roll' }), 'usable again once the mirror was used'); }
+  // squares: one trap / ward per square; a trap and a ward may share one
+  { const S = mk([['diavong', 'cuucung'], ['kimdan', 'sucdia']]);
+    ok(K.canUse(S, R, 0, 'diavong', { window: 'roll', square: 7 }), 'free square');
+    K.placeEffect(S, R, 'diavong', { by: 0, square: 7 });
+    eq([K.why(S, R, 0, 'diavong', { window: 'roll', square: 7 }), K.why(S, R, 0, 'cuucung', { window: 'roll', square: 7 }), K.why(S, R, 0, 'diavong', { window: 'roll', square: 8 })], ['marked', null, null], 'the trapped square is marked; a ward may share the trap square; another square is free');
+    const T2 = mk([['diavong', 'cuucung'], ['diavong', 'cuucung']]); K.placeEffect(T2, R, 'diavong', { by: 0, square: 7 }); K.placeEffect(T2, R, 'cuucung', { by: 0, square: 9 });
+    eq([K.why(T2, R, 1, 'diavong', { window: 'roll', square: 7 }), K.why(T2, R, 1, 'cuucung', { window: 'roll', square: 9 }), K.why(T2, R, 1, 'diavong', { window: 'roll', square: 9 }), K.why(T2, R, 1, 'diavong', { window: 'roll' })],
+      ['marked', 'marked', null, null], 'a square that has a trap / ward is marked; the other kind or another square is free; without a square nothing is known');
+    ok(!K.spend(T2, R, 1, 'diavong', { window: 'roll', square: 7 }) && T2.pl[1].used.diavong === undefined, 'spend refuses a trapped square and counts nothing');
+    ok(K.removeSquareEffect(T2, 7).trap.owner === 0 && K.canUse(T2, R, 1, 'diavong', { window: 'roll', square: 7 }), 'free again once the trap was removed'); }
+  // shields stay unlimited
+  { const S = mk([['songlong', 'kimdan'], ['kimdan', 'sucdia'], ['songlong', 'kimdan'], null]);
+    ok(K.placeEffect(S, R, 'songlong', { by: 0, on: 1 }) && K.placeEffect(S, R, 'songlong', { by: 2, on: 1 }), 'two Song Long casts on the same teammate both place shields');
+    eq(S.pl[1].fx.filter(f => f.id === 'shield').length, 2, 'shields stack'); }
+  // S1-d: Song Long with the teammate out
+  { const S = mk([['songlong', 'kimdan'], ['kimdan', 'sucdia']]);
+    for (const on of [null, undefined, 0]) { const T = mk([['songlong', 'kimdan'], ['kimdan', 'sucdia']]); ok(K.placeEffect(T, R, 'songlong', { by: 0, on }), `songlong on ${on}: placed`); eq([T.pl[0].fx.length, T.pl[1].fx.length], [1, 0], `songlong on ${on}: only the user gets a shield`); }
+    ok(K.placeEffect(S, R, 'songlong', { by: 0 }) && S.pl[0].fx.length === 1, 'songlong without `on`');
+    const R2 = K.withSkillParams({ songlong: { params: { shields: 2 } } }), U = mk([['songlong', 'kimdan'], ['kimdan', 'sucdia']]);
+    K.placeEffect(U, R2, 'songlong', { by: 0, on: null }); eq(U.pl[0].fx.length, 2, 'params.shields still applies'); }
+
+  // Q2 / S1-a: share(base, rate, unit)
+  eq([K.share(130, 0.05), K.share(130, 0.05, 1), K.share(2000, 0.05), K.share(3000, 0.05)], [7, 7, 100, 150], 'unit 1 (default) is the S1 rounding');
+  eq([K.share(130, 0.05, 10), K.share(40, 0.05, 10), K.share(60, 0.05, 10), K.share(2000, 0.1, 10), K.share(1850, 0.2, 10)], [10, 0, 0, 200, 370], 'unit 10: a multiple of 10, small amounts round to 0');
+  { let diff = 0; for (let b = 0; b <= 4000; b += 7) for (const r of [0.05, 0.1, 0.2, 0.3, 0.5, 0.35]) { const v = b * r; if (K.share(b, r, 10) !== Math.round(v / 10) * 10) diff++; if (K.share(b, r) !== Math.round(v)) diff++; }
+    eq(diff, 0, 'same as the engine r10 = Math.round(v / 10) * 10 and as Math.round for the default unit'); }
+  ok(K.share(130, 0.05, 5) === 5 && K.share(130, 0.05, 100) === 0, 'any positive unit');
+  for (const u of [0, -10, NaN, Infinity, '10', null]) throws(() => K.share(100, 0.1, u), `share rejects unit ${String(u)}`, /unit/);
+
+  // S1-b: mark jailExit (max 1, no behaviour)
+  { ok(K.MARKS.jailExit && K.MARKS.jailExit.max === 1, 'MARKS.jailExit max 1');
+    const S = mk([['nguctrung', 'kimdan'], null]);
+    ok(K.addMark(S, 0, { id: 'jailExit' }) && !K.addMark(S, 0, { id: 'jailExit' }) && K.hasMark(S, 0, 'jailExit'), 'placed once, a second one is refused');
+    K.tickTurnStart(S, 0, { round: 3 }); K.tickLap(S, 0, 1); ok(K.hasMark(S, 0, 'jailExit'), 'no tick removes it (the engine consumes it at the first dice move)');
+    ok(!K.isLocked(S, 0) && !K.isProtected(S, 0) && !K.isSealed(S, 0) && K.consumeMark(S, 0, 'jailExit') && !K.hasMark(S, 0, 'jailExit'), 'it changes no other state; consumed once');
+    eq(clone(S), S, 'JSON round trip'); }
+
+  // S1-c: removeSquareEffect / clearSeat
+  { const S = mk([['diavong', 'cuucung'], ['diavong', 'cuucung'], ['kimdan', 'sucdia']]);
+    K.placeEffect(S, R, 'diavong', { by: 0, square: 3 }); K.placeEffect(S, R, 'cuucung', { by: 0, square: 3 }); K.placeEffect(S, R, 'diavong', { by: 1, square: 5 }); K.placeEffect(S, R, 'cuucung', { by: 0, square: 9 });
+    eq(K.removeSquareEffect(S, 3), { trap: { owner: 0, until: 1 }, ward: { owner: 0, until: 1 } }, 'removes the trap and the ward of the square and returns them');
+    ok(K.trapAt(S, 3) === null && K.wardAt(S, 3) === null && K.trapAt(S, 5) !== null && K.wardAt(S, 9) !== null, 'other squares untouched');
+    eq(K.removeSquareEffect(S, 3), { trap: null, ward: null }, 'a square with neither is fine');
+    eq(K.removeSquareEffect(S, 5), { trap: { owner: 1, until: 1 }, ward: null }, 'only a trap');
+    for (const bad of [-1, 1.5, '3', NaN, undefined]) throws(() => K.removeSquareEffect(S, bad), 'bad square ' + String(bad), /square/);
+    K.addMark(S, 0, { id: 'shield' }); K.spend(S, R, 0, 'diavong', { window: 'roll' }); K.record(S, K.metricEvent('diavong', 0, 'use', 1));
+    const st = JSON.stringify([S.pl, S.stats]);
+    eq(K.clearSeat(S, 0), { traps: [], wards: [9] }, 'clearSeat drops what the seat owns (here the ward on 9; the trap on 3 is gone already)');
+    K.placeEffect(S, R, 'diavong', { by: 0, square: 11 }); K.placeEffect(S, R, 'cuucung', { by: 0, square: 2 }); K.placeEffect(S, R, 'diavong', { by: 1, square: 4 });
+    eq(K.clearSeat(S, 0), { traps: [11], wards: [2] }, 'both tables, ascending squares');
+    ok(K.trapAt(S, 4) !== null && K.trapAt(S, 4).owner === 1, 'another seat\'s trap stays');
+    eq(JSON.stringify([S.pl, S.stats]), st, 'the seat\'s state (picks, uses, marks) and the metric stats stay');
+    eq(K.clearSeat(S, 0), { traps: [], wards: [] }, 'nothing left to clear'); eq(K.clearSeat(S, 17), { traps: [], wards: [] }, 'a seat without state: no throw'); }
+
+  // S1-e: newState for every seat of the game (picks of length NS, null entries); helpers do not throw for a seat without state
+  { const S = K.newState(R, { mode: 'team', v0: 3000, picks: [['kimdan', 'sucdia'], null, ['tamlinh', 'songlong'], undefined, null, null], round: 1 });
+    eq([S.pl.length, S.pl.map(p => p.ids.length)], [6, [2, 0, 2, 0, 0, 0]], 'one state per seat, null / undefined = no skills');
+    for (const s of [1, 3, 5]) { ok(!K.canUse(S, R, s, 'kimdan') && K.why(S, R, s, 'kimdan') === 'not-picked' && !K.hasMark(S, s, 'shield') && !K.isLocked(S, s) && !K.isProtected(S, s) && !K.isSealed(S, s), `seat ${s} without picks: every reader answers`);
+      eq(K.tickTurnStart(S, s), { frozen: false, expired: [] }, `seat ${s}: turn start`); eq(K.tickLap(S, s, 1), { seal: false, traps: [], wards: [] }, `seat ${s}: lap`);
+      ok(K.addMark(S, s, { id: 'shield' }) && K.consumeMark(S, s, 'shield') && !K.consumeMark(S, s, 'shield'), `seat ${s}: marks can be added and consumed`); }
+    const sparse = new Array(4); sparse[0] = ['kimdan', 'sucdia']; const SP = K.newState(R, { mode: 'solo', v0: 2000, picks: sparse });
+    eq([SP.pl.length, SP.pl.every(p => p && Array.isArray(p.fx))], [4, true], 'a hole in picks is a seat without skills, not a missing seat');
+    throws(() => K.newState(R, { mode: 'solo', v0: 2000, picks: 'kimdan' }), 'picks must be an array', /picks/);
+    // a seat outside picks has no state: readers answer "nothing", writers that need a state still throw
+    for (const bad of [6, 9, -1, 1.5, NaN, undefined, null, 'length', 'constructor']) {
+      const w = String(bad);
+      ok(!K.hasMark(S, bad, 'shield') && !K.isLocked(S, bad) && !K.isProtected(S, bad) && !K.isSealed(S, bad) && K.consumeMark(S, bad, 'shield') === null && K.removeMarks(S, bad, 'shield') === 0, `seat ${w}: readers do not throw`);
+      eq(K.tickTurnStart(S, bad, { round: 1 }), { frozen: false, expired: [] }, `seat ${w}: tickTurnStart`); eq(K.tickLap(S, bad, 3), { seal: false, traps: [], wards: [] }, `seat ${w}: tickLap`);
+      eq(K.why(S, R, bad, 'kimdan'), 'not-picked', `seat ${w}: why`); ok(!K.canUse(S, R, bad, 'kimdan'), `seat ${w}: canUse`);
+      throws(() => K.addMark(S, bad, { id: 'shield' }), `seat ${w}: addMark throws`, /no skill state/); throws(() => K.usesLeft(S, R, bad, 'kimdan'), `seat ${w}: usesLeft throws`, /no skill state/);
+      throws(() => K.placeEffect(S, R, 'cankhon', { by: bad }), `seat ${w}: placeEffect throws`, /no skill state/);
+    }
+    K.tickTurnStart(S, 9, { round: 2 }); eq(S.round, 2, 'a seat without state still advances the table round'); }
+
+  // S1-f: nhatban is limited per colour group: no group = a caller bug (throws), after the cheaper checks
+  { const S = mk([['nhatban', 'kimdan'], ['kimdan', 'sucdia']], { round: 1 });
+    for (const [f, name] of [[() => K.usesLeft(S, R, 0, 'nhatban'), 'usesLeft'], [() => K.canUse(S, R, 0, 'nhatban'), 'canUse'], [() => K.why(S, R, 0, 'nhatban'), 'why'], [() => K.spend(S, R, 0, 'nhatban'), 'spend']])
+      throws(f, `${name} for nhatban without a group throws`, /pass \{ group \}/);
+    ok(S.pl[0].used.nhatban === undefined, 'and counts nothing');
+    eq(K.why(S, R, 1, 'nhatban'), 'not-picked', 'a seat that did not pick it is answered first');
+    eq(K.why(S, R, 0, 'nhatban', { window: 'roll' }), 'window', 'a wrong window is answered first (nhatban has no window)');
+    K.addMark(S, 0, { id: 'seal', untilRound: 9 }); eq(K.why(S, R, 0, 'nhatban'), 'sealed', 'a sealed seat is answered first');
+    K.removeMarks(S, 0, 'seal');
+    ok(K.canUse(S, R, 0, 'nhatban', { group: 0 }) && K.usesLeft(S, R, 0, 'nhatban', { group: 7 }) === 1, 'with a group (0 is a group) it works');
+    ok(K.spend(S, R, 0, 'nhatban', { group: 0 }) && !K.canUse(S, R, 0, 'nhatban', { group: 0 }) && K.canUse(S, R, 0, 'nhatban', { group: 1 }), 'once per group'); }
+}
+
 // ── 14. loads as a plain browser script (no module) ──
 {
   const sb = {}; sb.self = sb;

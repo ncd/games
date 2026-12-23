@@ -191,6 +191,22 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `isProtected`, `tickTurnStart` / `tickLap` / `tickRound`, `scanTraps(…, rng)`, `randomCard(hold, rng)`, `paymentHooks`,
   `resolveTargeted` (user not sealed, target valid, mirror, shield, apply; never moves money or tokens), `metricEvent` / `record` /
   `drainEvents`. Chances take an `rng()` from the caller (the engine's seeded RNG in S2).
+- **Same-kind marks (decision Q3, 2026-12-23).** A target that already carries the mark a skill would place (freeze, lock, seal,
+  rentUp, salaryCut; a seat whose zen / mirror is already up; a square that already has a trap / ward) is an **invalid target**: the
+  action is refused and **the use is not spent**. `why` / `canUse` / `spend` answer `'marked'` once `ctx.target` / `ctx.square` is given
+  (the target is not known before that), and `resolveTargeted` returns `blocked: 'invalid', reason: 'marked'` before anything is spent
+  (no trace in `S`). `placeEffect` still returns `false` for a second mark (defence in depth, and the one race that remains: an effect
+  reflected by Càn Khôn onto an attacker who already carries the mark, where the use is spent and the engine records `wasted`).
+  Shields stay unlimited.
+- **Helpers for S2** (no engine hook calls them yet): `share(base, rate, unit = 1)` (the engine passes unit 10 = its `r10`; an amount that
+  rounds to 0 does nothing), mark `jailExit` (max 1, placed / consumed by the engine at the first dice move after Côn Đảo),
+  `removeSquareEffect(S, square)` (property changed owner, Q4), `clearSeat(S, seat)` (bankrupt seat: drops its traps / wards, keeps its
+  state, marks and stats), `placeEffect('songlong', { by, on: null })` (teammate out: only `by` gets the shields). `newState` takes `picks`
+  with one entry per seat of the game (`null` = no skills; the engine passes length NS); readers and ticks (`hasMark`, `isLocked`,
+  `isProtected`, `isSealed`, `why`, `consumeMark`, `removeMarks`, `tickTurnStart`, `tickLap`, `clearSeat`) treat a seat without state as
+  "nothing there", writers that need a state (`usesLeft`, `spend`, `addMark`, `placeEffect`) throw. `usesLeft` / `canUse` / `why` / `spend`
+  for `nhatban` (limited per colour group) throw without `{ group }` once the cheaper checks (not picked, sealed, window) pass: it is a
+  passive skill, so `legalActions` never calls them without the group.
 - Test: `node tycoon-skills/test/skills.js`.
 
 ## Development plan (decided 2026-12-23)

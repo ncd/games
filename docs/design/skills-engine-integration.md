@@ -127,6 +127,8 @@
 
 ### 1.4 Follow-ups needed in `tycoon-skills/skills.js` (small, no rule change)
 
+Status (S2-B step 2): S1-a to S1-f are **implemented** in `tycoon-skills/skills.js` with tests (S1-c as `removeSquareEffect` / `clearSeat`, which the engine calls from S2-F / S2-G, not before; S1-e: readers and ticks no longer throw for a seat without state, writers still do; S1-f: documented, `usesLeft` still throws without `{ group }`). S1-g (`K.calc`) is not done.
+
 | # | Gap found while reading the engine | Proposal |
 |---|---|---|
 | S1-a | `share(base, rate)` rounds to 1; the engine rounds money to 10 (`r10`, E:105) and a 5 % share of 130 would be `$7` | `share(base, rate, unit = 1)`; the engine always passes `10` (Q2). Backward compatible |
@@ -632,11 +634,11 @@ Each reading is what `tycoon-skills/skills.js` implements. A skill's reading is 
 | 1 | `prio` | not defined in §5; derived from the order of §6; roll-window actives ordered by skill number (meaningless for them) | give those actives no order | Open |
 | 2 | Hook point of Thiên Hàng (7) | not in §6; put under `payment`, right after Cửu Chuyển | a separate card-gain hook | Open (Q13) |
 | 3 | Seal, trap and ward expiry | literal §5.19 / §5.17: ends when the owner passes Start (`tickLap`); a seal cast in round r lasts until `G.round` reaches r + 3 (`untilRound`, set in `placeEffect`) | §6.1: ends at the next turn start | Open |
-| 4 | Stacking of same-kind placed effects | at most one for freeze, lock, seal, rentUp, salaryCut, mirror and zen; a second cast was "wasted" and the use still spent; shields are unlimited (two teammates casting Song Long give two shields); caps in the `MARKS` table | some effects stack | **Decided by Q3**: the second cast is an invalid target and the use is not spent. Shield stacking unchanged (open) |
+| 4 | Stacking of same-kind placed effects | at most one for freeze, lock, seal, rentUp, salaryCut, mirror and zen; a second cast was "wasted" and the use still spent; shields are unlimited (two teammates casting Song Long give two shields); caps in the `MARKS` table | some effects stack | **Decided by Q3 and implemented (S2-B step 2)**: the second cast is an invalid target (`why` / `canUse` answer `'marked'`, `resolveTargeted` returns `blocked: 'invalid', reason: 'marked'`) and the use is not spent; `placeEffect` keeps returning `false` only for the reflected-onto-a-marked-attacker race. Shield stacking unchanged (open) |
 | 5 | `applied` when Càn Khôn reflects | `blocked:'mirror'`, `reflected:true`, `applied:true`, `on` = the attacker; `applied` means "some effect, original or reflected, is to be applied"; with the attacker's shield the result is `blocked:'shield'`, `applied:false`; a reflected Di Hình is a no-op for S2 (§5.12) | `applied` = original effect landed | Open |
 | 6 | Mãi Lộ toll vs the anti-loop rule | tolls count for Cửu Chuyển (§5.3 is explicit) and do not fire Tâm Linh (not rent); refunds, shares, bonuses, transfers and the Tiệt Lộ split fire nothing | skill money moves never fire any hook, tolls would not count for Cửu Chuyển | Open |
 | 7 | Reflected Diệu Thủ "one random card" | every card equally likely (`randomCard`) | random type, then a card of it | Open |
-| 8 | Rounding of V0 shares and refunds | `Math.round` to 1 (`share()`) | engine idiom `r10` | **Decided by Q2**: `r10` |
+| 8 | Rounding of V0 shares and refunds | `Math.round` to 1 (`share()`) | engine idiom `r10` | **Decided by Q2**: `r10`; `share(base, rate, unit = 1)` implemented (S2-B step 2), the engine passes 10 from S2-F |
 | 9 | `lapUsed` | `{ lap, n }` so an override with `uses > 1` per lap still works | store the last lap only | Open |
 | 10 | Structural counts | not params: one trap / ward per square, one salary mark per target, Phong Ấn "or next Start pass" | make them params | Open |
 | 11 | Windows | "not in jail" and "first roll of the turn" are game-state conditions left to S2; skill 4 is passive with window `dice` (§4.5) | check them in S1 | Open |
