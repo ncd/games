@@ -646,7 +646,7 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
 // ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach'];
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -711,6 +711,7 @@ const squareEffectLive = (G, e, i) => !!G.props[i] && G.props[i].owner === e.own
 // operand validity of a foe target: a foe still in the game; Định Thân also "not in Côn Đảo" (jail === 0, decided 2026-12-23: a released seat standing on the island square is valid)
 function foeOk(G, s, id, t) {
   if (!Number.isInteger(t) || !G.seats[t] || G.pl[t].out || !isFoe(G, s, t)) return false;
+  if (id === 'dihinh') return !G.pl[t].jail && G.pl[t].pos !== ISLAND_POS && G.pl[t].pos !== G.pl[s].pos; // S6: not in Côn Đảo (item 16: nor standing on the island square), not on the user's square
   return !(id === 'dinhthan' && G.pl[t].jail);
 }
 // why the rules refuse the skill intent a = { id, target?, i? } of seat s now, or null when they accept it: the engine's own checks (window, the exact
@@ -860,6 +861,10 @@ function botSkillPick(G, s) {
   // ── S5 block (Hóa Thạch): free money, kept for a debt unless the seat is short of cash (under half the starting capital); PROVISIONAL ──
   if (has('hoathach').length && P.cash < startCapital(G) / 2) return has('hoathach')[0];
   // ── end of S5 block ──
+  // ── S6 block (Di Hình, skill 12): swap onto a square the seat can buy (landScore 0.3), the dearest one by base price; PROVISIONAL ──
+  const swap = has('dihinh').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
+  if (swap.length) return swap.sort((x, y) => SQ[G.pl[y.target].pos].base - SQ[G.pl[x.target].pos].base || x.target - y.target)[0];
+  // ── end of S6 block ──
   // Bế Quan: hide when short of cash; Súc Địa: a short hop that lands on a square worth having
   if (has('bequan').length && P.cash < startCapital(G) / 4) return has('bequan')[0];
   let hop = null, hopScore = 0.25;
@@ -2082,7 +2087,7 @@ function doSkill(s, a) {
     on = a.target; more = { on };
     if (out.blocked) more.blocked = out.blocked;
     if (out.reflected) more.reflected = true;
-    if (out.applied) placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
+    if (out.applied && id !== 'dihinh') placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
     tele(id, s, 'use', 0);
     if (out.reflected) { tele('cankhon', on, 'trigger', 0); tele(id, s, 'blocked', 0); } // the target's mirror turned it back
     if (out.blocked === 'shield') { tele('songlong', out.on, 'trigger', 0); if (!out.reflected) tele(id, s, 'blocked', 0); }
@@ -2100,10 +2105,25 @@ function doSkill(s, a) {
   }
   if (!placed) tele(id, s, 'wasted', 0);
   const steps = [skillStep(id, s, 'use', more)];
+  if (id === 'dihinh') return doDiHinh(s, a.target, steps, more.blocked || null);
   if (d.tags.includes('replaces-roll')) { G.again = false; finish(s, steps); }
   else commit({ type: 'turn', s, steps });
 }
 
+// Di Hình Hoán Ảnh (12, S6): the user and the target swap squares. Only when resolveTargeted applied it (no mirror, no shield; a mirrored or shielded swap moves nobody, the use and the
+// roll are spent and the turn ends: Q6). The user resolves the new square as a normal landing (jumpTo: a flight-like move, no salary, no path scan, no police / robber / pilot
+// / passing effects, the jailExit mark of Ngục Trung is not consumed); the target only moves (a `move` step, nothing resolved, its bus / flight ticket and its place in the
+// turn order are untouched). The roll of the turn is replaced: no dice, no P.rolls, the doubles chain ends. PROVISIONAL: the target's move step is written before the user's
+function doDiHinh(s, t, steps, blocked) {
+  G.again = false;
+  if (!blocked) {
+    const V = G.pl[t], from = V.pos, to = G.pl[s].pos;
+    V.pos = to;
+    steps.push({ k: 'move', s: t, from, to, n: 0, passGo: false, salary: 0, how: 'fly', fly: true, plane: false });
+    jumpTo(s, from, steps);
+  }
+  finish(s, steps);
+}
 // Súc Địa Thành Thốn (9, S2-E): instead of rolling, move opt (minSteps .. maxSteps) squares forward through moveBy: the path scan (traps, tolls), salary, Tiệt Lộ, the passing
 // effects, police, robber and the landing all apply. It is NOT a dice move: no dice step, no P.rolls, no Tay Đua / Vũ Công / Ngộ Không, the jailExit mark (Ngục Trung) is not
 // consumed; it counts as a non-double move (the doubles chain ends) and uses the roll of the turn like the other replace-the-roll skills

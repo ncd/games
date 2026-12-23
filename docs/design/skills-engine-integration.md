@@ -739,3 +739,16 @@ Skills 3, 5, 6, 7, 1 and 4 were already complete after S2-D .. S2-G (formulas in
 | Hóa Thạch and instant liquidation | `charge()` opens no debt step when `liquid + max loan < amt`, so the debt window never exists there and the amount is not counted in `liquid` | provisional |
 | Hóa Thạch step shape | one `use` step with `money` (no separate `effect` step, no new `what` code) | provisional |
 | Computer rule | see above | provisional (V5 replaces it) |
+
+### 9.7 What S6 implemented, and the provisional choices (status 2026-12-23)
+
+Skills 9, 10 and 11 were already complete after S2-D / S2-E (formulas in the engine, tests in `tests/tycoon_skills_{dice,move}.js`; `tests/tycoon_skills_s6.js` adds a formula table and a regression pin). S6 adds Di Hình Hoán Ảnh (12): `dihinh` in `SKILLS_WIRED`, target validity in `foeOk` (a foe in the game, `jail === 0`, `pos !== ISLAND_POS`, not on the user's square), `doDiHinh` (swap through `jumpTo`, finishes the turn), a computer rule in `botSkillPick` (block marked S6). Blocked (mirror or shield) swaps move nobody and still spend the use and the roll (Q6); the user's shield is not spent on a mirrored swap. Tests: `node tests/tycoon_skills_s6.js`.
+
+| Point | What the engine does now | Status |
+|---|---|---|
+| Steps of a swap | `skill` use step (`on` = target), then a `move` step of the target, then the user's `move` (both `how: 'fly'`, no salary), then the landing steps | provisional (order of the two moves) |
+| Target on the island square | refused also when released (`jail === 0` but `pos === ISLAND_POS`), as item 16 | decided |
+| Target flags | bus / flight ticket and marks of the target are untouched; the target resolves nothing | provisional |
+| User lands on a go-to-island square / owned city | normal landing (jail, rent, offers) | by the rules |
+| Computer rule | swap onto a square the seat can buy (landScore 0.3), the dearest base price first, ties by lowest seat | provisional (V5 replaces it) |
+

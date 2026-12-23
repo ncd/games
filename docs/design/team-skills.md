@@ -717,7 +717,7 @@ Dependencies changed on 2026-12-23:
 | S2 | Engine hooks (§6), `dice` step, path scan | L | S1 |
 | S3 ✅ | `skill` intent + `seq` anti-replay; computer skill picks and use (simple rules: the base bots pick 2 skills and use an active when its conditions hold; smarter use is V5). Done 2026-12-23 (commit d3cbd6e): `skillsOn` cfg, `picks` lobby message, `skill` / `go` intents with `seq` in the shared room, `botSkillPick` for computers (`tests/tycoon_skills_bot.js`, `tests/tycoon_skills_room.js`) | M | S1 |
 | S5 ✅ | Skills 3, 5, 6, 7, 8, 1, 4. Done 2026-12-23: skills 3, 5, 6, 7, 1, 4 were wired in S2-D / S2-E / S2-F / S2-G; S5 wired Hóa Thạch (8: roll and debt windows) and added `tests/tycoon_skills_s5.js` | M | S2 |
-| S6 | Skills 9, 12, 10, 11 | M | S2 |
+| S6 ✅ | Skills 9, 12, 10, 11. Done 2026-12-23: skills 9, 10, 11 were wired in S2-D / S2-E; S6 wired Di Hình Hoán Ảnh (12: `doDiHinh`, target validity, swap through `jumpTo`) and added `tests/tycoon_skills_s6.js` | M | S2 |
 | S7 | Skills 13, 14, 15, 16, 2, 20 | M | S2 |
 | S8 | Skills 17, 18, 19, 21 | M | S2 |
 | S9 | Skills 22–25 | M | S2, T3 |
