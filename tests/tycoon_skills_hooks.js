@@ -16,7 +16,8 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong'];
+const WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong']; // the S2-C skills (the dice skills of S2-D are tested in tests/tycoon_skills_dice.js)
+const DICE_WIRED = ['thoikhong', 'thienco', 'nguctrung'];
 
 // ── harness ──
 // seeded random with a script: rng.queue.dice = [0..5, 0..5] feeds the next two dice faces (value + 1), rng.queue.proc = [..] the next chances
@@ -918,7 +919,7 @@ for (const board of BOARDS) {
     eq(m, { k: 'skill', id: 'kimdan', s: 2, outcome: 'effect', money: [[1, -30], [2, 30]], by: 1 }, `${W} skillStep keeps non-zero money deltas, no metric field`);
     ok(!('money' in T.skillStep('kimdan', 2, 'effect', { money: [[1, 0]] })) && !('money' in T.skillStep('kimdan', 2, 'use')) && !('value' in T.skillStep('kimdan', 2, 'use')), `${W} skillStep: an amount that rounds to 0 writes no money`);
     ok(T.stepMs({ k: 'skill', outcome: 'use' }) > 0 && T.stepMs({ k: 'skill', outcome: 'end' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', what: 'frozen' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', money: [[0, 1]] }) > T.stepMs({ k: 'skill', outcome: 'use' }), `${W} stepMs of skill steps`);
-    eq(T.SKILLS_WIRED, WIRED, `${W} wired skills`);
+    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED], `${W} wired skills`);
   }
 }
 

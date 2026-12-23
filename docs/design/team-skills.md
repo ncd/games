@@ -149,13 +149,13 @@ G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per 
 
 | Window | `G.step` | Skills |
 |---|---|---|
-| **Before rolling** (own turn, not in jail) | `roll` | first roll of the turn only (they change the dice outcome): 2, 9, 12, 25. Before any roll of the turn, also the extra roll after doubles (own limits apply): 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23 |
-| **After dice, before moving** (new step, only opened when such a skill is usable) | `dice` | 10, 11 (and the passive choice of 4) |
+| **Before rolling** (own turn, not in jail) | `roll` | first roll of the turn only (they replace the roll): 2, 9, 12, 25. Before any roll of the turn, also the extra roll after doubles (own limits apply): 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23 |
+| **After dice, before moving** (new step, only opened when such a skill is usable) | `dice` | 10 and 11 before every valid roll of the turn, the extra rolls after doubles included (decided 2026-12-23; 10 never in jail; limits still apply across the rolls); the passive choice of 4 keeps the first-roll window |
 | **In debt** | `debt` | 8 |
 
 - **Replace-the-roll skills** (2 Bế Quan, 9 Súc Địa, 12 Di Hình, 25 Tâm Hữu Linh Tê): at most one
   per turn. Using one ends the doubles chain.
-- **Other actives:** any number per turn within their own limits, before the first roll or before an extra roll after doubles (decided 2026-12-23; the dice skills 4, 10, 11 act in the `dice` window). Windows are checked by the engine (`windowOpen`), not by the skill module.
+- **Other actives:** any number per turn within their own limits, before the first roll or before an extra roll after doubles (decided 2026-12-23; the dice skills 4, 10, 11 act in the `dice` window: 10 and 11 on every valid roll, 4 on the first roll). Windows are checked by the engine (`windowOpen`), not by the skill module.
 
 ### 4.6 Tags
 

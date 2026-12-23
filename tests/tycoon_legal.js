@@ -19,7 +19,9 @@ function universe(T, skills) {
   for (let i = 0; i < T.N; i++) a.push({ t: 'pick', i }, { t: 'sell', i }, { t: 'mortgage', i }, { t: 'redeem', i }, { t: 'auction', i });
   for (const amt of T.LOAN_PKGS) a.push({ t: 'borrow', amt });
   // optional skills (S2-C): every shape of every skill the engine wires, plus the ones it must not accept yet
-  if (skills) for (const id of [...T.SKILLS_WIRED, 'hoathach', 'kimdan']) { a.push({ t: 'skill', id }); for (let k = 0; k < T.NS; k++) a.push({ t: 'skill', id, target: k }); for (let i = 0; i < T.N; i++) a.push({ t: 'skill', id, i }); }
+  // the dice step (S2-D): { t: 'go' } and the skills with an `opt` (Thiên Cơ +-1, Ngục Trung 0..maxExtra, one past the range too)
+  if (skills) a.push({ t: 'go' });
+  if (skills) for (const id of [...T.SKILLS_WIRED, 'hoathach', 'kimdan']) { a.push({ t: 'skill', id }); for (let o = -1; o <= 4; o++) a.push({ t: 'skill', id, opt: o }); for (let k = 0; k < T.NS; k++) a.push({ t: 'skill', id, target: k }); for (let i = 0; i < T.N; i++) a.push({ t: 'skill', id, i }); }
   return a;
 }
 const key = a => JSON.stringify(a);

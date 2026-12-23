@@ -70,6 +70,7 @@ node tests/tycoon_team.js                  # Team Mode: hostile abilities and ca
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
+node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, jailExit mark, built-in computer / AFK, fuzz
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -236,7 +237,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   `tycoon2/` and `tycoon/`; a game without skills never touches it), exports `SKILLS` (registry in use) and `sk(G)` (the skill state or
   null), and `freshGame(…, { skills })` creates `G.skills` / `G.skillsOn` only when skills are asked for (see the Balance Lab notes
   above; a seat may carry `skills: [idA, idB]`, `null` = none). No page can switch it on.
-- **Engine side (S2-C, lifecycle and activation skeleton; the dice step and the other appliers come later).** Hooks, all behind `sk(G)`:
+- **Engine side (S2-C, lifecycle and activation skeleton; the dice step is S2-D, below; the other appliers come later).** Hooks, all behind `sk(G)`:
   `nextTurn` calls `tickRound` (H2) and, after the turn-start obligations (mortgage foreclosure, loan due, Chủ Ngân Hàng interest, bank event) and before the
   bus / flight / Côn Đảo block, `tickTurnStart` (H3: lock / zen end, a freeze skips the turn: no roll, no move, no action, the ticket is kept, the jail counter
   does not advance); `moveBy` calls `tickLap` when Start is passed (H7: seal, trap, ward, per-lap counters; passing Start never touches a freeze / lock / zen; the
@@ -252,8 +253,8 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   (they only place their mark / trap / ward / mirror / shield; consuming a trap, ward, rentUp or salaryCut is S2-E / S2-F). The others are neither listed nor accepted.
   - Intent `{ t: 'skill', id, target? | i? }` (`target` = a foe seat for 13, 15, 16, 18, 19; `i` = a non-mortgaged city or tour of the user for 17, 21; none for 2, 20, 23),
     through `apply` / `doSkill`. It is accepted exactly when `legalActions` lists it (window, exact operands, S1 `why`, Q3 invalid targets); a refused intent leaves no
-    trace in `G`. Windows (engine `windowOpen`): own turn, step `roll`, not in Côn Đảo, no auction; a skill that changes the dice outcome (tag `replaces-roll` or
-    window `dice`: 2 here) only before the first roll, every other one before any roll, also the extra roll after doubles. A skill that replaces the roll (Bế Quan) ends
+    trace in `G`. Windows (engine `windowOpen`): own turn, step `roll`, not in Côn Đảo, no auction; a skill that replaces the roll (tag `replaces-roll`: 2 here)
+    only before the first roll, every other one before any roll, also the extra roll after doubles. A skill that replaces the roll (Bế Quan) ends
     the turn; the others stay in the roll step.
   - Step `{ k: 'skill', id, s, outcome, … }`, `outcome` = `use` (a skill was activated: `on`, `i`, `blocked` = `mirror` / `shield`, `reflected`), `effect` (a placed mark acted:
     `what` = `frozen` / `lock` / `zen`, `by`) or `end` (a mark, trap or ward ended: `what`, `why`, `i`); `money: [[seat, delta]]` when money moves (none of the S2-C skills
@@ -265,7 +266,28 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
     after the placement (marks carry `turn` = first and `last`). Bế Quan: `turns: 1` = until the start of the holder's next turn (§5.2); `turns: N >= 2` = N complete following
     turns, ending at the start of turn N + 1. `turns: 1` is the old behaviour; passing Start and new rounds never cut these marks.
   - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; Q10, Q11, Q13-Q18, the lock trigger, the step vocabulary, the expiry rules and traps on mortgaged properties are decided too (design document §8, §9.1). One gap is left: a trap / ward comes back to life on a buy-back, against the decision (§9.3; fix at S2-F / S2-G; tests named `PROVISIONAL` / `OPEN POINT`).
-- Test: `node tycoon-skills/test/skills.js`.
+- **Engine side (S2-D, dice step).** `doRoll` is split into `throwPair` (one throw: Ngộ Không's chance of a double, the even / odd loop), the commit of the throw and
+  `resolveDice` (everything that follows the FINAL dice, in the old order: Ngộ Không's $50, Côn Đảo / doubles / triple doubles, Tay Đua x2, Vũ Công reverse, the move).
+  With skills on, a seat that can still use a dice skill after the throw gets the waiting step `G.step = 'dice'` and `G.roll = { d, par, power, jail, stage, adj? }` (`stage` =
+  the first stage still open: 1 reroll, 2 Thiên Cơ, 3 Ngục Trung; `adj` = the signed integer change of Thiên Cơ, present only after it was used at this step; the whole `G.roll` is
+  deleted when the roll resolves): the throw is committed alone
+  (the one `{ k: 'dice' }` step of the roll; the continuation never writes another one, so the Lab's `turns` metric is unchanged) and the rules wait for
+  `{ t: 'skill', ... }` or `{ t: 'go' }` (`G.step = 'dice'` and the step kind `{ k: 'dice' }` are two namespaces, Q15). When no dice skill is left to use the roll resolves
+  in that same commit. Skills (`SKILLS_WIRED` now also 10, 11, 4, `windowOpen(…, 'dice')`, `diceWhy`): Thời Không `{ id: 'thoikhong' }` rerolls both dice with the same
+  throw power, no even / odd card, `P.rolls` counted once, never in Côn Đảo, step `{ k: 'skill', id, s, outcome: 'use', d }`; Thiên Cơ `{ id: 'thienco', opt: 1 | -1 }` changes
+  the total by `opt * params.delta` (never below `params.minMove`; doubles stay doubles), step field `n` = the change; Ngục Trung `{ id: 'nguctrung', opt: 0..params.maxExtra }`
+  adds `opt` squares, last stage, only for the first dice move after leaving Côn Đảo or on the jail roll that is a double; `opt` 0 uses no charge and writes no step. The
+  adjusted total is what Tay Đua doubles and Vũ Công reverses. Thiên Cơ and Ngục Trung are only offered when a move happens (not on a jail roll that is not a double, not on a
+  third double); Thời Không may be used even then (a reroll can undo a third double; a rerolled double on the third roll is still the island; `G.doubles` counts the final dice
+  only). Stages only go forward (10 → 11 → 4). **Windows (decided 2026-12-23):** Thời Không and Thiên Cơ before EVERY valid roll of the turn, the extra rolls after doubles
+  included (Thời Không never in Côn Đảo; once per lap / 1 per match still apply across the rolls); Ngục Trung keeps the first-roll window (decided 2026-12-23; its mark applies only to the first move made with the dice after leaving Côn Đảo; the pinning test is still labelled `OPEN POINT: Ngục
+  Trung is not offered on the extra roll`). `windowOpen(…, 'dice', id)` and `diceWhy` hold the rules.
+  `leftJail(s)` is the only place that clears `P.jail` (the five ways out: doubles, served time, Đại Xá, fee, card): a seat that picked Ngục Trung gets the `jailExit` mark;
+  the first move made with the dice (`diceMove`) consumes it, whether or not the skill was used; a bus ride, a jump (Di Hình / Tâm Hữu), Súc Địa do not (Q10). `settle` and
+  `botAct` know the step: the built-in computer and an AFK human continue with `go` (never a skill). A seat that only the built-in computer plays (no `decide` hook) is not
+  stopped at all (its roll resolves in the same commit), so a skills game with the built-in computer is still the skills-off game (golden trace); a seat with a `decide`
+  hook (Lab personality) or a human stops like any other. `stepMs`: a reroll lasts as long as a throw.
+- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`.
 
 ## Development plan (decided 2026-12-23)
 

@@ -553,7 +553,7 @@ function stepMs(st) {
     case 'aucStart': return 900; case 'bid': return 350; case 'aucWin': return 1300; case 'aucBank': return 1100;
     case 'loan': return 1200; case 'redeem': return 1100; case 'borrow': return 1100; case 'repay': return 1100; case 'loanDue': return 900; case 'foreclose': return 1400;
     case 'bday': case 'treat': return 900;
-    case 'skill': return st.outcome === 'end' ? 500 : st.what === 'frozen' ? 700 : st.money ? 1100 : 900; // optional skills (S2-C)
+    case 'skill': return st.d ? THROW_MS + 300 : st.outcome === 'end' ? 500 : st.what === 'frozen' ? 700 : st.money ? 1100 : 900; // optional skills (S2-C); a reroll (S2-D) reuses the dice duration
     case 'collect': return 900; case 'flyTicket': return 700; case 'flyGo': return 400; case 'arrest': return 1100; case 'pull': return 1500; case 'scoop': return 1100;
     case 'lawyer': return 1100; case 'insure': return 1400; case 'taxCut': return 800; case 'news': return 800; case 'premium': return 1000;
     default: return 0;
@@ -633,8 +633,8 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
-// ones); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong'];
+// ones, S2-C, and the three dice skills, S2-D); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -664,10 +664,12 @@ const setTelemetry = fn => {
 };
 const tele = (id, seat, kind, value) => { if (TELEMETRY) TELEMETRY(SK.metricEvent(id, seat, kind, value)); };
 // Where an active skill may be used (team-skills §4.5; S1 assumption 11, decided 2026-12-23). 'roll' = own turn, step `roll` (before a roll), no auction, not in Côn Đảo.
-// A skill that changes the dice outcome (it replaces the roll: tag replaces-roll, or it acts in the dice window: window 'dice'; in S2-C only Bế Quan is wired)
-// is usable only before the FIRST roll of the turn (no pending double: !G.again, G.doubles === 0); every other skill of the 'roll' window may also be used before an
-// extra roll after doubles. `id` = the skill asking; without it the strict (first roll) rule applies. 'debt': the debt step. ('dice' arrives with the dice step, S2-D.)
-const changesDice = d => d.tags.includes('replaces-roll') || d.window.includes('dice');
+// A skill that replaces the roll (tag replaces-roll; in S2-C only Bế Quan is wired) is usable only before the FIRST roll of the turn (no pending double: !G.again, G.doubles === 0); every other skill of the 'roll' window may also be used before an
+// extra roll after doubles. `id` = the skill asking; without it the strict (first roll) rule applies. 'debt': the debt step. 'dice': the waiting dice step (S2-D),
+// open before EVERY valid roll of the turn for Thời Không and Thiên Cơ, also the extra rolls after doubles (decided 2026-12-23, S1 assumption 11; their limits still apply
+// across the rolls); Ngục Trung keeps the first-roll rule (OPEN POINT: not decided for the extra roll; its mark is consumed by the first dice move anyway). It is
+// open in Côn Đảo too (a jail roll with doubles is a move; the per-skill rules of diceWhy decide).
+const changesDice = d => d.tags.includes('replaces-roll'); // (the dice-window skills 10 and 11 are not in this group: they have their own window, 'dice')
 function windowOpen(G, s, w, id) {
   if (!G || G.phase !== 'play' || G.turn !== s || G.auc || !G.seats[s] || G.pl[s].out) return false;
   if (w === 'roll') {
@@ -676,6 +678,7 @@ function windowOpen(G, s, w, id) {
     return !!(d && !changesDice(d)) || (!G.again && G.doubles === 0);
   }
   if (w === 'debt') return G.step === 'debt' && !!G.debt;
+  if (w === 'dice') return G.step === 'dice' && !!G.roll && (id === 'thoikhong' || id === 'thienco' || (!G.again && G.doubles === 0));
   return false;
 }
 // Q5 (decided 2026-12-23): a trap / ward (rent zone) goes on a city or tour of its owner, not on a mortgaged one (props[i].mort, set by doMortgage, only cities
@@ -709,10 +712,39 @@ function skillWhy(G, s, a) {
   const w = d.window.find(x => windowOpen(G, s, x, a.id));
   if (w === undefined) return 'window';
   const has = k => a[k] !== undefined, ctx = { window: w };
-  if (d.target === 'foe') { if (has('i') || has('opt') || !foeOk(G, s, a.id, a.target)) return 'target'; ctx.target = a.target; }
+  if (w === 'dice') { const r = diceWhy(G, s, a); if (r) return r; }
+  else if (d.target === 'foe') { if (has('i') || has('opt') || !foeOk(G, s, a.id, a.target)) return 'target'; ctx.target = a.target; }
   else if (d.target === 'square') { if (has('target') || has('opt') || !trapSquareOk(G, s, a.i)) return 'target'; ctx.square = a.i; ctx.live = (e, sq) => squareEffectLive(G, e, sq); }
   else if (has('target') || has('i') || has('opt')) return 'target';
   return SK.why(S, REG, s, a.id, ctx);
+}
+// S2-D: does a move happen after the dice R = G.roll (d, jail)? A jail roll moves only on doubles; a third doubles in a row (not Ngộ Không) sends the seat to the
+// island instead. Thiên Cơ and Ngục Trung are only usable when it does (Thời Không does not need it: a reroll may undo a triple)
+function diceMoves(G, s, R) {
+  const dbl = R.d[0] === R.d[1];
+  if (R.jail) return dbl;
+  return !(dbl && G.doubles + 1 >= 3 && !hasSkill(G, s, 'monkey'));
+}
+// the dice-step part of skillWhy (design §2.2): operands and stage of a dice skill. R.stage = the first stage still open: 1 Thời Không (reroll), 2 Thiên Cơ (+-delta),
+// 3 Ngục Trung (+0..maxExtra, last); the stages only go forward. Reasons are internal codes
+function diceWhy(G, s, a) {
+  const R = G.roll, S = sk(G), p = REG.byId[a.id].params;
+  if (a.target !== undefined || a.i !== undefined) return 'target';
+  switch (a.id) {
+    case 'thoikhong': // not in Côn Đảo
+      if (a.opt !== undefined) return 'opt';
+      if (R.jail) return 'jail';
+      return R.stage <= 1 ? null : 'stage';
+    case 'thienco':
+      if (a.opt !== 1 && a.opt !== -1) return 'opt';
+      if (R.stage > 2) return 'stage';
+      return diceMoves(G, s, R) ? null : 'nomove';
+    case 'nguctrung': // the first dice move after leaving Côn Đảo, or this very jail roll when it is a double (that move leaves Côn Đảo)
+      if (!Number.isInteger(a.opt) || a.opt < 0 || a.opt > p.maxExtra) return 'opt';
+      if (!diceMoves(G, s, R)) return 'nomove';
+      return SK.hasMark(S, s, 'jailExit') || (R.jail && R.d[0] === R.d[1]) ? null : 'first';
+  }
+  return 'unsupported';
 }
 const okSkill = (G, s, a) => skillWhy(G, s, a) === null;
 // the skill actions of seat s that the rules accept now (legalActions appends them)
@@ -722,7 +754,9 @@ function legalSkills(G, s) {
   for (const id of S.pl[s].ids) {
     if (!SKILLS_WIRED.includes(id)) continue;
     const cand = [], t = REG.byId[id].target;
-    if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
+    if (id === 'thienco') cand.push({ t: 'skill', id, opt: 1 }, { t: 'skill', id, opt: -1 });
+    else if (id === 'nguctrung') for (let k = 0; k <= REG.byId[id].params.maxExtra; k++) cand.push({ t: 'skill', id, opt: k });
+    else if (t === 'foe') for (const v of SEATS) cand.push({ t: 'skill', id, target: v });
     else if (t === 'square') for (const i of PROPS) cand.push({ t: 'skill', id, i });
     else cand.push({ t: 'skill', id });
     for (const a of cand) if (okSkill(G, s, a)) out.push(a);
@@ -788,6 +822,7 @@ function legalActions(G, s) {
     out.push({ t: 'bankrupt' });
   }
   if (st === 'end') out.push({ t: 'end' });
+  if (st === 'dice' && G.roll) out.push({ t: 'go' }); // the dice step (skills on only): continue with the dice as they are (S2-D)
   // money actions (mortgage / auction / redeem / loans) where the rules allow them
   if (at('roll', 'end', 'debt')) for (const i of PROPS) { if (canMortgage(G, s, i)) out.push({ t: 'mortgage', i }); if (canAuction(G, s, i)) out.push({ t: 'auction', i }); }
   if (at('roll', 'end')) for (const i of PROPS) { const m = G.props[i].mort; if (m && G.props[i].owner === s && P.cash >= mortBack(m, G.round)) out.push({ t: 'redeem', i }); }
@@ -871,39 +906,86 @@ function rollPair(power) {
   for (const [a, b, w] of pairs) if ((r -= w) <= 0) return [a, b];
   return [6, 6];
 }
-function doRoll(s, par, power) {
-  if (!okTurn(s, ['roll', 'jail'])) return;
-  const P = G.pl[s];
-  if (par !== 'even' && par !== 'odd') par = null;
-  if (par && !(P.hold.parity > 0)) return;
+// one throw of the two dice of seat s: Ngộ Không's chance of a double on every throw; with an even / odd card it throws again until the total fits
+function throwPair(s, par, power) {
   let d;
   for (let k = 0; k < 200; k++) {
     d = rollPair(power);
     if (d[0] !== d[1] && hasSkill(G, s, 'monkey') && RNG.random('dice') < MONKEY_DBL) d[1] = d[0];
     if (!par || ((d[0] + d[1]) % 2 === 0) === (par === 'even')) break;
   }
+  return d;
+}
+// the five ways out of Côn Đảo (doubles, served time, Đại Xá, fee, card) all end here. With skills on, a seat that picked Ngục Trung gets the jailExit mark: its
+// first move made with the dice is still to come (H22; Q10: a Súc Địa / Di Hình move in between does not consume it)
+function leftJail(s) {
+  G.pl[s].jail = 0;
+  const S = sk(G);
+  if (S && S.pl[s] && S.pl[s].ids.includes('nguctrung')) SK.addMark(S, s, { id: 'jailExit' });
+}
+// a move made with the dice: the first one after leaving Côn Đảo uses up the jailExit mark (Ngục Trung), whether or not the skill was used
+function diceMove(s, n, steps) {
+  const S = sk(G);
+  if (S) SK.consumeMark(S, s, 'jailExit');
+  moveBy(s, n, steps);
+}
+function doRoll(s, par, power) {
+  if (!okTurn(s, ['roll', 'jail'])) return;
+  const P = G.pl[s];
+  if (par !== 'even' && par !== 'odd') par = null;
+  if (par && !(P.hold.parity > 0)) return;
+  const d = throwPair(s, par, power);
   if (par) P.hold.parity--;
   const dbl = d[0] === d[1], steps = [{ k: 'dice', s, d, dbl, par }];
   G.dice = d; P.rolls++;
+  if (sk(G) && openDiceStep(s, power, steps)) return;
+  resolveDice(s, steps);
+}
+// optional skills (S2-D, design §2.2): after the throw, a seat that can still use a dice skill (Thời Không 10, Thiên Cơ 11, Ngục Trung 4) gets the waiting step
+// G.step = 'dice', G.roll = { d, par, power, jail, stage }; the throw is committed (the one { k: 'dice' } animation step of this roll) and the rules wait for
+// { t: 'skill', ... } or { t: 'go' }. true = the step is open (the roll is committed). A seat played by the built-in computer alone (it never uses a skill,
+// botAct would only continue) is not stopped: its roll resolves in this very commit, so the game is the one without skills (golden trace). A computer seat with a
+// decide hook (Balance Lab personality) is stopped like a human
+function openDiceStep(s, power, steps) {
+  if (seatAuto(s) && !o.decide) return false;
+  const P = G.pl[s], was = G.step;
+  G.roll = { d: G.dice.slice(), par: steps[0].par, power: typeof power === 'number' && power >= 0 && power <= 1 ? power : null, jail: !!P.jail, stage: 1 };
+  G.step = 'dice';
+  if (!legalSkills(G, s).length) { G.step = was; delete G.roll; return false; }
+  commit({ type: 'turn', s, steps, won: false });
+  return true;
+}
+// everything that follows the FINAL dice, in the order the roll always had: Ngộ Không's $50, then Côn Đảo (doubles leave it) or doubles / triple doubles, Tay Đua x2,
+// Vũ Công reverse, the move. `k` = extra squares chosen with Ngục Trung. With the dice step open (G.roll) the squares are the dice total plus Thiên Cơ's change
+// (G.roll.adj) plus k, and the step goes back to what it was at the throw
+function resolveDice(s, steps, k) {
+  const P = G.pl[s], d = G.dice, dbl = d[0] === d[1], R = G.roll;
+  let total = d[0] + d[1];
+  if (R) { total += (R.adj || 0) + (k || 0); G.step = R.jail ? 'jail' : 'roll'; delete G.roll; }
   // Ngộ Không: mỗi lần ra đôi nhận $50
   if (dbl && hasSkill(G, s, 'monkey')) { P.cash += MONKEY_PAY; steps.push({ k: 'bonus', s, amt: MONKEY_PAY }); }
   if (P.jail) {
     // tung đôi ra đảo vẫn được tung tiếp như tung đôi thường
-    if (dbl) { P.jail = 0; G.doubles++; G.again = true; steps.push({ k: 'free', s, how: 'dbl' }); moveBy(s, d[0] + d[1], steps); }
+    if (dbl) { leftJail(s); G.doubles++; G.again = true; steps.push({ k: 'free', s, how: 'dbl' }); diceMove(s, total, steps); }
     else { P.jail++; G.again = false; steps.push({ k: 'stay', s, left: 4 - P.jail }); G.step = 'roll'; }
   } else {
     if (dbl) G.doubles++;
     if (dbl && G.doubles >= 3 && !hasSkill(G, s, 'monkey')) { steps.push({ k: 'triple', s }); toIsland(s, steps); }
     else {
       G.again = dbl;
-      let n = d[0] + d[1];
+      let n = total;
       if (P.rolls <= RACER_ROLLS && hasSkill(G, s, 'racer')) { n *= 2; steps.push({ k: 'boost', s, n }); }
       // Vũ Công: lần tung đầu tiên của ván 80% đi lùi
       if (hasSkill(G, s, 'dancer') && !P.danced) { P.danced = true; if (RNG.random('proc') < DANCER_CHANCE) { n = -n; steps.push({ k: 'reverse', s, n: -n }); } }
-      moveBy(s, n, steps);
+      diceMove(s, n, steps);
     }
   }
   finish(s, steps);
+}
+// { t: 'go' }: the seat at the dice step goes on with the dice as they are
+function doGo(s) {
+  if (!okTurn(s, ['dice']) || !G.roll) return;
+  resolveDice(s, []);
 }
 // đi n bước; qua hoặc dừng ở Bắt Đầu thì nhận lương
 // how: cách đi để hoạt hoạ (mặc định nhảy từng ô; 'bus' = ngồi xe chạy dọc đường)
@@ -1318,7 +1400,7 @@ function checkMonopoly(steps) {
 }
 // không còn gì để làm thì tung tiếp (nếu vừa ra đôi) hoặc chuyển lượt luôn
 function settle(steps) {
-  if (G.phase !== 'play' || ['visit', 'pick', 'casino', 'debt', 'spy'].includes(G.step)) return;
+  if (G.phase !== 'play' || ['visit', 'pick', 'casino', 'debt', 'spy', 'dice'].includes(G.step)) return;
   if (G.again) G.step = 'roll';
   else nextTurn(steps);
 }
@@ -1655,7 +1737,7 @@ function nextTurn(steps) {
   if (evOn(G, 'bank')) { const amt = r10(P.cash * EV_INTEREST * (hasSkill(G, t, 'banker') ? 2 : 1)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt, ev: true }); } }
   // optional skills: marks that end with this turn start, and Định Thân (skip the roll and the move; the turn passes on)
   if (sk(G) && skillTurnStart(t, steps)) { if (G.phase === 'play') nextTurn(steps); return; }
-  if (P.jail) { if (P.jail > 3) { P.jail = 0; G.step = 'roll'; steps.push({ k: 'released', s: t }); } else G.step = 'jail'; }
+  if (P.jail) { if (P.jail > 3) { leftJail(t); G.step = 'roll'; steps.push({ k: 'released', s: t }); } else G.step = 'jail'; }
   else if (P.bus) {
     if (P.cash < busFee(t)) { P.bus = false; G.step = 'roll'; steps.push({ k: 'busNoCash', s: t }); }
     else setPick(t, 'bus', pickOpts(t, 'bus'), true);
@@ -1675,7 +1757,7 @@ function roundEvent(steps) {
   steps.push({ k: 'event', id: e.id });
   // tác dụng ngay lúc mở màn
   if (e.id === 'tet') for (const s of active(G)) { G.pl[s].cash += TET_GIFT; steps.push({ k: 'evGift', s, amt: TET_GIFT }); }
-  if (e.id === 'amnesty') for (const s of active(G)) if (G.pl[s].jail) { G.pl[s].jail = 0; steps.push({ k: 'released', s, ev: true }); }
+  if (e.id === 'amnesty') for (const s of active(G)) if (G.pl[s].jail) { leftJail(s); steps.push({ k: 'released', s, ev: true }); }
 }
 // tặng tiền: không cần tới lượt, chỉ cần cả hai còn trong ván
 function doGift(s, to, amt) {
@@ -1689,12 +1771,12 @@ function doGift(s, to, amt) {
 }
 function doJailPay(s) {
   if (!okTurn(s, ['jail']) || G.pl[s].cash < jailFee(s)) return;
-  G.pl[s].cash -= jailFee(s); G.pl[s].jail = 0; G.step = 'roll';
+  G.pl[s].cash -= jailFee(s); leftJail(s); G.step = 'roll';
   commit({ type: 'turn', s, steps: [{ k: 'free', s, how: 'pay', fee: jailFee(s) }] });
 }
 function doJailCard(s) {
   if (!okTurn(s, ['jail']) || G.pl[s].hold.jail < 1) return;
-  G.pl[s].hold.jail--; G.pl[s].jail = 0; G.step = 'roll';
+  G.pl[s].hold.jail--; leftJail(s); G.step = 'roll';
   commit({ type: 'turn', s, steps: [{ k: 'free', s, how: 'card' }] });
 }
 
@@ -1703,6 +1785,7 @@ function doJailCard(s) {
 // stay in the roll step.
 function doSkill(s, a) {
   if (!okSkill(G, s, a)) return;
+  if (G.step === 'dice') return doDiceSkill(s, a);
   const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
   let on = null, more = {}, placed = true;
   if (d.target === 'foe') {
@@ -1733,6 +1816,38 @@ function doSkill(s, a) {
   const steps = [skillStep(id, s, 'use', more)];
   if (d.tags.includes('replaces-roll')) { G.again = false; finish(s, steps); }
   else commit({ type: 'turn', s, steps });
+}
+
+// A dice skill at the dice step (S2-D, §2.2; okSkill already checked the stage and the operands). Stages only go forward: Thời Không (reroll both dice, same throw
+// power, no even / odd card, P.rolls not counted again) -> Thiên Cơ (opt +1 / -1 times params.delta, never below params.minMove) -> Ngục Trung (opt 0..maxExtra extra
+// squares, last; 0 uses no charge and writes no step). Doubles come from the dice faces only. When no dice skill is left to use the roll resolves in this same commit
+// (resolveDice, which is also where Ngộ Không's $50, doubles / triple, Tay Đua and Vũ Công see the FINAL dice); the continuation never writes a second { k: 'dice' }
+function doDiceSkill(s, a) {
+  const S = sk(G), id = a.id, R = G.roll, ctx = { window: 'dice' }, p = REG.byId[id].params, steps = [];
+  let k = 0;
+  if (id === 'nguctrung') {
+    k = a.opt;
+    if (k > 0) {
+      if (!SK.spend(S, REG, s, id, ctx)) throw new Error('doDiceSkill: okSkill and spend disagree');
+      tele(id, s, 'use', k);
+      steps.push(skillStep(id, s, 'use', { n: k }));
+    }
+    return resolveDice(s, steps, k);
+  }
+  if (!SK.spend(S, REG, s, id, ctx)) throw new Error('doDiceSkill: okSkill and spend disagree');
+  if (id === 'thoikhong') {
+    const d = throwPair(s, null, R.power);
+    G.dice = d; R.d = d.slice(); R.stage = 2;
+    tele(id, s, 'use', 0);
+    steps.push(skillStep(id, s, 'use', { d }));
+  } else { // thienco
+    const sum = R.d[0] + R.d[1], to = a.opt > 0 ? sum + p.delta : Math.min(sum, Math.max(p.minMove, sum - p.delta)), adj = to - sum;
+    R.adj = adj; R.stage = 3;
+    tele(id, s, 'use', adj);
+    steps.push(skillStep(id, s, 'use', { n: adj }));
+  }
+  if (legalSkills(G, s).length) commit({ type: 'turn', s, steps });
+  else resolveDice(s, steps);
 }
 
 function commit(ev) {
@@ -1780,7 +1895,7 @@ function apply(s, a) {
     case 'jailpay': return doJailPay(s); case 'jailcard': return doJailCard(s);
     case 'mortgage': return doMortgage(s, i); case 'redeem': return doRedeem(s, i); case 'auction': return doAuction(s, i);
     case 'borrow': return doBorrow(s, a.amt); case 'repay': return doRepay(s);
-    case 'skill': return doSkill(s, a);
+    case 'skill': return doSkill(s, a); case 'go': return doGo(s);
   }
 }
 // computer-played seat: decide (Balance Lab personality) if given, else the built-in computer. A refused decision
@@ -1831,6 +1946,7 @@ function botAct(s) {
       if (i >= 0 && canAuction(G, s, i)) return doAuction(s, i); // sắp phải bán Biểu tượng: đấu giá được ít nhất giá sàn, hơn bán cho ngân hàng
       return i >= 0 ? doSell(s, i) : doBankrupt(s);
     }
+    case 'dice': return doGo(s); // the built-in computer never uses a skill: it goes on with the dice as they are (also an AFK human)
     case 'end': return doEnd(s);
   }
 }
@@ -1838,7 +1954,7 @@ function botAct(s) {
   const stop = () => { clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
   return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct, apply,
     doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
-    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, jumpTo };
+    doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo, jumpTo };
 }
 
 return { MAP, BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry };
