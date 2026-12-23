@@ -62,6 +62,7 @@ node tests/tycoon_legal.js                 # legalActions = what the rules accep
 node tests/balance_cli.js                  # balance:simulate: same seeds => same games for any worker count, resume, replay
 node tests/balance_metrics.js              # balance:report: Wilson CI, metrics, anomaly flags, report files
 node tests/balance_compare.js              # balance:compare: paired CI on known data, pairing checks, identical sides, real A/B with another balance
+node tests/balance_bots.js                 # balance:bots: policy specs, per-seat policies, paired analysis on known data, mixed table on the real rules (no refused action)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
@@ -123,7 +124,32 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   - Flags (`THRESHOLDS` at the top of `balance/compare.js`): the 99% interval of a character / seat row (32 characters at once) or the 95%
     interval of a single metric excludes 0, for rows with at least 30 paired games.
   - `comparePaired(recsA, recsB, { roster, thresholds, pair })` is pure (no I/O): two arrays of game records plus the fields that must match;
-    it throws when they are not the same games. The bot-vs-bot harness (V1) feeds it records played with different `decide` policies.
+    it throws when they are not the same games. `balance/bots.js` feeds it records played with different `decide` policies.
+- `balance/policies.js`: registry of computer policies for the seats of a simulated game: `builtin` (decide = null, today's
+  computer) and `strategic` (`tycoon-bots/strategic.js`). A spec is `name`, `name:{"weight":value}` or `name:weights.json`
+  (unknown policies, weights and wrong types are rejected; a weights file is resolved into the spec, so a run keeps the weights).
+  A later bot adds itself with `register(name, { defaults, files, make(T, weights) })`. `simulate()` takes an optional
+  `policy: { base, alt, alts }` (not a CLI option): every seat plays `base`, `alts` seats play `alt`, and which seats rotates
+  with the game index so every seat position holds `alt` equally often. Records of such runs also carry `policies` (the policy
+  of each seat) and `refused` (decide actions the rules refused); the manifest `cfg.policy` and the engine hash (which then
+  includes the bot sources) cover them. Runs without `policy` are unchanged, and old runs and replays still work.
+- `balance/bots.js` (`npm run balance:bots -- <options>`, `--help` lists them): measures a bot against another on the same
+  games. For the same per-game seeds it plays a baseline table (every seat `--old`) and a mixed table (`--seats-new` seats `--new`,
+  default 1, the others `--old`), rotating the new seat by game index. Options: `--new strategic --old builtin
+  [--new-weights file.json] [--seats-new k]` plus the table options of simulate.js (`--board --games --seed --players --chars
+  --max-round --cash --opts --balance --workers --out`, `--run-id`). Files in `balance/runs/<run-id>/`: `bots.md`, `bots.json`, and the
+  tables `base/`, `mixed/` (replayable with `simulate.js --replay <dir>/mixed --game i`); a short summary goes to stdout.
+
+  ```sh
+  npm run balance:bots -- --board tycoon2:hex --games 1000 --seed 1 --players 4 --new strategic --old builtin
+  npm run balance:bots -- --board tycoon2:square --games 500 --new 'strategic:{"horizon":6}' --seats-new 2
+  ```
+  - Win rate of the new seat(s) against the fair share (Wilson interval must exclude it); lift = the old policy at the same
+    seat in the same game (baseline) vs the new policy (mixed), paired (Newcombe interval, exact McNemar p-value); game length
+    (rounds, turns) and bankruptcies per game from `comparePaired`; bankruptcy rate of the new seat; winner changes; games
+    finished; refused actions (must be 0, the CLI exits 1 otherwise). Win rates and length use the games finished in both tables.
+  - The strategic bot is slow (about 100 ms a game, built-in 12 ms): 1000 games per board take about 15 s with the default workers (11 CPUs).
+    `--new builtin --old builtin` is an A/A check: both tables are identical and the lift is exactly 0.
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values.
 
@@ -131,6 +157,9 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 
 - `tycoon-bots/board-model.js`: landing probabilities of the real board (`TycoonBoardModel.of(T)`), test
   `node tycoon-bots/test/board-model.js`.
+- `tycoon-bots/strategic.js`: the strategic policy (`make(T, { weights })` returns `decide(G, s, legal)`; it only decides
+  buy / build / tour / takeover and picks, everything else is `null` = the built-in computer). Quick check:
+  `node tycoon-bots/test/strategic.js [games]`. Measure it (or any weights variant) with the Balance Lab: `npm run balance:bots`.
 
 ## Design docs
 

@@ -17,6 +17,9 @@
 //   --workers <n>       worker threads (0 or 1 = in this thread); results do not depend on it       default CPUs - 1
 //   --out <dir>         parent directory of the runs                                                       default balance/runs
 //   --run-id <id>       run directory name; an existing run is resumed (finished games are skipped)        default board-time-seed
+// Per-seat policies (not a CLI option; balance/bots.js and other code pass `policy` to simulate()): { base, alt, alts } = every seat plays
+// the policy `base` of balance/policies.js and `alts` seats play `alt`, rotating with the game index. Records then also carry
+// `policies` (the policy of each seat) and `refused` (decide actions the rules refused). Without `policy` nothing changes.
 // Replay: --replay <run dir | manifest.json> --game <i>   plays game i again from its seed and compares the hash.
 //
 // Output (balance/runs/<run-id>/): games.jsonl (one JSON line per game, in index order, without the full G) and manifest.json.
@@ -29,6 +32,7 @@ const { execFileSync } = require('child_process');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const { runGame, botSeats } = require('./runner.js');
 const { hash32 } = require('./rng.js');
+const Policies = require('./policies.js');
 
 const ROOT = path.join(__dirname, '..');
 const BOARDS = ['tycoon', 'tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
@@ -42,10 +46,12 @@ const gameSeed = (base, index) => hash32(base + '/' + index);
 // ── engines ──
 const sha = (s, n = 16) => crypto.createHash('sha256').update(s).digest('hex').slice(0, n);
 const fileOf = rel => fs.readFileSync(path.join(ROOT, rel));
-// sources the result of a game depends on (the engine of the board, Tycoon 2 also its maps, the runner and the seeded random)
-function engineFiles(board) {
+// sources the result of a game depends on (the engine of the board, Tycoon 2 also its maps, the runner and the seeded random,
+// and the bots of the seat policies when the run has any)
+function engineFiles(board, cfg) {
   const lab = ['balance/runner.js', 'balance/rng.js'];
-  return (board === 'tycoon-hex' ? ['tycoon-hex/engine.js'] : ['tycoon2/engine.js', 'tycoon2/maps.js']).concat(lab);
+  const bots = cfg && cfg.policy ? Policies.filesOf(cfg.policy) : [];
+  return (board === 'tycoon-hex' ? ['tycoon-hex/engine.js'] : ['tycoon2/engine.js', 'tycoon2/maps.js']).concat(lab, bots);
 }
 function loadEngine(board, balance) {
   const ovr = balance && Object.keys(balance).length ? balance : null;
@@ -53,18 +59,23 @@ function loadEngine(board, balance) {
   const key = board === 'tycoon' ? 'square' : board.split(':')[1];
   return require('../tycoon2/engine.js').forMap(key, ovr);
 }
-const engineHash = board => sha(engineFiles(board).map(f => fileOf(f).toString('latin1')).join('\0'));
+const engineHash = (board, cfg) => sha(engineFiles(board, cfg).map(f => fileOf(f).toString('latin1')).join('\0'));
 const balanceHash = T => sha(JSON.stringify(Object.keys(T.BAL).sort().map(k => [k, T.BAL[k]])));
 
 // ── run description (what decides the result of game i) ──
-// cfg = { board, seed, players: [min, max], chars: [], maxRound, cash, opts, balance }
+// cfg = { board, seed, players: [min, max], chars: [], maxRound, cash, opts, balance[, policy] }
 const playersOf = (cfg, index) => cfg.players[0] + (index % (cfg.players[1] - cfg.players[0] + 1));
 function playOne(T, cfg, index) {
   const seed = gameSeed(cfg.seed, index), n = playersOf(cfg, index);
-  const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts });
-  return { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
+  const seatSpecs = cfg.policy ? Policies.assign(cfg.policy, n, index, cfg.players[1] - cfg.players[0] + 1) : null; // policy of each seat
+  let refused = 0;
+  const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
+    decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null });
+  const rec = { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
     how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)),
     out: r.G.pl.map(p => (p ? (p.out ? 1 : 0) : null)), steps: r.steps }; // out[s] = 1: seat s went bankrupt (added with the metrics; older lines lack it)
+  if (seatSpecs) { rec.policies = r.G.pl.map((p, s) => (p ? seatSpecs[s] : null)); rec.refused = refused; } // only runs with a seat policy
+  return rec;
 }
 
 // ── arguments ──
@@ -101,6 +112,7 @@ function normalize(o) {
   if (chars.length > players[0]) throw new Error('--chars lists more characters than the smallest player count');
   const opts = typeof o.opts === 'string' ? JSON.parse(o.opts) : (o.opts || DEFAULT_OPTS);
   const cfg = { board, seed: int(o.seed ?? 1, 'seed', 0), players, chars, maxRound: int(o.maxRound ?? o['max-round'] ?? 25, 'max-round', 1), cash: o.cash || 'luck', opts, balance };
+  if (o.policy) cfg.policy = Policies.normalizePolicy(o.policy, players[0]); // only runs with a seat policy have the key (older manifests stay valid)
   const runId = o.runId || o['run-id'] || `${board.replace(':', '-')}-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')}-s${cfg.seed}`;
   if (!/^[\w.-]+$/.test(runId)) throw new Error('--run-id may only contain letters, digits, _ . -');
   const outDir = path.resolve(o.out || path.join(ROOT, 'balance', 'runs'));
@@ -171,7 +183,7 @@ function playAll(T, cfg, pending, workers, onResult) {
 async function simulate(o, log = () => {}) {
   const { cfg, T, games, workers, runDir, runId } = normalize(o);
   const mf = path.join(runDir, MANIFEST), gf = path.join(runDir, GAMES);
-  const eHash = engineHash(cfg.board), bHash = balanceHash(T), configHash = sha(eHash + bHash);
+  const eHash = engineHash(cfg.board, cfg), bHash = balanceHash(T), configHash = sha(eHash + bHash);
   let manifest = null;
   if (fs.existsSync(mf)) {
     manifest = readJson(mf);
@@ -214,7 +226,7 @@ function replay(target, index) {
   const m = readJson(mf), stored = loadGames(path.join(path.dirname(mf), GAMES), false).get(index);
   if (!Number.isInteger(index) || index < 0) throw new Error('--game must be a game index >= 0');
   const T = loadEngine(m.cfg.board, m.cfg.balance), got = playOne(T, m.cfg, index);
-  const engineChanged = m.configHash !== sha(engineHash(m.cfg.board) + balanceHash(T));
+  const engineChanged = m.configHash !== sha(engineHash(m.cfg.board, m.cfg) + balanceHash(T));
   return { index, seed: got.seed, got, stored: stored || null, engineChanged, match: !!stored && stored.hash === got.hash && Object.keys(stored).every(k => same(stored[k], got[k])) }; // fields a line lacks (older runs) are not compared
 }
 

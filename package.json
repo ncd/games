@@ -7,7 +7,8 @@
     "dev": "node server.js",
     "balance:simulate": "node balance/simulate.js",
     "balance:report": "node balance/report.js",
-    "balance:compare": "node balance/compare.js"
+    "balance:compare": "node balance/compare.js",
+    "balance:bots": "node balance/bots.js"
   },
   "dependencies": {
     "serve": "^14.2.4",
