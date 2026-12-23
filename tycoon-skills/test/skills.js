@@ -470,6 +470,21 @@ const clone = x => JSON.parse(JSON.stringify(x));
   eq(JSON.stringify(K.withSkillParams({ kimdan: { params: { refundRate: 0.4 } } })), JSON.stringify(K.withSkillParams({ kimdan: { params: { refundRate: 0.4 } } })), 'withSkillParams is deterministic');
 }
 
+// ── 13b. ids come from players: Object.prototype names are unknown skills (no prototype-key confusion) ──
+{
+  const st = K.newState(R, { mode: 'team', v0: 1000, picks: [['kimdan', 'tamlinh'], ['dihinh', 'songlong']] });
+  for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    eq(K.validatePicks(R, [id, 'kimdan'], { mode: 'solo' }), { ok: false, error: 'unknown', id }, `validatePicks rejects ${id}`);
+    eq(K.why(st, R, 0, id), 'unknown', `why: ${id} is unknown`);
+    throws(() => K.usesLeft(st, R, 0, id), `usesLeft rejects ${id}`, /unknown skill/);
+    throws(() => K.placeEffect(st, R, id, { by: 0, on: 1 }), `placeEffect rejects ${id}`, /unknown skill/);
+    throws(() => K.metricEvent(id, 0, 'use', 1), `metricEvent rejects ${id}`, /skill id/);
+    ok(R.byId[id] === undefined, `registry lookup of ${id} is undefined`);
+  }
+  ok(Object.getPrototypeOf(R.byId) === null && Object.keys(R.byId).length === 25, 'byId has no prototype and 25 own ids');
+  ok(({}).polluted === undefined && Object.keys(Object).length === 0, 'no global object was touched');
+}
+
 // ── 14. loads as a plain browser script (no module) ──
 {
   const sb = {}; sb.self = sb;

@@ -128,7 +128,8 @@
   }
   // buildRegistry(rawDefs) → frozen { list (by number), byId, ids }
   function buildRegistry(rawDefs) {
-    const list = rawDefs.map(makeDef).sort((a, b) => a.num - b.num), byId = {};
+    // byId has no prototype: ids come from players (picks, intents), so 'constructor' / '__proto__' / 'toString' must look up as unknown
+    const list = rawDefs.map(makeDef).sort((a, b) => a.num - b.num), byId = Object.create(null);
     for (const d of list) {
       if (byId[d.id]) throw new Error('duplicate skill id ' + d.id);
       if (list.filter(x => x.num === d.num).length > 1) throw new Error('duplicate skill number ' + d.num);
@@ -407,7 +408,7 @@
   // ── metric events (§8) ────────────────────────────────────────────────────────────────────────────────────────
   // metricEvent(id, seat, kind, value) → { id, seat, kind, value }; value = money or squares gained by the user and lost by foes (default 0).
   function metricEvent(id, seat, kind, value) {
-    if (typeof id !== 'string' || !id) throw new Error('metricEvent: id must be a skill id');
+    if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(REGISTRY.byId, id)) throw new Error('metricEvent: id must be a skill id');
     if (!Number.isInteger(seat) || seat < 0) throw new Error('metricEvent: seat must be a non-negative integer');
     if (!KINDS.includes(kind)) throw new Error('metricEvent: kind must be one of ' + KINDS.join(', '));
     const v = value === undefined ? 0 : value;
