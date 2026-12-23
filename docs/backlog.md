@@ -1,0 +1,30 @@
+# Backlog
+
+Ideas that are decided in principle but not scheduled. Move an item into a design doc and a roadmap when it is
+picked up. Newest first.
+
+## PWA app for all games, landscape only on mobile
+
+- Added: 2026-12-23. Status: architecture approved (see [design/pwa.md](design/pwa.md), milestones M0–M6), implementation
+  **postponed on purpose**: gameplay work (Team Mode, skills, Balance Lab, Bot v2) comes first. Start with M0 when it is picked up.
+- Goal: one installable PWA that opens without the browser address bar and lets the player pick any game of the
+  repo (amongus, gomoku, ludo, poker, thirteen, tycoon, tycoon-hex, tycoon2), not only Tycoon.
+- Landscape only on mobile (a future product decision, not a bug fix): portrait works today and stays until this
+  item is done. The Tycoon pages already have CSS for both orientations and `mobile.js` is the portrait phone
+  layout (`tests/mobile_ui.js`). The work would make landscape the only phone layout and then remove the portrait
+  code once nothing uses it.
+- Starting points found in the repo (2026-12-23):
+  - `tycoon-hex/index.html` already has `viewport-fit=cover` and the `apple-mobile-web-app-*` meta tags (iOS
+    "Add to Home Screen" is full screen). No web manifest or service worker exists in any game yet.
+  - `orientation` / portrait / landscape code appears in `mobile.js`, `ludo`, `tycoon`, `tycoon-hex`, `tycoon2`,
+    `thirteen`, `gomoku` pages; the root `index.html` is the natural game launcher.
+- Open points to settle before work starts:
+  - One shared manifest at the repo root (`start_url` = launcher) or one per game.
+  - `display`: `standalone` (keeps the status bar) or `fullscreen` (Android only, hides status and navigation bars).
+  - Manifest `orientation: landscape`, plus a "rotate your phone" overlay on iOS (it ignores the manifest field).
+  - Safe-area handling (`env(safe-area-inset-*)`) for notch and home bar in landscape.
+  - Service worker scope: cache the shell and assets for offline play against the computer; online rooms still need
+    the server. Cache versioning on each build (`tycoon2/build.js` and the other generated files).
+  - HTTPS hosting is required for install.
+  - Landscape layouts for every game, in order of use; the Tycoon boards and player cards come first.
+- Not blocked by, and does not block, the Balance Lab / skill work.
