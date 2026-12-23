@@ -1,14 +1,15 @@
 // Runs one all-computer game of the real rules on a virtual clock (no browser, no timers, no AI).
 // runGame(T, { seed, seats, maxRound, cash, opts, decide, onReject, onCommit, onMetric }) → { phase, winner, how, round, turns, ms, steps, hash, G }
 //   T      engine of one board (tycoon-hex/engine.js, or tycoon2 forMap(key[, balance overrides]))
-//   seed   seeded random source (balance/rng.js); null = the game's default random source
+//   seed   seeded random source (balance/rng.js); null = the game's default random source; an rng object (makeRng result: has random()) is used as it is, so a
+//          checker (balance/skillsim.js) can swap another source in and out around a probe of its own
 //   seats  array of NS entries: null or { type: 'bot', name, char }
 //   decide (G, s, legal) → action | null: plays the computer seats (personalities); omitted = the built-in computer
 //   plays (G, s) → boolean (optional, with decide): whether the hook serves seat s; false = the built-in computer, with the built-in skill rules
 //   onReject (s, action): decide returned an action the rules refused (the built-in computer then plays that move)
 //   onMetric ({ id, seat, kind, value }): optional telemetry sink for the optional skills (tycoon-skills metricEvent shape), installed with T.setTelemetry for the
 //          run and removed afterwards, also when the game throws; without it the engine reports nothing and G / the steps are the same
-//   opts   freshGame options; opts.skills (true | { picks: 'random' | 'none' }) switches the optional skills on: G.skills exists; the built-in computer never uses a skill yet (S3), `decide` may use them
+//   opts   freshGame options; opts.skills (true | { picks: 'random' | 'none' }) switches the optional skills on: G.skills exists; the built-in computer uses its simple skill rules (S3, botSkillPick) on the seats it plays (no `decide`, or `plays` false), `decide` chooses the skills of its own seats
 'use strict';
 const crypto = require('crypto');
 const { makeRng } = require('./rng.js');
@@ -21,7 +22,7 @@ function runGame(T, { seed = null, seats, maxRound = 25, cash = 'luck', opts = {
   const sT = (fn, ms) => { const t = { id: id++, at: now + ms, fn }; q.push(t); return t.id; };
   const cT = h => { q = q.filter(t => t.id !== h); };
   const log = crypto.createHash('sha256');
-  T.setRng(seed === null ? null : makeRng(seed));
+  T.setRng(seed === null ? null : (typeof seed === 'object' && typeof seed.random === 'function' ? seed : makeRng(seed)));
   if (onMetric) T.setTelemetry(onMetric);
   try {
     const ctl = T.createController({

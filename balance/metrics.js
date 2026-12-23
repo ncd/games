@@ -131,8 +131,26 @@ function computeMetrics(records, { roster = null, thresholds = THRESHOLDS } = {}
   for (const r of recs) { if (!r.steps) continue; withSteps++; turns += r.turns || 0; for (const k of Object.keys(r.steps)) tot[k] = (tot[k] || 0) + r.steps[k]; }
   m.steps = Object.keys(tot).sort((a, b) => tot[b] - tot[a] || (a < b ? -1 : 1)).map(k => ({ kind: k, total: tot[k], perGame: tot[k] / withSteps, perTurn: turns ? tot[k] / turns : null }));
 
+  const sk = skillMetrics(recs);
+  if (sk) m.skills = sk; // only when the records carry skill telemetry (a run with skills on); no key otherwise
   m.anomalies = findAnomalies(m, thresholds);
   return m;
+}
+
+// ── optional skills (B0; records of a run with opts.skills carry `skills: { picks, stats }`, null when none does) ──
+// per skill id: seats that picked it, finished games those seats played and won (a seat wins when it is the winner or, in Team Mode, on the winning team), and the
+// telemetry totals (use / trigger / blocked / wasted: events and the money or squares they moved)
+function skillMetrics(recs) {
+  const g = recs.filter(r => r.skills && r.skills.picks);
+  if (!g.length) return null;
+  const rows = new Map();
+  const row = id => rows.get(id) || (rows.set(id, { id, picked: 0, games: 0, wins: 0, use: 0, trigger: 0, blocked: 0, wasted: 0, value: 0 }), rows.get(id));
+  for (const r of g) {
+    const done = isFinished(r), won = s => (isTeam(r) ? Number.isInteger(r.winTeam) && r.teams[s] === r.winTeam : r.winner === s);
+    r.skills.picks.forEach((ids, s) => { for (const id of ids || []) { const e = row(id); e.picked++; if (done) { e.games++; if (won(s)) e.wins++; } } });
+    for (const per of Object.values(r.skills.stats || {})) for (const [id, kinds] of Object.entries(per)) { const e = row(id); for (const [k, c] of Object.entries(kinds)) { if (k in e) e[k] += c.n; e.value += c.value; } }
+  }
+  return { games: g.length, rows: [...rows.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }
 
 // ── Team Mode (finished team games only; null when the records have none) ──

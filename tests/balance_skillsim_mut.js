@@ -1,0 +1,66 @@
+// Mutation test of the skill simulation checker (roadmap B0): REAL engine mutations, applied to a temporary copy of the engine source (tycoon-hex/engine.js or
+// tycoon-skills/skills.js), played with `node balance/skillsim.js` in that copy. For each mutation the table says whether the checker reported a violation (CAUGHT),
+// found nothing (MISSED) or the mutation anchor no longer exists in the source (ANCHOR). The test fails when a mutation that is expected to be caught is not, or an
+// anchor is gone. Mutations expected to be missed are the two lock mutations: a lock is enforced twice (lockedSeat and lockBlocks), and lockBlocks is also guarded by
+// the legal actions, so removing one guard changes nothing observable; they stay listed so the table is honest.
+// Slow (about a minute): not part of the CI-size test. usage: node tests/balance_skillsim_mut.js [name ...]     SKILLSIM_MUT_GAMES=n (default 200)
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+const ROOT = path.join(__dirname, '..');
+const E = 'tycoon-hex/engine.js', K = 'tycoon-skills/skills.js';
+// [name, file, from, to, expected]: expected = true: must be caught; false: known to be invisible
+const M = [
+  ['limit-unenforced', K, "case 'match': return n - (P.used[id] || 0);", "case 'match': return n;", true],
+  ['use-not-counted', K, "P.used[id] = (P.used[id] || 0) + 1;", "P.used[id] = (P.used[id] || 0);", true],
+  ['lap-not-counted', K, "if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }", "", true],
+  ['group-not-counted', K, "if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }", "", true],
+  ['hoathach-twice-per-match', K, "case 'match': return n - (P.used[id] || 0);", "case 'match': return id === 'hoathach' ? 1 : n - (P.used[id] || 0);", true],
+  ['seal-ignored', K, "if (isSealed(S, seat)) return 'sealed';", "", true],
+  ['lock-noop (lockedSeat)', E, "const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };", "const lockedSeat = (G, s) => false;", false],
+  ['lockblocks-noop', E, "if (!S || !SK.isLocked(S, s)) return false;\n  const lk", "return false;\n  const lk", true], // caught only as `unfinished` (the games stall), never as locked-buy
+  ['kimdan-refund-extra', E, "G.pl[v].cash += back; tele('kimdan'", "G.pl[v].cash += back + 10; tele('kimdan'", true],
+  ['mailo-receiver-double', E, "P.cash -= amt; G.pl[c.o].cash += amt;", "P.cash -= amt; G.pl[c.o].cash += amt * 2;", true],
+  ['thienhang-extra', E, "G.pl[s].cash += extra; tele('thienhang'", "G.pl[s].cash += extra * 2; tele('thienhang'", true],
+  ['dongsinh-extra', E, "G.pl[m].cash -= give; P.cash += give;", "G.pl[m].cash -= give; P.cash += give + 10;", true],
+  ['tamlinh-extra', E, "G.pl[mate].cash += part; tele('tamlinh'", "G.pl[mate].cash += part + 10; tele('tamlinh'", true],
+  ['hoathach-extra', E, "G.pl[s].cash += amt;\n  tele('hoathach'", "G.pl[s].cash += amt + 10;\n  tele('hoathach'", true],
+  ['dihinh-target-not-moved', E, "V.pos = to;\n    steps.push({ k: 'move'", "steps.push({ k: 'move'", true],
+  ['dieuthu-card-dup', E, "G.pl[a.target].hold[a.opt] -= n; G.pl[s].hold[a.opt] += n;", "G.pl[s].hold[a.opt] += n;", true],
+  ['sucdia-extra-step', E, "moveBy(s, a.opt, steps);", "moveBy(s, a.opt + 1, steps);", true],
+  ['teammate-targetable', E, "!G.seats[t] || G.pl[t].out || !isFoe(G, s, t)", "!G.seats[t] || G.pl[t].out || t === s", true],
+  ['nguctrung-anywhere', E, "return SK.hasMark(S, s, 'jailExit') || (R.jail && R.d[0] === R.d[1]) ? null : 'first';", "return null;", true],
+  ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true],
+  ['trap-never-expires', E, "const e = (kind === 'trap' ? S.traps : S.wards)[i];", "const e = (kind === 'trap' ? S.traps : S.wards)[i]; if (e) e.until = 999;", true],
+  ['hoancot-sell-double', E, "invested(G, i) * REG.byId.hoancot.params.sellRate", "invested(G, i) * REG.byId.hoancot.params.sellRate * 2", true],
+  ['mirror-reflects-onto-self', E, "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });", "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i }); if (id === 'cankhon') SK.addMark(S, s, { id: 'mirror', by: s, turn: 0 });", false], // equivalent mutant: addMark refuses a second mirror, nothing changes
+];
+const GAMES = process.env.SKILLSIM_MUT_GAMES || '200';
+const sel = process.argv.slice(2);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsim-mut-'));
+for (const d of ['balance', 'tycoon-hex', 'tycoon2', 'tycoon-skills', 'tycoon-bots']) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true, filter: f => !/balance[\\/]runs/.test(f) });
+fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(tmp, 'node_modules'));
+let bad = 0;
+const rows = [];
+for (const [name, file, from, to, expected] of M) {
+  if (sel.length && !sel.includes(name)) continue;
+  const p = path.join(tmp, file), orig = fs.readFileSync(p, 'utf8');
+  if (!orig.includes(from)) { rows.push([name, 'ANCHOR', 'the mutation anchor is not in the source any more']); bad++; continue; }
+  fs.writeFileSync(p, orig.replace(from, to));
+  let out = '', code = 0;
+  try {
+    out = cp.execFileSync('node', ['balance/skillsim.js', '--boards', 'tycoon-hex', '--games', GAMES, '--seed', '1', '--legal-samples', '0', '--max-commits', '6000', '--max-ms', '5000',
+      '--policies', 'builtin,random,aggressive,tactical,team'], { cwd: tmp, encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) { code = e.status; out = (e.stdout || '') + (e.stderr || ''); }
+  fs.writeFileSync(p, orig);
+  const inv = ((/invariants: (.*)/.exec(out) || [])[1] || out.slice(0, 160).replace(/\n/g, ' ')).slice(0, 110);
+  const caught = code === 1 && /invariants: /.test(out) && !/all held/.test(out);
+  rows.push([name, caught ? 'CAUGHT' : 'MISSED', inv]);
+  if (expected && !caught) { bad++; console.log('FAIL mutation not caught: ' + name); }
+  if (!expected && caught) console.log('note: ' + name + ' is now caught (update the expectation)');
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+for (const r of rows) console.log(r[0].padEnd(28), r[1].padEnd(7), r[2]);
+const n = rows.filter(r => r[1] === 'CAUGHT').length;
+console.log(`${n} of ${rows.length} engine mutations caught by the checker (${GAMES} games each, tycoon-hex); the rest are listed as MISSED`);
+console.log(bad ? `${bad} FAILED` : 'ALL OK');
+process.exit(bad ? 1 : 0);

@@ -1,0 +1,169 @@
+// Skill simulation with the base bots (roadmap B0, harness part of S2-H; library and CLI: balance/skillsim.js).
+// CI-size run (a few seconds): all-computer games with the optional skills on, Solo and Team Mode, on the three engines, played by the built-in computer (Thường),
+// the strategic bot and the Lab personalities (random is the fuzz player). Per game the checker enforces: no refused action, the game finishes, skill money adds
+// up (against the step `money` fields and the telemetry), no negative cash, limits and durations (uses, laps, groups, once per turn, marks, seals, traps), no double
+// trigger, no orphan trap / ward, fullSale only inside its debt, same seed => same game (any worker count), legalActions = what the rules accept (sampled states).
+// Over the games every WIRED skill must fire, be blocked (when it is aimed at a foe) and be wasted (when it places a mark that a mirror can turn back) at least once;
+// the skills that are not wired yet are only listed, so later milestones just extend the set. Then the checker is tried on injected faults, and the Lab runner is
+// checked to return the skill stats in its records (skills off: records unchanged), to replay with opts.skills and to feed the report.
+// usage: node tests/balance_skillsim.js     SKILLSIM_GAMES=n sets the number of games (default 300), SKILLSIM_SEED=s the base seed (default 1)
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path');
+const Sim = require('../balance/skillsim.js');
+const { simulate, replay } = require('../balance/simulate.js');
+const { computeMetrics } = require('../balance/metrics.js');
+const R = require('../balance/report.js');
+let bad = 0, checks = 0;
+const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
+const ok = (c, m) => { checks++; if (!c) fail(m); };
+const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
+const t0 = Date.now();
+
+(async () => {
+  const GAMES = +process.env.SKILLSIM_GAMES || 300, SEED = process.env.SKILLSIM_SEED === undefined ? 1 : +process.env.SKILLSIM_SEED;
+  // the strategic bot thinks ~50x longer than the others per game (about half a second): it plays its own few games below, not the big run
+  const FAST = Sim.ALL_POLICIES.filter(p => p !== 'strategic');
+  const cfg = Sim.normalizeCfg({ seed: SEED, games: GAMES, legalSamples: 0, policies: FAST });
+
+  // ═══ 1. the plan: a pure function of the config and the index, valid for the engine ═══
+  const plans = Array.from({ length: GAMES }, (_, i) => Sim.planGame(cfg, i));
+  eq(plans, Array.from({ length: GAMES }, (_, i) => Sim.planGame(cfg, i)), 'plan is a pure function of (config, index)');
+  ok(new Set(plans.map(p => p.seed)).size === GAMES, 'every game has its own seed');
+  for (const b of Sim.ALL_BOARDS) ok(plans.some(p => p.board === b && p.mode === 'solo') && plans.some(p => p.board === b && p.mode === 'team'), `${b}: Solo and Team games planned`);
+  for (const sp of FAST) ok(plans.some(p => p.specs.every(x => x === sp)), `policy ${sp} plays whole tables`);
+  ok(plans.some(p => new Set(p.specs).size > 1), 'mixed tables planned');
+  ok(['all', 'dense', 'engine', 'mirror', 'dice'].every(f => plans.some(p => p.flavor === f)), 'every pick flavor planned');
+  for (const p of plans) { const T = Sim.engineOf(p.board); ok(p.mode === 'solo' ? p.n >= 2 && p.n <= T.NS : T.TEAM_SIZES.includes(p.n), `${p.board} #${p.index}: table size ${p.n} (${p.mode})`); }
+
+  // ═══ 2. the games: invariants per game, coverage over the games ═══
+  const results = await Sim.playAll(cfg, plans.map(p => p.index), 1);
+  const sum = Sim.summarize(results, cfg);
+  console.log(Sim.format(sum));
+  ok(sum.finished === GAMES, `every game finished (${sum.finished}/${GAMES})`);
+  eq(sum.refused, 0, 'no refused action');
+  for (const r of results) for (const v of r.violations) fail(`${v.code}: ${v.msg}`);
+  ok(sum.ok, 'no invariant violation');
+  const T0 = Sim.engineOf('tycoon-hex'), W = Sim.wiredOf(T0);
+  ok(T0.SKILLS_WIRED.every(id => W.wired.includes(id)) && Sim.HOOKED.every(id => W.wired.includes(id)), 'wired set = T.SKILLS_WIRED plus the hooked passives');
+  for (const row of sum.rows.filter(r => r.wired)) {
+    ok(row.fire > 0, `wired skill ${row.id} fired (use ${row.use}, trigger ${row.trigger})`);
+    if (row.cells.blocked) ok(row.blocked > 0, `wired skill ${row.id} was blocked by a mirror or a shield`);
+    if (row.cells.wasted) ok(row.wasted > 0, `wired skill ${row.id} was wasted (a reflected mark landed on an attacker that carried it)`);
+  }
+  ok(sum.missing.length === 0, 'coverage gaps: ' + sum.missing.join(', '));
+  for (const id of sum.unwired) ok(!W.wired.includes(id), `${id} is listed as unwired`); // listed in the printout above, never failed
+  ok(sum.created > 0 && sum.legal.states === 0, 'bank money created by skills is counted');
+  // the strategic bot plays without the skills (it never returns a skill action): its seats only trigger passives; the built-in computer and the personalities use them
+  { // the strategic bot as it is: plays whole tables and mixed ones, finishes, is never refused, never activates a skill (it only decides the visit / debt / jail / picks)
+    const scfg = Sim.normalizeCfg({ seed: SEED, games: 6, legalSamples: 0, policies: ['strategic', 'builtin'] });
+    const sres = await Sim.playAll(scfg, [0, 1, 2, 3, 4, 5], 1), ssum = Sim.summarize(sres, scfg);
+    ok(ssum.finished === 6 && ssum.refused === 0 && ssum.ok, 'strategic games: finished, never refused, invariants: ' + JSON.stringify(ssum.violations));
+    ok(ssum.byPolicy.strategic && ssum.byPolicy.strategic.uses === 0 && ssum.byPolicy.strategic.seats > 0, 'the strategic bot never activates a skill (as it is)');
+  }
+  for (const sp of ['builtin', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team']) ok(sum.byPolicy[sp] && sum.byPolicy[sp].uses > 0, `policy ${sp} activates skills`);
+
+  // ═══ 3. same seed => same game: replay, other worker counts ═══
+  eq(Sim.determinismCheck(cfg, results, 12), [], 'a replay of every 12th game gives the same hash');
+  const idx = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], inThread = results.filter(r => idx.includes(r.index));
+  const w2 = await Sim.playAll(cfg, idx, 2), w3 = await Sim.playAll(cfg, idx, 3);
+  eq(w2, inThread, '2 workers: same games, hashes, stats and violations as one thread');
+  eq(w3, inThread, '3 workers: same games as one thread');
+  const bad2 = results.slice(0, 3).map(r => Object.assign({}, r, { hash: 'x' }));
+  eq(Sim.determinismCheck(cfg, bad2, 1), [0, 1, 2], 'a changed hash is reported as non-deterministic');
+
+  // ═══ 4. legalActions = what the rules accept, on sampled states with skills in play (the sampling does not change the game) ═══
+  const lcfg = Sim.normalizeCfg({ seed: SEED, games: 12, legalSamples: 1, policies: FAST });
+  let states = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = Sim.playGame(lcfg, i), ref = results[i];
+    states += r.legal.states;
+    for (const v of r.violations) fail(`legal sample: ${v.code}: ${v.msg}`);
+    ok(r.hash === ref.hash, `#${i}: probing legalActions did not change the game (hash ${r.hash} vs ${ref.hash})`);
+    eq(r.byId, ref.byId, `#${i}: probing legalActions did not change the skill telemetry`);
+  }
+  ok(states >= 3, `legalActions compared with the rules on ${states} sampled states`);
+
+  // ═══ 5. the checker on faults injected into the STATE and the steps it looks at (each violation code). This only shows that every check can fire; it says nothing about
+  //        engine bugs: those are tried in tests/balance_skillsim_mut.js on mutated copies of the engine source ═══
+  const base = Sim.normalizeCfg({ seed: 3, games: 40, legalSamples: 0, policies: ['builtin'], flavors: ['all'] });
+  const T = Sim.engineOf('tycoon-hex');
+  const hexIdx = Array.from({ length: 40 }, (_, i) => i).find(i => { const p = Sim.planGame(base, i); return p.board === 'tycoon-hex' && p.mode === 'solo' && p.n >= 3; });
+  // inject once, at the first commit from `at` on; fault(ev, G) edits the state the checker is about to look at
+  const inject = (code, fault, at = 30, extra = {}) => {
+    let done = 0;
+    const r = Sim.playGame(base, hexIdx, Object.assign({ before: (ev, G) => { if (G.seq >= at && done < 2) { done++; fault(ev, G, done); } } }, extra));
+    ok(r.viol[code] > 0, `injected fault is reported as ${code}: ${JSON.stringify(r.viol)}`);
+    return r;
+  };
+  ok(Object.keys(Sim.playGame(base, hexIdx).viol).length === 0, 'the game of the fault tests is clean without a fault');
+  inject('cash', (ev, G) => { G.pl[0].cash = -10; });
+  inject('cash', (ev, G) => { G.pl[0].cash = 12.5; });
+  inject('limit', (ev, G) => { const S = G.skills; const id = S.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'match'); S.pl[0].used[id] = 99; });
+  inject('limit', (ev, G) => { const S = G.skills; S.pl[0].lapUsed.thoikhong = { lap: S.pl[0].laps, n: 5 }; S.pl[0].ids[0] = 'thoikhong'; });
+  inject('picks', (ev, G) => { G.skills.pl[0].used.nguctrung = 1; G.skills.pl[0].ids = ['bequan', 'cankhon']; });
+  inject('mark', (ev, G) => { G.skills.pl[0].fx.push({ id: 'seal', by: 1, untilRound: G.skills.round }); });
+  inject('mark', (ev, G) => { const P = G.skills.pl[0]; P.fx.push({ id: 'lock', by: 1, turn: 1, last: 1 }, { id: 'lock', by: 2, turn: 1, last: 1 }); P.turns = 5; });
+  inject('mark', (ev, G) => { G.skills.pl[0].fx.push({ id: 'zen', by: 0, turn: 0 }); });
+  inject('fullsale', (ev, G) => { if (G.step !== 'debt') G.skills.pl[0].fx.push({ id: 'fullSale', extra: 0 }); });
+  inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.traps[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
+  inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.wards[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
+  inject('trap-expired', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0 || G.props[i].owner === 1 || G.props[i].owner === 2); const o = G.props[sq].owner; G.skills.traps[sq] = { owner: o, until: G.skills.pl[o].laps }; }, 60);
+  const money = (code, steps) => inject(code, ev => { ev.steps = (ev.steps || []).concat(steps); });
+  money('money-sum', [{ k: 'skill', id: 'mailo', s: 0, outcome: 'effect', by: 1, i: 1, money: [[0, -10], [1, 20]] }]);
+  money('money-sum', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'effect', what: 'refund', money: [[0, 10], [1, -10]] }]);
+  money('money-class', [{ k: 'skill', id: 'bequan', s: 0, outcome: 'use', money: [[0, 10]] }]);
+  money('money-tele', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'effect', what: 'refund', money: [[0, 10]] }]);
+  money('money-10', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, 15]] }]);
+  inject('money-pure', ev => { ev.steps = [{ k: 'skill', id: 'hoathach', s: 0, outcome: 'use', money: [[0, 10]] }]; });
+  inject('sealed-use', (ev, G, n) => { const S = G.skills; if (n === 1) S.pl[0].fx.push({ id: 'seal', by: 1, untilRound: S.round + 3 }); else ev.steps = (ev.steps || []).concat([{ k: 'skill', id: S.pl[0].ids[0], s: 0, outcome: 'use' }]); });
+  inject('locked-buy', (ev, G, n) => { const S = G.skills, P = S.pl[0]; if (n === 1) P.fx.push({ id: 'lock', by: 1, turn: P.turns, last: P.turns }); else ev.steps = (ev.steps || []).concat([{ k: 'buyTour', s: 0, i: T.TOURS[0], cost: 100, n: 1 }]); });
+  inject('tele-use', (ev, G, n) => { ev.steps = (ev.steps || []).concat([{ k: 'skill', id: G.skills.pl[0].ids[0], s: 0, outcome: 'use' }]); });
+  { // a replace-the-roll skill twice in one turn
+    const r = inject('limit', (ev, G) => { const id = G.skills.pl[0].ids[0]; ev.steps = (ev.steps || []).concat([{ k: 'skill', id: 'bequan', s: 0, outcome: 'use' }, { k: 'skill', id: 'bequan', s: 0, outcome: 'use' }]); G.skills.pl[0].ids.push('bequan'); });
+    ok(r.viol.limit > 0, 'two replace-the-roll uses in one turn');
+  }
+  inject('money-ledger', ev => { ev.steps = (ev.steps || []).concat([{ k: 'sell', s: 0, i: T.PROPS[0], amt: 70 }]); }); // a declared sale nobody paid
+  inject('window', (ev, G) => { ev.steps = (ev.steps || []).concat([{ k: 'skill', id: 'cankhon', s: 1, outcome: 'use' }]); G.skills.pl[1].ids = ['cankhon', 'bequan']; }, 30); // used out of turn
+  inject('semantic', (ev, G) => { ev.steps = (ev.steps || []).concat([{ k: 'sell', s: 0, i: T.PROPS[0], amt: 12345 }]); });
+  inject('limit', (ev, G) => { const id = G.skills.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'match' && T.SKILLS.byId[x].kind === 'active'); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }, { k: 'skill', id, s: 0, outcome: 'use' }]); }); // two uses in the step log, counters untouched
+  { const r = Sim.playGame(Object.assign({}, base, { maxCommits: 40 }), hexIdx); ok(r.viol.stuck === 1 && r.phase === 'error', 'a game over the commit cap is reported as stuck, not left to hang'); }
+  { const r = Sim.playGame(Object.assign({}, base, { maxMs: 0 }), hexIdx); ok(r.viol.stuck === 1, 'a game over the time cap is reported as stuck'); }
+  inject('refused', () => {}, 30, { wrapDecide: d => (G, s, legal) => (G.seq > 30 && G.seq < 60 ? { t: 'skill', id: 'nope' } : d ? d(G, s, legal) : null) });
+  inject('throw', () => {}, 30, { wrapDecide: d => (G, s, legal) => { if (G.seq > 40) throw new Error('boom'); return d ? d(G, s, legal) : null; } });
+  { // legal: an action listed that the rules refuse, and one the rules accept that is not listed
+    const lc = Sim.normalizeCfg({ seed: 3, games: 40, legalSamples: 3, policies: ['builtin'], flavors: ['all'] }), orig = T.legalActions;
+    try {
+      T.legalActions = (G, s) => orig(G, s).concat([{ t: 'skill', id: 'nope' }]);
+      ok(Sim.playGame(lc, hexIdx).viol.legal > 0, 'a listed action the rules refuse is reported');
+      T.legalActions = (G, s) => orig(G, s).filter(a => !['roll', 'go', 'end'].includes(a.t));
+      ok(Sim.playGame(lc, hexIdx).viol.legal > 0, 'an accepted action that is not listed is reported');
+    } finally { T.legalActions = orig; }
+  }
+
+  // ═══ 6. the Lab runner: skill stats in the records, replay with opts.skills, skills off unchanged, metrics and report ═══
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsim-'));
+  try {
+    const run = (o, id) => simulate(Object.assign({ out: tmp, runId: id, games: 6, seed: 4, workers: 0, board: 'tycoon2:hex', players: 4 }, o));
+    const on = await run({ opts: { mortOn: true, aucOn: true, loanOn: true, skills: true }, policy: { base: 'random' } }, 'on');
+    ok(on.records.every(r => r.phase === 'over' && r.skills && r.skills.picks.length === 10 && r.skills.stats), 'records of a skills run carry picks and stats');
+    ok(on.records.some(r => Object.keys(r.skills.stats).length), 'some record has skill telemetry');
+    ok(on.records.every(r => Object.values(r.skills.stats).every(per => Object.values(per).every(kinds => Object.entries(kinds).every(([k, c]) => Sim.KINDS.includes(k) && c.n > 0 && Number.isFinite(c.value))))), 'stat shape: seat -> id -> kind -> { n, value }');
+    const on2 = await run({ opts: { mortOn: true, aucOn: true, loanOn: true, skills: true }, policy: { base: 'random' }, workers: 2 }, 'on2');
+    eq(fs.readFileSync(path.join(tmp, 'on', 'games.jsonl'), 'utf8') === fs.readFileSync(path.join(tmp, 'on2', 'games.jsonl'), 'utf8'), true, 'skills run: same games.jsonl for 0 and 2 workers');
+    for (const i of [0, 3, 5]) { const rp = replay(path.join(tmp, 'on'), i); ok(rp.match && !rp.engineChanged, `replay of game ${i} of a skills run matches (hash and skill stats)`); }
+    const off = await run({}, 'off'), off2 = await run({ opts: { mortOn: true, aucOn: true, loanOn: true } }, 'off2');
+    ok(off.records.every(r => !('skills' in r)), 'skills off: records carry no skills field');
+    eq(off.records, off2.records, 'skills off: records are the same as before');
+    const m = computeMetrics(on.records, { roster: [] });
+    ok(m.skills && m.skills.games === 6 && m.skills.rows.length > 0 && m.skills.rows.every(x => x.picked > 0 || x.use + x.trigger > 0), 'metrics.skills from the records');
+    ok(m.skills.rows.reduce((s, x) => s + x.picked, 0) === 6 * 4 * 2, 'every seat picked two skills: ' + m.skills.rows.reduce((s, x) => s + x.picked, 0));
+    ok(!('skills' in computeMetrics(off.records, { roster: [] })), 'metrics: no skills key when the records have no skill telemetry');
+    const rep = R.buildReport(path.join(tmp, 'on')), files = R.writeReport(rep, ['md', 'csv'], path.join(tmp, 'on'));
+    ok(files.some(f => f.endsWith('report-skills.csv')) && /## Optional skills/.test(fs.readFileSync(path.join(tmp, 'on', 'report.md'), 'utf8')), 'report has the skills table');
+    ok(!/Optional skills/.test(R.renderMarkdown(R.buildReport(path.join(tmp, 'off')))), 'report of a run without skills has no skills section');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+
+  console.log(`${GAMES} games + ${states} legalActions states + fault tests in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(bad ? `${bad} FAILED (${checks} checks)` : `ALL OK (${checks} checks)`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('ERROR', e.stack); process.exit(1); });

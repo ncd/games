@@ -83,8 +83,10 @@ function playOne(T, cfg, index) {
   const seed = gameSeed(cfg.seed, index), n = playersOf(cfg, index);
   const seatSpecs = cfg.policy ? Policies.assign(cfg.policy, n, index, cfg.players[1] - cfg.players[0] + 1) : null; // policy of each seat
   let refused = 0;
+  const sk = skillsOn(cfg) ? {} : null; // skill telemetry of this game (B0): seat -> skill id -> kind -> { n, value }; a game without skills collects nothing
   const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
-    decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null });
+    decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
+    onMetric: sk ? e => { const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; } : null });
   const rec = { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,
     how: r.how, round: r.round, turns: r.turns, ms: r.ms, hash: r.hash, chars: r.G.pl.map(p => (p ? p.char : null)),
     out: r.G.pl.map(p => (p ? (p.out ? 1 : 0) : null)), steps: r.steps }; // out[s] = 1: seat s went bankrupt (added with the metrics; older lines lack it)
@@ -92,6 +94,7 @@ function playOne(T, cfg, index) {
     rec.teams = r.G.seats.map(x => (x ? x.team : null)); rec.winTeam = r.G.winTeam;
     rec.teamWorth = []; for (const e of T.teamRanking(r.G)) rec.teamWorth[e.team] = e.worth;
   }
+  if (sk && r.G.skills) rec.skills = { picks: r.G.skills.pl.map((p, s) => (r.G.pl[s] ? p.ids : null)), stats: sk }; // only runs with skills on (additive: no existing field changes)
   if (seatSpecs) { rec.policies = r.G.pl.map((p, s) => (p ? seatSpecs[s] : null)); rec.refused = refused; } // only runs with a seat policy
   return rec;
 }

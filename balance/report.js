@@ -63,6 +63,7 @@ function tables(rep) {
     by_players: m.byPlayers.map(r => ({ players: r.players, games: r.games, rounds_mean: r.roundsMean, turns_mean: r.turnsMean, round_limit_share: r.roundLimitShare })),
     bankruptcies: m.bankruptcy.distribution.map(r => ({ bankruptcies_in_game: r.bankruptcies, games: r.games, share: r.share })),
     steps: m.steps.map(r => ({ kind: r.kind, total: r.total, per_game: r.perGame, per_turn: r.perTurn })),
+    ...(m.skills ? { skills: m.skills.rows.map(r => ({ skill: r.id, picked: r.picked, finished_games: r.games, wins: r.wins, win_rate: r.games ? r.wins / r.games : null, use: r.use, trigger: r.trigger, blocked: r.blocked, wasted: r.wasted, value: r.value })) } : {}),
     anomalies: m.anomalies.map(a => ({ severity: a.severity, kind: a.kind, subject: a.subject, message: a.message })),
   };
 }
@@ -115,6 +116,11 @@ function renderMarkdown(rep) {
     o.push('', 'Margin = combined net worth of the winning team minus the best other team, games that ran to the round limit only.');
   }
   o.push('', '## Win rate by character', '', table(rateHead('Character'), m.byChar.map(x => rateRow(nm(x.char), x))));
+
+  if (m.skills) {
+    o.push('', '## Optional skills', '', `${m.skills.games} games with skills on. Picked = seats that picked the skill; win rate = those seats' wins in finished games (compare with the fair share of the table); use / trigger / blocked / wasted = telemetry events (\`balance/skillsim.js\` explains them), value = money or squares they moved.`, '');
+    o.push(table(['Skill', 'Picked', 'Finished', 'Win rate', 'Use', 'Trigger', 'Blocked', 'Wasted', 'Value'], m.skills.rows.map(x => [x.id, x.picked, x.games, x.games ? pct(x.wins / x.games) : '-', x.use, x.trigger, x.blocked, x.wasted, x.value])));
+  }
 
   o.push('', '## Bankruptcies', '', `Mean ${num(m.bankruptcy.perGame, 2)} per game; ${pct(m.bankruptcy.share)} of the games had at least one. Per seat and character rates are in the \`Bankrupt\` column above (share of the games the seat or character went bankrupt in).`, '');
   o.push(table(['Bankruptcies in a game', 'Games', 'Share'], m.bankruptcy.distribution.map(x => [x.bankruptcies, x.games, pct(x.share)])));

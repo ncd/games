@@ -73,6 +73,8 @@ node tests/balance_bots.js                 # balance:bots: policy specs, per-sea
 node tests/balance_validate.js             # balance:validate: candidate files (fixed-ability / optional-skill rules), CLI exit codes, simulate plays a candidate
 node tests/balance_personalities.js        # Lab personalities (L6): registered, deterministic, never refused, finish, pick skill actions with skills on
 node tests/balance_team.js                # Team Player (T4): `team` policy in Team Mode games of 4 / 6 / 8 players (never refused, finish, deterministic), team records, team metrics / anomalies / report tables
+node tests/balance_skillsim.js           # B0: skill simulation with the base bots (CI-size, ~5 s): invariants per game, coverage of every wired skill, same seed => same game for any worker count, legalActions universe on sampled states, every check fired on injected state faults (shows the checks can fire, not that engine bugs are found), Lab records / replay / report with skills (SKILLSIM_GAMES=n, SKILLSIM_SEED=s)
+node tests/balance_skillsim_mut.js       # B0: 23 real engine mutations on a temporary copy of the source, each played by the checker (~2 min, not CI): 21 caught; the 2 missed are an equivalent mutant (a second mirror mark is refused anyway) and the lockedSeat guard (a lock is enforced twice)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
@@ -131,6 +133,20 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   npm run balance:simulate -- --board tycoon2:hex --games 200 --seed 7 --players 2-6 --run-id demo
   npm run balance:simulate -- --replay balance/runs/demo --game 17     # MATCH / MISMATCH, exit code 0 / 1
   ```
+- `balance/skillsim.js` (`npm run balance:skills -- --games 500 --seed 1`, `--help`; B0 and the harness part of S2-H): all-computer games with skills on, Solo and
+  Team, on tycoon-hex / tycoon2 square / tycoon2 hex, played by the built-in computer, the strategic bot and the Lab personalities (random = fuzz player), pick
+  flavors all / dense / engine / mirror. Checks per game (violation codes in the file header): no refused action, finish, skill money against the step `money` fields and
+  the telemetry (bank money created by Cửu Chuyển, Thiên Hàng, Nhất Bản, Tâm Linh, Hóa Thạch), cash never negative, limits (match / lap / group / once per turn),
+  marks and seals expire, no orphan trap or ward, fullSale only in its debt, `legalActions` = accepted actions on sampled states, same seed => same hash (`--determinism k`,
+  `--workers n`). Coverage: each wired skill fires, is blocked (aimed at a foe) and is wasted (mark skills a mirror turns back); unwired skills are listed only
+  (`--require-coverage` fails on gaps). `--game i` replays one game with every violation. Exit 1 on a violation. Lab records of a run with skills on (`simulate.js`)
+  carry `skills: { picks, stats }` (seat -> id -> kind -> { n, value }), `computeMetrics` adds `skills` and the report a skills table. Known limits: the
+  strategic bot never activates a skill; at a table with a decide hook the built-in computer never uses one either (engine `decided(s)` is per hook; the controller option
+  `plays(G, s)` of the main checkout fixes it, the Lab runner does not use it yet, so `mixed:builtin` shows 0.00 activations per seat). Money: every amount that a skill step or a
+  sale step declares must be written to that player's cash in the same commit (cash writes are logged through accessors on `G.pl[s].cash`), so a passive that pays more than
+  it says is caught; rent, salary, cards and purchases are not audited. Usage limits are also counted from the step log alone; per-commit checks cover windows, Súc Địa
+  distance, Di Hình swap, Diệu Thủ card conservation and sale prices. A game over `--max-commits` / `--max-ms` is a `stuck` violation. `locked-buy` is guarded twice in
+  the engine and never fires in real play; it is only exercised by an injected fault.
 - `balance/metrics.js` (pure functions) and `balance/report.js` (`npm run balance:report -- <run-dir> [--format md,json,csv]
   [--out dir]`, files go to the run dir by default): metrics from `games.jsonl`, written as `report.md`, `report.json` and
   `report-<table>.csv`, with a short summary on stdout.

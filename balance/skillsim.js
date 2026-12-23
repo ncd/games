@@ -1,0 +1,455 @@
+#!/usr/bin/env node
+// Skill simulation with the base bots (roadmap B0, harness part of S2-H): all-computer games with the optional skills on, Solo and Team Mode, on every board,
+// played by today's computer (builtin = Thường), the strategic bot as it is, and the Lab personalities (random is the fuzz player). Every game is checked against
+// invariants while it is played, and over many games the skills are checked for coverage (each wired skill fires, is blocked and is wasted at least once).
+//
+//   node balance/skillsim.js --games 300 --seed 1 [--boards tycoon-hex,tycoon2:square,tycoon2:hex] [--modes solo,team] [--policies builtin,random,..]
+//                            [--max-players 6] [--max-round 25] [--workers N] [--legal-samples K] [--determinism K] [--json file] [--require-coverage]
+//   node balance/skillsim.js --seed 1 --game 17 [same options]          plays game 17 again and prints every violation and the plan (replay of one seed)
+//   npm run balance:skills -- <options>
+//
+//   --games n            games to play (indices 0..n-1; the plan of game i is a pure function of seed and i)         default 120
+//   --boards / --modes   boards and modes cycled over the games (Team Mode needs 4 / 6 / 8 players: the board's TEAM_SIZES)    default all three boards, solo,team
+//   --policies a,b,..    seat policies (balance/policies.js specs); game k plays one policy on every seat or, one game in len + 1, a mix of them
+//   --max-players n      largest Solo table                                                                       default 6
+//   --workers n          worker threads (0 / 1 = in this thread); the games and their hashes do not depend on it   default 1 (the V9 benchmark shares the CPUs)
+//   --legal-samples k    states per game where the engine's accepted actions are compared with legalActions (exact set equality, skills on)   default 1
+//   --determinism k      play every k-th game a second time and compare the hash (0 = never)                      default 0 (the library test does it itself)
+//   --max-commits n / --max-ms n   per game: more commits or milliseconds than this is a `stuck` violation (a broken limit must not hang the run)   default 40000 / 60000
+//   --json file          write the full result (games, violations, coverage) as JSON
+//   --require-coverage   exit 1 when a wired skill misses a coverage cell (default: only invariant violations fail the run)
+// Exit code: 0 all invariants held, 1 a violation (an engine bug, or a bug of this checker), 2 usage error.
+//
+// Per game (violation codes): throw (the game threw), refused (a decide action the rules refused), unfinished, cash (negative / not an integer),
+// money-class (skill money step of an unknown shape), money-sum (a skill's money does not add up), money-tele (step money differs from the telemetry value),
+// money-pure (a commit made only of skill steps changed the cash differently from its money fields), money-10 (skill money not a multiple of 10),
+// limit (uses over the limit of the skill: match / lap / group, once per turn for a replace-the-roll skill), picks (picks changed), mark (a mark over its maximum, expired
+// but still there, or longer than its parameters), sealed-use (a sealed seat used a skill), locked-buy (a locked seat bought / built / took over), orphan (a trap or ward
+// whose owner no longer owns the square or is out), trap-expired, fullsale (the fullSale mark outside its debt step), tele-use (use steps and use telemetry differ),
+// money-ledger (an amount a step declares, skill money or a sale, was not written to that player's cash in the commit, to the unit), stuck (more commits / time than allowed),
+// window (an active skill used outside its window / step / first-roll rule, Ngục Trung without leaving Côn Đảo), target (a skill aimed at a non-foe), semantic (Súc Địa moved
+// another number of squares than asked, Di Hình did not swap the squares, Diệu Thủ did not move exactly its cards, a sale paid another price than 50 % / the fullSale rate).
+// limit is also counted from the step log alone (use / effect steps per seat, skill, match / lap / group), not only from the counters the engine writes.
+// legal (legalActions differs from what the rules accept), nondeterministic (same seed, other hash).
+'use strict';
+const path = require('path');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+const { runGame, botSeats } = require('./runner.js');
+const { hash32, makeRng } = require('./rng.js');
+const Policies = require('./policies.js');
+
+const ALL_BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
+const ALL_POLICIES = ['builtin', 'strategic', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team'];
+const BASE_OPTS = { mortOn: true, aucOn: true, loanOn: true };
+// skills that attack or defend: a share of the games picks only from them, so mirror / shield / wasted-mark cases happen often enough
+const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 'dieuthu', 'cankhon', 'songlong', 'bequan', 'diavong', 'cuucung'];
+// skill money (steps with a `money` field): who may carry it and how it adds up. create = bank money (all entries > 0), transfer = between players (sums to 0),
+// redirect = a cut of a bank payment that goes to another player (one positive entry; the salary step shows the net)
+const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'transfer', tietlo: 'redirect' };
+// the passives the engine runs through hooks (they are not in T.SKILLS_WIRED, which lists the skills with an activation)
+const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh'];
+const KINDS = ['use', 'trigger', 'blocked', 'wasted'];
+// passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
+const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
+
+const loadEngine = board => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return mod.forMap ? mod.forMap(map) : mod; };
+const ENGINES = new Map();
+const engineOf = board => { if (!ENGINES.has(board)) ENGINES.set(board, loadEngine(board)); return ENGINES.get(board); };
+
+// ids the coverage is asserted for on this engine: the activations the engine wires plus the hooked passives, and what is neither (listed, never failed)
+function wiredOf(T) {
+  const wired = [...new Set([...T.SKILLS_WIRED, ...HOOKED])].filter(id => T.SKILLS.byId[id]);
+  return { wired, unwired: T.SKILLS.ids.filter(id => !wired.includes(id)) };
+}
+// which coverage cells exist for a skill: it can be blocked when it is aimed at a foe (a mirror or a shield stops it), it can be wasted when it places a mark on a foe
+// (a reflected mark lands on an attacker that carries it already)
+// Only a skill the mirror turns back (tag attack.single) and that places a mark can be wasted (the reflected mark lands on an attacker that carries it already); a
+// reflected Định Thân / Phong Ấn never is (a seat that carries a freeze or a seal does not get to use a skill), Tẩu Hỏa (debuff.rent) is stopped by a shield only
+const WASTEABLE = ['phongtoa', 'tietlo'];
+const cellsOf = (T, id) => ({ fire: true, blocked: T.SKILLS.byId[id].target === 'foe', wasted: WASTEABLE.includes(id) });
+
+// ── the plan of a game: a pure function of the config and the index ──
+function normalizeCfg(o = {}) {
+  const cfg = {
+    seed: o.seed === undefined ? 1 : Number(o.seed), games: o.games === undefined ? 120 : Number(o.games),
+    boards: o.boards || ALL_BOARDS, modes: o.modes || ['solo', 'team'], policies: o.policies || ALL_POLICIES,
+    maxPlayers: o.maxPlayers === undefined ? 6 : Number(o.maxPlayers), maxRound: o.maxRound === undefined ? 25 : Number(o.maxRound),
+    legalSamples: o.legalSamples === undefined ? 1 : Number(o.legalSamples), flavors: o.flavors || ['all', 'dense', 'engine', 'all', 'mirror', 'dice'],
+    maxCommits: o.maxCommits === undefined ? 40000 : Number(o.maxCommits), maxMs: o.maxMs === undefined ? 60000 : Number(o.maxMs),
+  };
+  for (const b of cfg.boards) if (!ALL_BOARDS.includes(b)) throw new Error(`unknown board ${b} (known: ${ALL_BOARDS.join(', ')})`);
+  for (const m of cfg.modes) if (m !== 'solo' && m !== 'team') throw new Error(`unknown mode ${m}`);
+  for (const p of cfg.policies) Policies.parseSpec(p);
+  for (const k of ['seed', 'games', 'maxPlayers', 'maxRound', 'legalSamples', 'maxCommits', 'maxMs']) if (!Number.isInteger(cfg[k]) || cfg[k] < 0) throw new Error(`${k} must be an integer >= 0`);
+  for (const f of cfg.flavors) if (!['all', 'dense', 'engine', 'mirror', 'dice'].includes(f)) throw new Error(`unknown pick flavor ${f}`);
+  if (cfg.maxPlayers < 2) throw new Error('maxPlayers must be >= 2');
+  return cfg;
+}
+// game index → { index, seed, board, mode, n, specs (policy of each seat), flavor, picks (per seat or null = the engine draws them) }
+function planGame(cfg, index) {
+  const B = cfg.boards.length, M = cfg.modes.length, P = cfg.policies.length;
+  const board = cfg.boards[index % B], mode = cfg.modes[Math.floor(index / B) % M], k = Math.floor(index / (B * M));
+  const T = engineOf(board);
+  const sizes = mode === 'team' ? T.TEAM_SIZES.filter(n => n <= Math.max(cfg.maxPlayers, 4)) : Array.from({ length: Math.min(T.NS, cfg.maxPlayers) - 1 }, (_, j) => j + 2);
+  const j = k % (P + 1), n = sizes[Math.floor(k / (P + 1)) % sizes.length];
+  const specs = Array.from({ length: n }, (_, s) => (j < P ? cfg.policies[j] : cfg.policies[(k + s) % P]));
+  // all: every skill of the mode in turn; dense: attack and defence; engine: the engine draws the picks; dice: the dice-window skills (Ngục Trung, Thời Không, Thiên Cơ); mirror: every seat holds one mark-placing attack and the
+  // mirror, so a reflected mark can land on an attacker that carries it already (the "wasted" case, rare by chance)
+  const flavor = cfg.flavors[(index + Math.floor(index / 7)) % cfg.flavors.length];
+  const seed = hash32(cfg.seed + '/skillsim/' + index);
+  let picks = null;
+  if (flavor === 'dice') picks = Array.from({ length: n }, (_, s) => (s % 2 ? ['nguctrung', 'thienco'] : ['thoikhong', 'nguctrung'])); // the three dice-window skills in play, for the window checks
+  else if (flavor === 'mirror') { // one attack that places a mark on all seats and the mirror; in Team Mode half of these tables hold the team shield instead
+    const att = [...WASTEABLE, 'tauhoa'], m = att[(index + k) % att.length], def = mode === 'team' && (index + k) % 2 ? 'songlong' : 'cankhon';
+    picks = Array.from({ length: n }, () => [m, def]);
+  }
+  else if (flavor !== 'engine') {
+    const pool = T.SKILLS.ids.filter(id => (mode === 'team' || !T.SKILLS.byId[id].teamOnly) && (flavor === 'all' || DENSE.includes(id) || (mode === 'team' && T.SKILLS.byId[id].teamOnly)));
+    const base = index * 5 + k * 3;
+    picks = Array.from({ length: n }, (_, s) => { const a = (base + s) % pool.length, b = (a + 1 + ((index + s * 2) % (pool.length - 1))) % pool.length; return [pool[a], pool[b === a ? (a + 1) % pool.length : b]]; });
+  }
+  return { index, seed, board, mode, n, specs, flavor, picks };
+}
+
+// the actions any seat could try, for the legalActions check (a superset of what can be legal; same idea as tests/tycoon_legal.js)
+function universe(T) {
+  const a = [{ t: 'roll' }, { t: 'roll', par: 'even' }, { t: 'roll', par: 'odd' }, { t: 'jailpay' }, { t: 'jailcard' }, { t: 'buyTour' }, { t: 'takeover' }, { t: 'skip' },
+    { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }, { t: 'go' }];
+  for (let lv = 1; lv <= 5; lv++) a.push({ t: 'buy', lv });
+  for (const choice of ['even', 'odd', 'double']) a.push({ t: 'casino', choice });
+  a.push({ t: 'spy', k: 0 }, { t: 'spy', k: 1 });
+  for (let i = 0; i < T.N; i++) a.push({ t: 'pick', i }, { t: 'sell', i }, { t: 'mortgage', i }, { t: 'redeem', i }, { t: 'auction', i });
+  for (const amt of T.LOAN_PKGS) a.push({ t: 'borrow', amt });
+  for (const id of T.SKILLS.ids) {
+    a.push({ t: 'skill', id });
+    for (let o = -1; o <= 4; o++) a.push({ t: 'skill', id, opt: o });
+    for (let k = 0; k < T.NS; k++) a.push({ t: 'skill', id, target: k });
+    for (const i of T.PROPS) a.push({ t: 'skill', id, i });
+    a.push({ t: 'skill', id, i: -1 }, { t: 'skill', id, i: T.N });
+  }
+  for (let k = 0; k < T.NS; k++) for (const c of ['free', 'half', 'shield', 'jail', 'parity', 'xx']) a.push({ t: 'skill', id: 'dieuthu', target: k, opt: c });
+  return a;
+}
+const UNIVERSE = new Map();
+const key = a => JSON.stringify(a);
+// does the rules engine accept action a for seat s in state G? Probed on a deep copy with timers off; the caller swaps in a scratch random source and no telemetry
+// around the probes, so the game itself is not touched (its random streams and metric events are the same with or without the check)
+function accepted(T, G, s, a) {
+  const g = JSON.parse(JSON.stringify(G)), ctl = T.createController({ setTimeout: () => 0, clearTimeout: () => {}, now: () => 0 });
+  ctl.setG(g);
+  const seq = g.seq;
+  try { ctl.apply(s, a); } catch (e) { return 'throw:' + e.message; } finally { ctl.stop(); }
+  return g.seq !== seq;
+}
+
+// ── one game with its checks ──
+// → { index, seed, board, mode, players, specs, flavor, picks, phase, winner, round, turns, hash, refused, violations: [{ code, msg }], viol: { code: n },
+//     stats: { seat: { id: { kind: { n, value } } } }, byId: { id: { kind: { n, value } } }, created, steps, legal: { states, actions } }
+function playGame(cfg, index, hooks = {}) {
+  const plan = planGame(cfg, index), T = engineOf(plan.board), REG = T.SKILLS, W = wiredOf(T);
+  const res = { index, seed: plan.seed, board: plan.board, mode: plan.mode, players: plan.n, specs: plan.specs, flavor: plan.flavor, picks: null };
+  const violations = [], viol = {};
+  const bad = (code, msg) => { viol[code] = (viol[code] || 0) + 1; if (violations.length < 40 || viol[code] === 1) violations.push({ code, msg: `${plan.board} #${index} seed ${plan.seed}: ${msg}` }); }; // the first of every code is always kept
+  const stats = {}, byId = {}, pending = [];
+  const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
+  let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [];
+  const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {};
+  // usage derived from the step log alone (never from the counters the engine writes): { 'id|seat': n } per match, '|laps' per lap, '|group' per group
+  const usage = {};
+  // every write to a player's cash since the last commit, [seat, delta]: the steps of the next commit must account for the skill money they declare
+  const ledger = []; let snap = null, commits = 0; const tStart = Date.now();
+  function watch(G) {
+    G.pl.forEach((p, s) => {
+      if (!p) return;
+      const d = Object.getOwnPropertyDescriptor(p, 'cash');
+      if (d && d.get && d.get.watched) return;
+      let v = p.cash; const get = () => v; get.watched = true;
+      Object.defineProperty(p, 'cash', { enumerable: true, configurable: true, get, set: x => { ledger.push([s, x - v]); v = x; } });
+    });
+  }
+  const U = UNIVERSE.get(plan.board) || (UNIVERSE.set(plan.board, universe(T)), UNIVERSE.get(plan.board));
+  let budget = cfg.legalSamples;
+
+  const seats = botSeats(T, plan.n);
+  if (plan.picks) seats.forEach((x, s) => { if (x) x.skills = plan.picks[s]; });
+  const opts = Object.assign({ skills: true }, BASE_OPTS, plan.mode === 'team' ? { mode: 'team' } : {});
+  const decide0 = Policies.makeDecide(T, plan.specs), decide = hooks.wrapDecide ? hooks.wrapDecide(decide0) : decide0; // wrapDecide: only the checker's own test
+
+  const gameRng = makeRng(plan.seed);
+  const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } };
+  const lim = id => REG.byId[id].limit;
+  function check(ev, G) {
+    if (++commits > cfg.maxCommits || Date.now() - tStart > cfg.maxMs) { const e = new Error(`stuck: ${commits} commits, ${Date.now() - tStart} ms, round ${G.round}, step ${G.step}`); e.stuck = true; throw e; } // a broken limit must not hang the run
+    watch(G);
+    if (hooks.before) hooks.before(ev, G); // fault injection of the checker's own test: the state the invariants see
+    const S = G.skills, steps = ev.steps || [], cash = G.pl.map(p => (p ? p.cash : null));
+    // cash: never negative (debt is its own step), whole numbers
+    cash.forEach((c, s) => { if (c !== null && (!Number.isInteger(c) || c < 0)) bad('cash', `seq ${G.seq} seat ${s} cash ${c}`); });
+    // skill steps and their money
+    const evTele = {}; for (const e of pending.splice(0)) { const k = e.id + '|' + e.seat; (evTele[k] = evTele[k] || { use: 0, createVal: 0 }); if (e.kind === 'use') evTele[k].use++; if (MONEY[e.id] === 'create' && (e.kind === 'trigger' || e.kind === 'use')) evTele[k].createVal += e.value; }
+    const stepNet = {}, stepVal = {}; let pure = steps.length > 0, usedBy = [];
+    for (const st of steps) {
+      if (st.k !== 'skill') { pure = false; continue; }
+      if (st.outcome === 'use') { const k = st.id + '|' + st.s; useSteps[k] = (useSteps[k] || 0) + 1; usedBy.push(st); }
+      if (!st.money) continue;
+      const cls = MONEY[st.id], ms = st.money, sum = ms.reduce((a, m) => a + m[1], 0);
+      for (const [s, d] of ms) { if (!Number.isInteger(s) || !G.pl[s] || !Number.isInteger(d)) bad('money-class', `${st.id} step ${JSON.stringify(st)} bad entry`); else { stepNet[s] = (stepNet[s] || 0) + d; if (d % 10 && cls === 'create') bad('money-10', `${st.id} step ${JSON.stringify(st)}`); } }
+      if (!cls) bad('money-class', `skill ${st.id} has a money step but no money class: ${JSON.stringify(st)}`);
+      else if (cls === 'create') { if (!ms.every(m => m[1] > 0)) bad('money-sum', `${st.id} create step with a non-positive entry ${JSON.stringify(st)}`); else { created += sum; const k = st.id + '|' + st.s; (evTele[k] = evTele[k] || { use: 0, createVal: 0 }); stepVal[k] = (stepVal[k] || 0) + sum; } }
+      else if (cls === 'transfer') { if (sum !== 0 || ms.length !== 2) bad('money-sum', `${st.id} transfer does not sum to 0: ${JSON.stringify(st)}`); }
+      else if (cls === 'redirect') { if (ms.length !== 1 || !(ms[0][1] > 0) || ms[0][0] === st.s) bad('money-sum', `${st.id} cut shape ${JSON.stringify(st)}`); }
+      // a non-create passive money effect is counted for the double-trigger check
+      if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id)) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }
+    }
+    for (const k of Object.keys(stepVal)) { const t = (evTele[k] || {}).createVal || 0; if (t !== stepVal[k]) bad('money-tele', `${k}: step money ${stepVal[k]} vs telemetry ${t}, seq ${G.seq}`); }
+    // every money amount the steps declare (skill money, sales) was really written to that player's cash in this commit, to the unit (a passive that pays
+    // more than its step says, or twice, leaves a write nobody declared; a declared amount nobody wrote is just as wrong). Rent, salary, cards, purchases ... are not audited: their steps do not map to single cash writes (an insurer pays rent and cover in one write)
+    const claim = (s, d, what) => { if (!d) return; const i = ledger.findIndex(e => e && e[0] === s && e[1] === d); if (i < 0) bad('money-ledger', `seq ${G.seq}: ${what} declares ${d} for seat ${s} but the cash writes of the commit are ${JSON.stringify(ledger.filter(Boolean))}`); else ledger[i] = null; };
+    for (const st of steps) {
+      if (st.k === 'skill' && st.money) for (const [s, d] of st.money) claim(s, d, `${st.id} step`);
+      else if (st.k === 'sell' && st.amt) claim(st.s, st.amt, 'sell step');
+    }
+    // a commit that holds only skill steps changed cash exactly by its money fields
+    if (pure && prev) cash.forEach((c, s) => { if (c !== null && prev[s] !== null) { const want = stepNet[s] || 0; if (c - prev[s] !== want) bad('money-pure', `seq ${G.seq} seat ${s}: cash moved ${c - prev[s]}, money fields ${want} (${JSON.stringify(steps)})`); } });
+    // use steps against the telemetry: every use step has one use event (checked in total at the end), limits at once
+    for (const st of usedBy) {
+      const d = REG.byId[st.id], P = S.pl[st.s];
+      if (!d || !P || !P.ids.includes(st.id)) { bad('picks', `use of ${st.id} by seat ${st.s} who did not pick it`); continue; }
+      if (prevSealed[st.s] && S && REG && require('../tycoon-skills/skills.js').isSealed(S, st.s)) bad('sealed-use', `seat ${st.s} used ${st.id} while sealed (seq ${G.seq})`);
+      if (d.tags.includes('replaces-roll')) { const k = st.s + '/' + P.turns; turnUse[k] = (turnUse[k] || 0) + 1; if (turnUse[k] > 1) bad('limit', `seat ${st.s} used two replace-the-roll skills in turn ${P.turns}`); }
+    }
+    // limits and picks from the state
+    G.skills.pl.forEach((P, s) => {
+      if (!G.pl[s]) return;
+      for (const id of Object.keys(P.used)) {
+        const L = lim(id);
+        if (!P.ids.includes(id)) bad('picks', `seat ${s} has uses of ${id} but did not pick it`);
+        if (L.per === 'match' && P.used[id] > L.n) bad('limit', `seat ${s} ${id} used ${P.used[id]} > ${L.n}`);
+        if (L.per === 'none') bad('limit', `seat ${s} ${id} has a use count but no limit`);
+      }
+      for (const id of Object.keys(P.lapUsed)) if (P.lapUsed[id].lap === P.laps && P.lapUsed[id].n > lim(id).n) bad('limit', `seat ${s} ${id} ${P.lapUsed[id].n} uses in lap ${P.laps} > ${lim(id).n}`);
+      for (const id of Object.keys(P.groups)) for (const g of Object.keys(P.groups[id])) if (P.groups[id][g] > lim(id).n) bad('limit', `seat ${s} ${id} ${P.groups[id][g]} uses in group ${g} > ${lim(id).n}`);
+      // marks
+      const seen = {};
+      for (const f of P.fx) {
+        seen[f.id] = (seen[f.id] || 0) + 1;
+        const m = require('../tycoon-skills/skills.js').MARKS[f.id], last = f.last === undefined ? f.turn : f.last;
+        if (!m) { bad('mark', `seat ${s} carries unknown mark ${f.id}`); continue; }
+        if (m.max !== null && seen[f.id] > m.max) bad('mark', `seat ${s} carries ${seen[f.id]} marks ${f.id}`);
+        if (f.id === 'freeze') { if (!(P.turns < last)) bad('mark', `seat ${s} freeze past its last turn (turns ${P.turns}, last ${last})`); if (last - f.turn + 1 !== REG.byId.dinhthan.params.turns) bad('mark', `freeze length ${last - f.turn + 1}`); }
+        if (f.id === 'lock') { if (!(P.turns <= last)) bad('mark', `seat ${s} lock past its last turn (turns ${P.turns}, last ${last})`); if (last - f.turn + 1 !== REG.byId.phongtoa.params.turns) bad('mark', `lock length ${last - f.turn + 1}`); }
+        if (f.id === 'zen' && !(f.turn > P.turns)) bad('mark', `seat ${s} zen expired but still there (turns ${P.turns}, until turn ${f.turn})`);
+        if (f.id === 'seal') { if (!(S.round < f.untilRound)) bad('mark', `seat ${s} seal expired but still there (round ${S.round}, until ${f.untilRound})`); if (f.untilRound - S.round > REG.byId.phongan.params.maxRounds) bad('mark', `seal longer than maxRounds (round ${S.round}, until ${f.untilRound})`); }
+        if (f.id === 'fullSale' && G.phase === 'play' && !(G.step === 'debt' && G.debt && G.turn === s)) bad('fullsale', `seat ${s} carries fullSale outside its debt (step ${G.step}, turn ${G.turn}, seq ${G.seq})`);
+      }
+    });
+    // usage counted from the step log, against the registry limits (independent of S.used / S.lapUsed / S.groups)
+    for (const st of steps) {
+      if (st.k !== 'skill') continue;
+      const d = REG.byId[st.id]; if (!d) continue;
+      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && st.what === 'group') || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
+      if (!owns) continue;
+      const L = d.limit, P = S.pl[st.s], lapNow = P ? P.laps - steps.slice(steps.indexOf(st) + 1).filter(x => x.k === 'move' && x.s === st.s && x.passGo).length : '?'; // the lap the use happened in: a move later in the same commit may have passed Start
+      const k = L.per === 'lap' ? `${st.id}|${st.s}|lap${lapNow}` : L.per === 'group' ? `${st.id}|${st.s}|g${st.n}` : `${st.id}|${st.s}`;
+      usage[k] = (usage[k] || 0) + 1;
+      if (L.per !== 'none' && usage[k] > L.n) bad('limit', `step log: ${k} counted ${usage[k]} > ${L.n} (limit per ${L.per}), seq ${G.seq}`);
+    }
+    // semantic checks of single skills from the steps and the state before the commit (snap = end of the previous commit)
+    if (snap) {
+      const fs = snap.fullSale.slice(); // the fullSale mark can be set and cleared inside one commit (a loan due): follow the steps in order
+      for (const st of steps) {
+        if (st.k === 'skill' && st.id === 'hoancot') { if (st.outcome === 'effect') fs[st.s] = true; else if (st.outcome === 'end') fs[st.s] = false; }
+        if (st.k === 'skill' && st.outcome === 'use' && REG.byId[st.id]) {
+          const d = REG.byId[st.id], sn = snap;
+          if (sn.turn !== st.s || !d.window.some(w => w === sn.step)) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
+          if (d.tags.includes('replaces-roll') && (sn.again || sn.doubles !== 0)) bad('window', `${st.id} (replaces the roll) used with a double pending, seq ${G.seq}`);
+          if (st.id === 'nguctrung' && !(sn.jailExit[st.s] || (sn.roll && sn.roll.jail && sn.roll.d[0] === sn.roll.d[1]))) bad('window', `nguctrung used by seat ${st.s} without leaving Côn Đảo, seq ${G.seq}`);
+          if (d.target === 'foe' && st.on !== undefined && !T.isFoe(G, st.s, st.on)) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is not a foe, seq ${G.seq}`);
+          if (st.id === 'sucdia') {
+            const mv = steps.find(x => x.k === 'move' && x.s === st.s), cut = steps.some(x => x.k === 'skill' && x.id === 'diavong');
+            if (!(st.n >= REG.byId.sucdia.params.minSteps && st.n <= REG.byId.sucdia.params.maxSteps)) bad('semantic', `sucdia n ${st.n} outside its range`);
+            if (!mv || mv.from !== sn.pos[st.s] || mv.n > st.n || (mv.n !== st.n && !cut)) bad('semantic', `sucdia asked ${st.n} squares from ${sn.pos[st.s]}, move step ${JSON.stringify(mv)}, seq ${G.seq}`);
+          }
+          if (st.id === 'dihinh' && !st.blocked && !st.reflected) {
+            const t = st.on;
+            if (G.pl[t].pos !== sn.pos[st.s]) bad('semantic', `dihinh: target ${t} stands on ${G.pl[t].pos}, the user stood on ${sn.pos[st.s]} (seq ${G.seq})`);
+            const mv = steps.find(x => x.k === 'move' && x.s === st.s);
+            if (!mv || mv.to !== sn.pos[t]) bad('semantic', `dihinh: the user did not go to the target's square ${sn.pos[t]}: ${JSON.stringify(mv)} (seq ${G.seq})`);
+          }
+          if (st.id === 'dieuthu') {
+            for (const type of Object.keys(snap.hold[st.s] || {})) {
+              const before = snap.hold.reduce((a, h) => a + (h ? h[type] : 0), 0), after = G.pl.reduce((a, p) => a + (p ? p.hold[type] : 0), 0);
+              if (before !== after) bad('semantic', `dieuthu: cards of type ${type} ${before} -> ${after} (not conserved), seq ${G.seq}`);
+            }
+            if (st.card !== undefined && !st.blocked && !st.reflected && (G.pl[st.s].hold[st.card] - sn.hold[st.s][st.card] !== st.n || sn.hold[st.on][st.card] - G.pl[st.on].hold[st.card] !== st.n)) bad('semantic', `dieuthu: ${st.n} ${st.card} not moved from ${st.on} to ${st.s}, seq ${G.seq}`);
+          }
+        }
+        if (st.k === 'sell') { // the bank pays 50 % of the invested capital, params.sellRate while the owner carries the fullSale mark
+          const pr = st.was || snap.props[st.i];
+          if (pr) { const inv = T.invested({ props: { [st.i]: pr } }, st.i), want = inv * (fs[st.s] ? REG.byId.hoancot.params.sellRate : 0.5); if (Math.abs(st.amt - want) > 1e-6) bad('semantic', `sale of ${st.i} paid ${st.amt}, the rules say ${want} (fullSale ${!!fs[st.s]}), seq ${G.seq}`); }
+        }
+      }
+    }
+    ledger.length = 0;
+    snap = { turn: G.turn, step: G.step, again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
+      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner } : null)), jailExit: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'jailExit'))), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))) };
+    // traps and wards
+    for (const [table, kind, id] of [['traps', 'trap', 'diavong'], ['wards', 'ward', 'cuucung']]) {
+      for (const sq of Object.keys(S[table])) {
+        const e = S[table][sq], o = G.pl[e.owner], p = G.props[sq];
+        if (!p || p.owner !== e.owner || !o || o.out) bad('orphan', `${kind} on ${sq} of seat ${e.owner} (square owner ${p ? p.owner : '?'}, out ${o ? o.out : '?'}, seq ${G.seq})`);
+        const laps = S.pl[e.owner] ? S.pl[e.owner].laps : 0;
+        if (!(e.until > laps) || e.until - laps > REG.byId[id].params.laps) bad('trap-expired', `${kind} on ${sq}: until lap ${e.until}, owner at lap ${laps}`);
+      }
+    }
+    // a locked seat does not buy, build, buy a tour or take over
+    const isSealed = require('../tycoon-skills/skills.js').isSealed, isLocked = require('../tycoon-skills/skills.js').isLocked;
+    for (const st of steps) if ((st.k === 'buyTour' || st.k === 'takeover' || (st.k === 'build' && !st.free && st.cost > 0)) && prevLocked[st.s] && isLocked(S, st.s)) bad('locked-buy', `seat ${st.s} ${st.k} while locked (seq ${G.seq})`);
+    // double triggers of the passives, counted from the steps
+    for (const k of Object.keys(effCount)) {
+      const [id] = k.split('|'), L = REG.byId[id] ? REG.byId[id].limit : null;
+      if (L && L.n !== null && effCount[k] > L.n && L.per !== 'match') bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
+      if (L && L.per === 'match' && effCount[k] > L.n) bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
+    }
+    prev = cash; prevSealed = G.pl.map((p, s) => (p ? isSealed(S, s) : false)); prevLocked = G.pl.map((p, s) => (p ? isLocked(S, s) : false));
+    // legalActions universe on sampled states with skills in play
+    if (budget > 0 && G.phase === 'play' && !G.auc && G.seats[G.turn] && !G.pl[G.turn].out && hash32(`legal/${plan.seed}/${G.seq}`) % 13 === 0) {
+      const s = G.turn, lg = T.legalActions(G, s);
+      if (lg.some(a => a.t === 'skill') || G.step === 'dice') {
+        budget--; legalStates++; legalActions += lg.length;
+        const want = new Set(lg.map(key)), got = new Set();
+        T.setRng(makeRng('skillsim-probe/' + plan.seed)); T.setTelemetry(null);
+        try { for (const a of U) { const r = accepted(T, G, s, a); if (r === true) got.add(key(a)); else if (r !== false) bad('legal', `${r} for ${key(a)}`); } }
+        finally { T.setRng(gameRng); T.setTelemetry(sink); }
+        for (const k of want) if (!got.has(k)) bad('legal', `listed but refused ${k} (step ${G.step}, seq ${G.seq})`);
+        for (const k of got) if (!want.has(k)) bad('legal', `accepted but not listed ${k} (step ${G.step}, seq ${G.seq})`);
+      }
+    }
+    if (hooks.onCommit) hooks.onCommit(ev, G);
+  }
+
+  let r = null;
+  try {
+    r = runGame(T, { seed: gameRng, seats, maxRound: cfg.maxRound, opts, decide, onReject: (s, a) => { refused++; bad('refused', `seat ${s} (${plan.specs[s]}) action ${key(a)} refused`); },
+      onMetric: sink, onCommit: check });
+  } catch (e) { if (e && e.stuck) bad('stuck', e.message); else bad('throw', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : String(e)); }
+  if (r) {
+    res.picks = r.G.skills ? r.G.skills.pl.map((p, s) => (r.G.pl[s] ? p.ids : null)) : null;
+    if (r.phase !== 'over') bad('unfinished', `phase ${r.phase} at round ${r.round}`);
+    for (const k of new Set([...Object.keys(useSteps), ...Object.keys(teleUse)])) if ((useSteps[k] || 0) !== (teleUse[k] || 0)) bad('tele-use', `${k}: ${useSteps[k] || 0} use steps vs ${teleUse[k] || 0} use events`);
+    if (plan.picks) r.G.skills.pl.forEach((p, s) => { if (r.G.pl[s] && plan.picks[s] && key(p.ids) !== key(plan.picks[s])) bad('picks', `seat ${s} picks ${key(p.ids)} instead of ${key(plan.picks[s])}`); });
+    Object.assign(res, { phase: r.phase, winner: r.winner, how: r.how, round: r.round, turns: r.turns, hash: r.hash, steps: r.steps });
+  } else Object.assign(res, { phase: 'error', winner: null, round: 0, turns: 0, hash: null, steps: {} });
+  Object.assign(res, { refused, created, stats, byId, legal: { states: legalStates, actions: legalActions }, violations, viol });
+  return res;
+}
+
+// ── a batch, in this thread or in worker threads (results are in index order and do not depend on the worker count) ──
+if (!isMainThread && workerData && workerData.skillsimWorker) {
+  parentPort.on('message', m => { try { parentPort.postMessage({ results: m.indices.map(i => playGame(workerData.cfg, i)) }); } catch (e) { parentPort.postMessage({ error: e && e.stack ? e.stack : String(e) }); } });
+}
+function playAll(cfg, indices, workers = 1) {
+  const n = Math.min(workers, indices.length);
+  if (n <= 1) return Promise.resolve(indices.map(i => playGame(cfg, i)));
+  const batches = []; for (let k = 0; k < indices.length; k += 4) batches.push(indices.slice(k, k + 4));
+  return new Promise((resolve, reject) => {
+    const out = new Map(); let next = 0, pend = batches.length, failed = false; const pool = [];
+    const end = err => { failed = true; Promise.all(pool.map(w => w.terminate())).then(() => (err ? reject(err) : resolve(indices.map(i => out.get(i))))); };
+    const feed = w => { if (next < batches.length) w.postMessage({ indices: batches[next++] }); };
+    for (let k = 0; k < n; k++) {
+      const w = new Worker(__filename, { workerData: { skillsimWorker: true, cfg } }); pool.push(w);
+      w.on('message', m => { if (failed) return; if (m.error) return end(new Error('worker failed: ' + m.error)); for (const r of m.results) out.set(r.index, r); if (--pend === 0) return end(null); feed(w); });
+      w.on('error', e => { if (!failed) end(e); });
+      feed(w);
+    }
+  });
+}
+
+// ── summary over the games: invariants and coverage ──
+// coverage[board][id] = { fire, blocked, wasted: counts, cells: { blocked: bool, wasted: bool } }; coverage over all boards is under `all`
+function summarize(results, cfg) {
+  const boards = [...new Set(results.map(r => r.board))];
+  const viol = {}, first = {}, byPolicy = {}, coverage = { all: {} }, perBoard = {};
+  let created = 0, legalStates = 0, legalActions = 0, finished = 0, refused = 0;
+  for (const r of results) {
+    for (const [c, n] of Object.entries(r.viol)) { viol[c] = (viol[c] || 0) + n; (first[c] = first[c] || []).length < 3 && first[c].push(r.violations.find(v => v.code === c).msg); }
+    created += r.created; legalStates += r.legal.states; legalActions += r.legal.actions; refused += r.refused; if (r.phase === 'over') finished++;
+    // by seat policy: a table of one policy ('random') or a mixed table ('mixed:random'); uses = activations of the optional skills by those seats
+    const mixed = !r.specs.every(x => x === r.specs[0]);
+    r.specs.forEach((sp, seat) => {
+      const b = byPolicy[(mixed ? 'mixed:' : '') + sp] || (byPolicy[(mixed ? 'mixed:' : '') + sp] = { games: 0, finished: 0, seats: 0, uses: 0 });
+      b.seats++; b.games++; if (r.phase === 'over') b.finished++;
+      for (const e of Object.values(r.stats[seat] || {})) b.uses += (e.use || {}).n || 0;
+    });
+    for (const tab of [coverage.all, perBoard[r.board] || (perBoard[r.board] = {})]) {
+      for (const [id, kinds] of Object.entries(r.byId)) { const c = tab[id] || (tab[id] = { use: 0, trigger: 0, blocked: 0, wasted: 0, value: 0 }); for (const k of KINDS) if (kinds[k]) { c[k] += kinds[k].n; c.value += kinds[k].value; } }
+    }
+  }
+  const T = engineOf(boards[0] || ALL_BOARDS[0]), W = wiredOf(T), missing = [];
+  const rows = T.SKILLS.ids.map(id => {
+    const c = coverage.all[id] || { use: 0, trigger: 0, blocked: 0, wasted: 0, value: 0 }, cells = cellsOf(T, id), isWired = W.wired.includes(id);
+    const fire = c.use + c.trigger;
+    if (isWired) { if (!fire) missing.push(`${id}:fire`); if (cells.blocked && !c.blocked) missing.push(`${id}:blocked`); if (cells.wasted && !c.wasted) missing.push(`${id}:wasted`); }
+    return { id, num: T.SKILLS.byId[id].num, wired: isWired, use: c.use, trigger: c.trigger, fire, blocked: c.blocked, wasted: c.wasted, value: c.value, cells };
+  });
+  return { games: results.length, finished, refused, violations: viol, firstViolations: first, ok: !Object.keys(viol).length, byPolicy, rows, perBoard, missing, unwired: W.unwired, created, legal: { states: legalStates, actions: legalActions },
+    hashes: results.map(r => r.hash) };
+}
+function format(sum) {
+  const out = [];
+  out.push(`${sum.games} games, ${sum.finished} finished, ${sum.refused} refused actions, skill bank money created ${sum.created}, legalActions compared on ${sum.legal.states} states (${sum.legal.actions} listed actions)`);
+  out.push(`invariants: ${sum.ok ? 'all held' : Object.entries(sum.violations).map(([c, n]) => `${c} x${n}`).join(', ')}`);
+  for (const [c, l] of Object.entries(sum.firstViolations)) for (const m of l) out.push(`  [${c}] ${m}`);
+  out.push('skill activations per seat, by seat policy (mixed: = a mixed table): ' + Object.entries(sum.byPolicy).map(([k, v]) => `${k} ${(v.uses / v.seats).toFixed(2)}`).join(', '));
+  out.push('skill                    wired   use trigger blocked wasted');
+  for (const r of sum.rows) out.push(`${String(r.num).padStart(2)} ${r.id.padEnd(20)} ${(r.wired ? 'yes' : 'NO').padEnd(5)} ${String(r.use).padStart(5)} ${String(r.trigger).padStart(7)} ${(r.cells.blocked ? String(r.blocked) : '-').padStart(7)} ${(r.cells.wasted ? String(r.wasted) : '-').padStart(6)}`);
+  out.push(sum.unwired.length ? `unwired (not asserted): ${sum.unwired.join(', ')}` : 'every skill is wired');
+  out.push(sum.missing.length ? `coverage gaps among the wired skills: ${sum.missing.join(', ')}` : 'coverage: every wired skill fires, is blocked and is wasted at least once (where the skill can be)');
+  return out.join('\n');
+}
+
+// same seed, same game: replays the given games (in this thread) and compares the hashes with `results`
+function determinismCheck(cfg, results, every) {
+  const bad = [];
+  for (const r of results) if (r.index % every === 0 && playGame(cfg, r.index).hash !== r.hash) bad.push(r.index);
+  return bad;
+}
+
+// ── CLI ──
+function parseArgs(argv) {
+  const a = {};
+  for (let i = 0; i < argv.length; i++) {
+    const m = /^--([\w-]+)(?:=(.*))?$/.exec(argv[i]);
+    if (!m) throw new Error('unexpected argument: ' + argv[i]);
+    if (m[2] !== undefined) a[m[1]] = m[2];
+    else if (m[1] === 'help' || m[1] === 'require-coverage') a[m[1]] = true;
+    else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) a[m[1]] = argv[++i];
+    else throw new Error('missing value for --' + m[1]);
+  }
+  return a;
+}
+async function main(argv) {
+  const a = parseArgs(argv);
+  if (a.help) { console.log(require('fs').readFileSync(__filename, 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n')); return 0; }
+  const list = v => (v === undefined ? undefined : String(v).split(',').filter(Boolean));
+  const cfg = normalizeCfg({ seed: a.seed, games: a.games, boards: list(a.boards), modes: list(a.modes), policies: list(a.policies), maxPlayers: a['max-players'], maxRound: a['max-round'], legalSamples: a['legal-samples'], maxCommits: a['max-commits'], maxMs: a['max-ms'] });
+  if (a.game !== undefined) { // replay one game and print everything
+    const r = playGame(cfg, Number(a.game));
+    console.log(JSON.stringify({ plan: planGame(cfg, Number(a.game)), phase: r.phase, winner: r.winner, round: r.round, turns: r.turns, hash: r.hash, picks: r.picks, byId: r.byId }, null, 1));
+    for (const v of r.violations) console.log('VIOLATION [' + v.code + '] ' + v.msg);
+    console.log(r.violations.length ? `${r.violations.length} violation(s)` : 'no violation');
+    return r.violations.length ? 1 : 0;
+  }
+  const t0 = Date.now(), workers = a.workers === undefined ? 1 : Number(a.workers);
+  const results = await playAll(cfg, Array.from({ length: cfg.games }, (_, i) => i), workers);
+  const every = Number(a.determinism || 0);
+  if (every > 0) for (const i of determinismCheck(cfg, results, every)) { const r = results[i]; r.viol.nondeterministic = 1; r.violations.push({ code: 'nondeterministic', msg: `${r.board} #${i} seed ${r.seed}: replay gave another hash` }); }
+  const sum = summarize(results, cfg);
+  console.log(format(sum));
+  console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s, ${workers > 1 ? workers + ' workers' : 'one thread'}; run-wide hash ${require('crypto').createHash('sha256').update(sum.hashes.join(',')).digest('hex').slice(0, 16)}`);
+  if (a.json) require('fs').writeFileSync(path.resolve(a.json), JSON.stringify({ cfg, summary: sum, games: results }, null, 1));
+  return !sum.ok || (a['require-coverage'] && sum.missing.length) ? 1 : 0;
+}
+if (require.main === module && isMainThread) main(process.argv.slice(2)).then(c => process.exit(c), e => { console.error('error: ' + e.message); process.exit(2); });
+
+module.exports = { KINDS, ALL_BOARDS, ALL_POLICIES, HOOKED, MONEY, DENSE, normalizeCfg, planGame, playGame, playAll, summarize, format, determinismCheck, wiredOf, cellsOf, universe, engineOf };
