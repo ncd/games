@@ -487,7 +487,7 @@ for (const board of BOARDS) {
     for (const [seed, n, mode] of [[11, 4, 'solo'], [12, 3, 'solo'], [13, 4, 'team']]) {
       const run = (seats, o, E = T) => { const r = runGame(E, { seed, seats, opts: Object.assign({ mortOn: true, aucOn: true, loanOn: true, mode: mode === 'team' ? 'team' : undefined }, o) }); const G = JSON.parse(JSON.stringify(r.G)); delete G.skills; delete G.skillsOn; G.seats.forEach(x => { if (x) { delete x.name; delete x.skills; } }); return { r, g: JSON.stringify(G) }; };
       const off = run(botSeats(T, n), {}), empty = run(botSeats(T, n), { skills: { picks: 'none' } });
-      const picked = botSeats(T, n); picked.forEach(x => { if (x) x.skills = ['dihinh', 'hoathach']; }); const on = run(picked, { skills: true }); // passive picks that act nowhere yet: the built-in computer uses actives since S3
+      const picked = botSeats(T, n); picked.forEach(x => { if (x) x.skills = ['dihinh', 'dieuthu']; }); const on = run(picked, { skills: true }); // passive picks that act nowhere yet: the built-in computer uses actives since S3
       for (const [name, x] of [['empty picks', empty], ['passive picks that do nothing', on]]) ok(x.r.hash === off.r.hash && x.g === off.g && x.r.turns === off.r.turns && JSON.stringify(x.r.steps) === JSON.stringify(off.r.steps), `${W} ${mode} seed ${seed}: ${name} differs from the skills-off game`);
       ok(off.r.phase === 'over', `${W} the games finished`);
     }

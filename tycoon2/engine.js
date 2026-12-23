@@ -647,7 +647,7 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
 // ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia'];
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach'];
 const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
@@ -825,6 +825,8 @@ function botSkillPick(G, s) {
     }
     return best;
   }
+  // ── S5 block (Hóa Thạch, skill 8): in a debt, use it before selling anything; PROVISIONAL ──
+  if (G.step === 'debt') { const h = has('hoathach'); return h.length ? h[0] : null; }
   if (G.step !== 'roll') return null;
   const richest = list => list.sort((a, b) => G.pl[b.target].cash - G.pl[a.target].cash || a.target - b.target)[0];
   // Càn Khôn Kính / Song Long Hợp Bích: raised in advance, only while a foe still has an attack (or a rent curse) left to use
@@ -856,6 +858,9 @@ function botSkillPick(G, s) {
     const sq = has(id).filter(a => worth(a.i) > 0);
     if (sq.length) return sq.sort((a, b) => worth(b.i) - worth(a.i) || a.i - b.i)[0];
   }
+  // ── S5 block (Hóa Thạch): free money, kept for a debt unless the seat is short of cash (under half the starting capital); PROVISIONAL ──
+  if (has('hoathach').length && P.cash < startCapital(G) / 2) return has('hoathach')[0];
+  // ── end of S5 block ──
   // Bế Quan: hide when short of cash; Súc Địa: a short hop that lands on a square worth having
   if (has('bequan').length && P.cash < startCapital(G) / 4) return has('bequan')[0];
   let hop = null, hopScore = 0.25;
@@ -2067,6 +2072,7 @@ function doSkill(s, a) {
   if (!okSkill(G, s, a)) return;
   if (G.step === 'dice') return doDiceSkill(s, a);
   if (a.id === 'sucdia') return doSucDia(s, a);
+  if (a.id === 'hoathach') return doHoaThach(s);
   const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
   let on = null, more = {}, placed = true;
   if (d.target === 'foe') {
@@ -2109,6 +2115,16 @@ function doSucDia(s, a) {
   G.again = false;
   moveBy(s, a.opt, steps);
   finish(s, steps);
+}
+// Hóa Thạch Thành Kim (8, S5): before a roll (any roll of the turn, it does not replace the roll) or in the debt step, the bank pays share(V0, amountV0, 10) (5 % of V0,
+// r10, as Q2). Bank money: no payment hook fires (anti-loop), the seat keeps its step (roll or debt). PROVISIONAL: the amount is only cash, it does not change the debt (the seat
+// pays it with { t: 'pay' } once cash >= amt), and it cannot undo the instant-bankruptcy test of charge() (no debt step is opened then, so the debt window never exists)
+function doHoaThach(s) {
+  const S = sk(G), w = G.step === 'debt' ? 'debt' : 'roll', amt = SK.share(S.v0, REG.byId.hoathach.params.amountV0, 10);
+  if (!SK.spend(S, REG, s, 'hoathach', { window: w })) throw new Error('doHoaThach: okSkill and spend disagree');
+  G.pl[s].cash += amt;
+  tele('hoathach', s, 'use', amt);
+  commit({ type: 'turn', s, steps: [skillStep('hoathach', s, 'use', { money: [[s, amt]] })] });
 }
 // A dice skill at the dice step (S2-D, §2.2; okSkill already checked the stage and the operands). Stages only go forward: Thời Không (reroll both dice, same throw
 // power, no even / odd card, P.rolls not counted again) -> Thiên Cơ (opt +1 / -1 times params.delta, never below params.minMove) -> Ngục Trung (opt 0..maxExtra extra
@@ -2250,6 +2266,7 @@ function botAct(s) {
     case 'spy': return doSpy(s, botCardScore(G, s, G.spy[1]) > botCardScore(G, s, G.spy[0]) ? 1 : 0);
     case 'debt': {
       if (P.cash >= G.debt.amt) return doPayDebt(s);
+      if (sk(G) && !decided(s)) { const a = botSkillPick(G, s); if (a) return doSkill(s, a); } // S5: Hóa Thạch in a debt
       // vay ngân hàng trước (gói nhỏ nhất đủ bù phần thiếu), rồi thử thế chấp Biểu tượng một lần cho mỗi khoản nợ, rồi mới bán đất
       if (canBorrow(G, s)) { const short = G.debt.amt - P.cash; return doBorrow(s, LOAN_PKGS.find(a => a >= short) || LOAN_PKGS[LOAN_PKGS.length - 1]); }
       if (!G.debt.asked) { const m = botMortPick(G, s); if (m >= 0) { G.debt.asked = true; return doMortgage(s, m); } }

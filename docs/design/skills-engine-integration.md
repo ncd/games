@@ -728,3 +728,14 @@ Implemented as §1.2 H17–H21 and §2.6 say. `debtAid(s, amt, steps)` runs the 
 | Anti-loop | Đồng Sinh's transfer, the rescue and bankruptcy payments fire no `afterPay` hook; the rent / tax paid after a covering aid does | as S2-F |
 | Test fallout | `tests/tycoon_skills_dice.js` and `tests/tycoon_skills_move.js` used `hoancot` as a pick that acts nowhere; it acts now, so they use `dihinh` (not wired yet) | test change only |
 
+
+### 9.6 What S5 implemented, and the provisional choices (status 2026-12-23)
+
+Skills 3, 5, 6, 7, 1 and 4 were already complete after S2-D .. S2-G (formulas in the engine, tests in `tests/tycoon_skills_{dice,move,rent,debt}.js`). S5 adds Hóa Thạch Thành Kim (8): `doHoaThach` in the engine, `hoathach` in `SKILLS_WIRED`, windows `roll` (any roll of the turn: it does not replace the roll) and `debt`; the bank pays `share(V0, amountV0, 10)`; one `{ k: 'skill', id: 'hoathach', s, outcome: 'use', money }` step; telemetry `use` with the money; no payment hook fires. Computer rules (`botSkillPick`, block marked S5): in a debt always, at the roll step only under half the starting capital. Tests: `tests/tycoon_skills_s5.js`.
+
+| Point | What the engine does now | Status |
+|---|---|---|
+| Hóa Thạch in a debt | adds cash only; the debt is unchanged and the seat pays with `{ t: 'pay' }`; no automatic payment | provisional |
+| Hóa Thạch and instant liquidation | `charge()` opens no debt step when `liquid + max loan < amt`, so the debt window never exists there and the amount is not counted in `liquid` | provisional |
+| Hóa Thạch step shape | one `use` step with `money` (no separate `effect` step, no new `what` code) | provisional |
+| Computer rule | see above | provisional (V5 replaces it) |

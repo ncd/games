@@ -19,6 +19,7 @@ const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = requir
 const WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong']; // the S2-C skills (the dice skills of S2-D are tested in tests/tycoon_skills_dice.js)
 const DICE_WIRED = ['thoikhong', 'thienco', 'nguctrung'];
 const MOVE_WIRED = ['sucdia']; // S2-E (tested in tests/tycoon_skills_move.js)
+const S5_WIRED = ['hoathach']; // S5 (tested in tests/tycoon_skills_s5.js)
 
 // ── harness ──
 // seeded random with a script: rng.queue.dice = [0..5, 0..5] feeds the next two dice faces (value + 1), rng.queue.proc = [..] the next chances
@@ -845,11 +846,11 @@ for (const board of BOARDS) {
 
   // ═══ 9. refused intents: no state change ═══
   {
-    const h = mk(T, { n: 4, picks: [['phongtoa', 'hoathach'], ['kimdan', 'sucdia'], null, null] }), G = h.G;
+    const h = mk(T, { n: 4, picks: [['phongtoa', 'dieuthu'], ['kimdan', 'sucdia'], null, null] }), G = h.G;
     G.pl[3].out = true;
     for (const [a, m] of [
       [{ t: 'skill', id: 'phongtoa', target: 3 }, 'target out of the game'], [{ t: 'skill', id: 'phongtoa', target: 0 }, 'self'], [{ t: 'skill', id: 'phongtoa', target: -1 }, 'negative target'],
-      [{ t: 'skill', id: 'phongtoa', target: null }, 'null target'], [{ t: 'skill', id: 'phongtoa' }, 'no target'], [{ t: 'skill', id: 'hoathach' }, 'a picked skill the engine does not wire yet'],
+      [{ t: 'skill', id: 'phongtoa', target: null }, 'null target'], [{ t: 'skill', id: 'phongtoa' }, 'no target'], [{ t: 'skill', id: 'dieuthu' }, 'a picked skill the engine does not wire yet'],
       [{ t: 'skill', id: 'kimdan' }, 'a passive skill'], [{ t: 'skill', id: 'sucdia' }, 'a skill the seat did not pick'], [{ t: 'skill', id: 'nope' }, 'unknown skill'],
       [{ t: 'skill', id: 'constructor' }, 'prototype name'], [{ t: 'skill', id: '__proto__' }, 'prototype name'], [{ t: 'skill' }, 'no id'], [{ t: 'skill', id: 7 }, 'numeric id'],
       [{ t: 'skill', id: 'phongtoa', target: 1, opt: 1 }, 'stray opt'], [{ t: 'skill', id: 'phongtoa', target: [1] }, 'array target'],
@@ -927,7 +928,7 @@ for (const board of BOARDS) {
     eq(m, { k: 'skill', id: 'kimdan', s: 2, outcome: 'effect', money: [[1, -30], [2, 30]], by: 1 }, `${W} skillStep keeps non-zero money deltas, no metric field`);
     ok(!('money' in T.skillStep('kimdan', 2, 'effect', { money: [[1, 0]] })) && !('money' in T.skillStep('kimdan', 2, 'use')) && !('value' in T.skillStep('kimdan', 2, 'use')), `${W} skillStep: an amount that rounds to 0 writes no money`);
     ok(T.stepMs({ k: 'skill', outcome: 'use' }) > 0 && T.stepMs({ k: 'skill', outcome: 'end' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', what: 'frozen' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', money: [[0, 1]] }) > T.stepMs({ k: 'skill', outcome: 'use' }), `${W} stepMs of skill steps`);
-    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED, ...MOVE_WIRED], `${W} wired skills`);
+    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED, ...MOVE_WIRED, ...S5_WIRED], `${W} wired skills`);
   }
 }
 

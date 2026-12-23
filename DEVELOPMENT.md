@@ -83,6 +83,7 @@ node tests/tycoon_skills_room.js           # skills over the room (S3): skillsOn
 node tests/tycoon_skills_move.js           # movement and path of the skills (S2-E): Địa Võng cut, Mãi Lộ tolls, Tiệt Lộ salary split, Súc Địa, fly exemption
 node tests/tycoon_skills_rent.js           # rent, payments, cards and ownership of the skills (S2-F): Cửu Cung ward / Tẩu Hỏa / tickets, Cửu Chuyển / Tâm Linh after every forced payment, Thiên Hàng, Nhất Bản scan, trap / ward life cycle (no revival), owner-write sites
 node tests/tycoon_skills_debt.js           # debt and bankruptcy of the skills (S2-G): Đồng Sinh -> Hoán Cốt -> debt -> insure -> bankruptcy (2^3 matrix x 3 tiers x rent / loan due), sellValue mark, instant bankruptcy at full value, mark cleared at the four exits
+node tests/tycoon_skills_s5.js             # S5: Hóa Thạch (8, roll and debt windows, amount, limits, seal, computer rule), formula table of skills 3 / 5 / 6 / 7 / 8 / 1 / 4, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
@@ -366,7 +367,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
   landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
   `tests/tycoon_skills_room.js`.
-- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
+- Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_s5.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
 
 ## Development plan (decided 2026-12-23)
 
