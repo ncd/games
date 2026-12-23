@@ -11,6 +11,7 @@
     "balance:validate": "node balance/validate.js",
     "balance:bots": "node balance/bots.js",
     "balance:skills": "node balance/skillsim.js",
+    "balance:skillreport": "node balance/skillreport.js",
     "build:check": "node tycoon2/build.js && git diff --exit-code -- tycoon2/engine.js tycoon2/index.html tycoon/index.html"
   },
   "dependencies": {

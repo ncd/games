@@ -75,6 +75,7 @@ node tests/balance_personalities.js        # Lab personalities (L6): registered,
 node tests/balance_team.js                # Team Player (T4): `team` policy in Team Mode games of 4 / 6 / 8 players (never refused, finish, deterministic), team records, team metrics / anomalies / report tables
 node tests/balance_skillsim.js           # B0: skill simulation with the base bots (CI-size, ~5 s): invariants per game, coverage of every wired skill, same seed => same game for any worker count, legalActions universe on sampled states, every check fired on injected state faults (shows the checks can fire, not that engine bugs are found), Lab records / replay / report with skills (SKILLSIM_GAMES=n, SKILLSIM_SEED=s)
 node tests/balance_skillsim_mut.js       # B0: 23 real engine mutations on a temporary copy of the source, each played by the checker (~2 min, not CI): 21 caught; the 2 missed are an equivalent mutant (a second mirror mark is refused anyway) and the lockedSeat guard (a lock is enforced twice)
+node tests/balance_skillreport.js        # B1: skill / ability report (CI-size, ~4 s): statistics on known data (Wilson, Bonferroni, McNemar, paired lift), pairs / trios minimum-sample rule, ability events, plan purity, a skill that is off does nothing, resume, CLI (SKILLREPORT_GAMES=n)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
@@ -147,6 +148,14 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   it says is caught; rent, salary, cards and purchases are not audited. Usage limits are also counted from the step log alone; per-commit checks cover windows, Súc Địa
   distance, Di Hình swap, Diệu Thủ card conservation and sale prices. A game over `--max-commits` / `--max-ms` is a `stuck` violation. `locked-buy` is guarded twice in
   the engine and never fires in real play; it is only exercised by an injected fault.
+- `balance/skillreport.js` + `balance/skillstats.js` (`npm run balance:skillreport -- --board tycoon2:hex --games 1000 --seed 7 --players 2-6 --lift all`, `--help`; B1): per-skill table
+  (picked, finished, win rate of the seats that picked it against the fair share with Wilson CI, use / trigger / blocked / wasted, value per use / trigger, share of picks that did
+  something), **paired lift** (the same game played again with one skill removed from one seat: same seed, table, characters, picks, bots; Newcombe interval + exact McNemar via
+  `balance/compare.js`; `--lift n|all` skills per game), per-character-ability table (win rate vs fair share, events from the steps: 27 rules / 27 event kinds for 24 characters in `ABILITIES` of `skillstats.js`; the 8 characters mc / boss / fairy / tourist / rich / diva / chef (always-on modifiers) and partier (no step of its own) have no event, so win rate only), pairs (two picks), character + skill and trios (character + both picks) with a minimum
+  sample (`--min-combo`, default 30) and one Bonferroni correction over all rows tested in the three tables; flags use the anomaly shape of `metrics.js` (combos are `info` only). `--skills a,b,..` limits the pick pool so
+  pairs get enough games. Writes `balance/runs/<run-id>/{games.jsonl, lift.jsonl, manifest.json, skillreport.md, skillreport.json, skillreport-<table>.csv}`; resumable; `--report <dir>` rewrites the report. The manifest holds a schema version and a hash of `skillreport.js` + `skillstats.js`; a run made by another version is not resumed.
+  Picks are drawn uniformly by the tool (explicit picks), skills off runs and existing records are untouched. Status: B1 is done for the skills wired in the base (the 17 of `T.SKILLS_WIRED`
+  plus the hooked passives; unwired skills are listed with 0 picks); Team skills / S9 extend it by being wired.
 - `balance/metrics.js` (pure functions) and `balance/report.js` (`npm run balance:report -- <run-dir> [--format md,json,csv]
   [--out dir]`, files go to the run dir by default): metrics from `games.jsonl`, written as `report.md`, `report.json` and
   `report-<table>.csv`, with a short summary on stdout.

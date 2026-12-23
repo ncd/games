@@ -11,6 +11,15 @@ rules, and never decide: the owner accepts or rejects each candidate (design: `d
   mixed table sizes need no correction. In Team Mode the fair share is 1 / teams, not 1 / players, and seats of the same
   team are not independent, so seat and character win-rate intervals are slightly too narrow. Known small limitation: the `tactical` personality's aim is initialised
   with a fixed default, not learned from the game. Rows with fewer than 30 finished games are never flagged.
+- `skillreport.md` / `skillreport.json` / `skillreport-*.csv` from `npm run balance:skillreport`: per skill the win rate of the
+  seats that picked it (NOT an effect: character, other pick and seat also matter), telemetry (use / trigger / blocked / wasted, value),
+  and the **paired lift** (same game with the skill removed), per character ability the win rate and events, and pairs / trios.
+  Judge a skill by its lift interval, never by its win rate alone. Pairs / trios are corrected hints (severity info), not findings.
+  Lift is "this seat with the skill against the same seat without it" while the other seats keep their skills (not "skill against no skill at all").
+  Team Mode counting: a seat wins when its team wins; an event is counted for the seat it fell on (a team shield protects the mate, a mirrored mark pays the mirror's owner),
+  so use / trigger totals per skill count every event of the skill while "picks that did something" counts the holder only; two teammates who pick the same skill count as two seats
+  (not independent). Seats of one team are correlated, so Team Mode intervals are a little too narrow.
+  The bot's play decides these numbers: say so when a skill is weak because the bot barely uses it.
 - `compare.md` / `compare.json` from `npm run balance:compare`: the same seeds played with two configurations, paired
   differences with intervals, winner changes, flags.
 - `balance/runs/<run-id>/manifest.json`: the exact configuration (board, seed, players, options, `balance`, engine and
