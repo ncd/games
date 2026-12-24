@@ -10,7 +10,7 @@ const sv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: 
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 // [tag, page, player counts]: hex up to 10 players, square boards up to 4
 const PAGES = [['hex', '/tycoon-hex/', [2, 6, 10]], ['square', '/tycoon/', [2, 4]]];
-const VIEWPORTS = [[667, 375, true], [844, 390, true], [1024, 768, false], [1440, 900, false], [768, 1024, false], [834, 1194, false]]; // last two: tablets in portrait
+const VIEWPORTS = [[667, 375, true], [844, 390, true], [1024, 768, false], [1440, 900, false]]; // dropped: portrait not supported (owner decision 2026-12-24, landscape only): 768x1024 and 834x1194 tablets in portrait
 const MEASURE = `(() => {
   for (const id of ['bEmo', 'bAway', 'bLoan']) $(id).hidden = false;   // force the three quick buttons on
   placeQuick();
@@ -48,6 +48,8 @@ const clashes = items => {
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
   for (const [tag, pg, counts] of PAGES) for (const n of counts) for (const [w, h, mobile] of VIEWPORTS) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
     const p = await ctx.newPage(); p.setDefaultTimeout(8000);

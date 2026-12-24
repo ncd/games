@@ -17,7 +17,7 @@ const sv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: 
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 ok(!stale.length, `generated pages are up to date with the build output${stale.length ? ' (were STALE, now rebuilt: ' + stale.join(', ') + ')' : ''}`);
 const PAGES = [['hex', '/tycoon-hex/'], ['square', '/tycoon/']];
-const VIEWPORTS = [[1280, 800, false], [844, 390, true], [667, 375, true], [1024, 768, false], [768, 1024, false], [834, 1194, false]]; // desktop, phones in landscape, tablet landscape, tablets in portrait
+const VIEWPORTS = [[1280, 800, false], [844, 390, true], [667, 375, true], [1024, 768, false]]; // desktop, phones in landscape, tablet landscape. dropped: portrait not supported (owner decision 2026-12-24, landscape only): 768x1024 and 834x1194 tablets in portrait
 const wait = (p, ms) => p.waitForTimeout(ms);
 // a fresh local game with skills on: seat 0 human with `picks`, `bots` computers; seat 0 to move at the roll step
 async function start(b, pg, w, h, mobile, picks, bots = 3, team = false) {
@@ -40,6 +40,8 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
   for (const [tag, pg] of PAGES) {
     // ── U0: the picker ──
     {

@@ -123,3 +123,16 @@ Shapes: `docs/design/skills-engine-integration.md` §3.5 "UI step fields (U2)". 
 - U2-l DONE: Lộc Trời `src` / `base` / `bonus` / `from`: toast and floating label "gốc X + thưởng Y", worded by source (card Quỹ Thuế / Sinh nhật vs Start salary).
 - U2-m DONE: Sưu Tầm Sinh Lời `gname` / `color`: the toast and label name the group ("nhóm <gname>") and the toast is tinted by `color`.
 - Not done / not verified: no browser run of the stamp / shake placement on small screens (only the scripted tests); the lock shake is skipped when the holder has no seal mark on view.
+
+## Screen block: landscape, Full HD only (owner decision 2026-12-24, UI-G)
+
+DONE
+- Overlay `#minscreen` in the shared page (block `MINSCREEN-BEGIN/END` in tycoon-hex/index.html, tycoon and tycoon2 via the build), above the lobby / settings / everything, the page underneath is `inert` and swallows input. Three modes: unsupported physical screen (< 1920x1080 incl. 1280x720, 1366x768, all phones; shows the detected resolution), portrait viewport ("Vui lòng xoay ngang màn hình (chỉ hỗ trợ chế độ ngang, Full HD trở lên)"), tiny browser window on a supported screen ("Cửa sổ trình duyệt quá nhỏ, hãy phóng to cửa sổ."). Auto-hides on resize / rotate (debounced). `?minscreen=0` disables, `?fakescreen=WxH` simulates the physical screen.
+- Tests: new `tests/ui_minscreen.js`; every other browser test switches the block off through `window.NCD_MINSCREEN_OFF`. Portrait and phone-portrait cases are DROPPED (marked "dropped: portrait not supported"): 768x1024 / 834x1194 in ui_overlap, ui_skills, ui_sandbox; the phone-portrait loop, the "xoay ngang" overlay check, ipad-portrait and phone-landscape cases in mobile_ui. Landscape phone sizes (844x390, 667x375) still run under the override.
+
+FOLLOW-UP cleanup (dead code now, deliberately NOT removed in this task)
+- `mobile.js` (whole file, its `<script>` tag, `tm-*` classes, `docs/spikes/mobile-board-rendering.md`, `tests/mobile_ui.js`).
+- `#mobile-block` "xoay ngang" overlay and `html.is-phone` handling (CSS at the top of body in tycoon-hex/index.html).
+- Phone / portrait layout rules: `@media (orientation: portrait)` blocks, narrow `max-width` / `max-height` phone rules, safe-area tweaks.
+- Phone-only skill UI: the `.sk-far` fallback buttons for lit squares off screen, the 36 px tap hit area, compact chips for small screens, and their cases in tests/ui_sqpick.js, ui_skills.js, ui_overlap.js (844x390, 667x375).
+- Replace the init-script override in the tests with real sizes once the dropped cases are deleted.

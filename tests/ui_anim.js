@@ -93,6 +93,8 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
   for (const [tag, pg] of PAGES) {
     const { ctx, p } = await start(b, pg, 1280, 800, false, ['diavong', 'dinhthan']);
     await p.evaluate(HELPERS);

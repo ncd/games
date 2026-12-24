@@ -118,6 +118,8 @@ async function runScenario(p, sc, tag, shot) {
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
 
   // ── production page: no sandbox at all ──
   for (const pg of ['/tycoon-hex/', '/tycoon/', '/tycoon2/?map=hex']) {
@@ -247,7 +249,7 @@ async function runScenario(p, sc, tag, shot) {
   }
 
   // ── layout: the bar never covers the option buttons; screenshots ──
-  for (const [w, h] of [[1280, 800], [844, 390], [768, 1024], [834, 1194]]) {
+  for (const [w, h] of [[1280, 800], [844, 390]]) { // dropped: portrait not supported (landscape only): 768x1024, 834x1194
     const { ctx, p } = await newPage(b, '/tycoon-hex/?sandbox=1', w, h);
     await p.waitForSelector('#sbx'); await idleP(p);
     await p.screenshot({ path: `${out}/sandbox-list-${w}x${h}.png` });

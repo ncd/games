@@ -11,6 +11,8 @@ const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
   for (const [tag, url, n] of PAGES) {
     console.log('── ' + tag);
     const ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }), p = await ctx.newPage(); p.setDefaultTimeout(10000);

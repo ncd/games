@@ -25,6 +25,8 @@ const pickVisible = async (p, list) => { for (const i of list) if (await visible
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
   for (const [tag, pg] of [['hex', '/tycoon-hex/'], ['square', '/tycoon/']]) for (const [w, h, mobile] of [[1280, 800, false], [844, 390, true]]) {
     const T = `${tag} ${w}x${h}`;
     // ── Súc Địa: 4 landing squares, wrap past Start ──

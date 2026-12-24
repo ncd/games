@@ -11,10 +11,15 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch({ channel: 'chrome', headless: true });
-  // Real phones in portrait are blocked ("xoay ngang", checked below). The portrait layout of mobile.js still serves narrow non-phone windows
+  // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
+  // NOTE: phones are no longer supported at all (blocked by the minscreen overlay); the narrow-window layout of mobile.js below is dead code kept
+  // under ?minscreen=0 until the cleanup. Real phones in portrait were blocked ("xoay ngang", checked below). The portrait layout of mobile.js still serves narrow non-phone windows
   // (aw < 700), so it is exercised with a 390 x 844 viewport on a screen that is not a phone (screen short side >= 600).
   const phone = { viewport: { width: 390, height: 844 }, screen: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-  for (const [tag, path, n] of PAGES) {
+  // DROPPED: portrait not supported (owner decision 2026-12-24, landscape only): this whole phone-portrait loop (390x844 layout of mobile.js) is skipped.
+  console.log('dropped: portrait not supported - mobile.js phone-portrait layout cases (' + PAGES.length + ' pages)');
+  for (const [tag, path, n] of []) {
     console.log('── ' + tag);
     const ctx = await b.newContext(phone), p = await ctx.newPage(); p.setDefaultTimeout(8000);
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /mobile\.js/.test(m.text()))) errs.push(m.text()); });
@@ -84,19 +89,9 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
     ok(!errs.length, 'no JS errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
   }
-  // phone held in portrait: blocking "xoay ngang" overlay on every page; rotating to landscape lifts it
-  for (const path of ['/tycoon/', '/tycoon-hex/', '/tycoon2/?map=square', '/tycoon2/?map=hex']) {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await ctx.newPage();
-    const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(600);
-    const q = "(() => { const e = $('mobile-block'), r = e.getBoundingClientRect(); return { shown: getComputedStyle(e).display !== 'none', cover: r.width >= innerWidth && r.height >= innerHeight, txt: /Xoay ngang/i.test(e.textContent) }; })()";
-    const a = await p.evaluate(q);
-    await p.screenshot({ path: `${out}/portrait-block-${path.replace(/[^a-z0-9]+/g, '-')}.png` });
-    await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(500);
-    const c = await p.evaluate(q);
-    ok(a.shown && a.cover && a.txt && !c.shown && !errs.length, `phone ${path}: portrait blocked with the rotate message, landscape not${errs.length ? ' ERR ' + errs.join('|') : ''}`);
-    await ctx.close();
-  }
+  // DROPPED: phone not supported (owner decision 2026-12-24, see tests/ui_minscreen.js): the 'xoay ngang' overlay check (phone portrait blocked, landscape not)
+  // is replaced by the 'screen too small' block, which covers both orientations of every phone.
+  console.log('dropped: phone not supported - portrait "xoay ngang" overlay check');
   // tycoon/ keeps the storage keys of the old square page: a game saved before resumes, settings carry over
   {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -108,7 +103,7 @@ const PAGES = [['tycoon', '/tycoon/', 4], ['hex', '/tycoon-hex/', 10], ['t2-squa
     await ctx.close();
   }
   // other screens: the phone layout must stay off
-  for (const [tag, vp, extra] of [['desktop', { width: 1440, height: 900 }, {}], ['ipad-portrait', { width: 820, height: 1180 }, { isMobile: true, hasTouch: true }], ['phone-landscape', { width: 844, height: 390 }, { isMobile: true, hasTouch: true, screen: { width: 844, height: 390 } }]]) {
+  for (const [tag, vp, extra] of [['desktop', { width: 1440, height: 900 }, {}], /* DROPPED: portrait not supported: ['ipad-portrait', { width: 820, height: 1180 }, ...] */ /* DROPPED: phone not supported: ['phone-landscape', { width: 844, height: 390 }, ...] (blocked by the minscreen overlay now) */]) {
     for (const path of ['/tycoon/', '/tycoon-hex/', '/tycoon2/?map=square', '/tycoon2/?map=hex']) {
       const ctx = await b.newContext(Object.assign({ viewport: vp }, extra)), p = await ctx.newPage();
       const errs = []; p.on('pageerror', e => errs.push(e.message));
