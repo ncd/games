@@ -53,6 +53,7 @@ const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
 // passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
 const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
 
+const SKSHARE = require('../tycoon-skills/skills.js').share;
 const loadEngine = board => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return mod.forMap ? mod.forMap(map) : mod; };
 const ENGINES = new Map();
 const engineOf = board => { if (!ENGINES.has(board)) ENGINES.set(board, loadEngine(board)); return ENGINES.get(board); };
@@ -154,7 +155,7 @@ function playGame(cfg, index, hooks = {}) {
   const stats = {}, byId = {}, pending = [];
   const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
   let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [];
-  const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {};
+  const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {}, partialPaid = {}, doneGroup = {};
   // recharge cadence (P1, §9.12): steps and telemetry events of recharges per 'id|seat', the state of every recharging skill after the previous commit, and the round it ended in
   const rcSteps = {}, teleRc = {}, rcSnap = {}; let rcPrevRound = null, rcPrevOut = [];
   // usage derived from the step log alone (never from the counters the engine writes): { 'id|seat': n } per match, '|laps' per lap, '|group' per group
@@ -204,7 +205,24 @@ function playGame(cfg, index, hooks = {}) {
       else if (cls === 'lossy') { if (ms.length !== 2 || !(ms[0][1] < 0) || !(ms[1][1] > 0) || !(ms[1][1] <= -ms[0][1])) bad('money-sum', `${st.id} lossy transfer shape ${JSON.stringify(st)}`); }
       else if (cls === 'redirect') { if (ms.length !== 1 || !(ms[0][1] > 0) || ms[0][0] === st.s) bad('money-sum', `${st.id} cut shape ${JSON.stringify(st)}`); }
       // a non-create passive money effect is counted for the double-trigger check
-      if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id)) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }
+      // P5: the second triggers of Thiên Hàng (what 'start': the salary of a move that passed Start, startRate of it, no use limit) and Nhất Bản (what 'partial': once per seat and group, then every
+      // completion is 'group' (first) or 'again' (later), both counted against params.uses) are audited here and kept out of the per-lap / per-group counts below
+      if (st.outcome === 'effect' && st.id === 'thienhang' && st.what === 'start') {
+        const mv = steps.find(x => x.k === 'move' && x.s === st.s && x.passGo), want = mv ? SKSHARE(mv.salary, REG.byId.thienhang.params.startRate, 10) : -1;
+        if (!mv) bad('semantic', `thienhang start bonus of seat ${st.s} without a salary move in the commit, seq ${G.seq}`);
+        else if (st.money[0][1] !== want || want <= 0) bad('semantic', `thienhang start bonus ${st.money[0][1]} != ${want} (startRate of the net salary ${mv.salary}), seq ${G.seq}`);
+      }
+      if (st.outcome === 'effect' && st.id === 'nhatban' && st.what === 'partial') {
+        const k = st.s + '|' + st.n; partialPaid[k] = (partialPaid[k] || 0) + 1;
+        if (partialPaid[k] > 1) bad('limit', `nhatban partial reward of seat ${st.s} group ${st.n} paid ${partialPaid[k]} times, seq ${G.seq}`);
+      }
+      if (st.outcome === 'effect' && st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) {
+        const p = REG.byId.nhatban.params, k = st.s + '|' + st.n, c = (doneGroup[k] = (doneGroup[k] || 0) + 1);
+        if ((st.what === 'group') !== (c === 1)) bad('semantic', `nhatban completion #${c} of seat ${st.s} group ${st.n} is paid as '${st.what}', seq ${G.seq}`);
+        const total = T.GROUP_IDX[st.n].reduce((t, i) => t + T.SQ[i].base, 0);
+        if (st.money[0][1] !== SKSHARE(total, c === 1 ? p.rate : p.laterRate, 10)) bad('semantic', `nhatban completion pays ${st.money[0][1]}, group total ${total}, seq ${G.seq}`);
+      }
+      if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id) && !(st.id === 'thienhang' && st.what === 'start') && !(st.id === 'nhatban' && st.what === 'partial')) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }
     }
     for (const k of Object.keys(stepVal)) { const t = (evTele[k] || {}).createVal || 0; if (t !== stepVal[k]) bad('money-tele', `${k}: step money ${stepVal[k]} vs telemetry ${t}, seq ${G.seq}`); }
     // every money amount the steps declare (skill money, sales) was really written to that player's cash in this commit, to the unit (a passive that pays
@@ -233,7 +251,7 @@ function playGame(cfg, index, hooks = {}) {
         if (L.per === 'none') bad('limit', `seat ${s} ${id} has a use count but no limit`);
       }
       for (const id of Object.keys(P.lapUsed)) if (P.lapUsed[id].lap === P.laps && P.lapUsed[id].n > lim(id).n) bad('limit', `seat ${s} ${id} ${P.lapUsed[id].n} uses in lap ${P.laps} > ${lim(id).n}`);
-      for (const id of Object.keys(P.groups)) for (const g of Object.keys(P.groups[id])) if (P.groups[id][g] > lim(id).n) bad('limit', `seat ${s} ${id} ${P.groups[id][g]} uses in group ${g} > ${lim(id).n}`);
+      for (const id of Object.keys(P.groups)) for (const g of Object.keys(P.groups[id])) if (/^\d+$/.test(g) && P.groups[id][g] > lim(id).n) bad('limit', `seat ${s} ${id} ${P.groups[id][g]} uses in group ${g} > ${lim(id).n}`);
       // marks
       const seen = {};
       for (const f of P.fx) {
@@ -253,7 +271,7 @@ function playGame(cfg, index, hooks = {}) {
     for (const st of steps) {
       if (st.k !== 'skill') continue;
       const d = REG.byId[st.id]; if (!d) continue;
-      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && st.what === 'group') || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
+      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
       if (!owns) continue;
       if (d.limit.per === 'recharge') ownedNow[st.id + '|' + st.s] = (ownedNow[st.id + '|' + st.s] || 0) + 1;
       const L = d.limit, P = S.pl[st.s], lapNow = P ? P.laps - steps.slice(steps.indexOf(st) + 1).filter(x => x.k === 'move' && x.s === st.s && x.passGo).length : '?'; // the lap the use happened in: a move later in the same commit may have passed Start
@@ -270,7 +288,7 @@ function playGame(cfg, index, hooks = {}) {
           const d = REG.byId[st.id], sn = snap;
           if (sn.turn !== st.s || !d.window.some(w => w === sn.step)) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
           if (d.tags.includes('replaces-roll') && (sn.again || sn.doubles !== 0)) bad('window', `${st.id} (replaces the roll) used with a double pending, seq ${G.seq}`);
-          if (st.id === 'nguctrung' && !(sn.jailExit[st.s] || (sn.roll && sn.roll.jail && sn.roll.d[0] === sn.roll.d[1]))) bad('window', `nguctrung used by seat ${st.s} without leaving Côn Đảo, seq ${G.seq}`);
+          if (st.id === 'nguctrung' && !(sn.roll && sn.roll.d[0] === sn.roll.d[1])) bad('window', `nguctrung used by seat ${st.s} on a roll that is not a double, seq ${G.seq}`); // P5: any double
           if (d.target === 'foe' && st.on !== undefined && !T.isFoe(G, st.s, st.on)) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is not a foe, seq ${G.seq}`);
           if (st.id === 'sucdia') {
             const mv = steps.find(x => x.k === 'move' && x.s === st.s), cut = steps.some(x => x.k === 'skill' && x.id === 'diavong');
@@ -299,7 +317,7 @@ function playGame(cfg, index, hooks = {}) {
     }
     ledger.length = 0;
     snap = { turn: G.turn, step: G.step, again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
-      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner } : null)), jailExit: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'jailExit'))), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))) };
+      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))) };
     // traps and wards
     for (const [table, kind, id] of [['traps', 'trap', 'diavong'], ['wards', 'ward', 'cuucung']]) {
       for (const sq of Object.keys(S[table])) {

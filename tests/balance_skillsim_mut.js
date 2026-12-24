@@ -8,12 +8,12 @@
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const E = 'tycoon-hex/engine.js', K = 'tycoon-skills/skills.js';
-// [name, file, from, to, expected]: expected = true: must be caught; false: known to be invisible
+// [name, file, from, to, expected, games?]: expected = true: must be caught; false: known to be invisible; games = a bigger sample for the rare events (a later completion of a group is about 1 game in 200)
 const M = [
   ['limit-unenforced', K, "case 'recharge': return n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", "case 'recharge': return n;", true],
   ['use-not-counted', K, "P.used[id] = (P.used[id] || 0) + k;", "P.used[id] = (P.used[id] || 0);", true],
-  ['lap-not-counted', K, "if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }", "", true],
-  ['group-not-counted', K, "if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }", "", true],
+  ['lap-not-counted', K, "if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }", "", true, 1500], // two card bonuses in one lap are about 1 game in 200 (P5: a different 200 games hit none)
+  ['group-not-counted', K, "if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }", "", true, 1500, [[K, "uses: I(3, 1, 9), rate: F(0.2", "uses: I(1, 1, 9), rate: F(0.2"]]], // uses 1: the second completion of a group must be refused (with the default 3 it takes four completions)
   ['hoathach-always-ready', K, "case 'recharge': return n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", "case 'recharge': return id === 'hoathach' ? 1 : n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", true],
   // recharge cadence (P1): the clock and the steps
   ['recharge-early', K, "e.q = e.q.filter(c => c.due > S.round);", "e.q = e.q.filter(c => c.due > S.round + 1);", true],
@@ -39,7 +39,14 @@ const M = [
   ['dieuthu-card-dup', E, "G.pl[a.target].hold[a.opt] -= n; G.pl[s].hold[a.opt] += n;", "G.pl[s].hold[a.opt] += n;", true],
   ['sucdia-extra-step', E, "moveBy(s, a.opt, steps);", "moveBy(s, a.opt + 1, steps);", true],
   ['teammate-targetable', E, "!G.seats[t] || G.pl[t].out || !isFoe(G, s, t)", "!G.seats[t] || G.pl[t].out || t === s", true],
-  ['nguctrung-anywhere', E, "return SK.hasMark(S, s, 'jailExit') || (R.jail && R.d[0] === R.d[1]) ? null : 'first';", "return null;", true],
+  ['nguctrung-anywhere', E, "return R.d[0] === R.d[1] ? null : 'double';", "return null;", true],
+  // P5: the second triggers of Lộc Trời (salary) and Sưu Tầm Sinh Lời (partial / later completions)
+  ['thienhang-start-extra', E, "if (extra > 0) { G.pl[s].cash += extra; tele('thienhang'", "if (extra > 0) { G.pl[s].cash += extra * 2; tele('thienhang'", true],
+  ['thienhang-start-gross', E, "const extra = SK.share(salary, REG.byId.thienhang.params.startRate, 10);", "const extra = SK.share(SALARY, REG.byId.thienhang.params.startRate, 10);", true, 1500],
+  ['nhatban-partial-repeats', E, "} else if (!SK.groupNote(S, s, 'nhatban', 'p' + g)) {", "} else {", true, 1500],
+  ['nhatban-later-at-full-rate', E, "amt = SK.share(total, first ? p.rate : p.laterRate, 10);", "amt = SK.share(total, p.rate, 10);", true, 1500],
+  ['lowerlevels-off', E, "if (G.skills) lowerLevels();", "if (false) lowerLevels();", false], // invisible to the checker (a missed re-pay is not an invariant); caught by tests/tycoon_skills_p5.js (sale in a debt, then buy back), verified by hand
+  ['nhatban-completion-uncounted', E, "if (!(amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g }))) amt = 0;", "if (!(amt > 0)) amt = 0;", true, 1500],
   ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true],
   ['trap-never-expires', E, "const e = (kind === 'trap' ? S.traps : S.wards)[i];", "const e = (kind === 'trap' ? S.traps : S.wards)[i]; if (e) e.until = 999;", true],
   ['hoancot-sell-double', E, "invested(G, i) * REG.byId.hoancot.params.sellRate", "invested(G, i) * REG.byId.hoancot.params.sellRate * 2", true],
@@ -52,17 +59,20 @@ for (const d of ['balance', 'tycoon-hex', 'tycoon2', 'tycoon-skills', 'tycoon-bo
 fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(tmp, 'node_modules'));
 let bad = 0;
 const rows = [];
-for (const [name, file, from, to, expected] of M) {
+for (const [name, file, from, to, expected, games, also] of M) {
   if (sel.length && !sel.includes(name)) continue;
   const p = path.join(tmp, file), orig = fs.readFileSync(p, 'utf8');
   if (!orig.includes(from)) { rows.push([name, 'ANCHOR', 'the mutation anchor is not in the source any more']); bad++; continue; }
+  const alsoOrig = (also || []).map(([f]) => [f, fs.readFileSync(path.join(tmp, f), 'utf8')]);
   fs.writeFileSync(p, orig.replace(from, to));
+  for (const [f, a, b] of also || []) { const q = path.join(tmp, f), t = fs.readFileSync(q, 'utf8'); if (!t.includes(a)) { rows.push([name, 'ANCHOR', 'the extra anchor is gone']); bad++; } fs.writeFileSync(q, t.replace(a, b)); }
   let out = '', code = 0;
   try {
-    out = cp.execFileSync('node', ['balance/skillsim.js', '--boards', 'tycoon-hex', '--games', GAMES, '--seed', '1', '--legal-samples', '0', '--max-commits', '6000', '--max-ms', '5000',
+    out = cp.execFileSync('node', ['balance/skillsim.js', '--boards', 'tycoon-hex', '--games', String(games || GAMES), '--seed', '1', '--legal-samples', '0', '--max-commits', '6000', '--max-ms', '5000',
       '--policies', 'builtin,random,aggressive,tactical,team'], { cwd: tmp, encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { code = e.status; out = (e.stdout || '') + (e.stderr || ''); }
   fs.writeFileSync(p, orig);
+  for (const [f, t] of alsoOrig) fs.writeFileSync(path.join(tmp, f), t);
   const inv = ((/invariants: (.*)/.exec(out) || [])[1] || out.slice(0, 160).replace(/\n/g, ' ')).slice(0, 110);
   const caught = code === 1 && /invariants: /.test(out) && !/all held/.test(out);
   rows.push([name, caught ? 'CAUGHT' : 'MISSED', inv]);

@@ -17,12 +17,13 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // Q1 (BANKER_RATE 0.05 -> 0.025): game 4 of every set has a banker seat, so only its hash (5th entry) was re-recorded; the other five games are unchanged.
 // P1 (skill recharge cadence, Hóa Thạch 12%): the two skills-ON sets that really play skills (onAllBuiltin, onAllDecided) were re-recorded; every skills-OFF set and the mixed set stay as recorded.
 // P1b (Đổi Vận on the recharge kind 6 / 3): onAllBuiltin games 1 and 6 and onAllDecided games 1, 4 and 6 (the games where thoikhong is used) were re-recorded; the other hashes are unchanged.
+// P5 (Lộc Trời on the salary, Sưu Tầm Sinh Lời partial / later rewards, Ngục Trung on any double): onAllBuiltin games 1, 2, 3 and 6 and onAllDecided games 1, 2 and 6 were re-recorded; every skills-OFF set and the mixed set stay as recorded.
 const BEFORE = {
   offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,775714e9295abef2,d69c850f2245f313',
   offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,5670f28b1d0f47b5,34efad2c6fb07001',
-  onAllBuiltin: '4a377bced1a383af,5346f86c6826f2a3,9a1d872cfbe1009e,64861b38853c6cfd,4cd10b5b5f1a31dc,7cddee8390c7682b',
+  onAllBuiltin: '21845be4d36b4ebb,a5efe6b4c38b6608,081ea9da855b44f9,64861b38853c6cfd,4cd10b5b5f1a31dc,8d11c64ba8627a85',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: '19d768f72b6ed7b1,80a112a5a0f791c1,3066fe740b84df40,cc22204396bc9f13,5648aa60cb78dc10,694997e71e2d6be9',
+  onAllDecided: '9f11740ebfd72033,9585da99084d31f5,3066fe740b84df40,cc22204396bc9f13,5648aa60cb78dc10,13ef92b104f9dff1',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

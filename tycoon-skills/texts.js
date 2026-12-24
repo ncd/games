@@ -27,11 +27,12 @@
     6: { name: 'Team', nameVi: 'Đồng Đội', meaning: 'Chỉ dùng ở Chơi theo đội, phối hợp với đồng đội.' },
   };
   // ids whose wording rests on a choice the design docs still call PROVISIONAL (skills-engine-integration §9.1 / §9.5-§9.10). Revisit these first when the owner decides.
+  //  nhatban / thienhang / nguctrung (P5, 2026-12-24): the partial / later / start rates and the nguctrung limits are Lab-sized, not owner-decided
   //  kimdan / thienhang / tamlinh: rounding and formula of the refund / bonus / share (formulas still in the engine, 9.1 last paragraph)
   //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
   //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
   //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
-  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu']);
+  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu']);
 
   // ── number formatting (the test imports these to know what a value looks like in a text) ──
   const num = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
@@ -92,31 +93,34 @@
     }),
 
     nguctrung: (p, h) => ({
-      summary: `Sau khi ra Côn Đảo, nước đi đầu tiên được chọn thêm 0 đến ${p.maxExtra} ô.`,
-      when: 'Ở nước đi đầu tiên bằng xúc xắc sau khi bạn rời Côn Đảo, dù bạn ra bằng cách nào (đổ đôi, nộp phí, thẻ ra tù, hết hạn, sự kiện Đại Xá, nhân vật Du Khách).',
+      summary: `Mỗi lần xúc xắc ra đôi, nước đi đó được chọn thêm 0 đến ${p.maxExtra} ô.`,
+      when: 'Mỗi khi bạn tung ra ĐÔI (hai xúc xắc giống nhau), kể cả đôi ở lần tung thêm, và cả khi bạn đang ở Côn Đảo (đổ đôi thì ra đảo và đi luôn nước đó).',
       effect: `Sau khi xúc xắc rơi, bạn được chọn đi thêm từ 0 đến ${p.maxExtra} ô, cộng vào tổng xúc xắc.`,
       numbers: [`Đi thêm: 0 đến ${p.maxExtra} ô`],
       limits: ['Chọn +0 thì không mất lượt dùng.'],
       targets: null,
       notes: [
-        'Chỉ áp dụng cho nước đi đầu tiên bằng xúc xắc sau khi ra tù. Nếu bạn ra tù bằng đổ đôi thì chính nước đi đó là nước đi đầu tiên.',
-        `Đi bằng ${h.nm('sucdia')} hay ${h.nm('dihinh')} xen giữa không làm mất cơ hội này (chúng không dùng xúc xắc).`,
-        'Không áp dụng ở lần tung thêm sau khi ra đôi.',
+        'Chỉ áp dụng khi xúc xắc ra đôi. Tung không ra đôi thì không có gì để chọn.',
+        'Đôi thứ ba liên tiếp đưa bạn vào Côn Đảo nên không có nước đi để cộng thêm.',
+        `Đi bằng ${h.nm('sucdia')} hay ${h.nm('dihinh')} không dùng xúc xắc nên không kích hoạt kỹ năng này.`,
         'Số ô cộng thêm tính vào tổng trước các hiệu ứng nhân vật: Tay Đua nhân đôi cả phần này.',
+        'Dùng sau Đổi Vận (tung lại) và Thần Xúc Xắc (±1): đôi được xét theo xúc xắc cuối cùng.',
       ],
     }),
 
     nhatban: (p, h) => ({
-      summary: `Gom đủ một nhóm màu thì ngân hàng thưởng ${pct(p.rate)} tổng giá gốc của nhóm.`,
-      when: 'Tự động, ngay khi bạn trở thành chủ của cả một nhóm màu, bằng bất cứ cách nào: mua, mua lại, đổi đất bằng thẻ, Hacker, đấu giá.',
-      effect: `Ngân hàng trả cho bạn ${pct(p.rate)} tổng giá gốc (giá mua đất, chưa tính tiền xây nhà) của các thành phố trong nhóm màu đó.`,
-      numbers: [`Thưởng: ${pct(p.rate)} tổng giá gốc của nhóm màu`],
-      limits: [`Mỗi nhóm màu thưởng tối đa ${times(p.uses)} cho bạn trong cả ván, kể cả khi bạn mất rồi lấy lại nhóm đó.`],
+      summary: `Gom đủ nhóm màu được ${pct(p.rate)} giá gốc nhóm; thiếu một ô cũng được ${pct(p.partialRate)}.`,
+      when: 'Tự động, ngay khi bạn nắm trong tay một nhóm màu theo một trong hai mức, bằng bất cứ cách nào: mua, mua lại, đổi đất bằng thẻ, Hacker, đấu giá. Thiếu một ô: nhóm có ít nhất ba thành phố mà bạn đã có hết trừ một thành phố. Đủ nhóm: bạn là chủ của mọi thành phố trong nhóm.',
+      effect: `Ngân hàng trả cho bạn một phần tổng giá gốc (giá mua đất, chưa tính tiền xây nhà) của các thành phố trong nhóm màu đó: ${pct(p.partialRate)} khi thiếu một ô, ${pct(p.rate)} ở lần đầu bạn gom đủ nhóm, ${pct(p.laterRate)} ở mỗi lần gom đủ lại sau đó.`,
+      numbers: [`Thưởng gom đủ lần đầu: ${pct(p.rate)} tổng giá gốc của nhóm màu`, `Thưởng gom đủ các lần sau: ${pct(p.laterRate)}`, `Thưởng thiếu một ô: ${pct(p.partialRate)}`],
+      limits: [`Mỗi nhóm màu thưởng gom đủ tối đa ${times(p.uses)} cho bạn trong cả ván (lần đầu rồi các lần sau, khi bạn mất nhóm rồi lấy lại).`, 'Thưởng thiếu một ô: mỗi nhóm trả đúng một lần trong cả ván. Không có thời gian chờ: mất nhóm rồi lấy lại là được thưởng lại.'],
       targets: null,
       notes: [
-        'Điểm du lịch không phải nhóm màu nên không được thưởng.',
+        'Điểm du lịch không phải nhóm màu nên không được thưởng. Nhóm chỉ có hai thành phố không có mức thiếu một ô.',
+        'Nhóm đã được thưởng gom đủ thì thưởng thiếu một ô không bao giờ trả cho nhóm đó nữa. Gom thẳng đến đủ nhóm thì không được thưởng thiếu một ô.',
+        'Chỉ tính khi bạn LẤY THÊM một mức: giữ nguyên nhóm thì không thưởng thêm, bán bớt rồi mua lại thì được thưởng lại (trong giới hạn lần ở trên).',
         'Tiền thưởng làm tròn đến $10 và được trả trước khi xét thắng.',
-        'Nếu lúc hoàn thành nhóm bạn đang bị Khóa Kỹ Năng, bạn được thưởng ở lần kiểm tra sở hữu đầu tiên sau khi hết khóa.',
+        'Nếu lúc đạt mức bạn đang bị Khóa Kỹ Năng, bạn được thưởng ở lần kiểm tra sở hữu đầu tiên sau khi hết khóa, nếu lúc đó bạn còn giữ mức đó.',
       ],
     }),
 
@@ -137,17 +141,19 @@
     }),
 
     thienhang: (p, h) => ({
-      summary: `Nhận tiền từ thẻ Cơ Hội thì ngân hàng cộng thêm ${pct(p.bonusRate)} số đó.`,
-      when: 'Tự động, khi bạn nhận tiền từ một thẻ Cơ Hội (thẻ Quỹ Thuế, thẻ Sinh nhật).',
-      effect: `Ngân hàng cộng thêm cho bạn ${pct(p.bonusRate)} số tiền bạn vừa nhận.`,
-      numbers: [`Thưởng thêm: ${pct(p.bonusRate)} số tiền nhận từ thẻ`],
-      limits: [`Tối đa ${times(p.uses)} mỗi vòng (vòng tính từ lần bạn đi qua ô Bắt Đầu này đến lần kế tiếp).`],
+      summary: `Thẻ Cơ Hội được cộng thêm ${pct(p.bonusRate)}, lương qua Bắt Đầu được cộng thêm ${pct(p.startRate)}.`,
+      when: 'Tự động, ở hai thời điểm: khi bạn nhận tiền từ một thẻ Cơ Hội (thẻ Quỹ Thuế, thẻ Sinh nhật), và mỗi khi bạn đi qua hoặc dừng ở ô Bắt Đầu và nhận lương.',
+      effect: `Ngân hàng cộng thêm cho bạn ${pct(p.bonusRate)} số tiền thẻ vừa trả, hoặc ${pct(p.startRate)} số lương bạn vừa nhận.`,
+      numbers: [`Thưởng thêm từ thẻ: ${pct(p.bonusRate)} số tiền nhận`, `Thưởng thêm khi qua Bắt Đầu: ${pct(p.startRate)} lương`],
+      limits: [`Thẻ: tối đa ${times(p.uses)} mỗi vòng (vòng tính từ lần bạn đi qua ô Bắt Đầu này đến lần kế tiếp).`, 'Lương: mỗi lần nhận lương đều được cộng, không giới hạn thêm và không dùng lượt của thẻ.'],
       targets: null,
       notes: [
-        'Không áp dụng cho lì xì Tết và các quà của sự kiện, không áp dụng cho lương hay tiền nhận từ kỹ năng khác.',
+        'Phần thưởng lương tính trên số lương bạn thực nhận: sau khi nhân của Siêu MC, Tết, Phượng Hoàng và sau khi trừ phần bị Chặn Lương.',
+        'Chỉ tính khi bạn thực sự nhận lương vì đi qua hoặc dừng ở Bắt Đầu bằng nước đi từng ô (xúc xắc, Đi Đường Tắt, thẻ "đi tới"). Bay, Hoán Đổi, Hội Quân không nhận lương nên không có thưởng.',
+        'Không áp dụng cho lì xì Tết và các quà của sự kiện, và không áp dụng cho tiền nhận từ kỹ năng khác.',
         'Thẻ Sinh nhật: phần thưởng tính trên tổng số tiền cả thẻ mang lại.',
         'Thẻ Quỹ Thuế hiện chưa có mức trần thưởng.',
-        'Tiền thưởng làm tròn đến $10.',
+        'Tiền thưởng làm tròn đến $10. Tiền thưởng không phải khoản bắt buộc nên không kích hoạt Hoàn Tiền hay Chia Lộc.',
       ],
     }),
 

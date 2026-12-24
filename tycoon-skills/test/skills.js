@@ -35,7 +35,7 @@ eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 1
 eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
-const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 2], nhatban: ['group', 1], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
+const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 1], nhatban: ['group', 3], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
   sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
   diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1] };
 const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
@@ -56,8 +56,8 @@ ok(R.list.every(d => Object.keys(d.params).every(k => d.params[k] >= d.ranges[k]
 
 // ── 2. every §5 number is a param ──
 const PARAMS = {
-  hoancot: { uses: 1, sellRate: 1 }, bequan: { uses: 1, turns: 1 }, kimdan: { uses: 2, refundRate: 0.3, minPaymentV0: 0.1 }, nguctrung: { uses: 2, maxExtra: 3 },
-  nhatban: { uses: 1, rate: 0.2 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5 }, hoathach: { uses: 1, amountV0: 0.12 },
+  hoancot: { uses: 1, sellRate: 1 }, bequan: { uses: 1, turns: 1 }, kimdan: { uses: 2, refundRate: 0.3, minPaymentV0: 0.1 }, nguctrung: { uses: 1, maxExtra: 1 },
+  nhatban: { uses: 3, rate: 0.2, partialRate: 0.08, laterRate: 0.1 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5, startRate: 0.1 }, hoathach: { uses: 1, amountV0: 0.12 },
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
   diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, laps: 1 },
@@ -192,10 +192,10 @@ const clone = x => JSON.parse(JSON.stringify(x));
   throws(() => K.tickLap(SL, 0, 0), 'laps cannot go back');
   // once per colour group
   throws(() => K.canUse(S, R, 1, 'nhatban'), 'group limit needs a group');
-  ok(K.spend(S, R, 1, 'nhatban', { group: 3 }), 'group 3 pays once');
-  ok(!K.canUse(S, R, 1, 'nhatban', { group: 3 }) && !K.spend(S, R, 1, 'nhatban', { group: '3' }), 'group 3 never twice (even lost and won again)');
-  ok(K.spend(S, R, 1, 'nhatban', { group: 4 }) && K.spend(S, R, 1, 'nhatban', { group: 0 }), 'other groups pay once each');
-  eq(K.usesLeft(S, R, 1, 'nhatban', { group: 7 }), 1, 'untouched group');
+  ok(K.spend(S, R, 1, 'nhatban', { group: 3 }), 'group 3 pays');
+  ok(K.spend(S, R, 1, 'nhatban', { group: '3' }) && K.spend(S, R, 1, 'nhatban', { group: 3 }) && !K.canUse(S, R, 1, 'nhatban', { group: 3 }) && !K.spend(S, R, 1, 'nhatban', { group: '3' }), 'group 3 pays params.uses (3) completions, never a fourth (even lost and won again)');
+  ok(K.spend(S, R, 1, 'nhatban', { group: 4 }) && K.spend(S, R, 1, 'nhatban', { group: 0 }), 'other groups pay on their own');
+  eq(K.usesLeft(S, R, 1, 'nhatban', { group: 7 }), 3, 'untouched group');
   K.tickLap(S, 1, 5); ok(!K.canUse(S, R, 1, 'nhatban', { group: 3 }), 'group limit does not reset by lap');
   // no limit
   for (let i = 0; i < 50; i++) ok(K.spend(S, R, 2, 'mailo'), 'mailo has no limit');
@@ -717,8 +717,12 @@ const clone = x => JSON.parse(JSON.stringify(x));
     eq(K.why(S, R, 0, 'nhatban', { window: 'roll' }), 'window', 'a wrong window is answered first (nhatban has no window)');
     K.addMark(S, 0, { id: 'seal', untilRound: 9 }); eq(K.why(S, R, 0, 'nhatban'), 'sealed', 'a sealed seat is answered first');
     K.removeMarks(S, 0, 'seal');
-    ok(K.canUse(S, R, 0, 'nhatban', { group: 0 }) && K.usesLeft(S, R, 0, 'nhatban', { group: 7 }) === 1, 'with a group (0 is a group) it works');
-    ok(K.spend(S, R, 0, 'nhatban', { group: 0 }) && !K.canUse(S, R, 0, 'nhatban', { group: 0 }) && K.canUse(S, R, 0, 'nhatban', { group: 1 }), 'once per group'); }
+    ok(K.canUse(S, R, 0, 'nhatban', { group: 0 }) && K.usesLeft(S, R, 0, 'nhatban', { group: 7 }) === 3, 'with a group (0 is a group) it works');
+    ok(K.spend(S, R, 0, 'nhatban', { group: 0 }) && K.usesLeft(S, R, 0, 'nhatban', { group: 0 }) === 2 && K.canUse(S, R, 0, 'nhatban', { group: 1 }), 'counted per group');
+    // P5 groupNote: the per-group table also keeps the level reached ('l<g>') and the partial flag ('p<g>') beside the paid completions, and none of them count as uses
+    eq([K.groupNote(S, 0, 'nhatban', 'l2'), K.groupNote(S, 0, 'nhatban', 'p2')], [0, 0], 'groupNote: nothing noted is 0');
+    K.groupNote(S, 0, 'nhatban', 'l2', 2); K.groupNote(S, 0, 'nhatban', 'p2', 1);
+    eq([K.groupNote(S, 0, 'nhatban', 'l2'), K.groupNote(S, 0, 'nhatban', 'p2'), K.usesLeft(S, R, 0, 'nhatban', { group: 2 }), K.groupNote(S, 0, 'nhatban', '0')], [2, 1, 3, 1], 'groupNote: written, read back, no use spent'); }
 }
 
 // ── 14. loads as a plain browser script (no module) ──

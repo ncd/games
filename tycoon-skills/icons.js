@@ -26,7 +26,7 @@
   // id -> [num, group, Hán-Việt name, plain Vietnamese name]; own table, no dependency on the registry
   const TABLE = [
     ['hoancot', 1, 'Hoán Cốt Đoạt Thai', 'Bán Đúng Giá'], ['bequan', 1, 'Bế Quan Tu Luyện', 'Ẩn Thân'],
-    ['kimdan', 1, 'Cửu Chuyển Kim Đan', 'Hoàn Tiền'], ['nguctrung', 1, 'Ngục Trung Luyện Công', 'Vượt Ngục Bỏ Trốn'],
+    ['kimdan', 1, 'Cửu Chuyển Kim Đan', 'Hoàn Tiền'], ['nguctrung', 1, 'Ngục Trung Luyện Công', 'Cướp Đường'],
     ['nhatban', 2, 'Nhất Bản Vạn Lợi', 'Sưu Tầm Sinh Lời'], ['mailo', 2, 'Mãi Lộ Tiền', 'Thu Phí Qua Đường'],
     ['thienhang', 2, 'Thiên Hàng Hoành Tài', 'Lộc Trời'], ['hoathach', 2, 'Hóa Thạch Thành Kim', 'Hóa Vàng'],
     ['sucdia', 3, 'Súc Địa Thành Thốn', 'Đi Đường Tắt'], ['thoikhong', 3, 'Thời Không Nghịch Chuyển', 'Đổi Vận'],
@@ -77,7 +77,7 @@
     bequan: c => `<circle cx="16" cy="16" r="7" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>` + D(c, 16, 16, 2),
     // 3 Hoàn Tiền: a circular arrow going back with a coin in the middle (a refund)
     kimdan: c => P(c, 'M22 12.2A7.5 7.5 0 1 0 23.5 16') + P(c, 'M22.5 7.5V12.5H17.5') + D(c, 16, 16, 2.4),
-    // 4 Vượt Ngục: bars of a cell and an arrow going out (+ extra squares)
+    // 4 Cướp Đường (P5: name chosen by the owner 2026-12-24, was Vượt Ngục; the trigger is now any double, so the cell-bars glyph no longer says it: UI follow-up, new glyph e.g. two dice): bars of a cell and an arrow going out (+ extra squares)
     nguctrung: c => P(c, 'M9 9V23M13.5 9V23') + P(c, 'M18 16H24M21 13L24 16L21 19'),
     // 5 Sưu Tầm Sinh Lời: a star (a completed collection pays out)
     nhatban: c => F(c, star),

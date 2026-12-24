@@ -125,6 +125,11 @@ const t0 = Date.now();
   money('money-class', [{ k: 'skill', id: 'bequan', s: 0, outcome: 'use', money: [[0, 10]] }]);
   money('money-tele', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'effect', what: 'refund', money: [[0, 10]] }]);
   money('money-10', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, 15]] }]);
+  // P5: the second triggers of Thiên Hàng (Start salary) and Nhất Bản (partial group, later completion)
+  money('semantic', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'start', money: [[0, 30]] }]); // a start bonus with no salary move in the commit
+  money('limit', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }, { k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }]); // a partial reward paid twice
+  money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'again', n: 0, money: [[0, 40]] }]); // a first completion paid as a later one
+  money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, 10]] }]); // a completion paid with the wrong amount
   inject('money-pure', ev => { ev.steps = [{ k: 'skill', id: 'hoathach', s: 0, outcome: 'use', money: [[0, 10]] }]; });
   inject('sealed-use', (ev, G, n) => { const S = G.skills; if (n === 1) S.pl[0].fx.push({ id: 'seal', by: 1, untilRound: S.round + 3 }); else ev.steps = (ev.steps || []).concat([{ k: 'skill', id: S.pl[0].ids[0], s: 0, outcome: 'use' }]); });
   inject('locked-buy', (ev, G, n) => { const S = G.skills, P = S.pl[0]; if (n === 1) P.fx.push({ id: 'lock', by: 1, turn: P.turns, last: P.turns }); else ev.steps = (ev.steps || []).concat([{ k: 'buyTour', s: 0, i: T.TOURS[0], cost: 100, n: 1 }]); });

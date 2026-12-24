@@ -34,6 +34,9 @@
   const RC_CONTROL = { rechargeRounds: I(10, 1, 40), rechargeLate: I(5, 1, 40), lateRound: I(20, 1, 99) };
   const HOOKS = Object.freeze(['turnStart', 'roll', 'dice', 'path', 'rent', 'payment', 'owner', 'debt']);
   const GROUPS = Object.freeze(['Sinh tồn & phòng thủ', 'Tài chính', 'Di chuyển & xúc xắc', 'Tấn công', 'Khống chế & bẫy', 'Team Mode']);
+  // P5 (owner request): Ngục Trung now triggers on ANY double. Plain name chosen by the owner 2026-12-24: 'Cướp Đường'.
+  // This constant is the one place to change it in the registry (texts, tests and the id-keyed tables read the registry; tycoon-skills/icons.js keeps its own copy of the name next to the id).
+  const NGUCTRUNG_NAME_VI = 'Cướp Đường';
   const RAW_DEFS = [
     { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
       p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1), ...RC } },
@@ -41,14 +44,14 @@
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC } },
     { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
       p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1), ...RC } },
-    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: 'Vượt Ngục Bỏ Trốn', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
-      p: { uses: I(2, 1, 9), maxExtra: I(3, 1, 6), ...RC } },
+    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: NGUCTRUNG_NAME_VI, group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
+      p: { uses: I(1, 1, 9), maxExtra: I(1, 1, 6), ...RC } },
     { id: 'nhatban', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
-      p: { uses: I(1, 1, 3), rate: F(0.2, 0, 1) } },
+      p: { uses: I(3, 1, 9), rate: F(0.2, 0, 1), partialRate: F(0.08, 0, 1), laterRate: F(0.1, 0, 1) } },
     { id: 'mailo', num: 6, name: 'Mãi Lộ Tiền', nameVi: 'Thu Phí Qua Đường', group: 2, kind: 'passive', per: 'none', tags: ['rent.mod'], window: [], target: null, teamOnly: false, hooks: ['path'], prio: 70,
       p: { tollRate: F(0.1, 0, 1), maxPerMove: I(1, 1, 3) } },
     { id: 'thienhang', num: 7, name: 'Thiên Hàng Hoành Tài', nameVi: 'Lộc Trời', group: 2, kind: 'passive', per: 'lap', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 105,
-      p: { uses: I(1, 1, 9), bonusRate: F(0.5, 0, 2) } },
+      p: { uses: I(1, 1, 9), bonusRate: F(0.5, 0, 2), startRate: F(0.1, 0, 2) } },
     { id: 'hoathach', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'recharge', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
       p: { uses: I(1, 1, 9), amountV0: F(0.12, 0, 1), ...RC } },
     { id: 'sucdia', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'recharge', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
@@ -105,7 +108,7 @@
     shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
     mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
-    jailExit: { max: 1 },   // 4: the seat just left Côn Đảo and its first dice move is still to come (placed / consumed by the engine; no behaviour here)
+    jailExit: { max: 1 },   // 4 (RETIRED by P5: Ngục Trung triggers on any double, the engine no longer places it; kept so older states and the registry tests still load)
   });
   // Turn-count rule of the marks that last a number of the holder's turns (freeze, lock: decided 2026-12-23, S1 assumption 12 / turns part): `t` = the holder's
   // turn counter (P.turns, advanced by tickTurnStart) when the mark is placed. Turn t + k is the k-th turn that STARTS after the placement. The mark covers the turns
@@ -369,6 +372,15 @@
     return true;
   }
 
+  // groupNote(S, seat, id, key[, value]) -> the number a per-group skill keeps under `key` in its P.groups[id] table (0 when none); with `value` it is written first.
+  // P5 (Sưu Tầm Sinh Lời): `String(group)` holds the paid completions (spend), 'p<group>' = 1 once the partial reward of that group was seen, 'l<group>' = the level (0 / 1 / 2)
+  // of the group at the last scan, so a reward is paid when a level is REACHED and a group that is lost and won again is paid again (not while it stays owned).
+  function groupNote(S, seat, id, key, value) {
+    const g = player(S, seat).groups[id] || (value === undefined ? null : (player(S, seat).groups[id] = {}));
+    if (value !== undefined) g[String(key)] = value;
+    return g ? g[String(key)] || 0 : 0;
+  }
+
   // ── marks (effects placed on a seat) ─────────────────────────────────────────────────────────────────────────
   // addMark(S, seat, mark) → true, or false when the seat already carries the maximum of that kind. The engine never gets here on a legal path
   // (why / resolveTargeted refuse a target that already carries the mark before anything is spent, Q3): false remains for a reflected effect that
@@ -612,7 +624,7 @@
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
     addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, scanTraps, randomCard,
-    tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks,
+    tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks, groupNote,
     metricEvent, record, drainEvents, resolveTargeted,
   };
 });

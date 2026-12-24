@@ -252,8 +252,8 @@ for (const board of BOARDS) {
     const n7 = h.log.length; h.G.turn = 2; h.G.step = 'end'; use(h, 2, { t: 'end' }); st = stepsFrom(h, n7); const owed = (st.find(x => x.k === 'repay' && x.due) || { amt: 0 }).amt;
     ok(st.some(x => x.k === 'loanDue') && st.some(x => x.k === 'repay' && x.due), `${W} the loan fell due`);
     ok(owed > 1000 && kd(0, st).length === 1 && kd(0, st)[0].money[0][1] === K.share(owed - 1000, P('kimdan').refundRate, 10), `${W} loan: refund on the interest part only (${owed - 1000})`);
-    // Thiên Hàng does not fire on salary
-    h = mk(low, { picks: [['thienhang', 'bequan'], null, null] }); st = throwAt(h, 0, [1, 4], wf); eq(sk(st).length, 0, `${W} Thiên Hàng: not for salary`);
+    // Thiên Hàng: the CARD bonus does not fire on salary (P5 gave salary its own trigger, what 'start', tests/tycoon_skills_p5.js)
+    h = mk(low, { picks: [['thienhang', 'bequan'], null, null] }); st = throwAt(h, 0, [1, 4], wf); eq(sk(st).filter(x => x.what !== 'start').length, 0, `${W} Thiên Hàng: the card bonus is not paid on salary`);
   }
 
   // ═══ 4. Nhất Bản: ownershipScan at every owner write, once per group ═══
@@ -266,15 +266,15 @@ for (const board of BOARDS) {
     let h = nb(); giveGroup(h, 0, 0, L0); h.G.pl[0].cash = 3000; visit(h, 0, L0, 'buy');
     let c = h.G.pl[0].cash, n = h.log.length; ok(use(h, 0, { t: 'buy', lv: 1 }), `${W} bought`); let st = stepsFrom(h, n);
     eq(nbSteps(st), [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, g0amt]] }], `${W} Nhất Bản: the group pays ${g0amt} (20 % of the base prices, r10)`);
-    eq(h.G.pl[0].cash, c - T.levelCost(L0, 1, h.G, 0) + g0amt, `${W} cash`); eq(h.S.pl[0].groups.nhatban, { 0: 1 }, `${W} one use for the group`); ok(g0amt > 0, `${W} amount > 0`);
+    eq(h.G.pl[0].cash, c - T.levelCost(L0, 1, h.G, 0) + g0amt, `${W} cash`); eq(h.S.pl[0].groups.nhatban, { 0: 1, p0: 1, l0: 2 }, `${W} one paid completion for the group (P5: partial closed, level 2 noted)`); ok(g0amt > 0, `${W} amount > 0`);
     ok(h.metrics.some(e => e.id === 'nhatban' && e.seat === 0 && e.kind === 'trigger' && e.value === g0amt), `${W} telemetry`);
-    // lost and won again: no second payment; another group pays again
-    h.G.props[L0].owner = -1; visit(h, 0, L0, 'buy'); n = h.log.length; use(h, 0, { t: 'buy', lv: 1 });
-    eq(nbSteps(stepsFrom(h, n)).length, 0, `${W} Nhất Bản: the same group does not pay twice, even lost and won again`);
+    // lost and won again (P5): no cooldown, the same group pays again at the REDUCED later rate (what 'again'); another group pays its own first completion
+    h.G.props[L0].owner = -1; visit(h, 0, L0, 'buy'); use(h, 0, { t: 'skip' }); /* a commit with the group lost: the lower level is noted */ visit(h, 0, L0, 'buy'); n = h.log.length; use(h, 0, { t: 'buy', lv: 1 });
+    eq(nbSteps(stepsFrom(h, n)).map(x => [x.what, x.money[0][1]]), [['again', K.share(T.GROUP_IDX[0].reduce((t, i) => t + T.SQ[i].base, 0), P('nhatban').laterRate, 10)]], `${W} Nhất Bản: the same group pays the later rate when won again`);
     const G1 = T.GROUP_IDX[1]; giveGroup(h, 0, 1, G1[0]); visit(h, 0, G1[0], 'buy'); n = h.log.length; use(h, 0, { t: 'buy', lv: 1 });
     eq(nbSteps(stepsFrom(h, n)).map(x => x.n), [1], `${W} Nhất Bản: another group pays`);
     // a group the seat does not complete, a seat without the skill: nothing
-    h = nb(); giveGroup(h, 0, 0, L0); visit(h, 0, L0, 'buy'); use(h, 0, { t: 'skip' }); eq(nbSteps(h.log.flatMap(e => e.steps)).length, 0, `${W} an incomplete group pays nothing`);
+    h = nb(); giveGroup(h, 0, 0, L0); visit(h, 0, L0, 'buy'); use(h, 0, { t: 'skip' }); eq(nbSteps(h.log.flatMap(e => e.steps)).filter(x => x.what !== 'partial').length, 0, `${W} an incomplete group pays no completion (a group one city short pays the partial reward, tests/tycoon_skills_p5.js)`);
     h = nb({ picks: [null, ['nhatban', 'bequan'], null] }); giveGroup(h, 0, 0); visit(h, 0, G0[0], 'upgrade'); use(h, 0, { t: 'skip' }); eq(nbSteps(h.log.flatMap(e => e.steps)).length, 0, `${W} a seat without Nhất Bản gets nothing`);
     // takeover: the taker is paid, the loser is not
     h = nb(); giveGroup(h, 0, 0, L0); own(h, L0, 1, 2); h.G.pl[0].cash = 3000; visit(h, 0, L0, 'takeover'); n = h.log.length;
@@ -422,7 +422,7 @@ for (const board of BOARDS) {
       // limits: Cửu Chuyển at most 2 per match, Nhất Bản once per group
       for (let s = 0; s < S.pl.length; s++) {
         if (K.usesLeft(S, K.REGISTRY, s, 'kimdan') < 0) fail(`${W} seed ${seed}: kimdan has ${K.usesLeft(S, K.REGISTRY, s, 'kimdan')} charges`);
-        for (const g of Object.values(S.pl[s].groups.nhatban || {})) if (g > 1) fail(`${W} seed ${seed}: a group paid twice`);
+        for (const [k, g] of Object.entries(S.pl[s].groups.nhatban || {})) if (/^\d+$/.test(k) && g > K.REGISTRY.byId.nhatban.params.uses) fail(`${W} seed ${seed}: a group paid more than params.uses completions`); // P5: p<g> / l<g> are notes, not payments
       }
     } });
     st.games++; if (r.phase === 'over') st.finished++; else fail(`${W} seed ${seed}: game did not finish`);

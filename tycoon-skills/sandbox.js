@@ -195,18 +195,18 @@
     const LM = h => (h.T.ISLAND_POS + 4) % h.N; // 4 squares from the island: a Landmark of mine, so the move ends with nothing to decide
     const stage = h => { h.own(LM(h), h.me, 5); };
     const pay = h => h.ctl.doJailPay(h.me);
-    a('jail-doubles', 'Ra đảo bằng đôi', 'Bạn đang ở Côn Đảo, tung ra đôi: ra đảo và được chọn đi thêm +0..+3 ngay lần đi này.', 'dice', {
-      fragile: true, setup: h => { h.jail(h.me); }, run: h => h.throw(h.me, 3, 3), pick: { opt: 2 }, expect: { id: 'nguctrung', outcome: 'use' } });
-    a('jail-pay', 'Ra đảo bằng nộp phí', 'Nộp phí rời đảo, tung xúc xắc: chọn đi thêm +0..+3 ở lần đi đầu tiên.', 'dice', {
-      fragile: true, setup: h => { h.jail(h.me); }, run: ph(pay, h => h.throw(h.me, 1, 3)), pick: { opt: 2 }, expect: { id: 'nguctrung', outcome: 'use' } });
-    a('between', 'Đi Đường Tắt xen giữa', 'Ra đảo rồi dùng Đi Đường Tắt: cơ hội của Vượt Ngục vẫn còn cho lần tung xúc xắc sau.', 'dice', {
-      fragile: true, setup: h => { h.jail(h.me); h.skills(h.me, ['nguctrung', 'sucdia']); }, run: ph(pay, h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me), h => h.throw(h.me, 1, 3)), pick: { opt: 1 }, expect: [{ id: 'sucdia', outcome: 'use' }, { id: 'nguctrung', outcome: 'use' }] });
+    a('jail-doubles', 'Ra đảo bằng đôi', 'Bạn đang ở Côn Đảo, tung ra đôi: ra đảo và được chọn đi thêm +0..+1 ngay lần đi này.', 'dice', {
+      fragile: true, setup: h => { h.jail(h.me); }, run: h => h.throw(h.me, 3, 3), pick: { opt: 1 }, expect: { id: 'nguctrung', outcome: 'use' } });
+    a('jail-pay', 'Ra đảo bằng nộp phí', 'Nộp phí rời đảo rồi tung ra đôi: chọn đi thêm +0..+1 (chỉ khi xúc xắc ra đôi).', 'dice', {
+      fragile: true, setup: h => { h.jail(h.me); }, run: ph(pay, h => h.throw(h.me, 2, 2)), pick: { opt: 1 }, expect: { id: 'nguctrung', outcome: 'use' } });
+    a('between', 'Đi Đường Tắt xen giữa', 'Đi Đường Tắt không dùng xúc xắc nên không kích hoạt; lần tung ra đôi sau đó vẫn được chọn đi thêm.', 'dice', {
+      fragile: true, setup: h => { h.jail(h.me); h.skills(h.me, ['nguctrung', 'sucdia']); }, run: ph(pay, h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me), h => h.throw(h.me, 2, 2)), pick: { opt: 1 }, expect: [{ id: 'sucdia', outcome: 'use' }, { id: 'nguctrung', outcome: 'use' }] });
     a('second-move', 'Lần đi thứ hai thì không', 'Sau khi ra đảo, lần đi xúc xắc thứ hai không còn được đi thêm.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 1, 3), h => h.go(h.me), h => h.turnOf(h.me), h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
     a('bonus-roll', 'Lượt tung thêm sau đôi thì không', 'Tung đôi lần đầu rồi tung thêm: lần tung thêm không còn cơ hội.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 2, 2), h => h.go(h.me), h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
     a('plus-zero', 'Chọn +0', 'Chọn +0: không đi thêm, không tốn lượt dùng, không có bước kỹ năng.', 'run', {
-      fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 1, 3), h => h.use('nguctrung', { opt: 0 })), expectNot: { id: 'nguctrung' }, check: h => h.K.usesLeft(h.S, h.REG, h.me, 'nguctrung') === 2 });
+      fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 2, 2), h => h.use('nguctrung', { opt: 0 })), expectNot: { id: 'nguctrung' }, check: h => h.K.usesLeft(h.S, h.REG, h.me, 'nguctrung') === 1 });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: ra đảo rồi tung xúc xắc cũng không được đi thêm.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); h.seal(h.me); }, run: ph(pay, h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
   }
@@ -268,7 +268,7 @@
     a('pot', 'Thẻ Quỹ Thuế', 'Bạn rút thẻ Quỹ Thuế: tiền thuế dồn lại được cộng thêm 50%.', 'run', { setup: h => { h.G.pot = 800; }, run: h => { potCard(h); toCh(h); }, expect: [{ k: 'pot' }, { id: 'thienhang', outcome: 'effect', what: 'bonus' }] });
     a('bday', 'Thẻ Sinh nhật', 'Rút Sinh nhật: tiền nhận từ cả bàn được cộng thêm 50%.', 'run', { run: h => { bday(h); toCh(h); }, expect: { id: 'thienhang', outcome: 'effect' } });
     a('twice', 'Lần hai trong cùng vòng', 'Rút thêm lần nữa trong cùng một vòng: không được cộng thêm.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); toCh(h); }), expect: { id: 'thienhang', outcome: 'effect', times: 1 } });
-    a('new-lap', 'Vòng mới', 'Qua Bắt Đầu là vòng mới: được cộng thêm lần nữa.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); startPass(h); }), expect: { id: 'thienhang', outcome: 'effect', times: 2 } });
+    a('new-lap', 'Vòng mới', 'Qua Bắt Đầu là vòng mới: thẻ được cộng thêm lần nữa, và lương qua Bắt Đầu cũng được cộng thêm.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); startPass(h); }), expect: [{ id: 'thienhang', outcome: 'effect', what: 'bonus', times: 2 }, { id: 'thienhang', outcome: 'effect', what: 'start', times: 1 }] });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có phần cộng thêm.', 'run', { setup: h => h.seal(h.me), run: h => { bday(h); toCh(h); }, expectNot: { id: 'thienhang' } });
   }
   {

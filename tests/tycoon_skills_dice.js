@@ -1,6 +1,6 @@
 // Dice step of the optional skills (roadmap S2-D, docs/design/skills-engine-integration.md §1.2 H5 / H22 / H24, §2.2, §3.5, §9.1): doRoll split into throwDice /
 // resolveDice, the waiting step G.step = 'dice' with G.roll = { d, par, power, jail, stage }, the dice skills Thời Không (10, reroll), Thiên Cơ (11, +-delta) and
-// Ngục Trung (4, +0..maxExtra, last), the intent { t: 'go' }, the jailExit mark of the five ways out of Côn Đảo (Q10), and the built-in computer / AFK passing the step.
+// Ngục Trung (4, any double, +0..maxExtra, last; P5), the intent { t: 'go' }, the retired jailExit mark of the five ways out of Côn Đảo, and the built-in computer / AFK passing the step.
 // Hand-built states on controllers without timers (a seat of type 'human' stops at the dice step; a seat played by the built-in computer alone never does, so a game
 // with the built-in computer stays the one without skills). Tests named "OPEN POINT" pin a behaviour the owner has NOT decided: they are expected to change.
 //   node tests/tycoon_skills_dice.js [tycoon-hex | tycoon2:square | tycoon2:hex]   (default: all three)
@@ -190,9 +190,10 @@ for (const board of BOARDS) {
     ok(t.G.step !== 'dice' && t.G.pl[0].jail === 1, `${W} third doubles: no step, island`);
   }
 
-  // ═══ 4. Ngục Trung: only after leaving Côn Đảo, +0..maxExtra, last; Q10 ═══
+  // ═══ 4. Ngục Trung (P5): on ANY double, +0..maxExtra, last. The jailExit mark of the old trigger is retired ═══
   {
-    // the five ways out each place the mark for a seat that picked Ngục Trung; the others get none; one at most
+    const MX = T.SKILLS.byId.nguctrung.params.maxExtra, OPT = Array.from({ length: MX + 1 }, (_, k) => k), NT = k => ({ t: 'skill', id: 'nguctrung', opt: k });
+    // the five ways out of Côn Đảo no longer place a mark: leaving the island is not what the skill reads
     const sites = {
       fee: h => { h.G.pl[0].jail = 2; h.G.step = 'jail'; h.G.turn = 0; h.G.pl[0].cash = 2000; h.ctl.apply(0, { t: 'jailpay' }); },
       card: h => { h.G.pl[0].jail = 2; h.G.step = 'jail'; h.G.turn = 0; h.G.pl[0].hold.jail = 1; h.ctl.apply(0, { t: 'jailcard' }); },
@@ -208,89 +209,90 @@ for (const board of BOARDS) {
       const seatOf = name === 'served' ? 1 : 0, h = mk(T, { picks: [['nguctrung', 'bequan'], ['nguctrung', 'bequan']], n: 3 });
       bind(h); f(h);
       ok(h.G.pl[seatOf].jail === 0, `${W} ${name}: the seat left Côn Đảo (jail ${h.G.pl[seatOf].jail})`);
-      if (name === 'doubles') ok(fxOf(h, 0, 'jailExit').length === 0, `${W} doubles: the very move that leaves consumed the mark`);
-      else ok(fxOf(h, seatOf, 'jailExit').length === 1, `${W} ${name}: one jailExit mark (${JSON.stringify(h.S.pl[seatOf].fx)})`);
-      // a seat that did not pick Ngục Trung gets none
-      const g = mk(T, { picks: [['thoikhong', 'bequan'], ['thoikhong', 'bequan']], n: 3 }); bind(g); f(g);
-      ok(fxOf(g, seatOf).length === 0, `${W} ${name}: no mark without the skill`);
+      ok(fxOf(h, seatOf, 'jailExit').length === 0, `${W} ${name}: no jailExit mark any more (${JSON.stringify(h.S.pl[seatOf].fx)})`);
     }
-    // a second exit while the mark is still there keeps one
-    const d = mk(T, { picks: [['nguctrung', 'bequan']] });
-    for (let k = 0; k < 2; k++) { d.G.pl[0].jail = 1; d.G.step = 'jail'; d.G.turn = 0; d.G.pl[0].cash = 2000; use(d, 0, { t: 'jailpay' }); }
-    ok(fxOf(d, 0, 'jailExit').length === 1, `${W} the mark never stacks`);
+    // leaving Côn Đảo by a way that is not a double opens nothing: the first roll after it is judged on its own dice
+    const lv = mk(T, { picks: [['nguctrung', 'bequan']] }); lv.G.pl[0].jail = 1; lv.G.step = 'jail'; lv.G.turn = 0; lv.G.pl[0].cash = 2000; use(lv, 0, { t: 'jailpay' });
+    throwAt(lv, 0, [1, 2]); ok(lv.G.step !== 'dice' && !lv.S.pl[0].used.nguctrung, `${W} the roll after paying the fee, no double: nothing to use`);
 
-    // the first dice move after the exit: the step opens, opt 0 uses no charge, the mark is consumed either way
-    const mkExit = o => { const h = mk(T, Object.assign({ picks: [['nguctrung', 'bequan']] }, o)); mark(h, 0, { id: 'jailExit' }); return h; };
-    let h = mkExit();
-    throwAt(h, 0, [1, 2]);
-    ok(h.G.step === 'dice' && fxOf(h, 0, 'jailExit').length === 1, `${W} the mark opens the dice step and waits`);
-    eq(h.T.legalActions(h.G, 0).filter(a => a.t === 'skill'), [0, 1, 2, 3].map(opt => ({ t: 'skill', id: 'nguctrung', opt })), `${W} Ngục Trung offers 0..maxExtra`);
-    let n = h.log.length; accepts(h, 0, { t: 'skill', id: 'nguctrung', opt: 0 }, `${W} +0`);
+    // a roll that is not a double never opens the step; a double does, and +0 uses no charge
+    let h = mk(T, { picks: [['nguctrung', 'bequan']] });
+    throwAt(h, 0, [1, 2]); ok(h.G.step !== 'dice', `${W} no double, no step`);
+    h = mk(T, { picks: [['nguctrung', 'bequan']] });
+    throwAt(h, 0, [1, 1]);
+    ok(h.G.step === 'dice', `${W} a double opens the dice step and waits`);
+    eq(h.T.legalActions(h.G, 0).filter(a => a.t === 'skill'), OPT.map(NT), `${W} Ngục Trung offers 0..maxExtra`);
+    let n = h.log.length; accepts(h, 0, NT(0), `${W} +0`);
     let st = stepsFrom(h, n);
-    ok(moveOf(st).n === 3 && !st.some(x => x.k === 'skill') && !h.S.pl[0].used.nguctrung && fxOf(h, 0, 'jailExit').length === 0, `${W} +0: moves 3, no skill step, no charge, mark consumed (${kinds(st)})`);
-    h = mkExit(); throwAt(h, 0, [1, 2]); n = h.log.length; accepts(h, 0, { t: 'skill', id: 'nguctrung', opt: 3 }, `${W} +3`);
+    ok(moveOf(st).n === 2 && !st.some(x => x.k === 'skill') && !h.S.pl[0].used.nguctrung && h.G.again === true, `${W} +0: moves 2, no skill step, no charge, the double still gives a roll (${kinds(st)})`);
+    h = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(h, 0, [1, 1]); n = h.log.length; accepts(h, 0, NT(MX), `${W} +${MX}`);
     st = stepsFrom(h, n);
-    eq(st[0], { k: 'skill', id: 'nguctrung', s: 0, outcome: 'use', n: 3 }, `${W} +3 step`);
-    ok(moveOf(st).n === 6 && h.S.pl[0].used.nguctrung === 1 && fxOf(h, 0, 'jailExit').length === 0, `${W} +3: moves 6, one charge, mark consumed`);
-    ok(h.metrics.some(e => e.id === 'nguctrung' && e.kind === 'use' && e.value === 3), `${W} telemetry: use with value 3`);
-    // go without using it: the mark is consumed anyway (the first dice move has happened)
-    h = mkExit(); throwAt(h, 0, [1, 2]); use(h, 0, { t: 'go' });
-    ok(fxOf(h, 0, 'jailExit').length === 0 && !h.S.pl[0].used.nguctrung, `${W} go: mark consumed, no charge`);
-    // 2 per match
-    h = mkExit(); for (let k = 0; k < 2; k++) { mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [1, 2]); use(h, 0, { t: 'skill', id: 'nguctrung', opt: 1 }); }
-    ok(h.S.pl[0].used.nguctrung === 2, `${W} two charges used`);
-    mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [1, 2]);
-    ok(h.G.step !== 'dice', `${W} Ngục Trung used up: the mark opens nothing`);
-    // without the mark nothing opens; a refused intent when the mark is gone
-    const x = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(x, 0, [1, 2]);
-    ok(x.G.step !== 'dice', `${W} no mark, no step`);
-    // Q10: a move that is not made with the dice (a bus ride, a jump: the Súc Địa / Di Hình kind) does not consume the mark
-    const j = mkExit({ n: 3 }); j.G.turn = 0; j.G.step = 'roll';
+    eq(st[0], { k: 'skill', id: 'nguctrung', s: 0, outcome: 'use', n: MX }, `${W} +${MX} step`);
+    ok(moveOf(st).n === 2 + MX && h.S.pl[0].used.nguctrung === 1 && h.G.again === true, `${W} +${MX}: moves ${2 + MX}, one charge, the extra roll follows`);
+    ok(h.metrics.some(e => e.id === 'nguctrung' && e.kind === 'use' && e.value === MX), `${W} telemetry: use with value ${MX}`);
+    // go without using it: no charge
+    h = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(h, 0, [1, 1]); use(h, 0, { t: 'go' });
+    ok(!h.S.pl[0].used.nguctrung && h.G.step !== 'dice', `${W} go: no charge`);
+    // the charges of the registry (params.uses): a spent one opens nothing, a double on the extra roll of the same turn is a double like any other
+    h = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(h, 0, [1, 1], { doubles: 1, again: true });
+    ok(h.G.step === 'dice', `${W} a double on the extra roll of a turn opens the step too`);
+    use(h, 0, NT(1)); ok(h.S.pl[0].used.nguctrung === 1, `${W} one charge used`);
+    const left = h.T.SKILLS.byId.nguctrung.params.uses - 1;
+    throwAt(h, 0, [2, 2]);
+    ok(left > 0 ? h.G.step === 'dice' : h.G.step !== 'dice', `${W} ${left} charge(s) left: the next double ${left > 0 ? 'opens' : 'does not open'} the step`);
+    // the third double in a row is the island, not a move: nothing to add to
+    const t = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(t, 0, [4, 4], { doubles: 2, again: true });
+    ok(t.G.pl[0].jail === 1 && t.G.step !== 'dice', `${W} the island instead of a move opens nothing`);
+    // a move that is not made with dice rolls (a jump, a bus ride) is not a double and triggers nothing
+    const j = mk(T, { picks: [['nguctrung', 'bequan']], n: 3 }); j.G.turn = 0; j.G.step = 'roll';
     const sj = []; bind(j); j.ctl.jumpTo(0, tours[0], sj);
-    ok(fxOf(j, 0, 'jailExit').length === 1, `${W} Q10: a jump (Di Hình / Tâm Hữu) keeps the mark`);
-    const b = mkExit({ n: 3 }); bind(b); b.G.turn = 0; b.G.pl[0].bus = true; b.G.pl[0].cash = 3000; b.G.step = 'pick'; b.G.pick = { kind: 'bus', opts: [tours[1]], optional: true, data: null };
-    ok(use(b, 0, { t: 'pick', i: tours[1] }) && b.G.pl[0].pos === tours[1] || b.G.pl[0].pos !== 10, `${W} the bus ride happened`);
-    ok(fxOf(b, 0, 'jailExit').length === 1, `${W} Q10: a move that is not a dice move (bus, Súc Địa kind) keeps the mark`);
-    // and the mark is only consumed by a move: the third-double island is no move
-    const t = mkExit(); throwAt(t, 0, [4, 4], { doubles: 2, again: true });
-    ok(t.G.pl[0].jail === 1 && fxOf(t, 0, 'jailExit').length === 1, `${W} the island instead of a move does not consume the mark`);
-    // in Côn Đảo with a double the mark is not needed: the skill is usable on that very roll
+    ok(j.G.step !== 'dice' && !j.S.pl[0].used.nguctrung && fxOf(j, 0, 'jailExit').length === 0, `${W} a jump (Di Hình / Tâm Hữu) is no dice move: no step, no mark`);
+    // in Côn Đảo: a double leaves it and is the move, so the skill is usable on that very roll (the roll that leaves the island)
     const dj = mk(T, { picks: [['nguctrung', 'thienco']] });
     throwAt(dj, 0, [2, 2], { jail: 1 });
     ok(dj.G.step === 'dice' && dj.G.roll.jail === true, `${W} a jail double opens the step`);
-    eq(dj.T.legalActions(dj.G, 0).filter(a => a.t === 'skill').map(a => a.id + (a.opt === undefined ? '' : ':' + a.opt)), ['nguctrung:0', 'nguctrung:1', 'nguctrung:2', 'nguctrung:3', 'thienco:1', 'thienco:-1'], `${W} jail double: Ngục Trung and Thiên Cơ (pick order)`);
-    n = dj.log.length; accepts(dj, 0, { t: 'skill', id: 'nguctrung', opt: 2 }, `${W} jail double +2`);
+    eq(dj.T.legalActions(dj.G, 0).filter(a => a.t === 'skill').map(a => a.id + (a.opt === undefined ? '' : ':' + a.opt)), OPT.map(k => 'nguctrung:' + k).concat(['thienco:1', 'thienco:-1']), `${W} jail double: Ngục Trung and Thiên Cơ (pick order)`);
+    n = dj.log.length; accepts(dj, 0, NT(MX), `${W} jail double +${MX}`);
     st = stepsFrom(dj, n);
-    ok(kinds(st).slice(0, 3).join() === 'skill:nguctrung,free,move' && moveOf(st).n === 6 && dj.G.pl[0].jail === 0 && dj.G.doubles === 1 && dj.G.again === true, `${W} jail double +2: ${kinds(st)} n ${moveOf(st) && moveOf(st).n}`);
-    ok(fxOf(dj, 0, 'jailExit').length === 0 && dj.G.step !== 'dice' && dj.G.again === true, `${W} jail double: mark consumed, extra roll to come (${dj.G.step})`);
+    ok(kinds(st).slice(0, 3).join() === 'skill:nguctrung,free,move' && moveOf(st).n === 4 + MX && dj.G.pl[0].jail === 0 && dj.G.doubles === 1 && dj.G.again === true, `${W} jail double +${MX}: ${kinds(st)} n ${moveOf(st) && moveOf(st).n}`);
+    ok(dj.G.step !== 'dice' && dj.G.again === true, `${W} jail double: extra roll to come (${dj.G.step})`);
     // a jail roll that is not a double never opens the step (no move)
     const nd = mk(T, { picks: [['nguctrung', 'thienco']] }); throwAt(nd, 0, [1, 2], { jail: 1 });
     ok(nd.G.step === 'roll' && nd.G.pl[0].jail === 2 && kinds(stepsFrom(nd, 0)).join() === 'dice,stay', `${W} jail, no double: dice and stay only (${kinds(stepsFrom(nd, 0))})`);
+    // Thời Không rerolls the dice: the double is judged on the FINAL dice (a double rerolled away loses the step, a reroll into a double gains it)
+    const rr = mk(T, { picks: [['thoikhong', 'nguctrung']] }); throwAt(rr, 0, [1, 1]); rr.rng.queue.dice = [2, 3]; // reroll -> [3, 4]
+    use(rr, 0, { t: 'skill', id: 'thoikhong' });
+    ok(rr.G.step !== 'dice' && !rr.S.pl[0].used.nguctrung, `${W} reroll away from a double: Ngục Trung has nothing to offer`);
+    const rg = mk(T, { picks: [['thoikhong', 'nguctrung']] }); throwAt(rg, 0, [1, 2]); rg.rng.queue.dice = [3, 3]; // reroll -> [4, 4]
+    ok(rg.G.step === 'dice' && !rg.T.legalActions(rg.G, 0).some(a => a.id === 'nguctrung'), `${W} no double yet: only Thời Không is offered`);
+    use(rg, 0, { t: 'skill', id: 'thoikhong' });
+    ok(rg.G.step === 'dice' && rg.T.legalActions(rg.G, 0).some(a => a.id === 'nguctrung'), `${W} reroll into a double: Ngục Trung is offered`);
   }
 
   // ═══ 5. order of the stages and the total ═══
   {
-    const h = mk(T, { picks: [['thoikhong', 'thienco']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']); mark(h, 0, { id: 'jailExit' });
-    throwAt(h, 0, [1, 2]);
-    eq(h.T.legalActions(h.G, 0).map(a => a.t === 'go' ? 'go' : a.id + (a.opt === undefined ? '' : ':' + a.opt)), ['go', 'thoikhong', 'thienco:1', 'thienco:-1', 'nguctrung:0', 'nguctrung:1', 'nguctrung:2', 'nguctrung:3'], `${W} stage 1 lists all three`);
-    h.rng.queue.dice = [2, 3]; // [3, 4]
+    const MX = T.SKILLS.byId.nguctrung.params.maxExtra, OPT = Array.from({ length: MX + 1 }, (_, k) => k);
+    const h = mk(T, { picks: [['thoikhong', 'thienco']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']);
+    throwAt(h, 0, [1, 1]);
+    eq(h.T.legalActions(h.G, 0).map(a => a.t === 'go' ? 'go' : a.id + (a.opt === undefined ? '' : ':' + a.opt)), ['go', 'thoikhong', 'thienco:1', 'thienco:-1'].concat(OPT.map(k => 'nguctrung:' + k)), `${W} stage 1 lists all three (a double)`);
+    h.rng.queue.dice = [2, 2]; // [3, 3]: the reroll is a double again
     accepts(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} stage 1: reroll`);
-    ok(h.G.step === 'dice' && h.G.roll.stage === 2 && key(h.G.roll.d) === '[3,4]', `${W} stays at the step after the reroll (${key(h.G.roll)})`);
+    ok(h.G.step === 'dice' && h.G.roll.stage === 2 && key(h.G.roll.d) === '[3,3]', `${W} stays at the step after the reroll (${key(h.G.roll)})`);
     refused(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} reroll twice`);
     accepts(h, 0, { t: 'skill', id: 'thienco', opt: -1 }, `${W} stage 2: -1`);
     ok(h.G.roll.stage === 3 && h.G.roll.adj === -1, `${W} stage 3, adj -1 (${key(h.G.roll)})`);
     refused(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} reroll after Thiên Cơ`);
     refused(h, 0, { t: 'skill', id: 'thienco', opt: 1 }, `${W} Thiên Cơ twice`);
-    eq(h.T.legalActions(h.G, 0).map(a => a.t === 'go' ? 'go' : a.id + ':' + a.opt), ['go', 'nguctrung:0', 'nguctrung:1', 'nguctrung:2', 'nguctrung:3'], `${W} stage 3 lists Ngục Trung and go`);
+    eq(h.T.legalActions(h.G, 0).map(a => a.t === 'go' ? 'go' : a.id + ':' + a.opt), ['go'].concat(OPT.map(k => 'nguctrung:' + k)), `${W} stage 3 lists Ngục Trung and go`);
     exactDice(h, 0, `${W} stage 3`);
-    const n = h.log.length; accepts(h, 0, { t: 'skill', id: 'nguctrung', opt: 2 }, `${W} stage 3: +2`);
+    const n = h.log.length; accepts(h, 0, { t: 'skill', id: 'nguctrung', opt: MX }, `${W} stage 3: +${MX}`);
     const st = stepsFrom(h, n);
-    ok(moveOf(st).n === 3 + 4 - 1 + 2 && h.G.step !== 'dice', `${W} total = reroll 7, -1, +2 = 8 (${moveOf(st) && moveOf(st).n})`);
+    ok(moveOf(st).n === 6 - 1 + MX && h.G.step !== 'dice', `${W} total = reroll 6, -1, +${MX} = ${5 + MX} (${moveOf(st) && moveOf(st).n})`);
     eq(h.S.pl[0].used, { thoikhong: 1, thienco: 1, nguctrung: 1 }, `${W} each used once`);
     // skipping a stage: Thiên Cơ first closes the reroll for this roll
     const g = mk(T, { picks: [['thoikhong', 'thienco']] }); throwAt(g, 0, [1, 2]); use(g, 0, { t: 'skill', id: 'thienco', opt: 1 });
     ok(g.G.step !== 'dice' && g.S.pl[0].used.thoikhong === undefined, `${W} Thiên Cơ first: nothing else to use, the roll resolved`);
-    const g2 = mk(T, { picks: [['thienco', 'nguctrung']] }); mark(g2, 0, { id: 'jailExit' }); throwAt(g2, 0, [1, 2]); use(g2, 0, { t: 'skill', id: 'thienco', opt: 1 });
+    const g2 = mk(T, { picks: [['thienco', 'nguctrung']] }); throwAt(g2, 0, [1, 1]); use(g2, 0, { t: 'skill', id: 'thienco', opt: 1 });
     ok(g2.G.step === 'dice' && g2.G.roll.stage === 3, `${W} Thiên Cơ then Ngục Trung`);
     use(g2, 0, { t: 'go' }); ok(g2.G.step !== 'dice', `${W} go closes the step`);
   }
@@ -344,18 +346,22 @@ for (const board of BOARDS) {
     h = mk(T, { picks: [['thienco', 'bequan']] }); throwAt(h, 0, [3, 4], { doubles: 1, again: true });
     ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'thienco', opt: 1 }), `${W} Thiên Cơ is offered on the extra roll`);
     n = h.log.length; accepts(h, 0, { t: 'skill', id: 'thienco', opt: 1 }, `${W} Thiên Cơ on the extra roll`); ok(moveOf(stepsFrom(h, n)).n === 8, `${W} +1 on the extra roll moves 8`);
-    // Ngục Trung keeps its window: OPEN POINT (decided for 10 and 11 only): not offered on an extra roll even with a mark in hand
-    h = mk(T, { picks: [['nguctrung', 'bequan']] }); mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [3, 4], { doubles: 1, again: true });
-    ok(h.G.step !== 'dice', `${W} OPEN POINT: Ngục Trung is not offered on the extra roll after doubles (first-roll window kept)`);
-    ok(!T.windowOpen(Object.assign(JSON.parse(JSON.stringify(h.G)), { step: 'dice', roll: { d: [3, 4], stage: 1 } }), 0, 'dice', 'nguctrung') && T.windowOpen(Object.assign(JSON.parse(JSON.stringify(h.G)), { step: 'dice', roll: { d: [3, 4], stage: 1 } }), 0, 'dice', 'thoikhong'), `${W} windowOpen: the dice group is split (10, 11 every roll, 4 first roll)`);
+    // Ngục Trung (P5): any double, so also the extra roll of a turn; a roll that is not a double offers nothing
+    h = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(h, 0, [3, 4], { doubles: 1, again: true });
+    ok(h.G.step !== 'dice', `${W} Ngục Trung is not offered on an extra roll that is not a double`);
+    h = mk(T, { picks: [['nguctrung', 'bequan']] }); throwAt(h, 0, [3, 3], { doubles: 1, again: true });
+    ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'nguctrung', opt: 1 }), `${W} Ngục Trung is offered on an extra roll that is a double`);
+    const GD = (d) => Object.assign(JSON.parse(JSON.stringify(h.G)), { step: 'dice', roll: { d, stage: 1 } });
+    ok(T.windowOpen(GD([3, 4]), 0, 'dice', 'nguctrung') && T.windowOpen(GD([3, 4]), 0, 'dice', 'thoikhong') && T.windowOpen(GD([3, 4]), 0, 'dice', 'thienco'), `${W} windowOpen: the dice group is open on every roll (the double is checked by the operand rule)`);
     // Tay Đua: x2 on the adjusted total
     h = mk(T, { picks: [['thoikhong', 'thienco']], chars: { 0: 'racer' } }); throwAt(h, 0, [1, 2]); h.rng.queue.dice = [2, 3]; use(h, 0, { t: 'skill', id: 'thoikhong' });
     n = h.log.length; use(h, 0, { t: 'skill', id: 'thienco', opt: 1 }); st = stepsFrom(h, n);
     eq(st.filter(x => x.k === 'boost'), [{ k: 'boost', s: 0, n: 16 }], `${W} Racer: (7 + 1) x 2`);
     ok(moveOf(st).n === 16, `${W} Racer moves 16`);
-    h = mk(T, { picks: [['thienco', 'nguctrung']], chars: { 0: 'racer' } }); mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [3, 4]);
-    use(h, 0, { t: 'skill', id: 'thienco', opt: -1 }); n = h.log.length; use(h, 0, { t: 'skill', id: 'nguctrung', opt: 3 }); st = stepsFrom(h, n);
-    ok(moveOf(st).n === (7 - 1 + 3) * 2, `${W} Racer: (7 - 1 + 3) x 2 = 18 (${moveOf(st) && moveOf(st).n})`);
+    h = mk(T, { picks: [['thienco', 'nguctrung']], chars: { 0: 'racer' } }); throwAt(h, 0, [3, 3]);
+    const MXR = T.SKILLS.byId.nguctrung.params.maxExtra;
+    use(h, 0, { t: 'skill', id: 'thienco', opt: -1 }); n = h.log.length; use(h, 0, { t: 'skill', id: 'nguctrung', opt: MXR }); st = stepsFrom(h, n);
+    ok(moveOf(st).n === (6 - 1 + MXR) * 2, `${W} Racer: (6 - 1 + ${MXR}) x 2 = ${(5 + MXR) * 2} (${moveOf(st) && moveOf(st).n})`);
     // Vũ Công: the reverse applies to the adjusted total, and P.danced is set at the resolve
     h = mk(T, { picks: [['thoikhong', 'thienco']], chars: { 0: 'dancer' } }); bind(h);
     h.rng.queue.proc = [0]; throwAt(h, 0, [1, 2]);
@@ -430,11 +436,11 @@ for (const board of BOARDS) {
   // ═══ 9. parameters (no skill number in the engine) ═══
   {
     const T2 = load(board, { skills: { thienco: { params: { delta: 2 } }, nguctrung: { params: { maxExtra: 5 } } } });
-    let h = mk(T2, { picks: [['thienco', 'nguctrung']] }); mark(h, 0, { id: 'jailExit' });
-    throwAt(h, 0, [1, 2]);
+    let h = mk(T2, { picks: [['thienco', 'nguctrung']] });
+    throwAt(h, 0, [1, 1]);
     eq(h.T.legalActions(h.G, 0).filter(a => a.id === 'nguctrung').map(a => a.opt), [0, 1, 2, 3, 4, 5], `${W} maxExtra 5 widens the offer`);
     let n = h.log.length; use(h, 0, { t: 'skill', id: 'thienco', opt: 1 }); use(h, 0, { t: 'skill', id: 'nguctrung', opt: 5 }); let st = stepsFrom(h, n);
-    ok(moveOf(st).n === 3 + 2 + 5, `${W} delta 2 and +5: ${moveOf(st) && moveOf(st).n}`);
+    ok(moveOf(st).n === 2 + 2 + 5, `${W} delta 2 and +5: ${moveOf(st) && moveOf(st).n}`);
     refused(h, 0, { t: 'skill', id: 'nguctrung', opt: 6 }, `${W} opt above maxExtra`);
     h = mk(T2, { picks: [['thienco', 'bequan']] }); throwAt(h, 0, [1, 1]); n = h.log.length; use(h, 0, { t: 'skill', id: 'thienco', opt: -1 }); st = stepsFrom(h, n);
     eq(st[0].n, -1, `${W} delta 2 on a 2: floored at the minimum move 1`);
@@ -465,29 +471,30 @@ for (const board of BOARDS) {
     ok(h.G.step === 'dice' && !hasAdj(h.G) && h.G.roll.stage === 2, `${W} adj absent after a reroll`);
     use(h, 0, { t: 'skill', id: 'thienco', opt: -1 });
     clean(h, 'after 10 then 11 (nothing else to use)');
-    const g = mk(T, { picks: [['thoikhong', 'nguctrung']] }); mark(g, 0, { id: 'jailExit' }); throwAt(g, 0, [1, 2]);
+    const g = mk(T, { picks: [['thoikhong', 'nguctrung']] }); throwAt(g, 0, [1, 1]);
     ok(!hasAdj(g.G), `${W} adj absent when the seat has no Thiên Cơ`); use(g, 0, { t: 'skill', id: 'nguctrung', opt: 1 }); clean(g, 'Ngục Trung');
-    const k = mk(T, { picks: [['thienco', 'nguctrung']] }); mark(k, 0, { id: 'jailExit' }); throwAt(k, 0, [1, 2]); use(k, 0, { t: 'skill', id: 'thienco', opt: 1 });
+    const k = mk(T, { picks: [['thienco', 'nguctrung']] }); throwAt(k, 0, [1, 1]); use(k, 0, { t: 'skill', id: 'thienco', opt: 1 });
     ok(k.G.step === 'dice' && k.G.roll.adj === 1 && Number.isInteger(k.G.roll.adj) && k.G.roll.stage === 3, `${W} adj present after Thiên Cơ: ${key(k.G.roll)}`);
     // reset: go resolves the roll and deletes the roll with its adj
     use(k, 0, { t: 'go' }); clean(k, 'go after Thiên Cơ');
     // a following roll of the same seat and of another seat never sees the old adj
-    const n = mk(T, { picks: [['thienco', 'nguctrung'], ['thoikhong', 'thienco']] }); mark(n, 0, { id: 'jailExit' });
-    throwAt(n, 0, [1, 2]); use(n, 0, { t: 'skill', id: 'thienco', opt: -1 }); ok(n.G.roll.adj === -1, `${W} adj -1`); use(n, 0, { t: 'go' });
-    mark(n, 0, { id: 'jailExit' }); throwAt(n, 0, [3, 4]);
+    const n = mk(T, { picks: [['thienco', 'nguctrung'], ['thoikhong', 'thienco']] });
+    throwAt(n, 0, [1, 1]); use(n, 0, { t: 'skill', id: 'thienco', opt: -1 }); ok(n.G.roll.adj === -1, `${W} adj -1`); use(n, 0, { t: 'go' });
+    throwAt(n, 0, [3, 3]);
     ok(n.G.step === 'dice' && !hasAdj(n.G) && n.G.roll.stage === 1, `${W} the next roll of the same seat starts clean (${key(n.G.roll)})`);
     throwAt(n, 1, [2, 3]);
     ok(n.G.step === 'dice' && !hasAdj(n.G) && n.G.turn === 1, `${W} the roll of another seat starts clean`);
   }
   // every legal order of the stages: total and what is refused
   {
-    const ORD = [['10-11-4', ['thoikhong', 'thienco', 'nguctrung'], 10], ['11-4', ['thienco', 'nguctrung'], 6], ['10-4', ['thoikhong', 'nguctrung'], 9], ['10-11', ['thoikhong', 'thienco'], 8], ['11', ['thienco'], 4], ['4', ['nguctrung'], 5], ['10', ['thoikhong'], 7]];
-    const act = { thoikhong: { t: 'skill', id: 'thoikhong' }, thienco: { t: 'skill', id: 'thienco', opt: 1 }, nguctrung: { t: 'skill', id: 'nguctrung', opt: 2 } };
+    const X = T.SKILLS.byId.nguctrung.params.maxExtra; // the first throw is [1, 1] (a double, so that Ngục Trung is on offer), a reroll gives [3, 3]
+    const ORD = [['10-11-4', ['thoikhong', 'thienco', 'nguctrung'], 7 + X], ['11-4', ['thienco', 'nguctrung'], 3 + X], ['10-4', ['thoikhong', 'nguctrung'], 6 + X], ['10-11', ['thoikhong', 'thienco'], 7], ['11', ['thienco'], 3], ['4', ['nguctrung'], 2 + X], ['10', ['thoikhong'], 6]];
+    const act = { thoikhong: { t: 'skill', id: 'thoikhong' }, thienco: { t: 'skill', id: 'thienco', opt: 1 }, nguctrung: { t: 'skill', id: 'nguctrung', opt: X } };
     for (const [name, order, total] of ORD) {
-      const h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, order); if (order.includes('nguctrung')) mark(h, 0, { id: 'jailExit' });
-      throwAt(h, 0, [1, 2]); const n = h.log.length;
+      const h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, order);
+      throwAt(h, 0, [1, 1]); const n = h.log.length;
       order.forEach((id, k) => {
-        if (id === 'thoikhong') h.rng.queue.dice = [2, 3];
+        if (id === 'thoikhong') h.rng.queue.dice = [2, 2];
         ok(h.G.step === 'dice', `${W} order ${name}: still waiting before ${id}`);
         accepts(h, 0, act[id], `${W} order ${name}: ${id}`);
       });
@@ -497,12 +504,12 @@ for (const board of BOARDS) {
       eq(Object.keys(h.S.pl[0].used).sort(), order.slice().sort(), `${W} order ${name}: each skill used once`);
     }
     // illegal orders and repeats
-    let h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']); mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [1, 2]);
+    let h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']); throwAt(h, 0, [1, 1]);
     accepts(h, 0, { t: 'skill', id: 'thienco', opt: 1 }, `${W} 11 first`);
     refused(h, 0, { t: 'skill', id: 'thienco', opt: -1 }, `${W} Thiên Cơ twice`); refused(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} 10 after 11`);
     ok(h.G.roll.adj === 1, `${W} a refused repeat leaves adj as it was`);
     accepts(h, 0, { t: 'skill', id: 'nguctrung', opt: 0 }, `${W} 4 last`); clean(h, 'after 4');
-    h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']); mark(h, 0, { id: 'jailExit' }); throwAt(h, 0, [1, 2]);
+    h = mk(T, { picks: [['bequan', 'dinhthan']] }); give(h, 0, ['thoikhong', 'thienco', 'nguctrung']); throwAt(h, 0, [1, 1]);
     h.rng.queue.dice = [0, 0]; accepts(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} 10`); refused(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} 10 twice`);
     exactDice(h, 0, `${W} stage 2`);
   }
@@ -551,8 +558,8 @@ for (const board of BOARDS) {
   throwAt(h, 0, [3, 3]); accepts(h, 0, { t: 'skill', id: 'thienco', opt: 1 }, `${W} Thiên Cơ on the first roll`);
   throwAt(h, 0, [3, 4], { again: true, doubles: 1 }); ok(h.G.step !== 'dice' && h.S.pl[0].used.thienco === 1, `${W} Thiên Cơ used up: nothing opens on the extra roll`);
   h.S.pl[0].laps++; h.G.pl[0].laps++; K.tickLap(h.S, 0, h.G.pl[0].laps); throwAt(h, 0, [3, 4]); ok(h.G.step !== 'dice', `${W} Thiên Cơ is per match: a new lap does not renew it`);
-  // Ngục Trung: 2 per match; the intents are refused without a trace once used up (a second skill keeps the step open)
-  h = mk(T, { picks: [['nguctrung', 'thienco']] }); mark(h, 0, { id: 'jailExit' }); exhaust(h.S, 0, 'nguctrung'); throwAt(h, 0, [1, 2]);
+  // Ngục Trung: params.uses charges (recharging); the intents are refused without a trace once used up (a second skill keeps the step open)
+  h = mk(T, { picks: [['nguctrung', 'thienco']] }); exhaust(h.S, 0, 'nguctrung'); throwAt(h, 0, [1, 1]);
   ok(h.G.step === 'dice', `${W} the step is open for Thiên Cơ`);
   for (let o = 0; o <= 3; o++) refused(h, 0, { t: 'skill', id: 'nguctrung', opt: o }, `${W} Ngục Trung used up, opt ${o}`);
   exactDice(h, 0, `${W} Ngục Trung used up`);
@@ -622,7 +629,7 @@ for (const board of BOARDS) {
           if (G.pl[s] && P.laps !== G.pl[s].laps) fail(`${board} fuzz: S.laps != P.laps seat ${s}`);
           for (const id of P.ids) if (REG.byId[id].limit.per === 'match' && P.used[id] > REG.byId[id].limit.n) fail(`${board} fuzz: ${id} used ${P.used[id]} times`);
           const ex = P.fx.filter(f => f.id === 'jailExit').length;
-          if (ex > 1 || (ex && !P.ids.includes('nguctrung'))) fail(`${board} fuzz: jailExit marks ${ex} on seat ${s}`);
+          if (ex) fail(`${board} fuzz: jailExit marks ${ex} on seat ${s} (the mark is retired)`);
           stats.exits += ex;
         });
         if (G.step !== 'dice' && 'roll' in G) fail(`${board} fuzz: G.roll outside the dice step`);

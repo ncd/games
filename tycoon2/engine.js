@@ -691,7 +691,7 @@ function windowOpen(G, s, w, id) {
     return !!(d && !changesDice(d)) || (!G.again && G.doubles === 0);
   }
   if (w === 'debt') return G.step === 'debt' && !!G.debt;
-  if (w === 'dice') return G.step === 'dice' && !!G.roll && (id === 'thoikhong' || id === 'thienco' || (!G.again && G.doubles === 0));
+  if (w === 'dice') return G.step === 'dice' && !!G.roll && (id === 'thoikhong' || id === 'thienco' || id === 'nguctrung' || (!G.again && G.doubles === 0));
   return false;
 }
 // Q5 (decided 2026-12-23): a trap / ward (rent zone) goes on a city or tour of its owner, not on a mortgaged one (props[i].mort, set by doMortgage, only cities
@@ -764,10 +764,10 @@ function diceWhy(G, s, a) {
       if (a.opt !== 1 && a.opt !== -1) return 'opt';
       if (R.stage > 2) return 'stage';
       return diceMoves(G, s, R) ? null : 'nomove';
-    case 'nguctrung': // the first dice move after leaving Côn Đảo, or this very jail roll when it is a double (that move leaves Côn Đảo)
+    case 'nguctrung': // a roll that shows a double (the dice the seat sees now), whether or not it is in Côn Đảo
       if (!Number.isInteger(a.opt) || a.opt < 0 || a.opt > p.maxExtra) return 'opt';
       if (!diceMoves(G, s, R)) return 'nomove';
-      return SK.hasMark(S, s, 'jailExit') || (R.jail && R.d[0] === R.d[1]) ? null : 'first';
+      return R.d[0] === R.d[1] ? null : 'double'; // P5: any double, in Côn Đảo too (that double is also the move that leaves it)
   }
   return 'unsupported';
 }
@@ -1107,20 +1107,59 @@ function cardGain(s, amt, steps) {
   const extra = SK.share(amt, REG.byId.thienhang.params.bonusRate, 10);
   if (extra > 0 && SK.spend(S, REG, s, 'thienhang')) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'bonus', money: [[s, extra]] })); }
 }
-// H16 (S2-F): a SCAN, not a hook on every owner write, so every owner write is covered (buy, takeover, Hacker, both sides of a swap, the auction buyer, Nhà Đầu Tư): each seat
-// still in the game that picked Nhất Bản and owns a whole colour group is paid rate of the total `base` price of every property of the group (owner decision; a group holds only its cities today), rounded r10, by the bank, once per group and match
-// (spend with { group }: a group lost and won again pays nothing more; a sealed seat is paid at the first scan after the seal ends while it still owns the group). Runs before
-// the monopoly check, in turn order from the player on turn
+// P5: seat s was paid `salary` for passing Start (the net amount it keeps: after Siêu MC / Tết / Phượng Hoàng and Tiệt Lộ, the same number as `move.salary`): Thiên Hàng adds
+// params.startRate of it from the bank. A second trigger next to cardGain, with NO use limit of its own (passing Start is once per lap by nature, and the lap use of the card
+// bonus stays free); only a salary written by moveBy counts (a card / flight / jump / Hội Quân / Di Hình move never pays salary). Not a payment: no payment hook fires on it
+function startGain(s, salary, steps) {
+  const S = sk(G);
+  if (!S || !(salary > 0) || G.pl[s].out || !SK.canUse(S, REG, s, 'thienhang')) return;
+  const extra = SK.share(salary, REG.byId.thienhang.params.startRate, 10);
+  if (extra > 0) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'start', money: [[s, extra]] })); }
+}
+// H16 (S2-F, reworked by P5): a SCAN, not a hook on every owner write, so every owner write is covered (buy, takeover, Hacker, both sides of a swap, the auction buyer, Nhà Đầu Tư):
+// each seat still in the game that picked Nhất Bản is paid by the bank when it REACHES a level of a colour group (groupLevel: 2 = the whole group, 1 = one city short in a group of
+// 3 or more), on the total `base` price of every property of the group (a group holds only its cities today), rounded r10. The level reached at the last scan is kept per group
+// (SK.groupNote 'l<group>'), so a group that stays owned is paid once and one that is lost and won again is paid again (no cooldown, owner decision 2026-12-24).
+// Level 2: the first completion of the group pays params.rate, the later ones params.laterRate, at most params.uses paid completions per group and match (SK.spend with { group }).
+// Level 1 (a partial group): params.partialRate, once per group and match (note 'p<group>'; a group that is completed first never pays it). A sealed seat is paid at the first scan after
+// the seal ends while it still holds the level. Runs before the monopoly check, in turn order from the player on turn
+function groupLevel(G, s, g) {
+  const idx = GROUP_IDX[g], own = idx.filter(i => G.props[i].owner === s).length;
+  return own === idx.length ? 2 : idx.length >= 3 && own >= idx.length - 1 ? 1 : 0;
+}
+// the other half of the level book-keeping, run by commit(): a seat that has LOST a level (a sale, a foreclosure, a takeover, a swap, a bankruptcy; anything that is not followed by
+// finish()) gets the lower level noted, so winning the group back is a new level and pays again. It writes the notes only, never pays and never spends
+function lowerLevels() {
+  const S = sk(G);
+  if (!S) return;
+  for (const s of SEATS) {
+    if (!G.seats[s] || !S.pl[s] || !S.pl[s].ids.includes('nhatban')) continue;
+    for (let g = 0; g < GROUP_IDX.length; g++) { const lv = groupLevel(G, s, g); if (SK.groupNote(S, s, 'nhatban', 'l' + g) > lv) SK.groupNote(S, s, 'nhatban', 'l' + g, lv); }
+  }
+}
 function ownershipScan(steps) {
   const S = sk(G);
   if (!S) return;
-  const order = [G.turn, ...active(G).filter(o => o !== G.turn)], rate = REG.byId.nhatban.params.rate;
+  const order = [G.turn, ...active(G).filter(o => o !== G.turn)], p = REG.byId.nhatban.params;
   for (const s of order) {
     if (!G.seats[s] || G.pl[s].out || !S.pl[s] || !S.pl[s].ids.includes('nhatban')) continue;
     for (let g = 0; g < GROUP_IDX.length; g++) {
-      if (!ownsGroup(G, s, g) || !SK.canUse(S, REG, s, 'nhatban', { group: g })) continue;
-      const amt = SK.share(GROUP_IDX[g].reduce((t, i) => t + SQ[i].base, 0), rate, 10);
-      if (amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g })) { G.pl[s].cash += amt; tele('nhatban', s, 'trigger', amt); steps.push(skillStep('nhatban', s, 'effect', { what: 'group', n: g, money: [[s, amt]] })); }
+      const lv = groupLevel(G, s, g), key = 'l' + g, seen = SK.groupNote(S, s, 'nhatban', key);
+      if (lv <= seen) { if (lv < seen) SK.groupNote(S, s, 'nhatban', key, lv); continue; } // nothing new, or a level lost (the group can pay again when it is won back)
+      if (SK.why(S, REG, s, 'nhatban', { group: g }) === 'sealed') continue; // paid at the first scan after the seal ends
+      const total = GROUP_IDX[g].reduce((t, i) => t + SQ[i].base, 0);
+      let amt = 0, what = 'group';
+      if (lv === 2) {
+        const first = SK.groupNote(S, s, 'nhatban', String(g)) === 0;
+        amt = SK.share(total, first ? p.rate : p.laterRate, 10); what = first ? 'group' : 'again';
+        if (!(amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g }))) amt = 0;
+        SK.groupNote(S, s, 'nhatban', 'p' + g, 1); // a completed group never pays its partial reward afterwards
+      } else if (!SK.groupNote(S, s, 'nhatban', 'p' + g)) {
+        SK.groupNote(S, s, 'nhatban', 'p' + g, 1);
+        amt = SK.share(total, p.partialRate, 10); what = 'partial';
+      }
+      SK.groupNote(S, s, 'nhatban', key, lv);
+      if (amt > 0) { G.pl[s].cash += amt; tele('nhatban', s, 'trigger', amt); steps.push(skillStep('nhatban', s, 'effect', { what, n: g, money: [[s, amt]] })); }
     }
   }
 }
@@ -1160,17 +1199,12 @@ function throwPair(s, par, power) {
   }
   return d;
 }
-// the five ways out of Côn Đảo (doubles, served time, Đại Xá, fee, card) all end here. With skills on, a seat that picked Ngục Trung gets the jailExit mark: its
-// first move made with the dice is still to come (H22; Q10: a Súc Địa / Di Hình move in between does not consume it)
+// the five ways out of Côn Đảo (doubles, served time, Đại Xá, fee, card) all end here (H22 once placed the jailExit mark of Ngục Trung here; P5 retired it: Ngục Trung now reads the dice)
 function leftJail(s) {
   G.pl[s].jail = 0;
-  const S = sk(G);
-  if (S && S.pl[s] && S.pl[s].ids.includes('nguctrung')) SK.addMark(S, s, { id: 'jailExit' });
 }
-// a move made with the dice: the first one after leaving Côn Đảo uses up the jailExit mark (Ngục Trung), whether or not the skill was used
+// a move made with the dice (P5: no longer consumes a mark; kept as the one name of "a dice move")
 function diceMove(s, n, steps) {
-  const S = sk(G);
-  if (S) SK.consumeMark(S, s, 'jailExit');
   moveBy(s, n, steps);
 }
 function doRoll(s, par, power) {
@@ -1185,7 +1219,7 @@ function doRoll(s, par, power) {
   if (sk(G) && openDiceStep(s, power, steps)) return;
   resolveDice(s, steps);
 }
-// optional skills (S2-D, design §2.2): after the throw, a seat that can still use a dice skill (Thời Không 10, Thiên Cơ 11, Ngục Trung 4) gets the waiting step
+// optional skills (S2-D, design §2.2): after the throw, a seat that can still use a dice skill (Thời Không 10, Thiên Cơ 11, Ngục Trung 4: on a double) gets the waiting step
 // G.step = 'dice', G.roll = { d, par, power, jail, stage }; the throw is committed (the one { k: 'dice' } animation step of this roll) and the rules wait for
 // { t: 'skill', ... } or { t: 'go' }. true = the step is open (the roll is committed). A seat played by the built-in computer alone is only stopped when its rules (botSkillPick) use a dice skill now; otherwise its roll resolves in this very commit, so the game is the one without skills (golden trace). A computer seat with a
 // decide hook (Balance Lab personality) is stopped like a human
@@ -1252,6 +1286,7 @@ function moveBy(s, n, steps, how) {
   steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
   if (cut && cut.amt > 0) steps.push(skillStep('tietlo', s, 'effect', { by: cut.by, money: [[cut.by, cut.amt]] })); // the cut is its own step (Q14): the move step shows the net salary
   if (lapEnd) skillLapSteps(s, lapEnd, steps); // optional skills: seal / traps / wards that end with this lap
+  if (passGo && sk(G)) startGain(s, salary, steps); // P5: Thiên Hàng on the salary
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
   if (passGo && hasSkill(G, s, 'wizard') && RNG.random('proc') < WIZARD_CHANCE) for (let k = 0; k < WIZARD_HITS; k++) hex(s, steps);
   if (passGo && hasSkill(G, s, 'robin')) robin(s, steps);
@@ -2154,7 +2189,7 @@ function doSkill(s, a) {
 
 // Di Hình Hoán Ảnh (12, S6): the user and the target swap squares. Only when resolveTargeted applied it (no mirror, no shield; a mirrored or shielded swap moves nobody, the use and the
 // roll are spent and the turn ends: Q6). The user resolves the new square as a normal landing (jumpTo: a flight-like move, no salary, no path scan, no police / robber / pilot
-// / passing effects, the jailExit mark of Ngục Trung is not consumed); the target only moves (a `move` step, nothing resolved, its bus / flight ticket and its place in the
+// / passing effects, Ngục Trung is not offered (no dice roll)); the target only moves (a `move` step, nothing resolved, its bus / flight ticket and its place in the
 // turn order are untouched). The roll of the turn is replaced: no dice, no P.rolls, the doubles chain ends. PROVISIONAL: the target's move step is written before the user's
 function doDiHinh(s, t, steps, blocked) {
   G.again = false;
@@ -2206,8 +2241,7 @@ function doDieuThu(s, a, out) {
 }
 // ── end of S7 block ──
 // Súc Địa Thành Thốn (9, S2-E): instead of rolling, move opt (minSteps .. maxSteps) squares forward through moveBy: the path scan (traps, tolls), salary, Tiệt Lộ, the passing
-// effects, police, robber and the landing all apply. It is NOT a dice move: no dice step, no P.rolls, no Tay Đua / Vũ Công / Ngộ Không, the jailExit mark (Ngục Trung) is not
-// consumed; it counts as a non-double move (the doubles chain ends) and uses the roll of the turn like the other replace-the-roll skills
+// effects, police, robber and the landing all apply. It is NOT a dice move: no dice step, no P.rolls, no Tay Đua / Vũ Công / Ngộ Không, Ngục Trung is not offered (no dice roll); it counts as a non-double move (the doubles chain ends) and uses the roll of the turn like the other replace-the-roll skills
 function doSucDia(s, a) {
   if (!SK.spend(sk(G), REG, s, 'sucdia', { window: 'roll' })) throw new Error('doSucDia: okSkill and spend disagree');
   tele('sucdia', s, 'use', a.opt);
@@ -2260,6 +2294,7 @@ function doDiceSkill(s, a) {
 
 function commit(ev) {
   G.seq++;
+  if (G.skills) lowerLevels(); // P5: Sưu Tầm Sinh Lời notes a lost level
   if (o.onCommit) o.onCommit(ev, G);
   drive(ev);
 }

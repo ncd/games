@@ -163,7 +163,7 @@ for (const board of BOARDS) {
   {
     const V0 = mk(T, {}).S.v0, kd = P('kimdan'), nh = P('nhatban'), ml = P('mailo'), th = P('thienhang'), hc = P('hoancot'), nt = P('nguctrung'), ht = P('hoathach');
     eq([kd.refundRate, kd.minPaymentV0, kd.uses], [0.3, 0.1, 2], `${W} Cửu Chuyển: 30 %, payments from 10 % of V0, 2 per match`);
-    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.1, 1, 0.5, 0.12, 1, 1, 3, 2], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
+    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.1, 1, 0.5, 0.12, 1, 1, 1, 1], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
     // rounding idiom: share(x, rate, 10) = round(x * rate / 10) * 10
     for (const x of [0, 5, 100, 250, 333, 1234, 5000]) eq(K.share(x, 0.3, 10), Math.round(x * 0.3 / 10) * 10, `${W} share(${x}, 0.3, 10)`);
     // Cửu Chuyển boundary: exactly 10 % of V0 counts, one r10 step below does not (hand-built payment through a tax square is covered in tests/tycoon_skills_rent.js; here the pure rule)
@@ -176,7 +176,7 @@ for (const board of BOARDS) {
 
   // ═══ 3. one engine case per skill, Solo and Team, with the formula applied to the real numbers ═══
   {
-    // Nhất Bản: 20 % of the sum of the base prices of the group, r10, once per group, sealed seat paid at the first scan after the seal
+    // Nhất Bản: 20 % of the sum of the base prices of the group, r10, for the first completion of a group (later completions: tests/tycoon_skills_p5.js), sealed seat paid at the first scan after the seal
     const G0 = T.GROUP_IDX[0], expect = K.share(G0.reduce((t, i) => t + SQ[i].base, 0), P('nhatban').rate, 10);
     for (const mode of ['solo', 'team']) {
       const h = mk(T, { mode, picks: [['nhatban', 'bequan'], ['nhatban', 'bequan'], null, null] });
@@ -187,7 +187,7 @@ for (const board of BOARDS) {
       const g = sk(stepsFrom(h, n), 'nhatban');
       eq(g.map(x => x.money), [[[0, expect]]], `${W} ${mode} Nhất Bản: pays ${expect}`);
       eq(h.G.pl[0].cash, c - T.levelCost(last, 1, h.G, 0) + expect, `${W} ${mode} Nhất Bản: cash`);
-      eq(h.S.pl[0].groups.nhatban, { 0: 1 }, `${W} ${mode} Nhất Bản: the group is marked paid for good`);
+      eq(h.S.pl[0].groups.nhatban, { 0: 1, p0: 1, l0: 2 }, `${W} ${mode} Nhất Bản: one paid completion, the partial reward closed for this group, level 2 noted (P5)`);
     }
     // Thiên Hàng: Quỹ Thuế pot, +50 %, once per lap; Hóa Thạch / Cửu Chuyển do not interact (checked in tests/tycoon_skills_rent.js)
     // Mãi Lộ: toll = 10 % of rentBase (r10) of the Landmark passed, the mover pays at most its cash; covered in tests/tycoon_skills_move.js
@@ -217,7 +217,7 @@ for (const board of BOARDS) {
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
         for (const [id, m] of Object.entries(limit)) if (K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m})`);
-        for (const g of Object.values(S.pl[s].groups.nhatban || {})) if (g > 1) fail(`${W} seed ${seed}: a group paid twice`);
+        for (const [k, g] of Object.entries(S.pl[s].groups.nhatban || {})) if (/^\d+$/.test(k) && g > K.REGISTRY.byId.nhatban.params.uses) fail(`${W} seed ${seed}: a group paid more than params.uses completions`); // P5: p<g> / l<g> are notes, not payments
         if (S.pl[s].lapUsed && S.pl[s].lapUsed.thienhang && S.pl[s].lapUsed.thienhang.n > 1) fail(`${W} seed ${seed}: thienhang more than once in a lap`);
         if (S.pl[s].fx.filter(f => f.id === 'fullSale').length > 1) fail(`${W} seed ${seed}: two fullSale marks`);
       }
