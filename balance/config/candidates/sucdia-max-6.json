@@ -1,0 +1,7 @@
+{
+  "id": "sucdia-max-6",
+  "kind": "value",
+  "reason": "Đi Đường Tắt (sucdia) paired lift is negative: -3.1 pp hex Team (z -4.4), -4.9 pp square Team (z -3.1), -1.8 pp hex Solo, -0.8 pp square Solo. Replacing the roll with 1 to 4 squares loses against an average roll of 7. Bot dependent: the computer picks the step by scoring the landing square (landScore). B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Lift moves from about -3 pp to about 0 on hex Team; no other skill moves; game length unchanged (+/- 0.2 round)",
+  "overrides": { "skills": { "sucdia": { "params": { "maxSteps": 6 } } } }
+}

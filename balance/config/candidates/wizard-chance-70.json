@@ -1,0 +1,7 @@
+{
+  "id": "wizard-chance-70",
+  "kind": "value",
+  "reason": "Pháp Sư (wizard) wins +18.7 pp square Team, +7.4 pp square Solo, +3.8 pp hex Team (z 8.6 / 3.8 / 3.8), but only +1.7 pp hex Solo: it plagues 2 cities of the top-rent foe every pass of Start (chance 100%), and a 4-seat square table has few foes to spread over. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Wizard excess on square falls by about a quarter (square Team +20 pp to about +14 pp, square Solo +7 pp to about +5 pp); hex Solo stays inside its interval",
+  "overrides": { "WIZARD_CHANCE": 0.7 }
+}

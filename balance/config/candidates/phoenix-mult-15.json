@@ -1,0 +1,7 @@
+{
+  "id": "phoenix-mult-15",
+  "kind": "value",
+  "reason": "Phượng Hoàng (phoenix) wins +8.8 pp hex Solo, +14.7 pp square Solo, +10.7 pp square Team over fair share (z 5.5 / 7.4 / 4.7); hex Team only +1.8 pp. Rent and salary x2 while among the 2 poorest. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Phoenix excess roughly halves on square (+14.7 pp to about +7 pp), hex Solo +8.8 pp to about +4 pp; other characters within noise",
+  "overrides": { "PHOENIX_MULT": 1.5 }
+}

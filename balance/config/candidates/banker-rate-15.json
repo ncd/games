@@ -1,0 +1,7 @@
+{
+  "id": "banker-rate-15",
+  "kind": "value",
+  "reason": "Chủ Ngân Hàng (banker): after the hold-out of banker-rate-35 (-6 to -8 pp) and banker-rate-25 (-8 to -13 pp) the banker is still above its fair share, so a third, larger step maps the dose response. Baseline excess +18.4 pp hex Solo, +12.6 pp square Solo, +16.4 pp hex Team. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Banker excess falls to within about 5 pp of the fair share on hex Solo (46% to about 28%); other characters unchanged; bankruptcies per game change by less than 0.03",
+  "overrides": { "BANKER_RATE": 0.015 }
+}

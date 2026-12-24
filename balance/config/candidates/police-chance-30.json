@@ -1,0 +1,7 @@
+{
+  "id": "police-chance-30",
+  "kind": "value",
+  "reason": "Cảnh Sát (police) is below its fair share on hex Solo (-7.5 pp, z -4.6), hex Team (-4.3 pp, z -4.2) and in the skills-on runs (-5.3 / -8.4 / -4.2 pp); square Solo -4.1 pp and square Team -3.7 pp are inside noise (z -2.0 / -1.6). Only 20% per foe passed or landed on. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Police rises by 2-4 pp on hex Solo toward the fair share; jail share of other characters rises slightly; no one else outside its interval",
+  "overrides": { "POLICE_CHANCE": 0.3 }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "banker-rate-35",
+  "kind": "value",
+  "reason": "Chủ Ngân Hàng (banker) wins +18.4 pp over its fair share on hex Solo (44.0% vs 25.6%, z 11), +12.6 pp square Solo, +16.4 pp hex Team, +6.9 pp square Team; 5% of cash every turn compounds. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Banker win rate falls by about a third of its excess (hex Solo from +18 pp to about +11 pp); no other character moves outside its 99% interval; game length and bankruptcies unchanged within 0.3 round / 1 pp",
+  "overrides": { "BANKER_RATE": 0.035 }
+}

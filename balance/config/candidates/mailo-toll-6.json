@@ -1,0 +1,7 @@
+{
+  "id": "mailo-toll-6",
+  "kind": "value",
+  "reason": "Thu Phí Qua Đường (mailo) paired lift +7.7 pp hex Solo (z 14.6), +6.3 pp square Solo, +7.4 pp hex Team, +4.3 pp square Team: the strongest skill by far and the passive does not depend on how the bot plays (it only needs a level-5 square owned). B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Lift falls from about +7 pp to about +4 pp on hex Solo and Team; other skills' lift unchanged; character win rates unchanged",
+  "overrides": { "skills": { "mailo": { "params": { "tollRate": 0.06 } } } }
+}

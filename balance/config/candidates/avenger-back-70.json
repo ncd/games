@@ -1,0 +1,7 @@
+{
+  "id": "avenger-back-70",
+  "kind": "value",
+  "reason": "Kẻ Báo Thù (avenger) wins +7.7 pp hex Solo, +8.9 pp square Solo, +10.4 pp square Team (z 4.9 / 4.5 / 4.7); hex Team +0.9 pp. It smashes a house level on every rent paid and takes 85% of the rent back. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
+  "expected": "Avenger excess falls by 2-4 pp on hex and square Solo; no other character moves outside its interval",
+  "overrides": { "AVENGER_BACK": 0.7 }
+}

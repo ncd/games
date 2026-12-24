@@ -1,0 +1,105 @@
+# B2 decisions (approver, acting for the owner)
+
+Date: 2026-12-24. Approver: Fable 5.2 (owner's proxy, `docs/process/integration-pipeline.md`). Input: `baseline-report.md` (PRELIMINARY, base
+computers only, V5 not done), `data/candidates.md`, the independent review (numbers recomputed, three candidates re-run on fresh seeds) and my own
+check (the fixed `balance:compare` of commit `9b3f1f6` run over the stored hold-out games gives the report's Team numbers for banker-rate-25:
+64.1 -> 56.0, 45.7 -> 35.8, 60.8 -> 50.8, winner changed 2.1 / 4.4 / 1.9% by team; `summarize.js` and `candidates-summary.js` regenerate every data file
+byte-identical; `balance:validate` 10 of 10).
+
+**Nothing is applied by this merge.** No `BALANCE` value and no skill registry param changed. An accepted candidate is a queued task of its own
+(§3), because it changes the skills-off game (golden trace, tests, texts, Lab baselines).
+
+## 1. Rule I applied
+
+- A candidate is **accepted now** only when (a) the outlier is clear in every independent cell, (b) the effect was reproduced on hold-out seeds and by the
+  reviewer on a fresh seed, (c) the step cannot overshoot (the target stays at or above its fair share in every measured cell), and (d) the mechanism does
+  not depend on how a bot uses the optional skills. Only banker-rate-25 passes all four.
+- **Accept after V5** = the direction is right and the effect is measured, but the size depends on how the players spend, lose money or use skills; the
+  candidate is re-measured in B3 (fresh hold-out seeds, more than one bot type) and then applied without a new approval if the precondition written here holds.
+- Optional skills are not changed before V5 and before the UI / text units are merged (D17: play first, tune later; a skill change must update the registry,
+  `texts.js`, the rules hub and the picker in the same commit).
+
+## 2. Disposition of each candidate
+
+Evidence columns: baseline excess over the fair share in pp (hex Solo / square Solo / hex Team / square Team 4), then the hold-out change of the target
+(hex Solo / square Solo / hex Team 4 / hex Team 6 / square Team 4; characters 99% intervals, skill lifts 95%).
+
+| Candidate | Evidence | Decision | Reason | Preconditions |
+|---|---|---|---|---|
+| banker-rate-25 (`BANKER_RATE` 0.05 -> 0.025) | +18.4 / +12.6 / +16.4 / +6.9 (z 11 / 6 / 16 / 3), same with skills on. Hold-out -13.2 / -12.0 / -8.1 / -9.9 / -10.0, every interval excludes 0; reviewer fresh seed -13.9. Banker stays above fair in all 5 cells (+7.5 / +1.5 / +6 / +2.5 / +0.8) | **ACCEPT NOW as an interim step** (queued task Q1, not applied here) | The only candidate that passes all four rules: largest and most consistent outlier, reproduced three times, cannot overshoot against these bots, and it is a skills-off ability the owner meets in every playtest game. Waiting for V5 keeps a character at 44 to 47% in Solo tables during the whole play-first phase | Inside Q1, before the value is committed: a skills-off paired run with the strategic (Khó) bot on every seat (hex Solo and square Solo, >= 4,000 games, fresh seed). Apply only if banker is not significantly below its fair share there (99% interval). If it is, stop and report: the decision falls back to "after V5". Re-measured again in B3 |
+| banker-rate-15 (-> 0.015) | Hold-out -19.0 / -17.6 / -11.0 / -14.0 / -10.6; banker 27.3% hex Solo (fair 25.6), 29.1% square Solo (fair 33.2, not significant). Chosen after the -35 / -25 results (not blind) | **ACCEPT AFTER V5, only as a second step** | It reaches fair with the base bots, where a better bot (less idle cash) is expected to lower banker further: overshoot risk. Decide in B3 from the banker number measured after Q1 | Q1 applied; V5 done; banker still above fair by more than 4 pp in at least 2 cells in the B3 re-measure |
+| banker-rate-35 (-> 0.035) | Hold-out -7.9 / -6.6 / -5.8 / -5.8 / -6.2; banker stays +13 over fair on hex Solo | **REJECT** | Too small, superseded by -25 | - |
+| phoenix-mult-15 (`PHOENIX_MULT` 2 -> 1.5) | +8.8 / +14.7 / +1.8 / +10.7. Hold-out -9.1 / -12.8 / -7.1 / -3.0 (n.s.) / -5.8; no side effect | **ACCEPT AFTER V5** | Clear and well measured, but phoenix lives on being among the two poorest: how players lose money decides its strength, and that is what changes with a better bot. Hex Team has no phoenix problem (+1.8), so the step also takes from a cell that is fair today | V5 done; B3 re-measure on fresh seeds with at least two bot types: phoenix still clear high (z >= 3.1) in at least 2 cells and not below fair after the change in any cell |
+| avenger-back-70 (`AVENGER_BACK` 0.85 -> 0.7) | +7.7 / +8.9 / +0.9 / +10.4. Hold-out -4.5 / -4.2 / -2.7 / -4.1 / -1.7, interval includes 0 in 2 to 3 of 5 cells | **ACCEPT AFTER V5** | Right direction, small step, about half of the excess; not urgent and the smallest of the high outliers | Same as phoenix; if the excess after the step is still above +5 pp in 2 cells, a second candidate (0.6) is written and measured instead of applying twice blindly |
+| wizard-chance-70 (`WIZARD_CHANCE` 1 -> 0.7) | +1.7 / +7.4 / +3.8 / +18.7 (a square-board problem). Hold-out -1.3 (n.s.) / -5.0 / -6.2 / -2.5 (n.s.) / -8.1; square Team 4 still 60.7% vs 50% | **ACCEPT AFTER V5** | Works where the problem is and does not hurt hex Solo, but one value serves two boards and square Team stays +10 over fair: the right lever may be `WIZARD_HITS` (2 -> 1) | V5 done; in B3 measure wizard-chance-70 against a new `WIZARD_HITS: 1` candidate on the same hold-out seeds and apply the one that brings both square cells closer to fair without pushing hex Solo below fair |
+| police-chance-30 (`POLICE_CHANCE` 0.2 -> 0.3) | -7.5 / -4.1 / -4.3 / -3.7 (likely low, 8 of 8 cells negative). Hold-out +2.6 / +0.6 / -0.2 / +1.0 / +1.3, every interval includes 0; reviewer fresh seed -0.3 | **INCONCLUSIVE** (not applied, idea not rejected) | The step is below what 4,000 to 6,000 games resolve (about +/-4 pp) | New candidates `police-chance-35` and `police-chance-40`, >= 10,000 games per cell, after V5 (queued Q4). The 0.30 file stays as the record |
+| lawyer-fine-450 (`LAWYER_FINE` 300 -> 450) | -4.2 / -5.5 / -3.2 / -4.1 (hint only). Hold-out about 0, winner changed in 0.0 to 0.3% of the games | **REJECT** | The fine almost never happens against these bots: `LAWYER_FINE` is not the lever. Lawyer's weakness stays a hint to re-read after V5 | - |
+| mailo-toll-6 (`mailo.tollRate` 0.10 -> 0.06) | Lift +8.2 / +7.3 / +8.2 / +5.1 (z 9 / 8 / 16 / 6), mixed tables same sign. Hold-out lift change -3.4 / -4.2 / -2.0 (n.s.) / -2.7 / -1.5 (n.s.); reviewer fresh seed -4.3; no character moves | **ACCEPT AFTER V5, first in line** | Best-evidenced skill candidate and a passive, so the holder's play matters little. Not now because: a lift is measured against the other 24 skills as these bots use them, and that reference moves with V5; the stronger outlier (Đổi Vận) has no fix yet, so lowering mailo alone only widens the gap between the two; and the registry / texts / picker are being changed by the UI and text units (D17) | UI and text units merged; V5 done; B3 re-measure: mailo lift still >= +4 pp (z >= 3.1) in at least 2 cells. Applied together with the text sync (Q3) |
+| sucdia-max-6 (`sucdia.maxSteps` 4 -> 6) | Lift -0.8 / -1.5 / -3.1 / -6.2 (clear in Team only). Hold-out change 0.0 [-4, +4] in every cell | **REJECT** (the value); the skill is re-read after V5 | The range is not the cause: a one-shot skill that replaces a roll, used by the bot's landing-square score. A value change cannot fix bot use | - |
+
+Not candidates, recorded: kimdan (+1 to +3.4 pp) and dinhthan (positive, never beyond z 3.1) are left alone. Lawyer, diva and investor (same sign in all 8 cells,
+hint level) get no candidate before V5. Skills with about zero lift that the bot hardly exercises (nhatban, thienhang, hoancot, dihinh, nguctrung, bequan, tamhuu,
+cuucung) are **not** judged balanced: they are unmeasured until V5.
+
+## 3. Queued tasks (each one a separate unit: worktree, review, approval, commit)
+
+**Q1. Apply banker-rate-25** (after the UI unit that carries the uncommitted `index.html` edits is merged, because the build rewrites those files).
+1. Precondition run (table above): `balance:compare` skills off, `--policy strategic` on every seat, hex Solo and square Solo, fresh seed, A = defaults,
+   B = `balance/config/candidates/banker-rate-25.json`. Record the result in `balance/HISTORY.md`.
+2. `tycoon-hex/engine.js`: `BALANCE.BANKER_RATE` 0.05 -> 0.025 (the only source of the default). `node tycoon2/build.js` regenerates `tycoon2/engine.js`,
+   `tycoon2/index.html`, `tycoon/index.html`; `npm run build:check` must be clean after committing them.
+3. Texts: the character card prints `BANKER_RATE` itself (`pct(BANKER_RATE)` gives 2.5: check the card and the picker show "2.5%" and not "3%" or "2%");
+   root `index.html` (rules hub) and any doc that quotes "5%" for Chủ Ngân Hàng are edited by hand (`rg "5%" index.html docs DEVELOPMENT.md`).
+4. Tests: `tests/tycoon_golden.js` (banker games change: re-record `tests/golden/<board>.json` with `node tests/tycoon_golden.js record` and say so in the
+   commit; games without banker must stay identical, check that the diff of the golden files touches only games with a banker seat),
+   `tests/tycoon_balance.js` (exported constants = defaults), `tests/tycoon_team.js` and `tests/balance_validate.js` (both read these keys),
+   `tests/tycoon_legal.js`, `tests/tycoon_sim.js`, `tests/balance_cli.js` / `balance_metrics.js` (balance hash in fixtures, if any).
+5. Lab: the balance hash changes, so every stored run dir is another configuration: new skills-off baseline of the 6 cells (`run-baseline.sh` with a new
+   run-id prefix), old B2 runs stay as the record. `balance/HISTORY.md`: entry `banker-rate-25 - accepted` with the measured numbers.
+6. Not in Q1: any other `BALANCE` key.
+
+**Q2. Đổi Vận variant (design in §4)**: registry + engine support for a non-default variant, candidate file, measurement. The default game does not change in Q2.
+
+**Q3. Apply mailo-toll-6** (after its preconditions): `tycoon-skills/skills.js` (`tollRate` default 0.1 -> 0.06, keep the range), `tycoon-skills/texts.js` (arrives with the text unit, not in the repo at this commit),
+the rules hub, the skill picker / tooltip (`docs/design/team-skills.md` §8 checklist, skill-text sync), `tycoon-skills/test/skills.js`, `tycoon-skills/test/texts.js` (same unit),
+`tests/tycoon_skills_s5.js`, `tests/tycoon_skills_move.js` (both use `tollRate`), `docs/design/skills-engine-integration.md` (quotes the value), `node tycoon2/build.js`,
+`tests/tycoon_golden.js` (skills-off trace must stay identical: a skill param is not part of it), `tests/balance_skillsim.js`, new skills-on baseline (skills hash changes),
+`balance/HISTORY.md`. A second step (0.04) is a new candidate measured after it.
+
+**Q4. B3 re-measure after V5** (one batch, fresh hold-out seeds, Thường + Khó + one personality): phoenix-mult-15, avenger-back-70, wizard-chance-70 vs a new
+`WIZARD_HITS: 1` candidate, banker after Q1 (banker-rate-15 as second step), police-chance-35 / -40 with >= 10,000 games per cell, mailo-toll-6, the
+Đổi Vận variant of Q2, sucdia and the low-activity skills. Team compares use the fixed `balance:compare` (team wins).
+
+**Q5. Lab leftovers recorded by the reviews (nits, no blocker):** `comparePaired` decides Team from record A only (reachable only through the API `pair` override);
+`--opts-replace` without `--opts` records `optsRule: "replace"` while `cfg.opts` equals the defaults; the "short-games" anomaly lists normal games when most games
+end at the round limit (L4); the Lab has no snowball metric (L6).
+
+## 4. Đổi Vận (`thoikhong`): does it need a variant?
+
+**Yes.** It is the strongest optional skill in every cell (paired lift +10.6 / +15.4 / +6.1 / +11.9 pp in all-builtin tables, +4.6 to +10.5 in mixed tables), it has
+no value lever (`uses` is 1 per lap, already the minimum; the registry declares no variant), and the direction does not depend on the bot being weak: a simple
+bot already gains this much from "reroll when the result is bad", and a bot that chooses by expected value (V5) will gain more, not less.
+
+Proposed minimal variant (design decision, **not implemented here**):
+
+- **Variant `match`: the reroll is limited per match instead of per lap.** Effect text unchanged ("reroll both dice once; the new result must be used; not in
+  jail"); only the period changes: `uses` rerolls per **match** (`per: 'match'`), candidate values `uses` 2 and `uses` 1. This keeps the skill recognisable (it is
+  still "Đổi Vận", the reroll), makes it consistent with its group-3 siblings (sucdia and thienco are 1 per match), needs no new rule concept, no new money flow
+  and one changed phrase in the tooltip (the period: once per lap -> N times per match). The baseline shows 2.3 uses per pick and game, so `uses` 2 is a mild step
+  (it mainly removes the long games) and `uses` 1 roughly halves the uses; the first candidate to measure is `uses` 1, with `uses` 2 as the softer alternative.
+- **Not chosen now: a cost** (pay a fee per reroll, e.g. one salary). It keeps "once per lap" but adds a new money sink and a new decision for the bot (when is a
+  reroll worth its price), which makes the measurement depend on bot quality again. It is the fallback if `match` with `uses` 1 still leaves the lift above
+  about +5 pp in 2 cells.
+- Rejected: "keep the better of the two results removed / must keep the worse" style changes (the skill already forces the new result) and restricting it to
+  non-doubles (changes what the skill is for).
+
+Sequence: Q2 adds the variant as a **non-default** registry variant (`variants: { match: { text } }`, engine counter per match when the variant is selected, tests in
+`tycoon-skills/test/skills.js`, `tests/tycoon_skills_*.js`, `tests/balance_skillsim.js`, golden unchanged) and the candidate files `thoikhong-match-1.json` /
+`thoikhong-match-2.json` (`kind: "effect"`, `skills.thoikhong.variant: "match"` plus `params.uses`, with the new `nameVi` / tooltip text as §8 requires), measured with
+`balance:skillreport --lift all` on hold-out seeds (base bots, PRELIMINARY). Making it the default is decided after the V5 re-measure (Q4), together with mailo-toll-6,
+so that the two strongest skills move in the same step and the texts, rules hub and picker are updated once.
+
+## 5. Status of the milestone
+
+B2 is merged as a **preliminary** record (report, scripts, data, 10 candidate files, history entry, these decisions). The roadmap row B2 stays open: its
+dependencies V5 and V9 are not done, and the final B2 / B3 decisions are the re-measure of Q4.
