@@ -36,7 +36,7 @@ const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commi
   const hashes = r => r.records.map(x => x.hash).join(',');
   try {
     // ═══ 1. policy registry: usesSkills and plays ═══
-    ok(Policies.usesSkills('strategic') === false, 'strategic does not use skills');
+    ok(Policies.usesSkills('strategic') === true, 'strategic uses skills since V5a');
     for (const n of ['builtin', 'default', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team']) ok(Policies.usesSkills(n) === true, `${n} uses skills`);
     const T = Sim.engineOf('tycoon2:hex');
     ok(Policies.makePlays(T, ['builtin', 'builtin']) === null && Policies.makePlays(T, ['random', 'strategic']) === null, 'one kind of table: no plays (controller default)');
@@ -71,8 +71,8 @@ const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commi
     ok(uses.builtin > 0, `builtin seats of a mixed table use skills (${uses.builtin} uses on ${seats.builtin} seats)`);
     ok(uses.random > 0, 'random seats of the mixed table use skills');
     ok(mixed.records.every(r => r.phase === 'over' && r.refused === 0), 'mixed games finish and nothing is refused');
-    // the strategic bot never uses skills; a builtin seat next to it does now
-    const st = await run({ opts: ON, games: 3, policy: { base: 'builtin', alt: 'strategic', alts: 1 } }, 'on-strategic');
+    // the strategic bot with `skills` off never uses skills (V5a: on by default); a builtin seat next to it does now
+    const st = await run({ opts: ON, games: 3, policy: { base: 'builtin', alt: 'strategic:{"skills":false}', alts: 1 } }, 'on-strategic');
     let su = 0, ss = 0; for (const r of st.records) r.policies.forEach((sp, s) => { if (sp === 'strategic') for (const v of Object.values(r.skills.stats[s] || {})) ss += (v.use || { n: 0 }).n; else if (sp) for (const v of Object.values(r.skills.stats[s] || {})) su += (v.use || { n: 0 }).n; });
     ok(ss === 0 && su > 0, `builtin seat beside strategic uses skills (${su}), strategic does not (${ss})`);
 

@@ -132,6 +132,17 @@ for (const game of Object.keys(rooms)) {
     const s3 = r.G('a').seq; r.send('a', { t: 'go', seq: s2 }); ok(r.G('a').seq === s3, `${W} (dice) a repeated go is ignored`);
   }
 
+  // ── V5a: Khó (botHard) computers hold the bot's pair, Thường computers are drawn at random; a human's picks stay ──
+  for (const hard of [true, false]) {
+    const r = mkRoom(game);
+    r.join('a', 'devA', { cfg: { skillsOn: true, noEv: true, botHard: hard } });
+    r.send('a', { t: 'picks', ids: ['dinhthan', 'phongtoa'] });
+    r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
+    const g = r.G('a'), bots = g.seats.map((x, k) => (x && x.type === 'bot' ? g.skills.pl[k].ids.join('+') : null)).filter(Boolean);
+    ok(g.botHard === hard && g.skills.pl[0].ids.join('+') === 'dinhthan+phongtoa', `${W} (V5a) botHard ${hard}: the human keeps his picks`);
+    ok(bots.length > 0 && (hard ? bots.every(x => x === 'thoikhong+mailo') : !bots.every(x => x === 'thoikhong+mailo')), `${W} (V5a) botHard ${hard}: computer picks ${JSON.stringify(bots)}`);
+  }
+
   // ── restart keeps the cfg; a game without skills drops G.skills ──
   {
     const r = mkRoom(game);

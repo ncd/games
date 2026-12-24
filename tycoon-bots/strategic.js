@@ -6,9 +6,9 @@
 // are running out of cash (bankruptcy) and giving foes income. Squares are valued by where the foes actually are:
 // expected foe landings over the next turns (TycoonBoardModel.fromPos) × the rent the square would charge.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./board-model.js'));
-  else root.TycoonStrategicBot = factory(root.TycoonBoardModel);
-})(typeof self !== 'undefined' ? self : this, function (BoardModel) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./board-model.js'), () => require('../tycoon-skills/skills.js'));
+  else root.TycoonStrategicBot = factory(root.TycoonBoardModel, () => root.TycoonSkills); // the skill module is looked up when a bot is made (the Worker loads it after this file)
+})(typeof self !== 'undefined' ? self : this, function (BoardModel, skillModule) {
   'use strict';
   // tunable weights (roadmap V8 tunes them with batch simulation). Measured 2026-12-23, one strategic seat vs the
   // built-in computer, 2000 paired-seed games each: keeping a cash reserve LOST games (money spent on land stays in
@@ -45,7 +45,30 @@
     bidIncome: 1,        // auction: the income the square brings me over the horizon counts this much on top of what it cost to build
     bidKeep: 300,        // auction: cash never bid away
     bidNear: 1.5,        // auction: the value rises by this factor when the square brings me one step from a monopoly win
+    // optional skills (V5a). Money values: a skill is used when its expected gain (one step lookahead, no game copy) beats the cost of the spent charge.
+    skills: true,        // use the active skills of the seat by expected value (false: the seat never uses one; the engine does not give a decided seat the built-in skill rules)
+    skillPicks: 'thoikhong,mailo', // the 2 skills a Hard seat picks in the lobby (pickSkills; '' = leave it to the engine's random picks). Lab ranking of docs/design/b2/data: Đổi Vận and Thu Phí Qua Đường lead in both modes
+    skReroll: 80,        // Đổi Vận (reroll): charge cost (it comes back after 6 rounds, 3 late)
+    skShift: 50,         // Thần Xúc Xắc (±1): charge cost
+    skExtra: 30,         // Cướp Đường (+1 square on a double): charge cost
+    skDouble: 60,        // value of a rolled double (the extra roll): a reroll gives it up, it is a 1 in 6 chance in the new roll
+    skNear: 300,         // landing: bonus when buying the square brings me one step from a monopoly win
+    skAtk: 150,          // an attack skill (Phong Tỏa, Đóng Băng, Chặn Lương, Tăng Giá Thuê, Khóa Kỹ Năng, Trộm Thẻ) needs an expected gain of at least this much
+    skFreeze: 250,       // Đóng Băng: what a lost turn costs a foe (× 1 + its lead), a foe one step from a win counts skStop more
+    skLock: 0.12,        // Phong Tỏa: share of the foe's cash (up to the starting capital) it cannot invest this turn (× 1 + its lead)
+    skStop: 400,         // control skills: extra value against a foe one step from a monopoly win
+    skSeal: 70,          // Khóa Kỹ Năng: per skill of the foe that is ready to act
+    skSwap: 120,         // Hoán Đổi: the landing on the foe's square must beat the normal roll by this much
+    skTrap: 80,          // Thiên La Địa Võng: the expected rent of the trap must reach this much
+    skLowCash: 0.4,      // Hóa Vàng: use before a roll when the cash is below this share of the starting capital (in a debt it is always used first)
   });
+
+  // the 2 skills a Hard seat picks in the lobby (an array of ids valid for the mode), or null = leave it to the engine's random picks. The lobby of a
+  // game with Khó seats (and the Balance Lab) puts the result in seats[s].skills; weights: skillPicks ('' = random)
+  function pickSkills(mode, weights) {
+    const ids = String(Object.assign({}, WEIGHTS, weights).skillPicks).split(',').map(x => x.trim()).filter(Boolean), SKM = skillModule();
+    return ids.length && SKM && SKM.validatePicks(SKM.REGISTRY, ids, { mode: mode === 'team' ? 'team' : 'solo' }).ok ? ids : null;
+  }
 
   function make(T, opts = {}) {
     const W = Object.assign({}, WEIGHTS, opts.weights || {}), M = BoardModel.of(T);
@@ -248,7 +271,124 @@
       return Math.max(0, T.r10(Math.min(cap, val)));
     }
 
+    // ── optional skills (V5a): expected value with one-step lookahead. No copy of the game and no search: every number comes from the board model,
+    // the rent / price functions of the engine and the marks in G.skills. A decided seat never gets the built-in skill rules, so this is the only place that uses skills ──
+    const SKM = skillModule(), REGS = T.SKILLS, P2 = k => (6 - Math.abs(k - 7)) / 36; // P2: chance of the sum k of two dice
+    const skp = id => REGS.byId[id].params;
+    const fx = (G, v, id) => !!G.skills.pl[v] && G.skills.pl[v].fx.some(f => f.id === id);
+    const skillOf = (legal, id) => legal.filter(a => a.t === 'skill' && a.id === id);
+    // what ending a move on square q is worth to s (money): the salary when it passes Start, the rent it would pay, the tax, Côn Đảo, or the income of the square it can buy
+    // (a group it completes is inside income(): the rent of the other squares of the group rises) or build on. ctx = { land, locked }
+    function landValue(G, s, q, wrap, ctx) {
+      const P = G.pl[s], t = SQ[q].t;
+      const v = wrap ? T.SALARY : 0;
+      if (t === 'tax') return v - T.netWorth(G, s) * T.TAX_RATE;
+      if (t === 'island') return v - W.jailTurn;
+      if (!T.isProp(q)) return v;
+      const p = G.props[q], o = p.owner;
+      if (o >= 0) {
+        if (o !== s && (T.isFoe ? T.isFoe(G, s, o) : true) && !p.mort && !G.pl[o].out) return v - T.rentFor(G, q, s);
+        if (o !== s || ctx.locked || t !== 'city' || p.lv >= 5) return v;
+        return P.cash >= T.cumCost(q, p.lv, p.lv + 1, G, s) ? v + Math.max(0, income(G, ctx.land, q, s, p.lv + 1) - income(G, ctx.land, q, s, p.lv)) : v;
+      }
+      if (ctx.locked) return v;
+      const cost = t === 'tour' ? T.tourPrice(G, s, q) : T.cumCost(q, 0, 1, G, s);
+      if (P.cash < cost) return v;
+      const lv = t === 'tour' ? 0 : 1;
+      return v + income(G, ctx.land, q, s, lv) + (nearWin(G, s, q, lv) ? W.skNear : 0);
+    }
+    const valAt = (G, s, ctx, k) => landValue(G, s, (G.pl[s].pos + k) % N, G.pl[s].pos + k >= N, ctx);
+    // the dice window: the squares are the dice total plus Thần Xúc Xắc's change plus Cướp Đường's extra square; the best use of Đổi Vận (reroll), Thần Xúc Xắc, Cướp Đường, or { t: 'go' }
+    function diceSkill(G, s, legal) {
+      const R = G.roll, ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') };
+      const memo = new Map(), val = k => { let x = memo.get(k); if (x === undefined) memo.set(k, x = valAt(G, s, ctx, k)); return x; };
+      const base = R.d[0] + R.d[1] + (R.adj || 0), dbl = R.d[0] === R.d[1];
+      const shifts = skillOf(legal, 'thienco'), extras = skillOf(legal, 'nguctrung'), reroll = skillOf(legal, 'thoikhong')[0];
+      const tp = shifts.length ? skp('thienco') : null;
+      // value of a total (no reroll left): Thần Xúc Xắc and Cướp Đường are used when they pay for their charge
+      const bestAt = (sum, dbl2, canShift, canExtra) => {
+        let best = { v: val(sum) + (dbl2 ? W.skDouble : 0), a: null };
+        if (canShift) for (const o of [1, -1]) {
+          const to = o > 0 ? sum + tp.delta : Math.min(sum, Math.max(tp.minMove, sum - tp.delta));
+          const v = val(to) + (dbl2 ? W.skDouble : 0) - W.skShift;
+          if (v > best.v) best = { v, a: { o } };
+        }
+        if (canExtra && dbl2) { const v = val(sum + 1) + W.skDouble - W.skExtra; if (v > best.v) best = { v, a: { extra: 1 } }; } // Cướp Đường: +1 square on any double (P5)
+        return best;
+      };
+      const now = bestAt(base, dbl, shifts.length > 0, extras.length > 0);
+      if (reroll) {
+        let ev = 0;
+        for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) ev += bestAt(a + b, a === b, shifts.length > 0, extras.length > 0).v / 36;
+        if (ev - W.skReroll > now.v) return reroll;
+      }
+      if (now.a && now.a.o) return shifts.find(a => a.opt === now.a.o) || { t: 'go' };
+      if (now.a && now.a.extra) return extras.find(a => a.opt === now.a.extra) || { t: 'go' };
+      return { t: 'go' };
+    }
+    // chance the foe passes Start with its next roll (it needs at least dist squares)
+    const reachP = dist => { let p = 0; for (let k = Math.max(2, dist); k <= 12; k++) p += P2(k); return p; };
+    const CARD_VALUE = { free: 220, half: 130, shield: 130, jail: 90, parity: 30 }; // what a stolen card is worth (money)
+    // the roll window (before the roll): Hóa Vàng, the attack skills with the best target, the trap; the best expected gain wins when it reaches its threshold
+    function rollSkill(G, s, legal) {
+      const P = G.pl[s], V0 = G.skills.v0, mine = T.netWorth(G, s), cand = [];
+      const add = (a, ev, min) => { if (ev >= min) cand.push({ a, ev }); };
+      // Hóa Vàng: free money, kept for a debt unless the cash is short (or the game is about to end)
+      for (const a of skillOf(legal, 'hoathach')) add(a, 0, P.cash < W.skLowCash * V0 || (G.maxRound && G.maxRound - G.round <= 1) ? 0 : Infinity);
+      const hit = v => !fx(G, v, 'mirror') && !fx(G, v, 'shield'); // a mirror turns the attack back, a shield eats it: the charge would be wasted
+      const lead = v => Math.max(-0.5, Math.min(1, (T.netWorth(G, v) - mine) / V0));
+      const nearWinFoe = v => T.goalsOf(G, v).some(x => x.max - x.n <= 1 && x.n > 0);
+      const rentFromV = (v, turns) => { // rent my side expects from foe v over its next turns
+        const f = M.fromPos(posOf(G, v), turns); let r = 0;
+        for (const i of T.PROPS) { const o = G.props[i].owner; if (o >= 0 && o !== v && !G.props[i].mort && !(T.isFoe ? T.isFoe(G, s, o) : o !== s)) r += f[i] * T.rentFor(G, i, v); }
+        return r;
+      };
+      const on = id => skillOf(legal, id).filter(a => hit(a.target) && !G.pl[a.target].jail);
+      for (const a of on('dinhthan')) add(a, W.skFreeze * (1 + lead(a.target)) + (nearWinFoe(a.target) ? W.skStop : 0) - rentFromV(a.target, 1), W.skAtk);
+      for (const a of on('phongtoa')) add(a, W.skLock * Math.min(G.pl[a.target].cash, V0) * (1 + lead(a.target)) + (nearWinFoe(a.target) ? W.skStop : 0), W.skAtk);
+      for (const a of on('tietlo')) {
+        const dist = N - G.pl[a.target].pos, p1 = reachP(dist);
+        add(a, T.SALARY * (p1 + (dist <= 24 ? 0.4 * (1 - p1) : 0)) * skp('tietlo').cutRate * 2, W.skAtk); // half of the salary moves to me and the foe loses it: a swing of twice the cut
+      }
+      for (const a of on('tauhoa')) add(a, (skp('tauhoa').rentMult - 1) * rentFromV(a.target, 2), W.skAtk);
+      for (const a of skillOf(legal, 'phongan')) {
+        if (!hit(a.target)) continue;
+        let n = 0;
+        for (const id of G.skills.pl[a.target].ids) if (REGS.byId[id].kind === 'active' ? SKM.usesLeft(G.skills, REGS, a.target, id) > 0 : id === 'mailo') n++;
+        add(a, W.skSeal * n, W.skAtk);
+      }
+      for (const a of skillOf(legal, 'dieuthu')) if (hit(a.target)) add(a, (CARD_VALUE[a.opt] || 0) * Math.min(skp('dieuthu').takeCount, G.pl[a.target].hold[a.opt]), W.skAtk);
+      // Hoán Đổi replaces the roll: worth the foe's square against what a normal roll is worth on average (no salary, nothing resolved on the way)
+      const swaps = skillOf(legal, 'dihinh').filter(a => hit(a.target) && !G.pl[a.target].bus);
+      if (swaps.length && !P.bus) {
+        const ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') };
+        let avg = 0; for (let k = 2; k <= 12; k++) avg += P2(k) * valAt(G, s, ctx, k);
+        for (const a of swaps) add(a, landValue(G, s, G.pl[a.target].pos, false, ctx) - avg, W.skSwap);
+      }
+      // the trap: my property that costs the foes most (chance × rent × laps)
+      const traps = skillOf(legal, 'diavong');
+      if (traps.length) {
+        const tp = skp('diavong'), live = foes(G, s).filter(v => !G.pl[v].jail && !G.pl[v].bus);
+        for (const a of traps) { let e = 0; for (const v of live) e += T.rentFor(G, a.i, v); add(a, e * tp.chance * tp.laps * (1 - M.landing[a.i]), W.skTrap); }
+      }
+      return cand.length ? cand.reduce((x, y) => (y.ev > x.ev ? y : x)).a : null;
+    }
+    // skills the Hard bot has no expected-value rule for (shield, ward, Ẩn Thân, Đi Đường Tắt, Hội Quân): the built-in rules of the engine decide those
+    const FALLBACK = ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu'];
+    function skillAct(G, s, legal) {
+      if (!G.skills.pl[s] || !legal.some(a => a.t === 'skill')) return null;
+      if (G.step === 'dice') return G.roll ? diceSkill(G, s, legal) : null;
+      if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || null; // before anything is sold
+      if (G.step !== 'roll') return null;
+      const a = rollSkill(G, s, legal);
+      if (a) return a;
+      if (G.pl[s].bus || !T.botSkillPick) return null; // a ticket turn has no dice to replace
+      const b = T.botSkillPick(G, s);
+      return b && FALLBACK.includes(b.id) ? b : null;
+    }
+
     function decide(G, s, legal) {
+      if (W.skills && G.skills && (G.step === 'dice' || G.step === 'debt' || G.step === 'roll')) { const a = skillAct(G, s, legal); if (a) return a; }
       if (W.jail && G.step === 'jail') return jail(G, s, legal);
       if (W.debt && G.step === 'debt' && G.debt) return debt(G, s, legal);
       if (W.repay && (G.step === 'roll' || G.step === 'end')) {
@@ -261,8 +401,9 @@
       if (W.picks && G.step === 'pick' && G.pick) return pick(G, s, legal);
       return null; // the built-in computer plays every other decision
     }
+    decide.pickSkills = mode => pickSkills(mode, W);
     decide.bidMax = bidMax; // auctions are not turns, so the controller has no hook for them yet (see docs/design/team-skills.md V3)
     return decide;
   }
-  return { make, WEIGHTS };
+  return { make, WEIGHTS, pickSkills };
 });

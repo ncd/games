@@ -121,7 +121,9 @@ function playOne(T, cfg, index) {
   const seatSpecs = cfg.policy ? Policies.assign(cfg.policy, n, index, cfg.players[1] - cfg.players[0] + 1) : null; // policy of each seat
   let refused = 0;
   const sk = skillsOn(cfg) ? {} : null; // skill telemetry of this game (B0): seat -> skill id -> kind -> { n, value }; a game without skills collects nothing
-  const r = runGame(T, { seed, seats: botSeats(T, n, cfg.chars), maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
+  const seats = botSeats(T, n, cfg.chars);
+  if (seatSpecs && skillsOn(cfg)) Policies.seatPicks(seatSpecs, cfg.opts && cfg.opts.mode).forEach((ids, s) => { if (ids && seats[s]) seats[s].skills = ids; }); // V5a: a Hard seat picks its 2 skills (the others are drawn by the engine)
+  const r = runGame(T, { seed, seats, maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
     decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, plays: seatSpecs && skillsOn(cfg) ? Policies.makePlays(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
     onMetric: sk ? e => { const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; } : null });
   const rec = { index, seed, players: n, phase: r.phase, winner: r.winner, winnerChar: typeof r.winner === 'number' && r.G.pl[r.winner] ? r.G.pl[r.winner].char : null,

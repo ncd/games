@@ -44,7 +44,8 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         // máy chơi Khó (G.botHard, chủ phòng chọn): Bot v2 quyết định thay cho máy có sẵn ở những bước nó biết làm
         const hard = Strategic.make(T);
         ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0,
-          decide: (g, s, legal) => (g.botHard ? hard(g, s, legal) : null) });
+          decide: (g, s, legal) => (g.botHard ? hard(g, s, legal) : null),
+          plays: g => !!g.botHard }); // only Khó is a decided seat (as in the page): Thường keeps the built-in computer and its built-in skill rules
         G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' }, maps ? { map: key } : {});
         ctl.setG(G);
       }
@@ -163,8 +164,10 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         const skillsOn = !!G.skillsOn && !!T.SKILLS, fresh = Object.assign({}, f, skillsOn ? { skills: { picks: 'random' } } : {});
         delete G.skills; delete G.roll;
         const cleanPicks = seats => { for (const x of seats) if (x && x.skills && !T.skillPicksOk(x.skills, f.mode)) delete x.skills; return seats; };
+        // V5a: a computer seat of a Khó table picks the strong pair of the bot (pickSkills); a Thường computer is drawn by the engine (computers have no lobby picks of their own)
+        const botPicks = seats => { const ids = skillsOn && G.botHard ? Strategic.pickSkills(f.mode) : null; for (const x of seats) if (x && x.type === 'bot') { if (ids) x.skills = ids.slice(); else delete x.skills; } return seats; };
         if (restart) {
-          Object.assign(G, T.freshGame(cleanPicks(G.seats), roundsOf(len), cash, fresh), { seq: G.seq }, f);
+          Object.assign(G, T.freshGame(botPicks(cleanPicks(G.seats)), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         } else {
           let seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
           if (G.teamMode) {
@@ -177,7 +180,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           if (seats.filter(Boolean).length < 2) return;
           if (seats.some((x, k) => x && x.remote && k !== owner && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)
           if (G.charRand) for (const x of seats) if (x) x.char = null; // nhân vật ngẫu nhiên: freshGame chia lại, không trùng nhau
-          Object.assign(G, T.freshGame(cleanPicks(seats), roundsOf(len), cash, fresh), { seq: G.seq }, f);
+          Object.assign(G, T.freshGame(botPicks(cleanPicks(seats)), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         }
         ctl.commit({ type: 'start', steps: T.startSteps(G) });
       }

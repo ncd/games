@@ -22,16 +22,17 @@ const { TEAM_PLAYER } = require('./team.js');
 
 // name → { defaults: weights object | null (no weights), files: sources the policy depends on (repo-relative, for the run's engine hash),
 //          make(T, weights) → decide(G, s, legal) | null (null = the built-in computer),
-//          usesSkills: does the policy choose skill actions itself (default true; strategic: false, it never does) }
+//          usesSkills: does the policy choose skill actions itself (default true; strategic: true since V5a, its `skills` weight switches that off),
+//          picks(weights, mode) → [idA, idB] | null (optional): the skills the policy picks in the lobby for its seat; null / no function = the engine's random picks }
 const REGISTRY = new Map();
 function register(name, def) {
   if (!/^[a-z][\w-]*$/.test(name)) throw new Error(`policy name "${name}" must be lower case letters, digits, _ or -`);
   if (REGISTRY.has(name)) throw new Error(`policy "${name}" is already registered`);
   if (typeof def.make !== 'function') throw new Error(`policy "${name}" has no make(T, weights)`);
-  REGISTRY.set(name, { defaults: def.defaults || null, files: def.files || [], make: def.make, usesSkills: def.usesSkills !== false });
+  REGISTRY.set(name, { defaults: def.defaults || null, files: def.files || [], make: def.make, usesSkills: def.usesSkills !== false, picks: def.picks || null });
 }
 register('builtin', { make: () => null });
-register('strategic', { usesSkills: false, defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
+register('strategic', { picks: (weights, mode) => Strategic.pickSkills(mode, weights), defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
 
 // Lab personalities (L6, balance/personalities.js): default (= builtin), random, aggressive, conservative, investor, tactical
 for (const [name, def] of Object.entries(PERSONALITIES)) register(name, { defaults: def.defaults, files: ['balance/personalities.js'], make: def.make, usesSkills: def.usesSkills });
@@ -125,6 +126,10 @@ function makeDecide(T, seatSpecs) {
 // then the controller default applies (every seat decided / no hook at all).
 const decides = (T, spec) => !!instance(T, spec);
 const usesSkills = spec => REGISTRY.get(parseSpec(spec).name).usesSkills;
+// lobby picks of each seat (V5a): the policy's own picks (strategic: pickSkills) or undefined = the engine draws them; only for seats whose policy has `picks`
+function seatPicks(seatSpecs, mode) {
+  return seatSpecs.map(spec => { if (!spec) return undefined; const p = parseSpec(spec), d = REGISTRY.get(p.name); return d.picks ? d.picks(p.weights, mode) || undefined : undefined; });
+}
 function makePlays(T, seatSpecs) {
   const per = seatSpecs.map(spec => !!spec && decides(T, spec));
   if (per.every(Boolean) || !per.some(Boolean)) return null;
@@ -137,4 +142,4 @@ function mixesBuiltin(T, policy) {
   return decides(T, policy.base) !== decides(T, policy.alt);
 }
 
-module.exports = { register, usesSkills, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };
+module.exports = { register, usesSkills, seatPicks, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };

@@ -14,7 +14,8 @@ const { runGame, botSeats } = require('../balance/runner.js');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const GAMES = +arg('games', 40), TIMEOUT = +arg('timeout', 100), N = +arg('players', 4), SLOW = String(arg('slow', '1,4,6')).split(',').map(Number);
-const OPTS = { mortOn: true, aucOn: true, loanOn: true };
+const SKILLS = process.argv.includes('--skills'); // V5a: optional skills on; the Hard seat picks its skills (pickSkills), the others are the built-in computer with its skill rules
+const OPTS = Object.assign({ mortOn: true, aucOn: true, loanOn: true }, SKILLS ? { skills: true } : {});
 const pct = (a, q) => { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
 const f = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : '-');
 
@@ -49,7 +50,9 @@ function playAll(client, k, seeds) {
       if (!r.action) out.fallbacks++;
       return r.action;
     };
-    const r = runGame(T, { seed, seats: botSeats(T, N), opts: OPTS, decide });
+    const seats = botSeats(T, N);
+    if (SKILLS) seats[me].skills = require('./strategic.js').pickSkills('solo');
+    const r = runGame(T, { seed, seats, opts: OPTS, decide, ...(SKILLS ? { plays: (G, s) => s === me } : {}) });
     const c1 = process.cpuUsage(c0);
     out.wins.push(r.winner === me ? 1 : 0);
     out.cpuMs.push((c1.user + c1.system) / 1000); // includes the worker thread: it shares the process

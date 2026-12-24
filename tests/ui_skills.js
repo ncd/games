@@ -218,14 +218,14 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       await ctx.close();
     }
     {
-      // plays(G, s): a Thường computer uses its skill by the built-in rules, a Khó computer (a decided seat) does not
+      // plays(G, s): a Thường computer uses its skill by the built-in rules, a Khó computer (a decided seat) plays by the bot: V5a, Bế Quan has no EV rule, so Khó falls back to the same built-in rule and uses it too
       for (const hard of [false, true]) {
         const { ctx, p } = await start(b, pg, 1024, 768, false, ['sucdia', 'thienco'], 2);
         const used = await p.evaluate(`(async () => { ctl.stop(); G.botHard = ${hard}; G.skills.pl[1].ids = ['bequan', 'thienco']; G.seats[1].skills = ['bequan', 'thienco'];
           G.turn = 1; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[1].cash = 100; G.pl[1].jail = 0; animating = false; paint(); drive(null);
           for (let i = 0; i < 40 && !(G.skills.pl[1].used.bequan > 0) && G.turn === 1; i++) await new Promise(r => setTimeout(r, 250));
           return G.skills.pl[1].used.bequan || 0; })()`);
-        ok(hard ? used === 0 : used === 1, `${tag}: ${hard ? 'Khó' : 'Thường'} computer ${hard ? 'does not use' : 'uses'} its skill by the built-in rules (the page passes plays): Bế Quan used ${used}x`);
+        ok(used === 1, `${tag}: ${hard ? 'Khó' : 'Thường'} computer uses Bế Quan by the built-in fallback rule (the page passes plays): used ${used}x`);
         await ctx.close();
       }
     }

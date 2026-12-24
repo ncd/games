@@ -54,11 +54,14 @@ const t0 = Date.now();
   for (const id of sum.unwired) ok(!W.wired.includes(id), `${id} is listed as unwired`); // listed in the printout above, never failed
   ok(sum.created > 0 && sum.legal.states === 0, 'bank money created by skills is counted');
   // the strategic bot plays without the skills (it never returns a skill action): its seats only trigger passives; the built-in computer and the personalities use them
-  { // the strategic bot as it is: plays whole tables and mixed ones, finishes, is never refused, never activates a skill (it only decides the visit / debt / jail / picks)
+  { // the strategic bot as it is (V5a: it chooses its own skills by expected value): plays whole tables and mixed ones, finishes, is never refused, uses skills; with the weight `skills: false` (the Hard bot before V5a) it never activates one
     const scfg = Sim.normalizeCfg({ seed: SEED, games: 6, legalSamples: 0, policies: ['strategic', 'builtin'] });
     const sres = await Sim.playAll(scfg, [0, 1, 2, 3, 4, 5], 1), ssum = Sim.summarize(sres, scfg);
     ok(ssum.finished === 6 && ssum.refused === 0 && ssum.ok, 'strategic games: finished, never refused, invariants: ' + JSON.stringify(ssum.violations));
-    ok(ssum.byPolicy.strategic && ssum.byPolicy.strategic.uses === 0 && ssum.byPolicy.strategic.seats > 0, 'the strategic bot never activates a skill (as it is)');
+    ok(ssum.byPolicy.strategic && ssum.byPolicy.strategic.uses > 0 && ssum.byPolicy.strategic.seats > 0, 'the strategic bot activates skills (V5a): ' + JSON.stringify(ssum.byPolicy.strategic));
+    const OFF = 'strategic:{"skills":false}', ocfg = Sim.normalizeCfg({ seed: SEED, games: 6, legalSamples: 0, policies: [OFF, 'builtin'] });
+    const osum = Sim.summarize(await Sim.playAll(ocfg, [0, 1, 2, 3, 4, 5], 1), ocfg), orow = osum.byPolicy[OFF] || osum.byPolicy.strategic;
+    ok(osum.finished === 6 && osum.refused === 0 && osum.ok && orow && orow.uses === 0 && orow.seats > 0, 'the strategic bot with skills off never activates a skill: ' + JSON.stringify(osum.byPolicy));
   }
   // mixed tables: a builtin seat is not decided (plays(G, s) is false), so it uses the built-in skill rules next to a bot (tests/balance_plays.js has the numbers)
   ok(sum.byPolicy['mixed:builtin'] && sum.byPolicy['mixed:builtin'].uses > 0, 'builtin seats of mixed tables activate skills');

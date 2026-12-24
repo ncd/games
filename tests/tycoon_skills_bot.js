@@ -171,8 +171,8 @@ for (const board of BOARDS) {
   // a computer never uses a skill that is not wired (and never one of a passive pick)
   const off = runGame(T, { seed: 7, seats: botSeats(T, 4), opts: { mortOn: true, aucOn: true, loanOn: true }, onCommit: (ev, G) => { for (const s2 of ev.steps || []) if (s2.k === 'skill') fail(`${W} skills off: a skill step`); ok(G.step !== 'dice', `${W} skills off: a dice step`); } });
   ok(off.phase === 'over', `${W} skills off game finished`);
-  // the strategic computer ("Khó", a decide hook that plays a plain roll): it never gets the built-in skill rules (owner decision, S3), the game finishes, every action is accepted
-  const hard = Strategic.make(T), hs = { uses: 0, rejects: 0, finished: 0 };
+  // the strategic computer with `skills: false` (a decide hook that plays a plain roll; V5a: Khó uses skills by default, tycoon-bots/test/skills.js): it never gets the built-in skill rules (owner decision, S3), the game finishes, every action is accepted
+  const hard = Strategic.make(T, { weights: { skills: false } }), hs = { uses: 0, rejects: 0, finished: 0 };
   for (const [seed, mode] of [[1, 'solo'], [2, 'solo'], [3, 'team'], [4, 'team'], [5, 'solo']]) {
     const g = play(T, seed, 4, mode, { decide: hard, onReject: () => { hs.rejects++; } });
     hs.finished += g.r.phase === 'over' ? 1 : 0; hs.uses += Object.values(g.st.uses).reduce((p, q) => p + q, 0);
