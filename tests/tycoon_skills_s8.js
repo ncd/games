@@ -344,7 +344,7 @@ for (const board of BOARDS) {
       }
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
-        for (const [id, m] of Object.entries(limit)) if ((S.pl[s].used[id] || 0) > m) fail(`${W} seed ${seed}: ${id} used ${S.pl[s].used[id]} > ${m}`);
+        for (const [id, m] of Object.entries(limit)) if (K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m}; the used counter only counts uses, charges come back)`);
       }
       for (const [table, name] of [['traps', 'trap'], ['wards', 'ward']]) for (const sq of Object.keys(S[table])) { const e = S[table][sq]; if (G.props[sq].owner !== e.owner || (G.pl[e.owner] && G.pl[e.owner].out)) fail(`${W} seed ${seed}: dangling ${name} on ${sq}`); }
     } });

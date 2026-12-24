@@ -7,6 +7,7 @@
 'use strict';
 const { runGame, botSeats } = require('../balance/runner.js');
 const { makeRng } = require('../balance/rng.js');
+const { exhaust } = require('./lib_recharge.js');
 const K = require('../tycoon-skills/skills.js');
 const BOARDS = process.argv[2] ? [process.argv[2]] : ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
@@ -549,12 +550,12 @@ for (const board of BOARDS) {
   throwAt(h, 0, [3, 4], { again: true, doubles: 1 }); ok(h.G.step !== 'dice' && h.S.pl[0].used.thienco === 1, `${W} Thiên Cơ used up: nothing opens on the extra roll`);
   h.S.pl[0].laps++; h.G.pl[0].laps++; K.tickLap(h.S, 0, h.G.pl[0].laps); throwAt(h, 0, [3, 4]); ok(h.G.step !== 'dice', `${W} Thiên Cơ is per match: a new lap does not renew it`);
   // Ngục Trung: 2 per match; the intents are refused without a trace once used up (a second skill keeps the step open)
-  h = mk(T, { picks: [['nguctrung', 'thienco']] }); mark(h, 0, { id: 'jailExit' }); h.S.pl[0].used.nguctrung = 2; throwAt(h, 0, [1, 2]);
+  h = mk(T, { picks: [['nguctrung', 'thienco']] }); mark(h, 0, { id: 'jailExit' }); exhaust(h.S, 0, 'nguctrung'); throwAt(h, 0, [1, 2]);
   ok(h.G.step === 'dice', `${W} the step is open for Thiên Cơ`);
   for (let o = 0; o <= 3; o++) refused(h, 0, { t: 'skill', id: 'nguctrung', opt: o }, `${W} Ngục Trung used up, opt ${o}`);
   exactDice(h, 0, `${W} Ngục Trung used up`);
   // refused intents leave no trace: wrong stage / operands / limits (a snapshot of G and of the log)
-  h = mk(T, { picks: [['thoikhong', 'thienco']] }); throwAt(h, 0, [1, 2]); h.S.pl[0].used.thienco = 1; h.S.pl[0].lapUsed.thoikhong = { lap: 0, n: 1 };
+  h = mk(T, { picks: [['thoikhong', 'thienco']] }); throwAt(h, 0, [1, 2]); exhaust(h.S, 0, 'thienco'); h.S.pl[0].lapUsed.thoikhong = { lap: 0, n: 1 };
   ok(h.G.step === 'dice', `${W} (forced open)`);
   for (const a of [{ t: 'skill', id: 'thoikhong' }, { t: 'skill', id: 'thienco', opt: 1 }, { t: 'skill', id: 'thienco', opt: -1 }]) refused(h, 0, a, `${W} limit reached: ${key(a)}`);
   eq(h.T.legalActions(h.G, 0), [{ t: 'go' }], `${W} limits reached: only go`);

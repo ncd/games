@@ -200,7 +200,7 @@ for (const board of BOARDS) {
     const sd = P('sucdia'), tk = P('thoikhong'), tc = P('thienco');
     eq([sd.uses, sd.minSteps, sd.maxSteps, tk.uses, tc.uses, tc.delta, tc.minMove], [1, 1, 4, 1, 1, 1, 1], `${W} registry numbers of skills 9 / 10 / 11`);
     const R = T.SKILLS.byId;
-    eq([R.sucdia.limit.per, R.thoikhong.limit.per, R.thienco.limit.per, R.dihinh.limit.per], ['match', 'lap', 'match', 'match'], `${W} limits: 9 / 11 / 12 once per match, 10 once per lap`);
+    eq([R.sucdia.limit.per, R.thoikhong.limit.per, R.thienco.limit.per, R.dihinh.limit.per], ['recharge', 'lap', 'recharge', 'recharge'], `${W} limits: 9 / 11 / 12 recharge (8 / 4 rounds), 10 once per lap`);
     eq([R.sucdia.window, R.thoikhong.window, R.thienco.window, R.dihinh.window], [['roll'], ['dice'], ['dice'], ['roll']], `${W} windows`);
     // Súc Địa: every opt moves exactly opt squares, with salary at Start and no dice
     for (let k = sd.minSteps; k <= sd.maxSteps; k++) {
@@ -237,12 +237,13 @@ for (const board of BOARDS) {
       const S = G.skills;
       for (const x of ev.steps || []) if (x.k === 'skill') {
         if (!Object.keys(x).every(f => ALLOWED.includes(f))) fail(`${W} seed ${seed}: unknown field in a skill step ${JSON.stringify(x)}`);
+        if (x.outcome === 'effect' && x.what === 'recharge') { if (!(x.n >= 1)) fail(`${W} seed ${seed}: recharge step without n ${JSON.stringify(x)}`); continue; } // P1: a spent use came back (tests/tycoon_skills_recharge.js checks the timing)
         st.uses[x.id] = (st.uses[x.id] || 0) + 1;
         if (x.id === 'dihinh') { if (x.blocked) st.blocked++; else st.swaps++; if (x.outcome !== 'use' || !Number.isInteger(x.on) || x.on === x.s) fail(`${W} seed ${seed}: Di Hình step ${JSON.stringify(x)}`); }
       }
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
-        for (const [id, m] of Object.entries(limit)) if ((S.pl[s].used[id] || 0) > m) fail(`${W} seed ${seed}: ${id} used ${S.pl[s].used[id]} > ${m}`);
+        for (const [id, m] of Object.entries(limit)) if (K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m}; the used counter only counts uses, charges come back)`);
       }
     } });
     return { r, refused };

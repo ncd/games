@@ -11,6 +11,7 @@
 'use strict';
 const { runGame, botSeats } = require('../balance/runner.js');
 const { makeRng } = require('../balance/rng.js');
+const { refill } = require('./lib_recharge.js');
 const K = require('../tycoon-skills/skills.js');
 const BOARDS = process.argv[2] ? [process.argv[2]] : ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
@@ -226,7 +227,7 @@ for (const board of BOARDS) {
       ok(h.S.pl[0].fx.some(f => f.id === 'rentUp') && K.hasMark(h.S, 0, 'mirror') && !h.S.pl[1].fx.some(f => f.id === 'rentUp'), `${W} 15: not reflected by the mirror`);
       // a skill shield of the target blocks it (spent)
       h = fresh(); mark(h, 0, { id: 'shield', by: 0 }); h.G.turn = 1; use(h, 1, TH(0)); ok(!h.S.pl[0].fx.some(f => f.id === 'rentUp') && !K.hasMark(h.S, 0, 'shield') && h.S.pl[1].used.tauhoa === 1, `${W} 15: a shield blocks it`);
-      h = fresh(); h.G.turn = 1; use(h, 1, TH(0)); h.G.turn = 1; h.G.step = 'roll'; h.S.pl[1].used.tauhoa = 0; ok(!use(h, 1, TH(0)), `${W} 15: one mark per target at a time (Q3)`); }
+      h = fresh(); h.G.turn = 1; use(h, 1, TH(0)); h.G.turn = 1; h.G.step = 'roll'; refill(h.S, 1, 'tauhoa'); ok(!use(h, 1, TH(0)), `${W} 15: one mark per target at a time (Q3)`); }
 
     // 16 Tiệt Lộ: the next salary of the target is cut by share(salary, cutRate, 10); the user gets the cut; the move step shows the net salary; one mark per target
     { let h = fresh(); h.G.turn = 2; h.G.step = 'roll'; ok(use(h, 2, TL(0)), `${W} 16: accepted`); ok(!use(h, 2, TL(1)) && h.S.pl[2].used.tietlo === 1, `${W} 16: once per match`);
@@ -299,6 +300,7 @@ for (const board of BOARDS) {
       const S = G.skills;
       for (const x of ev.steps || []) if (x.k === 'skill') {
         if (!Object.keys(x).every(f => ALLOWED.includes(f))) fail(`${W} seed ${seed}: unknown field in a skill step ${JSON.stringify(x)}`);
+        if (x.outcome === 'effect' && x.what === 'recharge') { if (!(x.n >= 1)) fail(`${W} seed ${seed}: recharge step without n ${JSON.stringify(x)}`); continue; } // P1: a spent use came back (tests/tycoon_skills_recharge.js checks the timing)
         st.uses[x.id] = (st.uses[x.id] || 0) + 1;
         if (x.id === 'dieuthu') {
           if (x.outcome !== 'use' || !Number.isInteger(x.on) || x.on === x.s) fail(`${W} seed ${seed}: Diệu Thủ step ${JSON.stringify(x)}`);
@@ -308,7 +310,7 @@ for (const board of BOARDS) {
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
         if (G.pl[s] && G.pl[s].hold.parity > 3) fail(`${W} seed ${seed}: parity cards above the cap`);
-        for (const [id, m] of Object.entries(limit)) if ((S.pl[s].used[id] || 0) > m) fail(`${W} seed ${seed}: ${id} used ${S.pl[s].used[id]} > ${m}`);
+        for (const [id, m] of Object.entries(limit)) if (K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m}; the used counter only counts uses, charges come back)`);
       }
       // cards are only moved between seats: the total of each type never grows by a theft (draws and uses change it, so only checked on commits that hold a Diệu Thủ step)
       if (ev.steps && ev.steps.some(x => x.k === 'skill' && x.id === 'dieuthu' && x.n > 0)) {

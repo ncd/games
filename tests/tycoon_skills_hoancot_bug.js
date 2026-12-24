@@ -6,6 +6,7 @@
 //   node tests/tycoon_skills_hoancot_bug.js [tycoon-hex | tycoon2:square | tycoon2:hex]   (default: all three)
 'use strict';
 const { makeRng } = require('../balance/rng.js');
+const { exhaust } = require('./lib_recharge.js');
 const BOARDS = process.argv[2] ? [process.argv[2]] : ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
 const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
@@ -97,7 +98,7 @@ for (const board of BOARDS) {
       const st = h.log.slice(n).flatMap(e => e.steps), full = h.G.pl[0].cash;
       ok(!st.some(x => x.k === 'bankrupt') && !h.G.pl[0].out, `${tag}: not bankrupt (loan ${LOAN})`); ok(st.some(x => x.k === 'repay' && x.due), `${tag}: loan repaid`); ok(!marked(h) && full >= 0, `${tag}: mark gone`); }
     // ── a SECOND debt gets no mark: the skill covers only the first debt (texts.js, O11); the sale is at 50 % and the instant test too ──
-    { const h = mk(T), tag = `${tag0} second debt`; setup(h, pair, cash); h.G.skills.pl[0].used.hoancot = 1;
+    { const h = mk(T), tag = `${tag0} second debt`; setup(h, pair, cash); exhaust(h.G.skills, 0, 'hoancot');
       const st = land(h);
       ok(!marked(h) && !st.some(x => x.k === 'skill' && x.id === 'hoancot'), `${tag}: no mark`);
       ok(st.some(x => x.k === 'bankrupt') && h.G.pl[0].out, `${tag}: bankrupt at the half value (documented)`);

@@ -814,3 +814,57 @@ sale and the `trigger` stays one per debt that had a sale, `tests/tycoon_skills_
 unsold first debt still has the mark; after a sold one it has none), `tycoon-skills/texts.js` (`when`, `limits`, the first note), the rules hub, the picker tooltip, the sandbox scenarios,
 `docs/design/team-skills.md` (the Hoán Cốt entry and O11), §2.6 / §9.5 of this document. Golden traces are not affected (the skills-on golden games carry empty picks). Until Q6 is merged the row
 "Hoán Cốt spent" of §9.5 stays the truth of the code.
+
+### 9.12 Recharge cadence: the `per: 'recharge'` limit (decision of 2026-12-24, task P1)
+
+Decided by the approver (`docs/design/pacing/decisions.md` §2b-2c): the 20 skills that were limited per match now regain their use over the match, so a skill is
+used about 4 times per seat and match instead of 1.5. Engine, registry, texts and Lab are done by P1; the UI (limit text in the page, cooldown badge, rules hub,
+picker, animation of the new step, sandbox counter) is task P2.
+
+**The rule (one sentence for the players).** *A spent use comes back `rechargeRounds` table rounds after the round in which it was spent; when it was spent in round
+`lateRound` or later, it comes back after `rechargeLate` rounds. Every spent use has its own clock. You never hold more than `uses` charges.* In symbols: a use in round `r` is ready again in round
+`r + (r >= lateRound ? rechargeLate : rechargeRounds)`; the use is possible from the first action of that round (the charge returns at the round change, before the
+first turn of the round). The wait is measured in rounds of the table (`G.round`, the counter that already ends a seal), so a frozen or skipped turn does not stop it.
+
+| | Normal skills (17 actives and the limited passives) | Control class (`dinhthan`, `phongan`, `phongtoa`, `diavong`) |
+|---|---|---|
+| `rechargeRounds` / `rechargeLate` / `lateRound` | 8 / 4 / 20 | 10 / 5 / 20 |
+| used in round 3 | back in round 11 | back in round 13 |
+| used in round 19 | back in round 27 (the wait is the normal one: it is decided by the round of the use) | back in round 29 |
+| used in round 20 | back in round 24 | back in round 25 |
+| used in round 30 | back in round 34 | back in round 35 |
+
+Why the round of the use decides (and not a mix of the two waits): one number to read, and a test can state it in one line; the price is a jump at round 20 (a use in round 19
+waits 8, one in round 20 waits 4), which the numbers accept: a late wait of 4 is what makes rounds 31 to 40 as active as rounds 11 to 20.
+
+* **Registry** (`tycoon-skills/skills.js`): limit kind `recharge` next to `match` / `lap` / `group` / `none` (`match` stays a valid kind, no skill uses it now). The 20 skills that
+  had `per: 'match'` have `per: 'recharge'`; `limit` = `{ per, n: uses, every, late, from }`. Three params per such skill, with ranges, validated by `withSkillParams` and the
+  Lab's `balance/validate.js` like every other param (`skills.<id>.params`): `rechargeRounds` (integer 1..40), `rechargeLate` (1..40), `lateRound` (1..99). A skill that does not
+  recharge (thoikhong, mailo, tamlinh, thienhang, nhatban) has none of them, so a candidate that names them is refused (`unknown param`). Unchanged: those five.
+* **State.** `G.skills.pl[s].used[id]` keeps counting every use of the match (statistics). New, written only when a recharging skill is used for the first time (a game that never
+  uses one has the same state as before): `rc[id] = { cap, every, late, from, q: [{ at, due }] }`: one entry per charge spent and not back yet (`at` = round of the use,
+  `due` = `at + wait(at)`), the rest is the rule copied at the first use so `tickRound` needs no registry. `usesLeft` = `uses - q.length`. `SK.countUse(S, reg, seat, id[, n])` books uses
+  and clocks (`spend` calls it; tests use it through `tests/lib_recharge.js`).
+* **Several charges** (`uses` 2 or 3, kimdan / nguctrung, or a candidate): each charge recharges INDEPENDENTLY, `due = at + wait(at)`; a second use never moves another clock and
+  nothing is chained. `uses` 2 used in rounds 2 and 3: back in rounds 10 and 11; both in round 2: both in round 10; rounds 2 and 5: 10 and 13; rounds 19 and 20: 27 and 24 (the later use
+  comes back first). A charge used after another came back starts a fresh clock. A jump of several rounds in one tick returns every charge that is due. The event's `n` is the number
+  of stored charges right after that return.
+* **`tickRound(S, round)`** returns what it always returned (the seats whose seal ended); the array carries a non-enumerable `recharged`: `[{ seat, id, n }]`, `n` = charges now.
+  New helper `nextCharge(S, seat, id)` = the round the next charge returns, or `null` (for the badge "còn N vòng" of P2).
+* **Engine** (`tycoon-hex/engine.js` `skillRound`, regenerated into `tycoon2/engine.js`): at every round change, after the seal ends, one step per returned charge:
+  `{ k: 'skill', id, s, outcome: 'effect', what: 'recharge', n }` and one telemetry event `kind: 'recharge'` (value 0; `KINDS` of `tycoon-skills/skills.js` and `balance/skillsim.js`).
+  A seat that is out of the game gets neither. The step is additive: room, transport and replay carry it unchanged; a UI that does not know it must ignore it. Nothing changes with
+  skills off or with empty picks (golden traces identical).
+* **Computer.** `botSkillPick` / `legalActions` read `canUse` / `usesLeft`, so a spent skill is not proposed and a returned one is again; no bot rule changed.
+* **Texts** (`tycoon-skills/texts.js`): the limit sentence of the 20 skills is generated: `Hồi lại sau N vòng kể từ vòng dùng; nếu dùng từ vòng L trở đi thì sau M vòng.` and, only when `uses` > 1,
+  `Mỗi lượt đã dùng hồi riêng; giữ được tối đa K lượt cùng lúc.` Hoán Cốt's "first debt only" wording is gone (a charge covers one debt; it comes back like any other).
+* **Hóa Thạch** `amountV0` 0.05 -> 0.12 in the same unit (the only value change; 240 / 360 at V0 2000 / 3000).
+* **Checks.** `tycoon-skills/test/skills.js` (the rule table above, state, params, ranges), `tycoon-skills/test/texts.js`, `tests/tycoon_skills_recharge.js` (engine: timing in rounds
+  3 / 19 / 20 / 33, control class, Lab params, step and telemetry, skills off, computer), `balance/skillsim.js` (per commit, EVERY return is checked to the exact round: each spent charge has its clock `{ at, due }`, a clock never moves, a charge is gone exactly when `G.round >= due`, each
+  has its step and its event, no step for a seat that was already out, the used counter equals the use steps, never more than `uses` stored; the use round is G.round of the commit, only a commit that changes
+  the round accepts the round before as well) and `tests/balance_skillsim_mut.js` (nine new mutants: early, never, late rule ignored, clock restarts, chain from the previous clock, chain from now, step missing, telemetry missing, step for an out seat).
+  The re-recorded hashes of `tests/balance_plays.js` are the two skills-on sets; every skills-off set is as before.
+* **Measured** (hex Solo, 4 computers, 1,500 games, seed 31, `balance/skillreport.js --lift 0`): active uses per seat 1.55 -> 4.11; median uses of an active skill 1.0 -> 2.7;
+  mean game length 29.3 -> 29.8 rounds. Record: `balance/HISTORY.md`.
+* **PROVISIONAL**: the class split (10 / 5 for the control skills, 8 / 4 for the rest) until task P0 has measured it; the "round of the use decides" rule; (the chained clock was dropped in review: independent clocks);
+  passives (hoancot, kimdan, nguctrung, dongsinh) recharge like actives; a seat that is sealed keeps its clocks running (a sealed skill is not usable, the charge still returns).

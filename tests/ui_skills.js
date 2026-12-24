@@ -179,7 +179,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       // everybody's skills on the cards; computers too; state from G.skills; one away toggle
       for (const [w, h, mob] of [[1024, 768, false], [844, 390, true]]) {
         const { ctx, p } = await start(b, pg, w, h, mob, ['sucdia', 'thienco'], 3);
-        await p.evaluate(`(() => { ctl.stop(); G.skills.pl[1].used.bequan = 1; G.skills.pl[1].ids = ['bequan', 'phongan']; G.seats[1].skills = ['bequan', 'phongan']; paint(); })()`);
+        await p.evaluate(`(() => { ctl.stop(); TycoonSkills.countUse(G.skills, SKREG, 1, 'bequan'); G.skills.pl[1].ids = ['bequan', 'phongan']; G.seats[1].skills = ['bequan', 'phongan']; paint(); })()`);
         const k = await p.evaluate(`(() => { const cards = [...document.querySelectorAll('#players .pl')]; return { cards: cards.length, withIcons: cards.filter(c => c.querySelectorAll('.pl-sk .ski').length === 2).length,
           tips: cards.every(c => [...c.querySelectorAll('.ski')].every(i => i.title.length > 20 && i.getAttribute('aria-label'))), used: !!document.querySelector('.pl.s1 .ski.used[data-skill="bequan"]'), ready: !!document.querySelector('.pl.s1 .ski:not(.used):not(.blocked)[data-skill="phongan"]'),
           vis: cards.every(c => { const r = c.querySelector('.pl-sk').getBoundingClientRect(), q = c.getBoundingClientRect(); return r.width > 0 && r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }) }; })()`);

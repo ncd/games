@@ -46,10 +46,10 @@
   const ENTRIES = {
     hoancot: (p, h) => ({
       summary: `Khi vỡ nợ, bán đất cho ngân hàng được ${pct(p.sellRate)} số tiền đã đầu tư.`,
-      when: `Tự động, khi bạn không đủ tiền trả một khoản bắt buộc (phí thuê, thuế, tiền bị lấy, khoản vay đến hạn...), ${p.uses === 1 ? 'chỉ ở khoản nợ đầu tiên' : `ở ${times(p.uses)} đầu tiên bạn lâm nợ`}.`,
+      when: `Tự động, khi bạn không đủ tiền trả một khoản bắt buộc (phí thuê, thuế, tiền bị lấy, khoản vay đến hạn...), mỗi khoản nợ dùng một lượt.`,
       effect: `Trong khoản nợ đó, mỗi miếng đất bạn bán cho ngân hàng được trả ${pct(p.sellRate)} số tiền đã đầu tư vào nó, thay cho mức thường (một nửa). Việc xét phá sản cũng tính theo giá này: nếu bán hết đất theo giá mới mà đủ trả nợ thì bạn không bị phá sản.`,
       numbers: [`Giá bán đất: ${pct(p.sellRate)} vốn đã đầu tư (mức thường là một nửa)`],
-      limits: [`Mỗi lần dùng chỉ áp dụng cho đúng một khoản nợ: ${p.uses === 1 ? 'khoản nợ đầu tiên' : `${p.uses} khoản nợ đầu tiên`} mà đồng đội (nếu có) không giúp nổi.`],
+      limits: ['Mỗi lượt dùng chỉ áp dụng cho đúng một khoản nợ mà đồng đội (nếu có) không giúp nổi.'],
       targets: null,
       notes: [
         'Kích hoạt tự động ngay khi vỡ nợ. Dù sau đó bạn chưa bán miếng đất nào thì lượt dùng vẫn mất.',
@@ -438,6 +438,12 @@
     const lim = d.limit, out = [];
     const u = () => { used.add('uses'); return p.uses; };
     if (lim.per === 'match') out.push(`Dùng tối đa ${times(u())} trong cả ván.`);
+    else if (lim.per === 'recharge') {
+      // rule (docs/design/skills-engine-integration.md §9.12): each spent use has its own clock, counted from the round of the use; a use from round lateRound on waits rechargeLate rounds
+      used.add('rechargeRounds'); used.add('rechargeLate'); used.add('lateRound');
+      out.push(`Hồi lại sau ${p.rechargeRounds} vòng kể từ vòng dùng; nếu dùng từ vòng ${p.lateRound} trở đi thì sau ${p.rechargeLate} vòng.`);
+      if (u() > 1) out.push(`Mỗi lượt đã dùng hồi riêng; giữ được tối đa ${p.uses} lượt cùng lúc.`);
+    }
     else if (lim.per === 'lap') u();
     else if (lim.per === 'group') u();
     else out.push('Không giới hạn số lần.');

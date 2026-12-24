@@ -658,7 +658,7 @@ for (const board of BOARDS) {
     // buy-back by the ORIGINAL placer (owner decision 2026-12-23, done in S2-F): the rules dissolved the entries when the property was sold, so nothing comes back to life
     h = trapped(); h.G.step = 'debt'; h.G.debt = { to: -1, amt: 99999, why: 'tax' }; h.ctl.doSell(0, c1); h.G.props[c1].owner = 0; h.G.props[c1].lv = 1; h.G.debt = null; h.G.step = 'roll';
     ok(!h.S.traps[c1] && !h.S.wards[c1] && T.squareEffectOf(h.G, 'trap', c1) === null && T.squareEffectOf(h.G, 'ward', c1) === null, `${W} bought back by the original placer: no trap, no ward (no revival)`);
-    h.S.pl[0].used = {}; h.G.turn = 0; h.G.again = false; h.G.doubles = 0;
+    h.S.pl[0].used = {}; delete h.S.pl[0].rc; h.G.turn = 0; h.G.again = false; h.G.doubles = 0;
     ok(T.skillWhy(h.G, 0, { id: 'diavong', i: c1 }) === null, `${W} ... and the square is free for a new placement`);
     // a hand-made owner write (a stale entry the rules never leave): a NEW owner places its own, which removes the stale ones; the original placer's buy-back then revives nothing
     h = trapped(); h.G.props[c1].owner = 1; newOwnerPlaces(h, 'hand-made sale, then placed', 1, c1, true); h.G.props[c1].owner = 0;
@@ -979,7 +979,7 @@ for (const board of BOARDS) {
         }
         S.pl.forEach((P, s) => {
           if (G.pl[s] && P.laps !== G.pl[s].laps) fail(`${board} fuzz: S.laps != P.laps seat ${s}`);
-          for (const id of P.ids) if (REG.byId[id].limit.per === 'match' && P.used[id] > REG.byId[id].limit.n) fail(`${board} fuzz: ${id} used ${P.used[id]} times`);
+          for (const id of P.ids) if (K.usesLeft(S, REG, s, id) < 0) fail(`${board} fuzz: ${id} has ${K.usesLeft(S, REG, s, id)} charges`);
           for (const m of Object.keys(K.MARKS)) { const max = K.MARKS[m].max; if (max !== null && P.fx.filter(f => f.id === m).length > max) fail(`${board} fuzz: more than ${max} ${m} on seat ${s}`); }
         });
         trace.push(ev.type + ':' + (ev.steps || []).length);

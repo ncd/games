@@ -48,7 +48,7 @@ const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 
 const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'transfer', tietlo: 'redirect' };
 // the passives the engine runs through hooks (they are not in T.SKILLS_WIRED, which lists the skills with an activation)
 const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh'];
-const KINDS = ['use', 'trigger', 'blocked', 'wasted'];
+const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
 // passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
 const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
 
@@ -154,6 +154,8 @@ function playGame(cfg, index, hooks = {}) {
   const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
   let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [];
   const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {};
+  // recharge cadence (P1, §9.12): steps and telemetry events of recharges per 'id|seat', the state of every recharging skill after the previous commit, and the round it ended in
+  const rcSteps = {}, teleRc = {}, rcSnap = {}; let rcPrevRound = null, rcPrevOut = [];
   // usage derived from the step log alone (never from the counters the engine writes): { 'id|seat': n } per match, '|laps' per lap, '|group' per group
   const usage = {};
   // every write to a player's cash since the last commit, [seat, delta]: the steps of the next commit must account for the skill money they declare
@@ -177,7 +179,7 @@ function playGame(cfg, index, hooks = {}) {
 
   const plays = Policies.makePlays(T, plan.specs); // built-in seats of a mixed table use the built-in skill rules (the same rule as simulate.js)
   const gameRng = makeRng(plan.seed);
-  const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } };
+  const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } if (e.kind === 'recharge') { const k = e.id + '|' + e.seat; teleRc[k] = (teleRc[k] || 0) + 1; } };
   const lim = id => REG.byId[id].limit;
   function check(ev, G) {
     if (++commits > cfg.maxCommits || Date.now() - tStart > cfg.maxMs) { const e = new Error(`stuck: ${commits} commits, ${Date.now() - tStart} ms, round ${G.round}, step ${G.step}`); e.stuck = true; throw e; } // a broken limit must not hang the run
@@ -244,16 +246,18 @@ function playGame(cfg, index, hooks = {}) {
         if (f.id === 'fullSale' && G.phase === 'play' && !(G.step === 'debt' && G.debt && G.turn === s)) bad('fullsale', `seat ${s} carries fullSale outside its debt (step ${G.step}, turn ${G.turn}, seq ${G.seq})`);
       }
     });
-    // usage counted from the step log, against the registry limits (independent of S.used / S.lapUsed / S.groups)
+    // usage counted from the step log, against the registry limits (independent of S.used / S.lapUsed / S.groups); a recharging skill is audited below
+    const ownedNow = {};
     for (const st of steps) {
       if (st.k !== 'skill') continue;
       const d = REG.byId[st.id]; if (!d) continue;
       const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && st.what === 'group') || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
       if (!owns) continue;
+      if (d.limit.per === 'recharge') ownedNow[st.id + '|' + st.s] = (ownedNow[st.id + '|' + st.s] || 0) + 1;
       const L = d.limit, P = S.pl[st.s], lapNow = P ? P.laps - steps.slice(steps.indexOf(st) + 1).filter(x => x.k === 'move' && x.s === st.s && x.passGo).length : '?'; // the lap the use happened in: a move later in the same commit may have passed Start
       const k = L.per === 'lap' ? `${st.id}|${st.s}|lap${lapNow}` : L.per === 'group' ? `${st.id}|${st.s}|g${st.n}` : `${st.id}|${st.s}`;
       usage[k] = (usage[k] || 0) + 1;
-      if (L.per !== 'none' && usage[k] > L.n) bad('limit', `step log: ${k} counted ${usage[k]} > ${L.n} (limit per ${L.per}), seq ${G.seq}`);
+      if (L.per !== 'none' && L.per !== 'recharge' && usage[k] > L.n) bad('limit', `step log: ${k} counted ${usage[k]} > ${L.n} (limit per ${L.per}), seq ${G.seq}`);
     }
     // semantic checks of single skills from the steps and the state before the commit (snap = end of the previous commit)
     if (snap) {
@@ -306,10 +310,45 @@ function playGame(cfg, index, hooks = {}) {
     // a locked seat does not buy, build, buy a tour or take over
     const isSealed = require('../tycoon-skills/skills.js').isSealed, isLocked = require('../tycoon-skills/skills.js').isLocked;
     for (const st of steps) if ((st.k === 'buyTour' || st.k === 'takeover' || (st.k === 'build' && !st.free && st.cost > 0)) && prevLocked[st.s] && isLocked(S, st.s)) bad('locked-buy', `seat ${st.s} ${st.k} while locked (seq ${G.seq})`);
+    // recharge cadence (P1, §9.12), audited per commit from the step log and the change of the state since the previous commit (an independent reading of the rule):
+    // every spent charge has its own clock { at: round of the use, due: at + (at >= lateRound ? rechargeLate : rechargeRounds) }; a use adds exactly one; a charge is gone
+    // exactly when G.round >= due (never early, never late, EVERY return is checked) and each one has its `recharge` step; never more than `uses` stored.
+    // The round of a use is G.round of its commit; only a commit in which the round changed (a use at the end of a turn that closes the round, an interest at the turn start)
+    // may hold either the round before or the round after.
+    const waitOf = (d, r) => (r >= d.limit.from ? d.limit.late : d.limit.every);
+    if (S.round !== G.round) bad('recharge', `S.round ${S.round} != G.round ${G.round}, seq ${G.seq}`);
+    const rcHere = {};
+    for (const st of steps) if (st.k === 'skill' && st.outcome === 'effect' && st.what === 'recharge') {
+      const k = st.id + '|' + st.s; rcHere[k] = (rcHere[k] || 0) + 1; rcSteps[k] = (rcSteps[k] || 0) + 1; const d = REG.byId[st.id];
+      if (!d || d.limit.per !== 'recharge' || !(st.n >= 1 && st.n <= d.limit.n)) bad('recharge', `recharge step ${JSON.stringify(st)} is not a stored-use count of a recharging skill, seq ${G.seq}`);
+      if (rcPrevOut[st.s] || !G.pl[st.s]) bad('recharge', `recharge step for seat ${st.s}, who was already out of the game, seq ${G.seq}`);
+    }
+    const r0 = rcPrevRound === null ? G.round : rcPrevRound;
+    S.pl.forEach((P, s) => {
+      for (const id of P.ids) {
+        const d = REG.byId[id]; if (!d || d.limit.per !== 'recharge') continue;
+        const k = id + '|' + s, q = (P.rc && P.rc[id] && P.rc[id].q) || [], was = rcSnap[k] || { q: [], used: 0 }, used = P.used[id] || 0, du = used - was.used;
+        rcSnap[k] = { q: q.map(c => Object.assign({}, c)), used };
+        if (!G.pl[s] || G.pl[s].out) continue;
+        const n = d.limit.n, owned = ownedNow[k] || 0, keep = was.q.filter(c => c.due > G.round), regained = was.q.length - keep.length;
+        if (q.length > n) bad('limit', `seat ${s} ${id}: ${q.length} charges spent, stored 0..${n}, seq ${G.seq}`);
+        if (du !== owned) bad('limit', `seat ${s} ${id}: used counter +${du} but ${owned} use steps, seq ${G.seq}`);
+        if (q.length !== keep.length + du) bad('recharge', `seat ${s} ${id}: ${was.q.length} charges spent, ${regained} due by round ${G.round}, ${du} uses, but ${q.length} spent now, seq ${G.seq}`);
+        else {
+          keep.forEach((c, i) => { if (!q[i] || q[i].at !== c.at || q[i].due !== c.due) bad('recharge', `seat ${s} ${id}: the clock ${JSON.stringify(c)} became ${JSON.stringify(q[i])} (a clock never moves), seq ${G.seq}`); });
+          for (const c of q.slice(keep.length)) {
+            const okAt = G.round === r0 ? c.at === G.round : (c.at === r0 || c.at === G.round);
+            if (!okAt || c.due !== c.at + waitOf(d, c.at)) bad('recharge', `seat ${s} ${id}: a use clock ${JSON.stringify(c)}, the rule says due = round of the use ${G.round === r0 ? G.round : r0 + ' or ' + G.round} + ${waitOf(d, c.at)}, seq ${G.seq}`);
+          }
+        }
+        if ((rcHere[k] || 0) !== regained) bad('recharge', `seat ${s} ${id}: ${regained} charges came due but ${rcHere[k] || 0} recharge steps, seq ${G.seq}`);
+      }
+    });
+    rcPrevRound = G.round; rcPrevOut = G.pl.map(p => !p || !!p.out);
     // double triggers of the passives, counted from the steps
     for (const k of Object.keys(effCount)) {
       const [id] = k.split('|'), L = REG.byId[id] ? REG.byId[id].limit : null;
-      if (L && L.n !== null && effCount[k] > L.n && L.per !== 'match') bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
+      if (L && L.n !== null && effCount[k] > L.n && L.per !== 'match' && L.per !== 'recharge') bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
       if (L && L.per === 'match' && effCount[k] > L.n) bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
     }
     prev = cash; prevSealed = G.pl.map((p, s) => (p ? isSealed(S, s) : false)); prevLocked = G.pl.map((p, s) => (p ? isLocked(S, s) : false));
@@ -337,6 +376,7 @@ function playGame(cfg, index, hooks = {}) {
   if (r) {
     res.picks = r.G.skills ? r.G.skills.pl.map((p, s) => (r.G.pl[s] ? p.ids : null)) : null;
     if (r.phase !== 'over') bad('unfinished', `phase ${r.phase} at round ${r.round}`);
+    for (const k of new Set([...Object.keys(rcSteps), ...Object.keys(teleRc)])) if ((rcSteps[k] || 0) !== (teleRc[k] || 0)) bad('tele-recharge', `${k}: ${rcSteps[k] || 0} recharge steps vs ${teleRc[k] || 0} recharge events`);
     for (const k of new Set([...Object.keys(useSteps), ...Object.keys(teleUse)])) if ((useSteps[k] || 0) !== (teleUse[k] || 0)) bad('tele-use', `${k}: ${useSteps[k] || 0} use steps vs ${teleUse[k] || 0} use events`);
     if (plan.picks) r.G.skills.pl.forEach((p, s) => { if (r.G.pl[s] && plan.picks[s] && key(p.ids) !== key(plan.picks[s])) bad('picks', `seat ${s} picks ${key(p.ids)} instead of ${key(plan.picks[s])}`); });
     Object.assign(res, { phase: r.phase, winner: r.winner, how: r.how, round: r.round, turns: r.turns, hash: r.hash, steps: r.steps });
@@ -383,15 +423,15 @@ function summarize(results, cfg) {
       for (const e of Object.values(r.stats[seat] || {})) b.uses += (e.use || {}).n || 0;
     });
     for (const tab of [coverage.all, perBoard[r.board] || (perBoard[r.board] = {})]) {
-      for (const [id, kinds] of Object.entries(r.byId)) { const c = tab[id] || (tab[id] = { use: 0, trigger: 0, blocked: 0, wasted: 0, value: 0 }); for (const k of KINDS) if (kinds[k]) { c[k] += kinds[k].n; c.value += kinds[k].value; } }
+      for (const [id, kinds] of Object.entries(r.byId)) { const c = tab[id] || (tab[id] = { use: 0, trigger: 0, blocked: 0, wasted: 0, recharge: 0, value: 0 }); for (const k of KINDS) if (kinds[k]) { c[k] += kinds[k].n; c.value += kinds[k].value; } }
     }
   }
   const T = engineOf(boards[0] || ALL_BOARDS[0]), W = wiredOf(T), missing = [];
   const rows = T.SKILLS.ids.map(id => {
-    const c = coverage.all[id] || { use: 0, trigger: 0, blocked: 0, wasted: 0, value: 0 }, cells = cellsOf(T, id), isWired = W.wired.includes(id);
+    const c = coverage.all[id] || { use: 0, trigger: 0, blocked: 0, wasted: 0, recharge: 0, value: 0 }, cells = cellsOf(T, id), isWired = W.wired.includes(id);
     const fire = c.use + c.trigger;
     if (isWired) { if (!fire) missing.push(`${id}:fire`); if (cells.blocked && !c.blocked) missing.push(`${id}:blocked`); if (cells.wasted && !c.wasted) missing.push(`${id}:wasted`); }
-    return { id, num: T.SKILLS.byId[id].num, wired: isWired, use: c.use, trigger: c.trigger, fire, blocked: c.blocked, wasted: c.wasted, value: c.value, cells };
+    return { id, num: T.SKILLS.byId[id].num, wired: isWired, use: c.use, trigger: c.trigger, fire, blocked: c.blocked, wasted: c.wasted, recharge: c.recharge, value: c.value, cells };
   });
   return { games: results.length, finished, refused, violations: viol, firstViolations: first, ok: !Object.keys(viol).length, byPolicy, rows, perBoard, missing, unwired: W.unwired, created, legal: { states: legalStates, actions: legalActions },
     hashes: results.map(r => r.hash) };

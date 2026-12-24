@@ -21,70 +21,76 @@
   // p: { key: [default, min, max, 1 (integer)] }. Every number of a skill in §5 is a param (shares of V0 are fractions of V0, rates
   // are fractions, `uses` is the count of its limit). Structural single counts (one trap per square, one salary mark per target,
   // one toll per move is `maxPerMove`...) are not tunable unless §5 states a number for them.
-  // per: 'match' | 'lap' | 'group' | 'none' (limit window); group = §5 group number; window = where an active may be used (§4.5):
+  // per: 'recharge' (uses come back, see RC above) | 'lap' | 'group' | 'none' (limit window; 'match' = a fixed number of uses per match is still a valid kind, no skill uses it now); group = §5 group number; window = where an active may be used (§4.5):
   // 'roll' (own turn, before the roll, first roll, not in jail), 'dice' (after the dice, not in jail for 10), 'debt'.
   // hooks + prio: where the skill takes part in §6 (HOOKS order); lower prio runs first inside one hook; prio follows the order of §6.
   const I = (v, min, max) => [v, min, max, 1];
   const F = (v, min, max) => [v, min, max];
+  // Recharge cadence (pacing decision 2b, P1): a skill of `per: 'recharge'` regains one use `rechargeRounds` table rounds after the use that spent it, or `rechargeLate`
+  // rounds when that use happened in round `lateRound` or later (rule: ready at round R = useRound + (useRound >= lateRound ? rechargeLate : rechargeRounds)). Every spent charge
+  // has its OWN clock (a second use never moves the clock of the first); never more than `uses` stored charges.
+  // Control class (dinhthan, phongan, phongtoa, diavong) waits 10 / 5 rounds, the others 8 / 4. All three numbers are params, so a Lab candidate can override them.
+  const RC = { rechargeRounds: I(8, 1, 40), rechargeLate: I(4, 1, 40), lateRound: I(20, 1, 99) };
+  const RC_CONTROL = { rechargeRounds: I(10, 1, 40), rechargeLate: I(5, 1, 40), lateRound: I(20, 1, 99) };
   const HOOKS = Object.freeze(['turnStart', 'roll', 'dice', 'path', 'rent', 'payment', 'owner', 'debt']);
   const GROUPS = Object.freeze(['Sinh tồn & phòng thủ', 'Tài chính', 'Di chuyển & xúc xắc', 'Tấn công', 'Khống chế & bẫy', 'Team Mode']);
   const RAW_DEFS = [
-    { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
-      p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1) } },
-    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Ẩn Thân', group: 1, kind: 'active', per: 'match', tags: ['self', 'replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
-      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
-    { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
-      p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1) } },
-    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: 'Vượt Ngục Bỏ Trốn', group: 1, kind: 'passive', per: 'match', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
-      p: { uses: I(2, 1, 9), maxExtra: I(3, 1, 6) } },
+    { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
+      p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1), ...RC } },
+    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Ẩn Thân', group: 1, kind: 'active', per: 'recharge', tags: ['self', 'replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC } },
+    { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
+      p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1), ...RC } },
+    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: 'Vượt Ngục Bỏ Trốn', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
+      p: { uses: I(2, 1, 9), maxExtra: I(3, 1, 6), ...RC } },
     { id: 'nhatban', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
       p: { uses: I(1, 1, 3), rate: F(0.2, 0, 1) } },
     { id: 'mailo', num: 6, name: 'Mãi Lộ Tiền', nameVi: 'Thu Phí Qua Đường', group: 2, kind: 'passive', per: 'none', tags: ['rent.mod'], window: [], target: null, teamOnly: false, hooks: ['path'], prio: 70,
       p: { tollRate: F(0.1, 0, 1), maxPerMove: I(1, 1, 3) } },
     { id: 'thienhang', num: 7, name: 'Thiên Hàng Hoành Tài', nameVi: 'Lộc Trời', group: 2, kind: 'passive', per: 'lap', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 105,
       p: { uses: I(1, 1, 9), bonusRate: F(0.5, 0, 2) } },
-    { id: 'hoathach', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'match', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
-      p: { uses: I(1, 1, 9), amountV0: F(0.05, 0, 1) } },
-    { id: 'sucdia', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'match', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
-      p: { uses: I(1, 1, 9), minSteps: I(1, 1, 12), maxSteps: I(4, 1, 12) } },
+    { id: 'hoathach', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'recharge', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
+      p: { uses: I(1, 1, 9), amountV0: F(0.12, 0, 1), ...RC } },
+    { id: 'sucdia', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'recharge', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
+      p: { uses: I(1, 1, 9), minSteps: I(1, 1, 12), maxSteps: I(4, 1, 12), ...RC } },
     { id: 'thoikhong', num: 10, name: 'Thời Không Nghịch Chuyển', nameVi: 'Đổi Vận', group: 3, kind: 'active', per: 'lap', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 150,
       p: { uses: I(1, 1, 9) } },
-    { id: 'thienco', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'match', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
-      p: { uses: I(1, 1, 9), delta: I(1, 1, 3), minMove: I(1, 1, 12) } },
-    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'match', tags: ['attack.single', 'replaces-roll', 'symmetric'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
-      p: { uses: I(1, 1, 9) } },
-    { id: 'phongtoa', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
-      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
-    { id: 'dieuthu', num: 14, name: 'Diệu Thủ Không Không', nameVi: 'Trộm Thẻ', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 214,
-      p: { uses: I(1, 1, 9), takeCount: I(1, 1, 3), reflectCount: I(1, 0, 3), parityCap: I(3, 1, 3) } },
-    { id: 'tauhoa', num: 15, name: 'Tẩu Hỏa Nhập Ma', nameVi: 'Tăng Giá Thuê', group: 4, kind: 'active', per: 'match', tags: ['debuff.rent'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'rent'], prio: 90,
-      p: { uses: I(1, 1, 9), rentMult: F(1.2, 1, 3) } },
-    { id: 'tietlo', num: 16, name: 'Tiệt Lộ Đoạt Lương', nameVi: 'Chặn Lương', group: 4, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'path'], prio: 80,
-      p: { uses: I(1, 1, 9), cutRate: F(0.5, 0, 1) } },
-    { id: 'diavong', num: 17, name: 'Địa Võng Phược Tiên', nameVi: 'Thiên La Địa Võng', group: 5, kind: 'active', per: 'match', tags: ['trap'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'path'], prio: 50,
-      p: { uses: I(1, 1, 9), chance: F(0.35, 0, 1), laps: I(1, 1, 3) } },
-    { id: 'dinhthan', num: 18, name: 'Định Thân Pháp', nameVi: 'Đóng Băng', group: 5, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 10,
-      p: { uses: I(1, 1, 9), turns: I(1, 1, 3) } },
-    { id: 'phongan', num: 19, name: 'Phong Ấn Thần Thông', nameVi: 'Khóa Kỹ Năng', group: 5, kind: 'active', per: 'match', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 40,
-      p: { uses: I(1, 1, 9), maxRounds: I(3, 1, 10) } },
-    { id: 'cankhon', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'match', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
-      p: { uses: I(1, 1, 9) } },
-    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Miễn Trả Giá', group: 5, kind: 'active', per: 'match', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
-      p: { uses: I(1, 1, 9), laps: I(1, 1, 3) } },
+    { id: 'thienco', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'recharge', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
+      p: { uses: I(1, 1, 9), delta: I(1, 1, 3), minMove: I(1, 1, 12), ...RC } },
+    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'recharge', tags: ['attack.single', 'replaces-roll', 'symmetric'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
+      p: { uses: I(1, 1, 9), ...RC } },
+    { id: 'phongtoa', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC_CONTROL } },
+    { id: 'dieuthu', num: 14, name: 'Diệu Thủ Không Không', nameVi: 'Trộm Thẻ', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 214,
+      p: { uses: I(1, 1, 9), takeCount: I(1, 1, 3), reflectCount: I(1, 0, 3), parityCap: I(3, 1, 3), ...RC } },
+    { id: 'tauhoa', num: 15, name: 'Tẩu Hỏa Nhập Ma', nameVi: 'Tăng Giá Thuê', group: 4, kind: 'active', per: 'recharge', tags: ['debuff.rent'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'rent'], prio: 90,
+      p: { uses: I(1, 1, 9), rentMult: F(1.2, 1, 3), ...RC } },
+    { id: 'tietlo', num: 16, name: 'Tiệt Lộ Đoạt Lương', nameVi: 'Chặn Lương', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'path'], prio: 80,
+      p: { uses: I(1, 1, 9), cutRate: F(0.5, 0, 1), ...RC } },
+    { id: 'diavong', num: 17, name: 'Địa Võng Phược Tiên', nameVi: 'Thiên La Địa Võng', group: 5, kind: 'active', per: 'recharge', tags: ['trap'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'path'], prio: 50,
+      p: { uses: I(1, 1, 9), chance: F(0.35, 0, 1), laps: I(1, 1, 3), ...RC_CONTROL } },
+    { id: 'dinhthan', num: 18, name: 'Định Thân Pháp', nameVi: 'Đóng Băng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 10,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC_CONTROL } },
+    { id: 'phongan', num: 19, name: 'Phong Ấn Thần Thông', nameVi: 'Khóa Kỹ Năng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 40,
+      p: { uses: I(1, 1, 9), maxRounds: I(3, 1, 10), ...RC_CONTROL } },
+    { id: 'cankhon', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
+      p: { uses: I(1, 1, 9), ...RC } },
+    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Miễn Trả Giá', group: 5, kind: 'active', per: 'recharge', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
+      p: { uses: I(1, 1, 9), laps: I(1, 1, 3), ...RC } },
     { id: 'tamlinh', num: 22, name: 'Tâm Linh Tương Thông', nameVi: 'Chia Lộc', group: 6, kind: 'passive', per: 'none', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['payment'], prio: 110,
       p: { shareRate: F(0.05, 0, 1) } },
-    { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'match', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
-      p: { uses: I(1, 1, 9), shields: I(1, 1, 3) } },
-    { id: 'dongsinh', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'match', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
-      p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1) } },
-    { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'match', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
-      p: { uses: I(1, 1, 9) } },
+    { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'recharge', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
+      p: { uses: I(1, 1, 9), shields: I(1, 1, 3), ...RC } },
+    { id: 'dongsinh', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'recharge', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
+      p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), ...RC } },
+    { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
+      p: { uses: I(1, 1, 9), ...RC } },
   ];
   freezeDeep(RAW_DEFS);
   // optional per skill: variants: { name: { text } } = named alternative effects for the Lab (none yet); the selected one is def.variant.
 
-  const PER = ['match', 'lap', 'group', 'none'];
-  const KINDS = Object.freeze(['trigger', 'use', 'blocked', 'wasted']);
+  const PER = ['match', 'recharge', 'lap', 'group', 'none'];
+  const KINDS = Object.freeze(['trigger', 'use', 'blocked', 'wasted', 'recharge']);
   const MODES = Object.freeze(['solo', 'team']);
   const MAX_EVENTS = 2000; // bounded event log per state; older events are dropped (counted in S.dropped), S.stats keeps exact totals
 
@@ -125,10 +131,12 @@
       params[k] = v; ranges[k] = { min, max, int: !!int };
     }
     if (!PER.includes(raw.per)) throw new Error('skill ' + raw.id + ': bad limit ' + raw.per);
+    if (raw.per === 'recharge' && !('rechargeRounds' in params && 'rechargeLate' in params && 'lateRound' in params)) throw new Error('skill ' + raw.id + ': a recharging skill needs rechargeRounds, rechargeLate and lateRound');
     if (raw.per !== 'none' && !('uses' in params)) throw new Error('skill ' + raw.id + ': a limited skill needs params.uses');
     const def = {
       id: raw.id, num: raw.num, name: raw.name, nameVi: raw.nameVi, group: raw.group, kind: raw.kind,
-      limit: { per: raw.per, n: raw.per === 'none' ? null : params.uses },
+      limit: Object.assign({ per: raw.per, n: raw.per === 'none' ? null : params.uses },
+        raw.per === 'recharge' ? { every: params.rechargeRounds, late: params.rechargeLate, from: params.lateRound } : {}),
       tags: raw.tags.slice(), window: raw.window.slice(), target: raw.target || null, teamOnly: !!raw.teamOnly,
       hooks: raw.hooks.slice(), prio: raw.prio, params, ranges,
       variants: Object.assign({}, raw.variants || {}), variant: raw.variant || null,
@@ -224,6 +232,7 @@
   //   pl: [ { ids: [a, b] | [],                               the 2 picks ([] = seat without skills)
   //           laps, turns,                                    P.laps copy (tickLap) and number of turns started by the seat (tickTurnStart)
   //           used: { id: n },                                uses this match (all limits)
+  //           rc: { id: { cap, every, late, from, q: [{ at, due }] } }, only once a recharging skill was used: one entry per charge spent and not back yet (use round, round it returns)
   //           lapUsed: { id: { lap, n } },                    uses in the lap `lap` (per-lap limits; stale once P.laps moves on)
   //           groups: { id: { group: n } },                   uses per colour group (once-per-group limits)
   //           rollSkill: bool,                                a replace-the-roll skill was used this turn (at most one per turn)
@@ -260,6 +269,22 @@
   }
 
   // ── limits ────────────────────────────────────────────────────────────────────────────────────────────────────
+  // rounds a charge spent (or regained) in `round` waits for the next one: the late wait when that round is lateRound or later
+  const rechargeWait = (e, round) => (round >= e.from ? e.late : e.every);
+  // nextCharge(S, seat, id) → the table round in which the next missing charge of a recharging skill returns, or null (nothing missing / not a recharging skill / no such seat)
+  function nextCharge(S, seat, id) {
+    const P = seatOf(S, seat), e = P && P.rc && P.rc[id];
+    return e && e.q.length ? Math.min(...e.q.map(c => c.due)) : null;
+  }
+  // countUse(S, reg, seat, id[, n]): books n uses (default 1) of the seat in the current round: the total counter and, for a recharging skill, one clock per charge (due = round + wait).
+  // spend() calls it; tests that need a spent skill call it instead of writing the state.
+  function countUse(S, reg, seat, id, n) {
+    const d = reg.byId[id], P = player(S, seat), k = n === undefined ? 1 : n;
+    P.used[id] = (P.used[id] || 0) + k;
+    if (d.limit.per !== 'recharge') return;
+    const rc = P.rc || (P.rc = {}), e = rc[id] || (rc[id] = { cap: d.limit.n, every: d.limit.every, late: d.limit.late, from: d.limit.from, q: [] });
+    for (let i = 0; i < k; i++) e.q.push({ at: S.round, due: S.round + rechargeWait(e, S.round) });
+  }
   // usesLeft(S, reg, seat, id[, { group }]) → uses left under the skill's limit (Infinity when unlimited). Per group needs ctx.group.
   // A skill limited per colour group (nhatban) THROWS without { group }, and so do canUse / why (after the cheaper checks: a seat that did not pick
   // it, a sealed seat, a team-only skill in Solo or a wrong window answer 'not-picked' / 'sealed' / 'team-only' / 'window' first) and spend. It is a
@@ -272,6 +297,7 @@
     switch (d.limit.per) {
       case 'none': return Infinity;
       case 'match': return n - (P.used[id] || 0);
+      case 'recharge': return n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);
       case 'lap': { const r = P.lapUsed[id]; return n - (r && r.lap === P.laps ? r.n : 0); }
       default: {
         if (!ctx || ctx.group === undefined || ctx.group === null) throw new Error('skill ' + id + ' is limited per group: pass { group }');
@@ -325,7 +351,7 @@
   function spend(S, reg, seat, id, ctx) {
     if (why(S, reg, seat, id, ctx) !== null) return false;
     const d = reg.byId[id], P = player(S, seat);
-    P.used[id] = (P.used[id] || 0) + 1;
+    countUse(S, reg, seat, id);
     if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }
     if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }
     if (d.tags.includes('replaces-roll')) P.rollSkill = true;
@@ -430,11 +456,24 @@
   }
 
   // ── time ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  // tickRound(S, round): the table round advanced; seals that ran 3 rounds end. Returns the seats whose seal ended.
+  // tickRound(S, round): the table round advanced; seals that ran 3 rounds end and recharging skills get their charges back (a charge whose `next` round is reached).
+  // Returns the seats whose seal ended; the array also carries a non-enumerable `recharged`: [{ seat, id, n }] (n = uses the seat has now), in seat / pick order.
+  // A skipped round (a jump of several rounds) regains every charge whose round has passed.
   function tickRound(S, round) {
     if (typeof round !== 'number' || round < S.round) throw new Error('tickRound: round must not go back');
     S.round = round;
-    const ended = [];
+    const ended = [], recharged = [];
+    Object.defineProperty(ended, 'recharged', { value: recharged, enumerable: false });
+    S.pl.forEach((P, s) => {
+      if (!P.rc) return;
+      for (const id of P.ids) {
+        const e = P.rc[id];
+        if (!e || !e.q.length) continue;
+        const before = e.q.length;
+        e.q = e.q.filter(c => c.due > S.round);
+        for (let k = before; k > e.q.length; k--) recharged.push({ seat: s, id, n: e.cap - k + 1 }); // k = charges spent just before this one came back
+      }
+    });
     S.pl.forEach((P, s) => { const n = P.fx.length; P.fx = P.fx.filter(f => !(f.id === 'seal' && S.round >= f.untilRound)); if (P.fx.length < n) ended.push(s); });
     return ended;
   }
@@ -562,7 +601,7 @@
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share,
     newState, usesLeft, why, canUse, spend,
     addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, scanTraps, randomCard,
-    tickRound, tickLap, tickTurnStart, paymentHooks,
+    tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks,
     metricEvent, record, drainEvents, resolveTargeted,
   };
 });

@@ -100,7 +100,16 @@ const t0 = Date.now();
   ok(Object.keys(Sim.playGame(base, hexIdx).viol).length === 0, 'the game of the fault tests is clean without a fault');
   inject('cash', (ev, G) => { G.pl[0].cash = -10; });
   inject('cash', (ev, G) => { G.pl[0].cash = 12.5; });
-  inject('limit', (ev, G) => { const S = G.skills; const id = S.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'match'); S.pl[0].used[id] = 99; });
+  inject('limit', (ev, G) => { const S = G.skills; const id = S.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'recharge'); S.pl[0].used[id] = 99; (S.pl[0].rc = S.pl[0].rc || {})[id] = { cap: 1, every: 8, late: 4, from: 20, q: [{ at: S.round, due: S.round + 5 }, { at: S.round, due: S.round + 5 }, { at: S.round, due: S.round + 5 }] }; }); // more charges spent than stored
+  // recharge cadence faults (P1): a due charge still missing, a clock that moved, a wrong due round, a charge that vanished, a recharge step nobody earned
+  const rcOf = (G, s = 0) => { const P = G.skills.pl[s]; const id = P.ids.find(x => T.SKILLS.byId[x].limit.per === 'recharge'); return { P, id }; };
+  const spent = (P, id, G, at, due) => { P.rc = P.rc || {}; const e = P.rc[id] || (P.rc[id] = { cap: 1, every: 8, late: 4, from: 20, q: [] }); e.q.push({ at, due }); P.used[id] = (P.used[id] || 0) + 1; };
+  inject('recharge', (ev, G) => { const { P, id } = rcOf(G); spent(P, id, G, G.round - 3, G.round - 1); }); // a charge due in the past is still missing (late) [and an unearned use]
+  inject('recharge', (ev, G, n) => { const { P, id } = rcOf(G); if (n === 1) { spent(P, id, G, G.round, G.round + 30); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }]); } else if (P.rc && P.rc[id]) P.rc[id].q = []; }); // a charge back with no recharge step and before its round
+  inject('recharge', (ev, G, n) => { const { P, id } = rcOf(G); if (n === 1) { spent(P, id, G, G.round, G.round + 8); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }]); } else if (P.rc && P.rc[id] && P.rc[id].q.length) P.rc[id].q[0].due += 1; }); // a clock that moves later
+  inject('recharge', (ev, G) => { const { P, id } = rcOf(G); spent(P, id, G, G.round, G.round + 9); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }]); }); // first clock one round too long (the rule says 8)
+  inject('recharge', (ev, G) => { const { id } = rcOf(G); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'effect', what: 'recharge', n: 1 }]); }); // a recharge step with no charge coming back
+  inject('tele-recharge', (ev, G) => { const { id } = rcOf(G); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'effect', what: 'recharge', n: 1 }]); });
   inject('limit', (ev, G) => { const S = G.skills; S.pl[0].lapUsed.thoikhong = { lap: S.pl[0].laps, n: 5 }; S.pl[0].ids[0] = 'thoikhong'; });
   inject('picks', (ev, G) => { G.skills.pl[0].used.nguctrung = 1; G.skills.pl[0].ids = ['bequan', 'cankhon']; });
   inject('mark', (ev, G) => { G.skills.pl[0].fx.push({ id: 'seal', by: 1, untilRound: G.skills.round }); });
@@ -127,7 +136,7 @@ const t0 = Date.now();
   inject('money-ledger', ev => { ev.steps = (ev.steps || []).concat([{ k: 'sell', s: 0, i: T.PROPS[0], amt: 70 }]); }); // a declared sale nobody paid
   inject('window', (ev, G) => { ev.steps = (ev.steps || []).concat([{ k: 'skill', id: 'cankhon', s: 1, outcome: 'use' }]); G.skills.pl[1].ids = ['cankhon', 'bequan']; }, 30); // used out of turn
   inject('semantic', (ev, G) => { ev.steps = (ev.steps || []).concat([{ k: 'sell', s: 0, i: T.PROPS[0], amt: 12345 }]); });
-  inject('limit', (ev, G) => { const id = G.skills.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'match' && T.SKILLS.byId[x].kind === 'active'); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }, { k: 'skill', id, s: 0, outcome: 'use' }]); }); // two uses in the step log, counters untouched
+  inject('limit', (ev, G) => { const id = G.skills.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'recharge' && T.SKILLS.byId[x].kind === 'active'); ev.steps = (ev.steps || []).concat([{ k: 'skill', id, s: 0, outcome: 'use' }, { k: 'skill', id, s: 0, outcome: 'use' }]); }); // two uses in the step log, counters untouched
   { const r = Sim.playGame(Object.assign({}, base, { maxCommits: 40 }), hexIdx); ok(r.viol.stuck === 1 && r.phase === 'error', 'a game over the commit cap is reported as stuck, not left to hang'); }
   { const r = Sim.playGame(Object.assign({}, base, { maxMs: 0 }), hexIdx); ok(r.viol.stuck === 1, 'a game over the time cap is reported as stuck'); }
   inject('refused', () => {}, 30, { wrapDecide: d => (G, s, legal) => (G.seq > 30 && G.seq < 60 ? { t: 'skill', id: 'nope' } : d ? d(G, s, legal) : null) });

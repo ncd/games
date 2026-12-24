@@ -10,11 +10,21 @@ const ROOT = path.join(__dirname, '..');
 const E = 'tycoon-hex/engine.js', K = 'tycoon-skills/skills.js';
 // [name, file, from, to, expected]: expected = true: must be caught; false: known to be invisible
 const M = [
-  ['limit-unenforced', K, "case 'match': return n - (P.used[id] || 0);", "case 'match': return n;", true],
-  ['use-not-counted', K, "P.used[id] = (P.used[id] || 0) + 1;", "P.used[id] = (P.used[id] || 0);", true],
+  ['limit-unenforced', K, "case 'recharge': return n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", "case 'recharge': return n;", true],
+  ['use-not-counted', K, "P.used[id] = (P.used[id] || 0) + k;", "P.used[id] = (P.used[id] || 0);", true],
   ['lap-not-counted', K, "if (d.limit.per === 'lap') { const r = P.lapUsed[id]; P.lapUsed[id] = { lap: P.laps, n: r && r.lap === P.laps ? r.n + 1 : 1 }; }", "", true],
   ['group-not-counted', K, "if (d.limit.per === 'group') { const g = P.groups[id] || (P.groups[id] = {}), k = String(ctx.group); g[k] = (g[k] || 0) + 1; }", "", true],
-  ['hoathach-twice-per-match', K, "case 'match': return n - (P.used[id] || 0);", "case 'match': return id === 'hoathach' ? 1 : n - (P.used[id] || 0);", true],
+  ['hoathach-always-ready', K, "case 'recharge': return n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", "case 'recharge': return id === 'hoathach' ? 1 : n - ((P.rc && P.rc[id] && P.rc[id].q.length) || 0);", true],
+  // recharge cadence (P1): the clock and the steps
+  ['recharge-early', K, "e.q = e.q.filter(c => c.due > S.round);", "e.q = e.q.filter(c => c.due > S.round + 1);", true],
+  ['recharge-never', K, "e.q = e.q.filter(c => c.due > S.round);", "e.q = e.q.filter(c => true);", true],
+  ['recharge-late-rule-ignored', K, "const rechargeWait = (e, round) => (round >= e.from ? e.late : e.every);", "const rechargeWait = (e, round) => e.every;", true],
+  ['recharge-clock-restarts', K, "for (let i = 0; i < k; i++) e.q.push({ at: S.round, due: S.round + rechargeWait(e, S.round) });", "for (let i = 0; i < k; i++) e.q.push({ at: S.round, due: S.round + rechargeWait(e, S.round) }); e.q.forEach(c => { c.due = S.round + rechargeWait(e, S.round); });", true],
+  ['recharge-chain-from-previous', K, "for (let i = 0; i < k; i++) e.q.push({ at: S.round, due: S.round + rechargeWait(e, S.round) });", "for (let i = 0; i < k; i++) e.q.push({ at: S.round, due: (e.q.length ? e.q[e.q.length - 1].due : S.round) + rechargeWait(e, S.round) });", true],
+  ['recharge-chain-from-now', K, "e.q = e.q.filter(c => c.due > S.round);", "e.q = e.q.filter(c => c.due > S.round); if (e.q.length && e.q.length < before) e.q[0].due = S.round + rechargeWait(e, S.round);", true],
+  ['recharge-step-for-out-seat', E, "if (!G.pl[r.seat] || G.pl[r.seat].out) continue;", "", true],
+  ['recharge-step-missing', E, "steps.push(skillStep(r.id, r.seat, 'effect', { what: 'recharge', n: r.n }));", "", true],
+  ['recharge-tele-missing', E, "tele(r.id, r.seat, 'recharge', 0);", "", true],
   ['seal-ignored', K, "if (isSealed(S, seat)) return 'sealed';", "", true],
   ['lock-noop (lockedSeat)', E, "const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };", "const lockedSeat = (G, s) => false;", false],
   ['lockblocks-noop', E, "if (!S || !SK.isLocked(S, s)) return false;\n  const lk", "return false;\n  const lk", true], // caught only as `unfinished` (the games stall), never as locked-buy

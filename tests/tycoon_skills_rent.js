@@ -217,7 +217,7 @@ for (const board of BOARDS) {
     h.G.pl[0].laps = 1; h.S.pl[0].laps = 1; st = cardAt(h, 0, BDAY); eq(sk(st, 'thienhang').length, 1, `${W} Thiên Hàng: again in the next lap`);
     h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); h.G.pot = 1000; st = cardAt(h, 0, POT);
     eq(sk(st, 'thienhang')[0].money, [[0, 500]], `${W} Thiên Hàng on the Quỹ Thuế pot`); ok(st.some(x => x.k === 'pot' && x.amt === 1000), `${W} the pot step`);
-    h.G.pot = 0; h.S.pl[0].lapUsed = {}; h.S.pl[0].used = {}; st = cardAt(h, 0, POT); eq(sk(st).length, 0, `${W} an empty pot gives nothing and spends nothing`);
+    h.G.pot = 0; h.S.pl[0].lapUsed = {}; h.S.pl[0].used = {}; delete h.S.pl[0].rc; st = cardAt(h, 0, POT); eq(sk(st).length, 0, `${W} an empty pot gives nothing and spends nothing`);
     h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pot = 1000; st = cardAt(h, 0, POT);
     ok(sk(st).length === 0 && !h.S.pl[0].used.thienhang, `${W} a sealed seat gets no bonus`);
     // Bao cả bàn: one aggregated payment for the card (refund on the total); no Thiên Hàng (paying, not receiving)
@@ -321,7 +321,7 @@ for (const board of BOARDS) {
     const noRevival = (h, label, sq = c1x) => {
       h.G.props[sq].owner = 0; h.G.props[sq].lv = 1; h.G.debt = null;
       gone(h, `${label}: bought back by the original placer`, sq);
-      h.S.pl[0].used = {}; h.S.pl[0].lapUsed = {}; h.G.turn = 0; h.G.step = 'roll'; h.G.again = false; h.G.doubles = 0; h.G.visit = null; h.G.pick = null; h.G.auc = null; h.G.pl[0].jail = 0;
+      h.S.pl[0].used = {}; delete h.S.pl[0].rc; h.S.pl[0].lapUsed = {}; h.G.turn = 0; h.G.step = 'roll'; h.G.again = false; h.G.doubles = 0; h.G.visit = null; h.G.pick = null; h.G.auc = null; h.G.pl[0].jail = 0;
       ok(T.skillWhy(h.G, 0, { id: 'diavong', i: sq }) === null && T.skillWhy(h.G, 0, { id: 'cuucung', i: sq }) === null, `${W} ${label}: the old placer may place again (nothing is "already marked")`);
       ok(T.rentFor(h.G, sq, 1) === T.r10(T.rentBase(h.G, sq) * (1 - T.FAIRY_OFF)), `${W} ${label}: the foe's discount is back (no ward)`);
       const f = sq - 4; h.rng.queue.skill = [0, 0, 0]; const st = throwAt(h, 1, [1, 3], f);
@@ -336,7 +336,7 @@ for (const board of BOARDS) {
     h = trapped(); h.G.pl[1].cash = 5000; h.G.turn = 1; h.G.pl[1].pos = c1x; h.G.step = 'visit'; h.G.visit = { i: c1x, mode: 'takeover' }; n = h.log.length; ok(use(h, 1, { t: 'takeover' }), `${W} takeover`);
     gone(h, 'takeover'); eq(ends(stepsFrom(h, n), 'owner').length, 2, `${W} takeover: two end steps`);
     h.G.pl[0].cash = 9000; h.G.turn = 0; h.G.pl[0].pos = c1x; h.G.step = 'visit'; h.G.visit = { i: c1x, mode: 'takeover' }; ok(use(h, 0, { t: 'takeover' }), `${W} taken back`); gone(h, 'taken back by the original placer');
-    h.S.pl[0].used = {}; h.G.turn = 0; h.G.step = 'roll'; h.G.visit = null; ok(T.skillWhy(h.G, 0, { id: 'diavong', i: c1x }) !== 'marked', `${W} taken back: no revival`);
+    h.S.pl[0].used = {}; delete h.S.pl[0].rc; h.G.turn = 0; h.G.step = 'roll'; h.G.visit = null; ok(T.skillWhy(h.G, 0, { id: 'diavong', i: c1x }) !== 'marked', `${W} taken back: no revival`);
     h = trapped(); own(h, c2x, 1, 1); h.G.turn = 1; h.G.step = 'pick'; h.G.pick = { kind: 'swapTheirs', opts: [c1x], optional: true, data: { mine: c2x } }; h.ctl.doPick(1, c1x);
     ok(h.G.props[c1x].owner === 1 && h.G.props[c2x].owner === 0, `${W} swap done`); gone(h, 'swap');
     h.G.turn = 0; h.G.step = 'pick'; h.G.pick = { kind: 'swapTheirs', opts: [c1x], optional: true, data: { mine: c2x } }; h.ctl.doPick(0, c1x); ok(h.G.props[c1x].owner === 0, `${W} swapped back`); gone(h, 'swapped back');
@@ -376,7 +376,7 @@ for (const board of BOARDS) {
     h = trapped(); debtSale(h); h.G.props[c1x].owner = 0; h.G.props[c1x].lv = 1; st = throwAt(h, 0, [1, 2], N - 2);
     ok(ends(st, 'lap').length === 0 && !h.S.traps[c1x], `${W} sold, bought back, lap passed: nothing left to expire, nothing revived`);
     // a sale dissolves only the markers of that square
-    h = trapped(); own(h, c2x, 0, 1); h.S.pl[0].used = {}; place(h, 0, 'cuucung', c2x); debtSale(h); ok(h.S.wards[c2x] && h.S.wards[c2x].owner === 0, `${W} a sale dissolves only the markers of that square`);
+    h = trapped(); own(h, c2x, 0, 1); h.S.pl[0].used = {}; delete h.S.pl[0].rc; place(h, 0, 'cuucung', c2x); debtSale(h); ok(h.S.wards[c2x] && h.S.wards[c2x].owner === 0, `${W} a sale dissolves only the markers of that square`);
     // skills off: nothing to dissolve, no step
     const off = mk(T, { opts: { skills: false } }); own(off, c1x, 0, 1); off.G.turn = 0; off.G.step = 'debt'; off.G.debt = { to: -1, amt: 99999, why: 'tax' }; n = off.log.length; off.ctl.doSell(0, c1x);
     ok(!off.G.skills && stepsFrom(off, n).every(x => x.k !== 'skill'), `${W} skills off: no skill step`);
@@ -418,7 +418,7 @@ for (const board of BOARDS) {
       }
       // limits: Cửu Chuyển at most 2 per match, Nhất Bản once per group
       for (let s = 0; s < S.pl.length; s++) {
-        if ((S.pl[s].used.kimdan || 0) > 2) fail(`${W} seed ${seed}: kimdan used ${S.pl[s].used.kimdan} times`);
+        if (K.usesLeft(S, K.REGISTRY, s, 'kimdan') < 0) fail(`${W} seed ${seed}: kimdan has ${K.usesLeft(S, K.REGISTRY, s, 'kimdan')} charges`);
         for (const g of Object.values(S.pl[s].groups.nhatban || {})) if (g > 1) fail(`${W} seed ${seed}: a group paid twice`);
       }
     } });

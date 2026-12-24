@@ -8,6 +8,7 @@
 const { runGame, botSeats } = require('../balance/runner.js');
 const { makeRng } = require('../balance/rng.js');
 const K = require('../tycoon-skills/skills.js');
+const { exhaust } = require('./lib_recharge.js');
 const BOARDS = process.argv[2] ? [process.argv[2]] : ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
 const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
@@ -418,7 +419,7 @@ for (const board of BOARDS) {
       const ex = mkS(), univ = [{ t: 'go' }];
       for (let o = -2; o <= 8; o++) univ.push({ t: 'skill', id: 'sucdia', opt: o });
       univ.push({ t: 'skill', id: 'sucdia' }, { t: 'skill', id: 'sucdia', opt: 2, target: 1 }, { t: 'skill', id: 'sucdia', opt: 2, i: A }, { t: 'skill', id: 'sucdia', target: 1 });
-      const states = [['start', g0 => g0], ['jail', g0 => { g0.pl[0].jail = 1; g0.step = 'jail'; }], ['again', g0 => { g0.again = true; g0.doubles = 1; }], ['other turn', g0 => { g0.turn = 1; }], ['used', g0 => { g0.skills.pl[0].used.sucdia = 1; }],
+      const states = [['start', g0 => g0], ['jail', g0 => { g0.pl[0].jail = 1; g0.step = 'jail'; }], ['again', g0 => { g0.again = true; g0.doubles = 1; }], ['other turn', g0 => { g0.turn = 1; }], ['used', g0 => { exhaust(g0.skills, 0, 'sucdia'); }],
         ['sealed', g0 => { g0.skills.pl[0].fx.push({ id: 'seal', by: 1, untilRound: 99 }); }], ['visit', g0 => { g0.step = 'visit'; g0.visit = { i: A, mode: 'buy' }; }]];
       let listedN = 0;
       for (const [name, f] of states) {
@@ -525,7 +526,7 @@ for (const board of BOARDS) {
           if (x.id === 'sucdia' && x.outcome === 'use') st.sucdia++;
           if (x.id === 'diavong' && x.outcome === 'effect' && x.what === 'trap') st.trap++;
           if (x.id === 'mailo') { st.toll++; const [[a, da], [b, db]] = x.money; if (a !== x.s || b !== x.by || da !== -db || da >= 0) fail(`${W} fuzz: bad toll step ${JSON.stringify(x)}`); }
-          if (x.id === 'tietlo' && x.outcome === 'effect') { st.cut++; if (!(steps[i - 1] && steps[i - 1].k === 'move' && steps[i - 1].s === x.s && x.money.length === 1 && x.money[0][0] === x.by && x.money[0][1] > 0)) fail(`${W} fuzz: bad cut step ${JSON.stringify(steps.slice(Math.max(0, i - 1), i + 1))}`); }
+          if (x.id === 'tietlo' && x.outcome === 'effect' && x.what !== 'recharge') { st.cut++; if (!(steps[i - 1] && steps[i - 1].k === 'move' && steps[i - 1].s === x.s && x.money.length === 1 && x.money[0][0] === x.by && x.money[0][1] > 0)) fail(`${W} fuzz: bad cut step ${JSON.stringify(steps.slice(Math.max(0, i - 1), i + 1))}`); }
         });
       } });
     st.games++; if (r.phase === 'over') st.finished++; st.refused += refusedHere;

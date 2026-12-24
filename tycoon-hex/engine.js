@@ -1008,9 +1008,16 @@ function lockBlocks(s, i, mode, steps) {
   steps.push(skillStep('phongtoa', s, 'effect', { what: 'lock', by, i, mode }));
   return true;
 }
-// H2: the table round advanced
+// H2: the table round advanced (seals of 3 rounds end, recharging skills regain a use)
 function skillRound(steps) {
-  for (const v of SK.tickRound(sk(G), G.round)) steps.push(skillStep('phongan', v, 'end', { what: 'seal', why: 'round' }));
+  const ended = SK.tickRound(sk(G), G.round);
+  for (const v of ended) steps.push(skillStep('phongan', v, 'end', { what: 'seal', why: 'round' }));
+  // recharge cadence (P1): a spent use came back. One step per charge so the UI / log can show it; a seat that is out of the game gets nothing
+  for (const r of ended.recharged) {
+    if (!G.pl[r.seat] || G.pl[r.seat].out) continue;
+    tele(r.id, r.seat, 'recharge', 0);
+    steps.push(skillStep(r.id, r.seat, 'effect', { what: 'recharge', n: r.n }));
+  }
 }
 // H3: a turn of seat t starts. Lock / zen of the previous turn end, a freeze is consumed. true = the turn is skipped (Định Thân).
 // Q7 (decided 2026-12-23): the mandatory obligations of the turn start (mortgage foreclosure, loan due, Chủ Ngân Hàng interest, bank event) are processed by nextTurn

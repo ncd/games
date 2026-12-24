@@ -6,6 +6,7 @@
 // usage: node tests/tycoon_skills_bot.js
 const { runGame, botSeats } = require('../balance/runner.js');
 const { makeRng } = require('../balance/rng.js');
+const { exhaust } = require('./lib_recharge.js');
 const Strategic = require('../tycoon-bots/strategic.js');
 const BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
@@ -60,7 +61,7 @@ for (const board of BOARDS) {
   // Phong Ấn: a foe that still has an active skill to use
   { const h = mk(T, [['phongan', 'hoancot'], ['sucdia', 'kimdan'], NONE]); plays(h, { t: 'skill', id: 'phongan', target: 1 }, 'Phong Ấn on the foe with an unused active');
     const h2 = mk(T, [['phongan', 'hoancot'], NONE, NONE]); plays(h2, null, 'Phong Ấn is kept against foes with passives only');
-    const h3 = mk(T, [['phongan', 'hoancot'], ['sucdia', 'kimdan'], NONE]); h3.S.pl[1].used.sucdia = 1; plays(h3, null, 'Phong Ấn is kept when the foe used up its active'); }
+    const h3 = mk(T, [['phongan', 'hoancot'], ['sucdia', 'kimdan'], NONE]); exhaust(h3.S, 1, 'sucdia'); plays(h3, null, 'Phong Ấn is kept when the foe used up its active'); }
   // Tiệt Lộ: a foe within one roll of Start (not one that just left it)
   { const h = mk(T, [['tietlo', 'hoancot'], NONE, NONE]); h.G.pl[1].pos = T.N - 5; plays(h, { t: 'skill', id: 'tietlo', target: 1 }, 'Tiệt Lộ on a foe about to pass Start');
     const h2 = mk(T, [['tietlo', 'hoancot'], NONE, NONE]); h2.G.pl[1].pos = 3; h2.G.pl[2].pos = Math.floor(T.N / 2); plays(h2, null, 'Tiệt Lộ is kept while no foe is near Start'); }
@@ -78,7 +79,7 @@ for (const board of BOARDS) {
   // Càn Khôn Kính: only while a foe still holds an attack
   { const h = mk(T, [['cankhon', 'hoancot'], ['phongtoa', 'kimdan'], NONE]); plays(h, { t: 'skill', id: 'cankhon' }, 'Càn Khôn Kính against a foe with an attack');
     const h2 = mk(T, [['cankhon', 'hoancot'], NONE, NONE]); plays(h2, null, 'Càn Khôn Kính is kept when no foe has an attack');
-    const h3 = mk(T, [['cankhon', 'hoancot'], ['phongtoa', 'kimdan'], NONE]); h3.S.pl[1].used.phongtoa = 1; plays(h3, null, 'Càn Khôn Kính is kept when the attack is used up'); }
+    const h3 = mk(T, [['cankhon', 'hoancot'], ['phongtoa', 'kimdan'], NONE]); exhaust(h3.S, 1, 'phongtoa'); plays(h3, null, 'Càn Khôn Kính is kept when the attack is used up'); }
   // Song Long Hợp Bích: Team Mode, with a teammate and a foe attack
   if (T.TEAM_SIZES) {
     const seats = Array.from({ length: T.NS }, (_, k) => (k < 4 ? { type: 'bot', name: 'P' + k, char: NEUTRAL[k], skills: [['songlong', 'hoancot'], NONE, ['phongtoa', 'kimdan'], NONE][k] } : null));

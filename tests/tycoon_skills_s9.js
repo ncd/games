@@ -83,7 +83,7 @@ for (const board of BOARDS) {
     try { mk(T, { mode: 'solo', n: 3, picks: [[id, 'bequan'], null, null] }); } catch (e) { threw = true; }
     ok(threw, `${W} ${id}: a Solo game refuses the pick`);
   }
-  eq(T.SKILLS.byId.tamhuu.params, { uses: 1 }, `${W} Tâm Hữu registry: 1 use per match`);
+  eq(T.SKILLS.byId.tamhuu.params, { uses: 1, rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }, `${W} Tâm Hữu registry: 1 stored use, recharge 8 / 4 from round 20`);
 
   // ═══ 1. Tâm Hữu Linh Tê (25) ═══
   {
@@ -289,6 +289,7 @@ for (const board of BOARDS) {
       const S = G.skills;
       for (const x of ev.steps || []) if (x.k === 'skill') {
         if (!Object.keys(x).every(f => ALLOWED.includes(f))) fail(`${W} seed ${seed}: unknown field in a skill step ${JSON.stringify(x)}`);
+        if (x.outcome === 'effect' && x.what === 'recharge') { if (!(x.n >= 1)) fail(`${W} seed ${seed}: recharge step without n ${JSON.stringify(x)}`); continue; } // P1: a spent use came back (tests/tycoon_skills_recharge.js checks the timing)
         st.uses[x.id] = (st.uses[x.id] || 0) + 1;
         if (x.id === 'tamhuu') { st.jumps++; if (mode !== 'team' || x.outcome !== 'use' || x.on !== T.mateOf(G, x.s) && !G.pl[x.on].out) fail(`${W} seed ${seed}: Tâm Hữu step ${JSON.stringify(x)}`); }
         if (x.id === 'songlong' && x.outcome === 'use') st.shields++;
@@ -298,7 +299,7 @@ for (const board of BOARDS) {
       }
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
-        for (const [id, m] of Object.entries(limit)) if (S.pl[s] && (S.pl[s].used[id] || 0) > m) fail(`${W} seed ${seed}: ${id} used ${S.pl[s].used[id]} > ${m}`);
+        for (const [id, m] of Object.entries(limit)) if (S.pl[s] && K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m}; the used counter only counts uses, charges come back)`);
       }
     } });
     return { r, refused };

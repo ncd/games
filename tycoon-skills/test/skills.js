@@ -35,9 +35,10 @@ eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 1
 eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
-const LIMITS = { hoancot: ['match', 1], bequan: ['match', 1], kimdan: ['match', 2], nguctrung: ['match', 2], nhatban: ['group', 1], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['match', 1],
-  sucdia: ['match', 1], thoikhong: ['lap', 1], thienco: ['match', 1], dihinh: ['match', 1], phongtoa: ['match', 1], dieuthu: ['match', 1], tauhoa: ['match', 1], tietlo: ['match', 1],
-  diavong: ['match', 1], dinhthan: ['match', 1], phongan: ['match', 1], cankhon: ['match', 1], cuucung: ['match', 1], tamlinh: ['none', null], songlong: ['match', 1], dongsinh: ['match', 1], tamhuu: ['match', 1] };
+const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 2], nhatban: ['group', 1], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
+  sucdia: ['recharge', 1], thoikhong: ['lap', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
+  diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1] };
+const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
 const TAGS = { hoancot: ['self'], bequan: ['self', 'replaces-roll'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
   thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
@@ -56,14 +57,19 @@ ok(R.list.every(d => Object.keys(d.params).every(k => d.params[k] >= d.ranges[k]
 // ── 2. every §5 number is a param ──
 const PARAMS = {
   hoancot: { uses: 1, sellRate: 1 }, bequan: { uses: 1, turns: 1 }, kimdan: { uses: 2, refundRate: 0.3, minPaymentV0: 0.1 }, nguctrung: { uses: 2, maxExtra: 3 },
-  nhatban: { uses: 1, rate: 0.2 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5 }, hoathach: { uses: 1, amountV0: 0.05 },
+  nhatban: { uses: 1, rate: 0.2 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5 }, hoathach: { uses: 1, amountV0: 0.12 },
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
   diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, laps: 1 },
   tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1 }, tamhuu: { uses: 1 },
 };
-for (const id of R.ids) eq(R.byId[id].params, PARAMS[id], `${id} params`);
-eq([K.share(2000, R.byId.hoathach.params.amountV0), K.share(3000, R.byId.hoathach.params.amountV0)], [100, 150], 'Hóa Thạch = 5% of V0 (100 / 150)');
+// recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
+for (const id of R.ids) {
+  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
+  eq(R.byId[id].params, Object.assign({}, PARAMS[id], rc), `${id} params`);
+  if (rc.lateRound) eq(R.byId[id].limit, { per: 'recharge', n: PARAMS[id].uses, every: rc.rechargeRounds, late: rc.rechargeLate, from: 20 }, `${id}: limit carries the recharge numbers`);
+}
+eq([K.share(2000, R.byId.hoathach.params.amountV0), K.share(3000, R.byId.hoathach.params.amountV0)], [240, 360], 'Hóa Thạch = 12% of V0 (240 / 360)');
 eq([K.share(2000, R.byId.dongsinh.params.capV0), K.share(3000, R.byId.kimdan.params.minPaymentV0)], [200, 300], 'Đồng Sinh cap / Cửu Chuyển minimum = 10% of V0');
 
 // ── 3. order of the hooks (§6) ──
@@ -95,6 +101,57 @@ const mk = (picks, o) => K.newState(R, Object.assign({ mode: 'team', v0: 2000, p
 const clone = x => JSON.parse(JSON.stringify(x));
 
 // ── 5. limits ──
+// 5a. recharge cadence (decision 2b): ready at round R = useRound + (useRound >= lateRound ? rechargeLate : rechargeRounds), never more than `uses` charges
+{
+  const left = (S, id) => K.usesLeft(S, R, 0, id);
+  const at = (S, r) => K.tickRound(S, r);
+  // used at round 3 -> back at round 11 (8 rounds), not at round 10
+  let S = mk([['bequan', 'dinhthan']]); at(S, 3);
+  ok(K.spend(S, R, 0, 'bequan', { window: 'roll' }), 'bequan at round 3'); eq([left(S, 'bequan'), K.nextCharge(S, 0, 'bequan'), K.canUse(S, R, 0, 'bequan', { window: 'roll' })], [0, 11, false], 'spent: due at round 11');
+  S.pl[0].rollSkill = false;
+  for (let r = 4; r <= 10; r++) { const t = at(S, r); ok(t.recharged.length === 0 && left(S, 'bequan') === 0, `round ${r}: not back yet`); }
+  let t = at(S, 11); eq(t.recharged, [{ seat: 0, id: 'bequan', n: 1 }], 'round 11: one recharge event');
+  eq([left(S, 'bequan'), K.nextCharge(S, 0, 'bequan'), K.canUse(S, R, 0, 'bequan', { window: 'roll' })], [1, null, true], 'round 11: back, nothing pending');
+  eq(at(S, 12).recharged, [], 'no second event'); eq(left(S, 'bequan'), 1, 'never above uses (cap 1)');
+  eq(t.slice(), [], 'the seal list of tickRound stays a plain array of seats');
+  // control class: used at round 3 -> back at round 13 (10 rounds)
+  S = mk([['bequan', 'dinhthan']]); at(S, 3); K.spend(S, R, 0, 'dinhthan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'dinhthan'), 13, 'control class: 10 rounds');
+  // late rule: used at round 19 (< lateRound) waits the normal 8 -> 27; used at round 20 waits the late 4 -> 24; used at round 30 -> 34
+  for (const [use, due] of [[19, 27], [20, 24], [21, 25], [30, 34]]) {
+    S = mk([['bequan', 'dinhthan']]); at(S, use); K.spend(S, R, 0, 'bequan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'bequan'), due, `used at round ${use}: due at round ${due}`);
+    ok(at(S, due - 1).recharged.length === 0 && at(S, due).recharged.length === 1, `used at round ${use}: not at ${due - 1}, back at ${due}`);
+  }
+  S = mk([['dinhthan', 'bequan']]); at(S, 20); K.spend(S, R, 0, 'dinhthan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'dinhthan'), 25, 'control class late: 5 rounds');
+  // several charges (kimdan uses 2): EVERY spent charge has its own clock, counted from the round of its use; a second use never moves the first clock
+  const kd = (r1, r2) => { const S = mk([['kimdan', 'bequan']]); at(S, r1); K.spend(S, R, 0, 'kimdan'); if (r2 !== r1) at(S, r2); K.spend(S, R, 0, 'kimdan'); return S; };
+  S = kd(2, 5); eq([left(S, 'kimdan'), K.nextCharge(S, 0, 'kimdan')], [0, 10], 'used in rounds 2 and 5: the first is due at 10');
+  eq(S.pl[0].rc.kimdan.q, [{ at: 2, due: 10 }, { at: 5, due: 13 }], 'one clock per charge: 2 -> 10, 5 -> 13');
+  for (let r = 6; r <= 9; r++) eq(at(S, r).recharged, [], `round ${r}: nothing back`);
+  eq(at(S, 10).recharged, [{ seat: 0, id: 'kimdan', n: 1 }], 'round 10: first charge back (1 stored)'); eq([left(S, 'kimdan'), K.nextCharge(S, 0, 'kimdan')], [1, 13], 'the second one is still due at 13 (not 18)');
+  eq(at(S, 12).recharged, [], 'round 12: nothing'); eq(at(S, 13).recharged, [{ seat: 0, id: 'kimdan', n: 2 }], 'round 13: second charge back (2 stored = uses)'); eq(left(S, 'kimdan'), 2, 'capped at uses');
+  S = kd(2, 3); eq(S.pl[0].rc.kimdan.q.map(c => c.due), [10, 11], 'used in rounds 2 and 3: due at 10 and 11');
+  eq(at(S, 10).recharged.map(e => e.n), [1], 'round 10: one back'); eq(at(S, 11).recharged.map(e => e.n), [2], 'round 11: the other');
+  S = kd(2, 2); eq(S.pl[0].rc.kimdan.q.map(c => c.due), [10, 10], 'both used in round 2: both due at 10'); eq(at(S, 10).recharged.map(e => e.n), [1, 2], 'round 10: both back in the same tick (n 1, 2)');
+  S = kd(19, 20); eq(S.pl[0].rc.kimdan.q.map(c => c.due), [27, 24], 'used in rounds 19 and 20: due at 27 (8) and 24 (4), in that order of use'); eq(at(S, 24).recharged.length, 1, 'round 24: the later use comes back first'); eq(left(S, 'kimdan'), 1, 'one stored'); eq(at(S, 27).recharged.length, 1, 'round 27: the earlier one');
+  // a charge used after another came back is a new clock: spend at 2, back at 10, spend again at 11 -> 19
+  S = mk([['kimdan', 'bequan']]); at(S, 2); K.spend(S, R, 0, 'kimdan'); at(S, 10); at(S, 11); K.spend(S, R, 0, 'kimdan'); K.spend(S, R, 0, 'kimdan'); eq(S.pl[0].rc.kimdan.q.map(c => c.due), [19, 19], 'spent again at 11: due at 19');
+  // a jump of rounds regains everything that is due
+  S = mk([['kimdan', 'bequan']]); at(S, 1); K.spend(S, R, 0, 'kimdan'); K.spend(S, R, 0, 'kimdan'); eq(at(S, 40).recharged.map(e => e.n), [1, 2], 'a jump to round 40 regains both');
+  // the numbers are params: a Lab registry changes them
+  const R3 = K.withSkillParams({ bequan: { params: { rechargeRounds: 5, rechargeLate: 2, lateRound: 10 } } });
+  S = K.newState(R3, { mode: 'solo', v0: 1500, picks: [['bequan', 'dinhthan']] }); at(S, 4); K.spend(S, R3, 0, 'bequan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'bequan'), 9, 'candidate 5 / 2 / 10: used at 4 -> 9');
+  S = K.newState(R3, { mode: 'solo', v0: 1500, picks: [['bequan', 'dinhthan']] }); at(S, 10); K.spend(S, R3, 0, 'bequan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'bequan'), 12, 'candidate: used at 10 -> 12');
+  for (const [k, v] of [['rechargeRounds', 0], ['rechargeRounds', 41], ['rechargeRounds', 2.5], ['rechargeLate', 0], ['lateRound', 100], ['lateRound', 0]]) throws(() => K.withSkillParams({ bequan: { params: { [k]: v } } }), `${k} = ${v} refused`, /outside|integer/);
+  throws(() => K.withSkillParams({ mailo: { params: { rechargeRounds: 5 } } }), 'a skill that does not recharge has no recharge params', /unknown param/);
+  throws(() => K.withSkillParams({ thoikhong: { params: { lateRound: 5 } } }), 'thoikhong (per lap) has no recharge params', /unknown param/);
+  // state stays JSON-clean, and untouched until a recharging skill is used
+  S = mk([['bequan', 'dinhthan']]); ok(!('rc' in S.pl[0]), 'no rc key before the first use (state of a game without a use is unchanged)');
+  K.spend(S, R, 0, 'bequan', { window: 'roll' }); eq(JSON.parse(JSON.stringify(S)), S, 'JSON round trip with rc');
+  // the used counter keeps counting total uses (statistics) while charges come back
+  S = mk([['bequan', 'dinhthan']]); at(S, 1); K.spend(S, R, 0, 'bequan', { window: 'roll' }); at(S, 9); S.pl[0].rollSkill = false; K.spend(S, R, 0, 'bequan', { window: 'roll' }); eq(S.pl[0].used.bequan, 2, 'two uses counted over the match');
+  // a seat without state / a skill without recharge: nextCharge is null
+  eq([K.nextCharge(S, 9, 'bequan'), K.nextCharge(S, 0, 'mailo'), K.nextCharge(S, 0, 'thoikhong')], [null, null, null], 'nextCharge null when there is nothing to wait for');
+}
 {
   const S = mk([['kimdan', 'sucdia'], ['thoikhong', 'nhatban'], ['mailo', 'thienhang'], null]);
   ok(S.pl[3].ids.length === 0 && !K.canUse(S, R, 3, 'kimdan'), 'a seat without picks cannot use anything');
@@ -112,7 +169,9 @@ const clone = x => JSON.parse(JSON.stringify(x));
   // replace-the-roll: once per turn, the flag resets at the next turn start; the use itself stays spent
   eq(S.pl[0].rollSkill, true, 'roll replaced this turn');
   K.tickTurnStart(S, 0); eq(S.pl[0].rollSkill, false, 'flag reset at turn start');
-  ok(!K.canUse(S, R, 0, 'sucdia', { window: 'roll' }), 'sucdia is once per match');
+  ok(!K.canUse(S, R, 0, 'sucdia', { window: 'roll' }), 'sucdia: the charge is spent until it recharges');
+  // recharge: kimdan (2 charges, 8 rounds, round 0 here)
+  eq([K.usesLeft(S, R, 0, 'kimdan'), K.nextCharge(S, 0, 'kimdan')], [0, 8], 'kimdan spent at round 0 is due at round 8');
   // per lap
   ok(K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'thoikhong in the dice window');
   ok(K.spend(S, R, 1, 'thoikhong', { window: 'dice' }) && !K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'once in lap 0');

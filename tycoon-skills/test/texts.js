@@ -45,7 +45,7 @@ for (const t of all) {
     ok(s === s.trim() && !/ {2}/.test(s), `${t.id}: stray whitespace in "${s}"`);
   }
   // numbers: no sentence of the mechanics is empty while the skill has params of its own
-  if (Object.keys(d.params).length > 1) ok(t.numbers.length >= 1 || t.id === 'thoikhong', `${t.id}: lists its numbers`);
+  if (Object.keys(d.params).filter(k => !/^recharge|^lateRound$/.test(k)).length > 1) ok(t.numbers.length >= 1 || t.id === 'thoikhong', `${t.id}: lists its numbers`);
   ok(t.kind === 'active' ? /không dùng được/.test(t.notes.join(' ')) : /không kích hoạt/.test(t.notes.join(' ')), `${t.id}: notes the seal`);
   if (d.teamOnly) ok(/Chơi theo đội/.test(t.notes.join(' ')), `${t.id}: notes that it is Team only`);
   ok(d.target !== 'foe' || /không bao giờ nhắm vào đồng đội/.test(t.notes.join(' ')), `${t.id}: foe skills say they never target a teammate`);
@@ -60,9 +60,10 @@ for (const t of all) {
 
 // ── 3. numbers follow the params: default render, then every param changed ──
 const ALT_INT = [7, 5, 3, 2, 4, 6, 8, 9, 1, 10, 11, 12], ALT_F = [0.37, 0.73, 0.17, 0.53, 1.7, 2.3, 0.61];
+const ALT_RC = [13, 17, 11, 15]; // recharge params: far from the small numbers other params derive (turns + 1 ...)
 const alt = (d, k) => {
   const { min, max, int } = d.ranges[k], def = d.params[k];
-  const c = (int ? ALT_INT : ALT_F).filter(v => v >= min && v <= max && v !== def);
+  const c = (/^recharge|^lateRound$/.test(k) ? ALT_RC : int ? ALT_INT : ALT_F).filter(v => v >= min && v <= max && v !== def);
   return c.length ? c[0] : (def === max ? min : max);
 };
 const forms = v => [F.num(v), F.pct(v), F.mult(v)];
@@ -78,7 +79,7 @@ for (const id of T.ids()) {
   }
   // all params at once: the old default numbers must be gone from where the numbers live (summary / when / effect / numbers / limits / targets)
   const over = {}; for (const k of Object.keys(d.params)) over[k] = alt(d, k);
-  const allNew = T.get(id, { params: over }), news = new Set(Object.values(over).flatMap(forms)), main = mainStrings(allNew).join('\n');
+  const allNew = T.get(id, { params: over }), news = new Set(Object.values(over).concat(over.turns === undefined ? [] : [over.turns + 1]).flatMap(forms)) /* bequan: 'turn N + 1' is derived */, main = mainStrings(allNew).join('\n');
   for (const k of Object.keys(d.params)) {
     const dv = d.params[k];
     for (const f of forms(dv)) {
@@ -106,19 +107,30 @@ for (const id of T.ids()) {
   eq(T.get('mailo', { registry: reg2 }), T.get('mailo'), 'an untouched skill renders the same');
   // amounts of V0 get the money value when v0 is given
   const v = T.get('hoathach', { v0: 3000 }), w = T.get('hoathach', { v0: 2000 });
-  ok(v.effect.includes('$150') && w.effect.includes('$100'), 'v0 turns shares of V0 into money');
+  ok(v.effect.includes('$360') && w.effect.includes('$240'), 'v0 turns shares of V0 into money');
   ok(!T.get('hoathach').effect.includes('$'), 'no v0: no money value invented');
 }
 
 // ── 4b. wording that depends on a tunable count follows it (no 'only one' next to uses = 2, no 'stacks' next to uses = 1) ──
 {
   const h1 = T.get('hoancot'), h2 = T.get('hoancot', { params: { uses: 3 } });
-  ok(/đầu tiên/.test(h1.when) && /khoản nợ đầu tiên/.test(h1.limits.join(' ')), 'hoancot uses=1: first debt wording');
-  ok(h2.when.includes('3 lần') && h2.limits.join(' ').includes('3 khoản nợ đầu tiên'), 'hoancot uses=3: the number is in the wording');
-  ok(!/chỉ ở khoản nợ đầu tiên|Chỉ áp dụng cho một khoản nợ/.test(flat(h2)), 'hoancot uses=3: no "only one debt" wording left');
+  ok(/mỗi khoản nợ dùng một lượt/.test(h1.when) && /đúng một khoản nợ/.test(h1.limits.join(' ')), 'hoancot: one charge per debt wording');
+  ok(!/tối đa/.test(h1.limits.join(' ')) && h2.limits.join(' ').includes('tối đa 3 lượt cùng lúc'), 'hoancot: stored charges follow uses (named only above 1)');
+  ok(!/đầu tiên/.test(flat(h1)) && !/đầu tiên/.test(flat(h2)), 'hoancot: no "first debt only" wording left (the charge comes back)');
   const s1 = T.get('songlong'), s2 = T.get('songlong', { params: { uses: 2 } });
   ok(!/cộng dồn/.test(flat(s1)), 'songlong uses=1: says nothing about stacking');
-  ok(/cộng dồn/.test(flat(s2)) && flat(s2).includes('tối đa 2 lần'), 'songlong uses=2: stacking and the limit agree');
+  ok(/cộng dồn/.test(flat(s2)) && flat(s2).includes('tối đa 2 lượt cùng lúc'), 'songlong uses=2: stacking and the limit agree');
+}
+// recharge cadence: the limit sentence is generated from the params (docs §9.12)
+{
+  const lim = id => T.get(id).limits.join(' ');
+  ok(lim('bequan').includes('Hồi lại sau 8 vòng kể từ vòng dùng; nếu dùng từ vòng 20 trở đi thì sau 4 vòng.') && !/tối đa/.test(lim('bequan')), 'bequan: recharge sentence 8 / 4 / 20, no "at most 1" noise');
+  ok(lim('dinhthan').includes('Hồi lại sau 10 vòng kể từ vòng dùng; nếu dùng từ vòng 20 trở đi thì sau 5 vòng.'), 'dinhthan (control class): 10 / 5');
+  const c = T.get('kimdan', { params: { rechargeRounds: 6, rechargeLate: 3, lateRound: 25 } }).limits.join(' ');
+  ok(c.includes('Hồi lại sau 6 vòng kể từ vòng dùng; nếu dùng từ vòng 25 trở đi thì sau 3 vòng.') && c.includes('giữ được tối đa 2 lượt cùng lúc'), 'kimdan (2 charges): numbers follow the params, each charge has its own clock');
+  ok(!/một/.test(lim('bequan') + c), 'no word number next to the digits');
+  for (const id of ['mailo', 'thoikhong', 'thienhang', 'nhatban', 'tamlinh']) ok(!/Hồi lại sau/.test(lim(id)), id + ': no recharge sentence (not a recharging skill)');
+  for (const id of T.ids()) { const rc = R.byId[id].limit.per === 'recharge'; ok(rc === /Hồi lại sau/.test(lim(id)), id + ': recharge sentence exactly for recharging skills'); }
 }
 // no "stack" / "only once" claim next to a limit of 1: scan every skill at default and at uses = 2 for contradictions
 for (const id of T.ids()) {

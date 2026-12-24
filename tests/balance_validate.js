@@ -57,6 +57,14 @@ rejects(with_({ overrides: { skills: { nope: { params: {} } } } }), /unknown ski
 rejects(with_({ overrides: { skills: { [skillId]: { params: { nope: 1 } } } } }), /unknown param/, 'unknown skill param');
 rejects(with_({ overrides: { skills: { [skillId]: { params: { [param]: 1e9 } } } } }), /outside/, 'param out of range');
 rejects(with_({ overrides: { skills: { [skillId]: { variant: 'nope' } } } }), /unknown variant/, 'unknown variant');
+// recharge cadence params (P1): a Lab candidate may change them per skill, within their ranges, and only for a skill that recharges
+ok(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 6, rechargeLate: 3 } } } } }).ok, 'recharge params of a recharging skill accepted');
+ok(with_({ overrides: { skills: { dinhthan: { params: { lateRound: 25 } } } } }).ok, 'lateRound of a control skill accepted');
+rejects(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 0 } } } } }), /outside/, 'rechargeRounds below its range');
+rejects(with_({ overrides: { skills: { thienco: { params: { rechargeLate: 41 } } } } }), /outside/, 'rechargeLate above its range');
+rejects(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 2.5 } } } } }), /integer/, 'rechargeRounds must be a whole number');
+rejects(with_({ overrides: { skills: { mailo: { params: { rechargeRounds: 5 } } } } }), /unknown param/, 'mailo does not recharge');
+rejects(with_({ overrides: { skills: { thoikhong: { params: { lateRound: 5 } } } } }), /unknown param/, 'thoikhong (per lap) does not recharge');
 // no skill declares a variant yet, so an accepted effect candidate cannot be written; the rules around it are checked here
 rejects(with_({ kind: 'effect' }), /needs at least one skill whose variant changes/, 'effect candidate without a variant');
 

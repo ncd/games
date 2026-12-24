@@ -177,6 +177,11 @@ cards keep their own defences (city shield card, Luật Sư, Thám Tử).
 Format: **number · name** (`id`, kind, limit, tags) — effect. The numbers keep the original list
 order; ★ = new skill (replaces an overlapping one).
 
+**Limit wording since P1 (2026-12-24):** every limit written `N/match` below is now `N` stored charges that RECHARGE: a spent charge returns `rechargeRounds` table rounds after
+the round of the use (8; control skills 10), or after `rechargeLate` rounds (4; control 5) when the use was in round `lateRound` (20) or later (decision of the approver, `docs/design/pacing/decisions.md`
+§2b; rule, table and files in `docs/design/skills-engine-integration.md` §9.12). Hoán Cốt "the first debt" reads "one charge per debt". Not changed: thoikhong and thienhang (per lap),
+nhatban (per colour group), mailo and tamlinh (no limit).
+
 ### Group 1 – Sinh tồn & phòng thủ
 
 **1 ★ Hoán Cốt Đoạt Thai** (`hoancot`, passive, 1/match, `self`)
@@ -749,6 +754,7 @@ pulsing marker) are the target of U2. Since 2026-12-24 the sandbox has 3 to 8 sc
 |---|---|---|---|
 | B0 ✅ (wired skills only) | **Status 2026-12-24: done (commit 9b5405d) for the wired skills; at that commit all 25 are wired (S5–S9 merged), a skill that is not wired is listed, not failed: `balance/skillsim.js`, `npm run balance:skills`, `tests/balance_skillsim.js` (CI-size), `tests/balance_skillsim_mut.js` (23 engine mutations, 21 caught, 2 explained; not CI). Queued follow-ups: the Lab runner passes `plays(G, s)` per seat (built-in seats of a mixed table use no skill today); ordinary rule money (rent, salary, cards) is not audited; `locked-buy` is only exercised by injection.** Skill simulation with the base bots (Thường, strategic as it is, Lab personalities incl. Random as fuzz player): all-computer games with skills on, Solo and Team, both boards; invariants per game (no refused action, game finishes, bank money balances, limits / durations respected, no double trigger, same seed ⇒ same game) and coverage (each of the 25 skills fires, is blocked and is wasted at least once over N games); regression test that runs in CI-size (a few seconds) | M | S3, S5–S9, L6, T4 |
 | B1 ✅ (wired skills only) | **Status 2026-12-24: done (commit d9d0885) for the wired skills (all 25 at that commit; a skill that is not wired is listed, not measured): `balance/skillreport.js`, `balance/skillstats.js`, `npm run balance:skillreport`, `tests/balance_skillreport.js`. It measures only: no tuning conclusion is drawn from its sample numbers (B2 does baselines and candidates). Follow-up 2026-12-24: mixed tables use `plays(G, s)` per seat, so a `builtin` / `default` seat beside a bot uses the built-in skill rules (`Policies.makePlays`, `tests/balance_plays.js`).** Skill and character-ability metrics (metric events, per-skill report, paired lift with the skill disabled), pairs, trios, regression in the Lab | M | L5, L7, S5–S9 |
+| P1 ✅ | **Status 2026-12-24 (worktree `wip/cadence`, uncommitted until approved): skill recharge cadence in the engine and registry** (`per: 'recharge'`, 8 / 4 rounds from round 20, control skills 10 / 5, Hóa Thạch 12%): rule and files in `docs/design/skills-engine-integration.md` §9.12; hex Solo active uses per seat 1.55 -> 4.11. UI half (limit text, cooldown badge, rules hub, picker, `recharge` animation, sandbox counter) is P2. | M | pacing decisions §2b-2c |
 | B2 | Baseline runs (Solo / Team), AI review of abilities (values only) and optional skills (values or effect), candidates, user decisions | M | B1, L8, V5, V9 |
 | B3 | Joint tuning: alternate bot weights (V8) and accepted skill / ability candidates, always re-measured on fresh held-out seeds and against more than one bot type (Thường, Khó, personalities) so a skill is not tuned to one bot's habits | M | B2, V8 |
 

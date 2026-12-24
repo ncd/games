@@ -9,6 +9,7 @@
 'use strict';
 const { runGame, botSeats } = require('../balance/runner.js');
 const { makeRng } = require('../balance/rng.js');
+const { exhaust } = require('./lib_recharge.js');
 const K = require('../tycoon-skills/skills.js');
 const BOARDS = process.argv[2] ? [process.argv[2]] : ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 let bad = 0, checks = 0;
@@ -64,7 +65,7 @@ for (const board of BOARDS) {
   {
     const V0 = mk(T, {}).S.v0, AMT = K.share(V0, P('hoathach').amountV0, 10);
     ok(AMT > 0 && AMT % 10 === 0, `${W} the Hóa Thạch amount is a positive multiple of 10 (${AMT})`);
-    eq(AMT, Math.round(V0 * 0.05 / 10) * 10, `${W} amount = 5 % of V0 rounded to 10`);
+    eq(AMT, Math.round(V0 * 0.12 / 10) * 10, `${W} amount = 12 % of V0 rounded to 10`);
 
     // 1a. roll window
     let h = mk(T, { picks: [['hoathach', 'bequan'], ['hoathach', 'bequan']] });
@@ -75,7 +76,7 @@ for (const board of BOARDS) {
     ok(use(h, 0, HT), `${W} accepted at the roll step`);
     let st = stepsFrom(h, n);
     eq(st, [{ k: 'skill', id: 'hoathach', s: 0, outcome: 'use', money: [[0, AMT]] }], `${W} the step (PROVISIONAL: one 'use' step carries the money)`);
-    eq(h.G.pl[0].cash, c0 + AMT, `${W} cash + 5 % of V0`); eq(total(h), t0 + AMT, `${W} the bank paid, nobody else lost`);
+    eq(h.G.pl[0].cash, c0 + AMT, `${W} cash + 12 % of V0`); eq(total(h), t0 + AMT, `${W} the bank paid, nobody else lost`);
     eq(h.S.pl[0].used.hoathach, 1, `${W} one use`); eq(h.G.step, 'roll', `${W} still the roll step: it does not replace the roll`); eq(h.G.turn, 0, `${W} same turn`);
     ok(SQ_OK(st), `${W} step fields`);
     eq(h.metrics.filter(e => e.id === 'hoathach').map(e => [e.seat, e.kind, e.value]), [[0, 'use', AMT]], `${W} telemetry: use with the money`);
@@ -110,6 +111,8 @@ for (const board of BOARDS) {
     h = mk(T3, { picks: [['hoathach', 'bequan']] }); use(h, 0, HT); ok(use(h, 0, HT) && !use(h, 0, HT), `${W} uses: 2 gives exactly two`);
 
     // 1f. debt window: the seat is short, Hóa Thạch covers the gap, then it pays; also usable when it does not cover it
+    // the debt scenarios were sized with the old 5 % amount (the shop owner has little to sell: a bigger deficit is an instant bankruptcy), so the deficits keep that size
+    const AMT_D = Math.round(V0 * 0.05 / 10) * 10;
     const debtGame = (cash, o = {}) => {
       const g = mk(T, Object.assign({ picks: [['hoathach', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }, o));
       own(g, X, 1, 5); own(g, CITIES.find(i => i !== X && i >= 8), 0, 3); g.G.pl[0].cash = cash;
@@ -119,7 +122,7 @@ for (const board of BOARDS) {
     let R = 0;
     { const { s } = debtGame(9000); const p = s.find(x => x.k === 'pay' && x.why === 'rent'); R = p ? p.amt : 0; }
     ok(R > AMT + 20, `${W} the test rent (${R}) is more than the Hóa Thạch amount (${AMT})`);
-    let d = debtGame(R - AMT + 10); // short by AMT - 10: covered by Hóa Thạch
+    let d = debtGame(R - AMT_D + 10); // short by AMT_D - 10 (less than AMT): covered by Hóa Thạch
     h = d.g;
     eq(h.G.step, 'debt', `${W} debt: the seat is in the debt step`); eq(h.G.debt.amt, R, `${W} debt: the rent`);
     ok(!h.T.legalActions(h.G, 0).some(a => a.t === 'pay'), `${W} debt: cannot pay yet`);
@@ -133,31 +136,31 @@ for (const board of BOARDS) {
     eq(h.G.pl[1].cash, foe + R, `${W} debt: the creditor was paid in full`); eq(h.G.pl[0].cash, cash + AMT - R, `${W} debt: cash after`); ok(h.G.step !== 'debt', `${W} debt: closed`);
     eq(sk(st, 'hoathach').length, 0, `${W} debt: the payment fires no Hóa Thạch step`);
     // not enough: usable, spent, the debt stays
-    d = debtGame(Math.max(0, R - 5 * AMT)); h = d.g;
+    d = debtGame(Math.max(0, R - 5 * AMT_D)); h = d.g;
     if (h.G.step === 'debt') { ok(use(h, 0, HT) && h.G.step === 'debt' && h.G.pl[0].cash < R, `${W} debt: a use that does not cover the debt is accepted and the debt stays`); }
     else ok(true, `${W} (debt tier skipped: instant liquidation)`);
     // sealed in debt; Hóa Thạch after Hoán Cốt in the same debt (both spent, independent)
-    d = debtGame(R - AMT + 10); h = d.g; mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); ok(!use(h, 0, HT), `${W} debt: sealed seat refused`);
-    d = debtGame(R - AMT - 20, { picks: [['hoathach', 'hoancot'], null, null] }); h = d.g;
+    d = debtGame(R - AMT_D + 10); h = d.g; mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); ok(!use(h, 0, HT), `${W} debt: sealed seat refused`);
+    d = debtGame(R - AMT_D - 20, { picks: [['hoathach', 'hoancot'], null, null] }); h = d.g;
     ok(h.S.pl[0].used.hoancot === 1 && !!h.S.pl[0].fx.find(f => f.id === 'fullSale') && h.G.step === 'debt', `${W} debt: Hoán Cốt spent on the first debt`);
     ok(use(h, 0, HT) && h.S.pl[0].used.hoathach === 1, `${W} debt: Hóa Thạch still usable after Hoán Cốt`);
     // no debt window outside a debt for a seat that is not the debtor
-    d = debtGame(R - AMT + 10, { picks: [['hoathach', 'bequan'], ['hoathach', 'bequan'], null] }); h = d.g; ok(!use(h, 1, HT), `${W} debt: only the debtor`);
+    d = debtGame(R - AMT_D + 10, { picks: [['hoathach', 'bequan'], ['hoathach', 'bequan'], null] }); h = d.g; ok(!use(h, 1, HT), `${W} debt: only the debtor`);
 
     // 1g. computer rules (PROVISIONAL): in a debt always; at the roll step only when under half the starting capital
     h = mk(T, { picks: [['hoathach', 'bequan']] }); h.G.pl[0].cash = T.startCapital(h.G) / 2 - 10;
     eq(h.T.botSkillPick(h.G, 0), HT, `${W} computer: poor at the roll step -> Hóa Thạch`);
     h.G.pl[0].cash = T.startCapital(h.G); eq(h.T.botSkillPick(h.G, 0), null, `${W} computer: rich at the roll step -> keeps it`);
-    d = debtGame(R - AMT + 10); eq(d.g.T.botSkillPick(d.g.G, 0), HT, `${W} computer: in a debt -> Hóa Thạch`);
+    d = debtGame(R - AMT_D + 10); eq(d.g.T.botSkillPick(d.g.G, 0), HT, `${W} computer: in a debt -> Hóa Thạch`);
     // (botAct itself needs a seat of type bot: tests/tycoon_skills_bot.js runs the computer games; here only the rule)
-    h = mk(T, { picks: [['hoathach', 'kimdan']] }); h.G.pl[0].cash = 100; h.S.pl[0].used.hoathach = 1; eq(h.T.botSkillPick(h.G, 0), null, `${W} computer: no use left -> nothing`);
+    h = mk(T, { picks: [['hoathach', 'kimdan']] }); h.G.pl[0].cash = 100; exhaust(h.S, 0, 'hoathach'); eq(h.T.botSkillPick(h.G, 0), null, `${W} computer: no use left -> nothing`);
   }
 
   // ═══ 2. formula table of the seven skills (registry parameters only) and one engine case each ═══
   {
     const V0 = mk(T, {}).S.v0, kd = P('kimdan'), nh = P('nhatban'), ml = P('mailo'), th = P('thienhang'), hc = P('hoancot'), nt = P('nguctrung'), ht = P('hoathach');
     eq([kd.refundRate, kd.minPaymentV0, kd.uses], [0.3, 0.1, 2], `${W} Cửu Chuyển: 30 %, payments from 10 % of V0, 2 per match`);
-    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.1, 1, 0.5, 0.05, 1, 1, 3, 2], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
+    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.1, 1, 0.5, 0.12, 1, 1, 3, 2], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
     // rounding idiom: share(x, rate, 10) = round(x * rate / 10) * 10
     for (const x of [0, 5, 100, 250, 333, 1234, 5000]) eq(K.share(x, 0.3, 10), Math.round(x * 0.3 / 10) * 10, `${W} share(${x}, 0.3, 10)`);
     // Cửu Chuyển boundary: exactly 10 % of V0 counts, one r10 step below does not (hand-built payment through a tax square is covered in tests/tycoon_skills_rent.js; here the pure rule)
@@ -210,7 +213,7 @@ for (const board of BOARDS) {
       }
       for (let s = 0; s < S.pl.length; s++) {
         if (G.pl[s] && G.pl[s].cash < 0) fail(`${W} seed ${seed}: negative cash of seat ${s}`);
-        for (const [id, m] of Object.entries(limit)) if ((S.pl[s].used[id] || 0) > m) fail(`${W} seed ${seed}: ${id} used ${S.pl[s].used[id]} > ${m}`);
+        for (const [id, m] of Object.entries(limit)) if (K.usesLeft(S, K.REGISTRY, s, id) < 0 || K.usesLeft(S, K.REGISTRY, s, id) > m) fail(`${W} seed ${seed}: ${id} has ${K.usesLeft(S, K.REGISTRY, s, id)} charges (stored 0..${m})`);
         for (const g of Object.values(S.pl[s].groups.nhatban || {})) if (g > 1) fail(`${W} seed ${seed}: a group paid twice`);
         if (S.pl[s].lapUsed && S.pl[s].lapUsed.thienhang && S.pl[s].lapUsed.thienhang.n > 1) fail(`${W} seed ${seed}: thienhang more than once in a lap`);
         if (S.pl[s].fx.filter(f => f.id === 'fullSale').length > 1) fail(`${W} seed ${seed}: two fullSale marks`);
