@@ -555,6 +555,16 @@ a.set-btn { text-decoration: none; }
 .skfx { position: absolute; pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
 .skfx svg { display: block; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); }
 .skfx.ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; border: 4px solid var(--c); }
+.sk-hist { position: fixed; z-index: 44; top: 56px; right: 10px; width: min(340px, calc(100vw - 20px)); max-height: min(60vh, 440px); display: flex; flex-direction: column; border-radius: 14px; background: rgba(4,24,18,.96); color: #fff; border: 1px solid rgba(255,255,255,.25); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.sk-hist[hidden] { display: none; }
+.sk-hist header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 14px; font: 800 14px system-ui, sans-serif; border-bottom: 1px solid rgba(255,255,255,.15); }
+.sk-hist header button { min-width: 38px; min-height: 38px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; border: 0; font-size: 16px; }
+.sk-hist ol { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; }
+.sk-hist li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 14px; font: 600 13px/1.35 system-ui, sans-serif; border-left: 4px solid var(--c, #fff); }
+.sk-hist li small { flex: 0 0 auto; opacity: .65; font-weight: 700; }
+.sk-hist .empty { padding: 12px 14px; opacity: .7; font: 600 13px system-ui, sans-serif; }
+@media (orientation: landscape) and (max-height: 500px) { .sk-hist { top: auto; right: 0; left: 0; bottom: 0; width: auto; max-height: 62vh; border-radius: 14px 14px 0 0; } }
+.skfx.link { height: 2px; border-radius: 2px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, var(--c) 0 8px, transparent 8px 13px); }
 .skfx.lbl { padding: 3px 10px; border-radius: 999px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 800 14px 'Baloo 2', system-ui, sans-serif; white-space: nowrap; }
 .skfx.chip { min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 900 16px 'Baloo 2', system-ui, sans-serif; }
 .skfx.bubble { width: 64px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 4px solid var(--c); background: rgba(255,255,255,.2); color: #fff; font-size: 28px; }
@@ -864,6 +874,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
   <button class="ev-tag" id="evTag" hidden></button>
   <span class="room-tag" id="roomTag" hidden></span>
   <button class="mute" id="bFull" aria-label="Toàn màn hình" hidden></button>
+  <button class="settings-btn sk-hist-btn" id="bSkHist" type="button" aria-haspopup="dialog" aria-expanded="false" title="20 thông báo kỹ năng gần nhất" aria-label="Thông báo kỹ năng gần nhất" style="visibility:hidden"><span aria-hidden="true">ℹ️</span></button>
   <button class="settings-btn" id="bSettings" aria-haspopup="dialog" title="Cài đặt" aria-label="Cài đặt"><span aria-hidden="true">⚙️</span></button>
 </header>
 <div class="emo-pop" id="emoPop" hidden></div>
@@ -3934,7 +3945,7 @@ function stepText(st) {
       if (st.why === 'revenge') return `🔨 ${w} bị đòi lại ${fmt(st.amt)} cho ${other(st.to)}`;
       return `${w} trả ${fmt(st.amt)}`;
     }
-    case 'debt': return `⚠️ ${w} thiếu tiền! Cần ${fmt(st.amt)}${st.to >= 0 ? ' trả cho ' + other(st.to) : ''}${liquid(G, s) < st.amt && G.pl[s].out ? ' — bán hết cũng không đủ' : ''}`;
+    case 'debt': return `⚠️ ${w} thiếu tiền! Cần ${fmt(st.amt)}${G && G.step === 'debt' && G.debt && G.turn === st.s && G.pl[st.s].cash < G.debt.amt && G.debt.amt === st.amt ? ` (còn thiếu ${fmt(G.debt.amt - G.pl[st.s].cash)})` : ''}${st.to >= 0 ? ' trả cho ' + other(st.to) : ''}${liquid(G, s) < st.amt && G.pl[s].out ? ' — bán hết cũng không đủ' : ''}`;
     case 'spyDraw': return `🕵️ Gián Điệp ${w} lật 2 thẻ Cơ Hội, chọn 1`;
     case 'card': return `❓ Cơ Hội: ${CARDS[st.c].text}`;
     case 'hold': return st.full ? `${w} đã có đủ ${PARITY_MAX} ${HOLD_INFO[st.h][1].toLowerCase()} — không nhận thêm` : `${w} nhận ${HOLD_INFO[st.h][0]} ${HOLD_INFO[st.h][1].toLowerCase()}`;
@@ -6164,6 +6175,34 @@ let skTruthMarks = null;        // dấu của trạng thái cuối (chỉ để
 let skToastEl = null, skShown = false;
 let skRecent = [];              // huy hiệu tạm 'vừa bị ảnh hưởng' (hiệu ứng tức thời không có dấu trong engine): { seat, skill, text, round, hostile }
 const skHist = [];              // 20 thông báo gần nhất (xem lại trong nhật ký)
+// U2-h: the last 20 skill / effect lines (the toast text), reopened from the info button in the header
+function skHistAdd(P) {
+  skHist.push({ seat: P.actor, skill: P.id, text: P.toast, round: G ? G.round : 0 }); if (skHist.length > 20) skHist.shift();
+  const b = $('bSkHist'); if (b) b.style.visibility = 'visible';
+  if (skHistEl && !skHistEl.hidden) skHistRender();
+}
+let skHistEl = null;
+function skHistRender() {
+  const ol = skHistEl.querySelector('ol'); ol.textContent = '';
+  if (!skHist.length) { const e = document.createElement('li'); e.className = 'empty'; e.textContent = 'Chưa có thông báo kỹ năng.'; ol.appendChild(e); return; }
+  for (let k = skHist.length - 1; k >= 0; k--) {
+    const h = skHist[k], li = document.createElement('li'), r = document.createElement('small'), t = document.createElement('span');
+    li.style.setProperty('--c', skColor(h.skill)); r.textContent = 'V' + h.round; t.textContent = h.text; li.append(r, t); ol.appendChild(li);
+  }
+}
+function skHistToggle(open) {
+  if (!skHistEl) {
+    skHistEl = document.createElement('section'); skHistEl.className = 'sk-hist'; skHistEl.id = 'skHist'; skHistEl.hidden = true; skHistEl.setAttribute('role', 'dialog'); skHistEl.setAttribute('aria-label', '20 thông báo kỹ năng gần nhất');
+    const hd = document.createElement('header'), tt = document.createElement('span'), x = document.createElement('button');
+    tt.textContent = '20 thông báo gần nhất'; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Đóng'); x.onclick = () => skHistToggle(false);
+    hd.append(tt, x); skHistEl.append(hd, document.createElement('ol')); document.body.appendChild(skHistEl);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !skHistEl.hidden) { e.preventDefault(); skHistToggle(false); } });
+  }
+  if (open === undefined) open = skHistEl.hidden;
+  if (open) skHistRender();
+  skHistEl.hidden = !open; $('bSkHist').setAttribute('aria-expanded', String(open));
+}
+$('bSkHist').onclick = () => skHistToggle();
 const SK_HOSTILE = ['freeze', 'lock', 'seal', 'rentUp', 'salaryCut'];
 function skLayer() { let l = $('skFx'); if (!l) { l = document.createElement('div'); l.id = 'skFx'; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); } return l; }
 function skNode(cls, pt, P, c, html, text) {
@@ -6217,6 +6256,14 @@ function skFly(P, from, to, c, ms, size = 38) {
     n.animate([{ transform: skTr(0, 0, .6), opacity: .2 }, { transform: skTr(0, 0, 1.1), opacity: 1, offset: .15 }, { transform: skTr(dx, dy, 1.5), opacity: 1, offset: .85 }, { transform: skTr(dx, dy, 1.5), opacity: 0 }],
       { duration: skT(ms), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
   }
+  skKill(n, ms); return n;
+}
+// U2-g (Hội Quân): a thin line from one seat to the other, drawn out then faded; removed with the other effects
+function skLink(P, a, b, c, ms) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 4) return null;
+  const n = skNode('link', a, P, c); n.style.width = len + 'px'; n.style.transform = `translate(0, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
+  if (skReduced()) n.style.opacity = '.7';
+  else n.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: .6, clipPath: 'inset(0 0 0 0)', offset: .3 }, { opacity: .6, clipPath: 'inset(0 0 0 0)', offset: .7 }, { opacity: 0, clipPath: 'inset(0 0 0 0)' }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
   skKill(n, ms); return n;
 }
 function skRing(P, pt, c, ms = 600) {
@@ -6296,7 +6343,7 @@ function skToast(P, c, ms) {
 function skBanner(P, st, c, ms, hold0) {
   const mine = isMine(P.actor) || isMine(P.target), small = !mine && P.outcome !== 'use' && P.fx !== 'guard' && P.fx !== 'reflect';
   const line = `${P.toast}${P.label && !P.toast.endsWith(P.label) && !P.toast.includes(P.label) ? ' — ' + P.label : ''}`;
-  skHist.push({ seat: P.actor, skill: P.id, text: line, round: G ? G.round : 0 }); if (skHist.length > 20) skHist.shift();
+  skHistAdd(P);
   skLiveSay(line);
   const r = $('boardBox').getBoundingClientRect(), n = skNode('sk-banner' + (small ? ' small' : ''), [r.left + r.width / 2, r.top + r.height * .3], P, c, '');
   const ic = document.createElement('div'); ic.className = 'sk-bn-ic'; ic.innerHTML = skIcon(P.id, small ? 44 : 72); n.appendChild(ic);
@@ -6487,6 +6534,7 @@ async function skPlayStep(st, tok, ms) {
   const P = SKA.plan(st, skNames), c = skColor(st.id), reduced = skReduced();
   if (P.quiet) { // P1: một lượt dùng vừa hồi lại. Không phải kích hoạt: không băng rôn, không âm, không dấu; chỉ dòng nhật ký (stepText) và, nếu là kỹ năng của mình, một dòng nhỏ + nút sáng lên
     const mine = isMine(P.actor), hold = mine ? Math.min(ms, reduced ? 600 : 900) : 120;
+    skHistAdd(P);
     if (mine) { try { skToast(P, c, hold); skLiveSay(P.toast); skGlow(skBarBtn(P.id, P.actor), c); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
     skCommit(st);
     await sleep(skT(hold)); return;
@@ -6538,6 +6586,7 @@ async function skPlayStep(st, tok, ms) {
         if (P.target !== null) { hopToken(P.target); skHitEl(tcard(), c); }
         hopToken(P.actor);
         skFly(P, a, b, c, nominal * .6, 30); if (st.id === 'dihinh') skFly(P, b, a, c, nominal * .6, 30);
+        if (P.link) skLink(P, a, b, c, nominal * .9);
         skLabel(P, a, c, P.label, nominal * .8);
         break;
       }

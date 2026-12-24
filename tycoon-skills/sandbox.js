@@ -426,6 +426,9 @@
     const seeRent = h => h.richRent(h.mg[0], h.me, h.P, 400);
     a('share', 'Đồng đội nhận phần', 'Đối thủ trả phí cho bạn: đồng đội nhận thêm 5%.', 'run', { team: true, setup: seeRent, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expect: { id: 'tamlinh', outcome: 'effect', what: 'share' } });
     a('small', 'Phí quá nhỏ', 'Phí nhỏ đến mức 5% làm tròn về 0: không có phần chia.', 'run', { team: true, setup: h => h.own(h.hg[0], h.me, 1), run: h => h.rollTo(h.P, h.hg[0], 3, 4), expectNot: { id: 'tamlinh' } });
+    a('bank-pays', 'Ngân hàng trả phần chia', 'Phần 5% do ngân hàng trả: người trả phí chỉ mất đúng số phí, không mất thêm.', 'run', { team: true, setup: h => { seeRent(h); h.memo.cash = h.G.pl[h.P].cash; h.memo.rent = h.rent(h.mg[0], h.P); }, run: h => h.rollTo(h.P, h.mg[0], 3, 4),
+      expect: { id: 'tamlinh', outcome: 'effect', what: 'share' }, check: h => h.G.pl[h.P].cash === h.memo.cash - h.memo.rent });
+    a('mate-pays', 'Đồng đội trả phí', 'Đối thủ trả phí cho đồng đội (không phải cho bạn): Chia Lộc chỉ tính khi chính bạn thu phí, nên không chia.', 'run', { team: true, setup: h => h.richRent(h.mg[0], h.mate, h.P, 400), run: h => h.rollTo(h.P, h.mg[0], 3, 4), expectNot: { id: 'tamlinh' } });
     a('solo', 'Chơi một mình', 'Không phải Team Mode: không có đồng đội nên không có gì xảy ra.', 'run', { team: false, setup: seeRent, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expectNot: { id: 'tamlinh' } });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không chia.', 'run', { team: true, setup: h => { seeRent(h); h.seal(h.me); }, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expect: { id: 'tamlinh', outcome: 'blocked', what: 'locked' }, expectNot: { id: 'tamlinh', outcome: 'effect' } });
   }
@@ -436,6 +439,9 @@
     a('mate', 'Khiên chặn đòn vào đồng đội', 'Đối thủ nhắm kỹ năng vào đồng đội và bị khiên chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.mate)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
     a('me', 'Khiên chặn đòn vào bạn', 'Đối thủ nhắm vào bạn: khiên của bạn chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
     a('once', 'Khiên dùng một lần', 'Đòn thứ hai vào cùng người không còn khiên: trúng.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me), h => { h.G.skills.pl[h.P].used = {}; delete h.G.skills.pl[h.P].rc; h.G.skills.pl[h.P].fx = []; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', blocked: 'shield', times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
+    a('both', 'Hai người cùng có khiên', 'Dùng xong, cả bạn và đồng đội đều mang khiên; nút chuyển sang đã dùng.', 'run', { team: true, run: h => h.use('songlong'), expect: { id: 'songlong', outcome: 'use' },
+      check: h => [h.me, h.mate].every(x => h.G.skills.pl[x].fx.some(f => f.id === 'shield')) && !h.usable('songlong') });
+    a('foe-shield', 'Khiên chặn cả Hoán Đổi', 'Đối thủ có Hoán Đổi nhắm vào đồng đội: khiên chặn, hai quân không đổi chỗ.', 'run', { team: true, run: [h => h.use('songlong'), h => { h.skills(h.P, ['dihinh']); h.foeUse(h.P, { t: 'skill', id: 'dihinh', target: h.mate }); }], expect: { id: 'dihinh', outcome: 'use', blocked: 'shield' } });
     a('solo', 'Chơi một mình', 'Không có đồng đội: không có nút ngoài Team Mode.', 'limit', { team: false, why: MS.idle });
   }
   {
@@ -444,6 +450,10 @@
     a('aid', 'Chuyển tiền giúp', 'Đồng đội thiếu tiền trả phí: bạn chuyển giúp, đồng đội trả được.', 'run', { team: true, setup: setup(30, 200), run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: { id: 'dongsinh', outcome: 'effect', what: 'aid' } });
     a('capped', 'Giúp tối đa 10% tiền khởi đầu', 'Đồng đội thiếu nhiều hơn mức trần: bạn chỉ chuyển tối đa 10% tiền khởi đầu (đồng đội nhận 75%), phần còn lại thành nợ.', 'run', { team: true, setup: h => { h.cash(h.mate, 0); h.richRent(h.fg[0], h.P, h.mate, 700); }, run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: [{ id: 'dongsinh', outcome: 'effect' }, { k: 'debt' }] });
     a('poor-me', 'Bạn cũng gần hết tiền', 'Bạn chỉ còn ít tiền: chỉ chuyển được đúng số bạn có.', 'run', { team: true, setup: h => { setup(30, 200)(h); h.cash(h.me, 50); }, run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: { id: 'dongsinh', outcome: 'effect' } });
+    a('debtor-me', 'Bạn là người được giúp', 'Đồng đội có Viện Trợ: bạn thiếu tiền trả phí, đồng đội chuyển giúp rồi khoản nợ còn lại hiện đúng số bạn phải trả.', 'run', { team: true,
+      setup: h => { h.skills(h.mate, ['dongsinh']); h.cash(h.me, 0); h.richRent(h.fg[0], h.P, h.me, 700); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ id: 'dongsinh', outcome: 'effect' }, { k: 'debt' }]});
+    a('cap-10', 'Trần 10% tiền khởi đầu', 'Đồng đội có thừa tiền nhưng chỉ chuyển tối đa 10% tiền khởi đầu; đồng đội nhận 75% số đó.', 'run', { team: true, setup: h => { h.cash(h.mate, 0); h.cash(h.me, 4000); h.richRent(h.fg[0], h.P, h.mate, 700); h.memo.me = 4000; },
+      run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: { id: 'dongsinh', outcome: 'effect', what: 'aid' }, check: h => { const d = h.memo.me - h.G.pl[h.me].cash; return d > 0 && d <= h.S.v0 * 0.1; } });
     a('solo', 'Chơi một mình', 'Không có đồng đội: không ai giúp.', 'run', { team: false, setup: h => { h.cash(h.foes[1], 30); h.richRent(h.fg[0], h.P, h.foes[1], 200); }, run: h => h.rollTo(h.foes[1], h.fg[0], 3, 4), expectNot: { id: 'dongsinh' } });
     a('twice', 'Chưa hồi lại', 'Đồng đội nợ lần hai ngay sau đó: bạn chưa giúp được nữa.', 'run', { team: true, setup: setup(30, 200), run: ph(h => h.rollTo(h.mate, h.fg[0], 3, 4), h => { h.turnOf(h.mate); h.G.step = 'roll'; h.cash(h.mate, 30); h.rollTo(h.mate, h.fg[0], 3, 4); }), expect: { id: 'dongsinh', outcome: 'effect', times: 1 } });
   }

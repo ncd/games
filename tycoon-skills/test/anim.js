@@ -47,6 +47,7 @@ for (const id of ids) for (const st of variants(id)) {
 }
 // outcomes: blocked / reflected / wasted / use / effect / end pick the matching fx
 const f = (id, v) => A.plan(Object.assign({ k: 'skill', id, s: 0, outcome: 'use', on: 1 }, v), names).fx;
+{ const pl = id => A.plan({ k: 'skill', id, s: 0, outcome: 'use', on: 1 }, names); ok(pl('tamhuu').link === true && !pl('dihinh').link, 'U2-g: only Hội Quân asks for the link line between the two seats'); }
 ok(f('tauhoa', {}) === 'attack' && f('tauhoa', { blocked: 'shield' }) === 'guard' && f('tauhoa', { blocked: 'mirror', reflected: true }) === 'reflect' && f('tauhoa', { wasted: true }) === 'note', 'attack / guard / reflect / wasted');
 ok(f('dieuthu', {}) === 'steal' && f('dihinh', {}) === 'swap' && f('tamhuu', {}) === 'swap' && f('sucdia', { n: 2 }) === 'move' && f('thoikhong', { d: [1, 2] }) === 'dice' && f('diavong', { i: 3 }) === 'place', 'steal / swap / move / dice / place');
 ok(f('bequan', {}) === 'self' && f('cankhon', {}) === 'self' && f('songlong', {}) === 'self' && f('hoathach', { money: [[0, 150]] }) === 'money', 'self / money');

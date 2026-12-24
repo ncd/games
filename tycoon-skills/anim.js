@@ -126,7 +126,7 @@
           case 'debt': case 'passive-money': P.fx = 'money'; break;
           default: P.fx = 'note';
         }
-        if (kind === 'swap' && id === 'tamhuu') P.tone = 'good';
+        if (kind === 'swap' && id === 'tamhuu') { P.tone = 'good'; P.link = true; } // U2-g: a thin line between the two seats while the token flies
       }
       if (kind === 'self-buff' || kind === 'mirror' || kind === 'dice' || kind === 'move' || kind === 'debt') P.target = null; // no other seat involved (shield keeps `on` = the teammate)
     } else if (out === 'effect') {
