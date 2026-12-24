@@ -16,7 +16,7 @@ Entry format:
 
 ## Entries
 
-### 2026-12-24 skill-recharge-cadence - accepted (engine change P1, temporary until the approver merges)
+### 2026-12-24 skill-recharge-cadence - accepted (engine change P1, merged in 27f2f9d; cooldown numbers provisional until P0)
 - Kind: effect (a new limit kind, not a Lab candidate). Change: the 20 skills with `per: 'match'` become `per: 'recharge'` (8 rounds, 4 from round 20; control skills 10 / 5; params `rechargeRounds`, `rechargeLate`, `lateRound`); hoathach `amountV0` 0.05 -> 0.12.
 - Reason: `docs/design/pacing/decisions.md` §2a-2c (active uses per seat 1.5, target 4 to 6; late rounds quiet).
 - Measured (this unit, hex Solo, 4 computers, `balance/skillreport.js --lift 0 --max-round 40`, seed 31, 1,500 games per side, HEAD 522e54a vs the worktree): active uses per seat 1.55 -> 4.11; median uses per active pick 1.0 -> 2.7; mean game length 29.3 -> 29.8 rounds. Guards G1 to G7 are not measured here (task P0 / the approver's runs).
