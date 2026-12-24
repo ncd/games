@@ -368,7 +368,7 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
         ok(other.seen.length === 0 && !other.lock && other.ms < 900, `${tag}: another seat's recharge draws nothing on the board (log line only; ${other.seen.length} overlays, ${Math.round(other.ms)} ms)`);
       }
       // Trộm Thẻ: choose the foe, then the card type among those it holds
-      await p.evaluate(`TycoonAnim.speed = 1; G.pl[1].hold.free = 2; G.pl[1].hold.half = 1; G.pl[1].hold.jail = 1; G.pl[2].hold.free = 1; G.turn = 0; G.step = 'roll'; animating = false; skView = null; paint();`);
+      await p.evaluate(`TycoonAnim.speed = 1; G.pl[1].hold.free = 2; G.pl[1].hold.half = 1; G.pl[1].hold.jail = 1; G.pl[1].hold.shield = 0; G.pl[1].hold.parity = 0; G.pl[2].hold.free = 1; G.turn = 0; G.step = 'roll'; animating = false; skView = null; paint();`);
       const acts = await p.evaluate(`SKE.legalActions(G, 0).filter(a => a.t === 'skill' && a.id === 'dieuthu' && a.target === 1).map(a => a.opt).sort()`);
       ok(acts.length === 3, `${tag}: engine lists 3 stealable types for the foe holding 3 (${acts})`);
       await p.evaluate(`skillTap('dieuthu')`);
