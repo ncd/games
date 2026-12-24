@@ -26,7 +26,7 @@ const M = [
   ['recharge-step-missing', E, "steps.push(skillStep(r.id, r.seat, 'effect', { what: 'recharge', n: r.n }));", "", true],
   ['recharge-tele-missing', E, "tele(r.id, r.seat, 'recharge', 0);", "", true],
   ['seal-ignored', K, "if (!ctx.ignoreSeal && isSealed(S, seat)) return 'sealed';", "", true],
-  ['lock-noop (lockedSeat)', E, "const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };", "const lockedSeat = (G, s) => false;", false],
+  ['lock-noop (lockedSeat)', E, "const lockedSeat = (G, s) => { const S = sk(G); return !!S && !invisNow(G, s) && SK.isLocked(S, s); };", "const lockedSeat = (G, s) => false;", false],
   ['lockblocks-noop', E, "if (!S || !SK.isLocked(S, s)) return false;\n  const lk", "return false;\n  const lk", true], // caught only as `unfinished` (the games stall), never as locked-buy
   ['kimdan-refund-extra', E, "G.pl[v].cash += back; tele('kimdan'", "G.pl[v].cash += back + 10; tele('kimdan'", true],
   ['mailo-receiver-double', E, "P.cash -= amt; G.pl[c.o].cash += amt;", "P.cash -= amt; G.pl[c.o].cash += amt * 2;", true],
@@ -55,9 +55,24 @@ const M = [
   ['nhatban-later-at-full-rate', E, "amt = SK.share(total, first ? p.rate : p.laterRate, 10);", "amt = SK.share(total, p.rate, 10);", true, 1500],
   ['lowerlevels-off', E, "if (G.skills) lowerLevels();", "if (false) lowerLevels();", false], // invisible to the checker (a missed re-pay is not an invariant); caught by tests/tycoon_skills_p5.js (sale in a debt, then buy back), verified by hand
   ['nhatban-completion-uncounted', E, "if (!(amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g }))) amt = 0;", "if (!(amt > 0)) amt = 0;", true, 1500],
-  ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true],
+  ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true, 800], // a toll above the mover's cash is rare (2 hits in 200 games before ENG-3 / ENG-4, none after): a bigger sample
   ['trap-never-expires', E, "const e = (kind === 'trap' ? S.traps : S.wards)[i];", "const e = (kind === 'trap' ? S.traps : S.wards)[i]; if (e) e.until = 999;", true],
   ['hoancot-sell-double', E, "invested(G, i) * REG.byId.hoancot.params.sellRate", "invested(G, i) * REG.byId.hoancot.params.sellRate * 2", true],
+  // ENG-3 (Tàng Hình): every immunity of the move turn is a real engine mutation that the 'invisible' audit (or a mark check) must catch
+  ['invisible-still-pays-rent', E, "} else if (invisNow(G, s)) {\n        // Tàng Hình (ENG-3): a foe's city is a visit", "} else if (false) {\n        // Tàng Hình (ENG-3): a foe's city is a visit", true, 400],
+  ['invisible-tour-still-pays-rent', E, "if (invisNow(G, s)) invisRent(s, i, steps); else payRent(s, i, steps);", "payRent(s, i, steps);", true, 600],
+  ['invisible-trap-fires', E, "  if (invisNow(G, s)) {\n    for (const q of path)", "  if (false) {\n    for (const q of path)", true, 3000],
+  ['invisible-pays-toll', E, "if (inv) { invisNote(s, 'toll', steps, { i: c.q, by: c.o, amt }); continue; }", "", true, 1500],
+  ['invisible-taxed', E, "if (amt > 0 && invisNow(G, s)) invisNote(s, 'tax', steps, { amt }); else if (amt > 0)", "if (amt > 0)", true, 600],
+  ['invisible-island-square', E, "case 'island': if (invisNow(G, s)) invisNote(s, 'island', steps, { why: 'square' }); else toIsland(s, steps); break;", "case 'island': toIsland(s, steps); break;", true, 600],
+  ['invisible-draws-card', E, "if (invisNow(G, s)) invisNote(s, 'card', steps, { why: 'square' }); else drawCard(s, steps);", "drawCard(s, steps);", true, 600],
+  ['invisible-triple-doubles', E, "if (triple && !invisNow(G, s)) {", "if (triple) {", true, 1500],
+  ['invisible-takeover-offered', E, "const canTakeover = (G, s, i) => takeoverOk(G, s, i) && !invisNow(G, s);", "const canTakeover = (G, s, i) => takeoverOk(G, s, i);", false], // defense in depth only: the invisible landing never reaches the takeover offer (mutant invisible-still-pays-rent brings it back and is caught); tests/tycoon_skills_invis.js checks canTakeover and doTakeover directly
+  ['invisible-salary-cut-bites', E, "  if (invisNow(G, s)) return null; // Tàng Hình: the cut does not bite this turn and the mark is kept (moveBy tells it)\n", "", true, 3000],
+  ['invisible-lock-bites', E, "if (invisNow(G, s)) { invisNote(s, 'lock', steps, { by, i, mode }); return false; }", "", true, 1500],
+  ['invisible-lock-bites-buy', E, "return !!S && !invisNow(G, s) && SK.isLocked(S, s); };", "return !!S && SK.isLocked(S, s); };", false], // doBuy's guard only: lockBlocks still lets the offer through, nothing observable changes (like the two lock mutants above)
+  ['invisible-aura-never-ends', K, "(f.last === undefined || P.turns >= f.last)", "(f.last === undefined)", true, 400],
+  ['invisible-aura-on-foes-turns', E, "G.phase === 'play' && G.turn === s && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s)", "G.phase === 'play' && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s)", false], // equivalent at turns = 1 (the mark never outlives its own turn); tests/tycoon_skills_invis.js kills it with turns = 2
   ['mirror-reflects-onto-self', E, "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });", "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i }); if (id === 'cankhon') SK.addMark(S, s, { id: 'mirror', by: s, turn: 0 });", false], // equivalent mutant: addMark refuses a second mirror, nothing changes
 ];
 const GAMES = process.env.SKILLSIM_MUT_GAMES || '200';

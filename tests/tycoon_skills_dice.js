@@ -17,7 +17,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
 const DICE = ['thoikhong', 'thienco', 'nguctrung'];
 // (the S2-C lock `effect` step carries an undocumented `mode`: a known gap of S2-C, tolerated here and not copied)
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname', 'waived', 'amt', 'ward']; // payload fields of design §3.5
 
 // ── harness ──
 // seeded random with a script: rng.queue.dice = [..] feeds the next values of the 'dice' stream (u8: face - 1, random: a float), rng.queue.proc the next chances
@@ -622,7 +622,7 @@ for (const board of BOARDS) {
         if (G.step === 'dice' !== !!G.roll) fail(`${board} fuzz: G.step ${G.step} but G.roll ${JSON.stringify(G.roll)}`);
         r2 = G;
         for (const x of st) if (x.k === 'skill') {
-          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(k => !ALLOWED.includes(k) && !(k === 'mode' && x.id === 'phongtoa'))) fail(`${board} fuzz: bad skill step ${JSON.stringify(x)}`);
+          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(k => !ALLOWED.includes(k) && !(k === 'mode' && (x.id === 'phongtoa' || x.id === 'bequan')))) fail(`${board} fuzz: bad skill step ${JSON.stringify(x)}`);
           if (x.outcome === 'use') stats.used[x.id] = (stats.used[x.id] || 0) + 1;
         }
         S.pl.forEach((P, s) => {

@@ -535,7 +535,7 @@ for (const board of BOARDS) {
         steps.forEach((x, i) => {
           if (x.k === 'move' && x.how !== 'fly' && x.salary > 0) { /* salary may be net */ }
           if (x.k !== 'skill') return;
-          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(f => !(['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'mode'].includes(f)))) fail(`${W} fuzz: bad skill step ${JSON.stringify(x)}`);
+          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(f => !(['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'mode', 'waived', 'amt', 'ward'].includes(f)))) fail(`${W} fuzz: bad skill step ${JSON.stringify(x)}`);
           if (x.id === 'sucdia' && x.outcome === 'use') st.sucdia++;
           if (x.id === 'diavong' && x.outcome === 'effect' && x.what === 'trap') st.trap++;
           if (x.id === 'mailo') { st.toll++; const [[a, da], [b, db]] = x.money; if (a !== x.s || b !== x.by || da !== -db || da >= 0) fail(`${W} fuzz: bad toll step ${JSON.stringify(x)}`); }

@@ -40,7 +40,7 @@
   const RAW_DEFS = [
     { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
       p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1), ...RC } },
-    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Ẩn Thân', group: 1, kind: 'active', per: 'recharge', tags: ['self', 'replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
+    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Tàng Hình', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC } },
     { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
       p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1), ...RC } },
@@ -101,7 +101,7 @@
   const MARKS = Object.freeze({
     freeze: { max: 1 },     // 18: no roll / move on each of the holder's next params.turns turns; each is consumed at its turn start (tickTurnStart)
     lock: { max: 1 },       // 13: no buy / build / upgrade / takeover during each of the holder's next params.turns turns
-    zen: { max: 1 },        // 2: no money lost to foes until the start of the holder's next turn (params.turns = 1) / until the start of turn params.turns + 1 (N >= 2: N complete turns)
+    zen: { max: 1 },        // 2 (Tàng Hình, ENG-3): the holder is invisible during params.turns of its own MOVE turns, the one it was placed in and the next turns - { turn: t, last: t + turns - 1 }; the id 'zen' is kept (UI, saved states)
     seal: { max: 1 },       // 19: skills sealed until the holder passes Start or S.round reaches untilRound
     rentUp: { max: 1 },     // 15: the next rent the holder pays is multiplied by x
     salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
@@ -113,8 +113,8 @@
   // Turn-count rule of the marks that last a number of the holder's turns (freeze, lock: decided 2026-12-23, S1 assumption 12 / turns part): `t` = the holder's
   // turn counter (P.turns, advanced by tickTurnStart) when the mark is placed. Turn t + k is the k-th turn that STARTS after the placement. The mark covers the turns
   // `turn` = t + 1 ... `last` = t + params.turns, all complete turns of the holder, and nothing else: it is never early, late or cut short (passing Start does not
-  // touch it, tickLap only ends seals). zen (Bế Quan) protects until the START of turn `turn`: params.turns = 1 keeps §5.2 (turn = t + 1: protected until the start of the holder's next turn, no complete turn of its own);
-  // N >= 2 protects N complete following turns and ends at the start of turn N + 1 (turn = t + N + 1). Decided 2026-12-23.
+  // touch it, tickLap only ends seals). zen (Tàng Hình, ENG-3, decided 2026-12-24) is the exception: it covers the turn it is placed IN (`turn` = t, the holder's current turn) and the next params.turns - 1 turns (`last` = t + params.turns - 1), only while
+  // that holder is the one moving (the engine asks isInvisible on the holder's own turn), and it ends when such a turn passes (endTurn). A zen without `last` is the retired Bế Quan of older states: inert, dropped at the next turn start.
   // A mark without `last` (written by a test or an older state) covers just the turn `turn`.
   const lastOf = f => (f.last === undefined ? f.turn : f.last);
   const SHIELDED = ['attack.single', 'debuff.rent'];
@@ -257,7 +257,7 @@
   // }
   // newState(reg, { mode, v0, picks, round }): `picks` has one entry per seat of the game, so the state exists for every seat: the entry of a seat
   // that has no skills (an empty seat, a player who picked none) is null / undefined and gives { ids: [] }. The engine always passes picks of
-  // length NS (null for empty seats). A seat index outside `picks` has no state: the readers (hasMark, isLocked, isProtected, isSealed, why,
+  // length NS (null for empty seats). A seat index outside `picks` has no state: the readers (hasMark, isLocked, isInvisible, isSealed, why,
   // consumeMark, removeMarks, tickTurnStart, tickLap, clearSeat) treat it as "nothing there" instead of throwing; the writers that need a state
   // (usesLeft, spend, addMark, placeEffect) still throw, which is a bug in the caller.
   function newState(reg, o) {
@@ -405,8 +405,14 @@
   const isSealed = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'seal' && S.round < f.untilRound); };
   // locked: during each of the holder's turns turn ... last the lock from skill 13 is active (see lastOf)
   const isLocked = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'lock' && f.turn <= P.turns && P.turns <= lastOf(f)); };
-  // protected (skill 2): until the start of the holder's next turn
-  const isProtected = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'zen' && f.turn > P.turns); };
+  // invisible (skill 2, Tàng Hình): the holder's current turn is one of the move turns of its zen mark. The engine also requires that it is the holder's own turn (a foe's turn never sees the aura at work)
+  const isInvisible = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'zen' && f.last !== undefined && f.turn <= P.turns && P.turns <= f.last); };
+  // endTurn(S, seat): the holder's turn passes. A zen whose last move turn this was is consumed. true = a mark was consumed (the engine writes the `end` step)
+  function endTurn(S, seat) {
+    const P = seatOf(S, seat); if (!P) return false;
+    const n = P.fx.length; P.fx = P.fx.filter(f => !(f.id === 'zen' && (f.last === undefined || P.turns >= f.last)));
+    return P.fx.length < n;
+  }
 
   // placeEffect(S, reg, id, ctx) → true when the effect was placed, false when a mark of that kind was already there. A false result is not a normal
   // outcome any more (Q3): the caller refuses such a target before spending (why / canUse with ctx.target / ctx.square, resolveTargeted), so it only
@@ -418,7 +424,7 @@
     const d = reg.byId[id], p = d && d.params, by = ctx.by, on = ctx.on;
     if (!d) throw new Error('unknown skill ' + id);
     switch (id) {
-      case 'bequan': return addMark(S, by, { id: 'zen', by, turn: player(S, by).turns + (p.turns === 1 ? 1 : p.turns + 1) }); // turns 1: ends at the start of the next turn; N >= 2: N complete turns, ends at the start of turn N + 1
+      case 'bequan': { const t = player(S, by).turns; return addMark(S, by, { id: 'zen', by, turn: t, last: t + p.turns - 1 }); } // the current turn and the next params.turns - 1 (Tàng Hình, ENG-3)
       case 'phongtoa': { const t = player(S, on).turns; return addMark(S, on, { id: 'lock', by, turn: t + 1, last: t + p.turns }); }
       case 'dinhthan': { const t = player(S, on).turns; return addMark(S, on, { id: 'freeze', by, turn: t + 1, last: t + p.turns }); }
       case 'phongan': return addMark(S, on, { id: 'seal', by, untilRound: S.round + p.maxRounds });
@@ -534,7 +540,7 @@
       let keep = true;
       if (f.id === 'freeze') { if (f.turn <= P.turns && P.turns <= lastOf(f)) out.frozen = true; keep = P.turns < lastOf(f); } // each frozen turn is consumed at its start
       else if (f.id === 'lock') keep = P.turns <= lastOf(f);
-      else if (f.id === 'zen') keep = f.turn > P.turns;
+      else if (f.id === 'zen') keep = f.last !== undefined && P.turns <= f.last; // safety net: endTurn removes it when its last move turn passes
       if (!keep) out.expired.push(f.id);
       return keep;
     });
@@ -630,7 +636,7 @@
     REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
-    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,
+    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isInvisible, endTurn, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,
     tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks, groupNote,
     metricEvent, record, drainEvents, resolveTargeted,
   };

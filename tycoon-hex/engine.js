@@ -428,7 +428,9 @@ const goalsOf = (G, s) => [
   { ico: '🏖️', short: 'Du lịch', name: 'Điểm du lịch', n: countOwned(G, s, TOURS), max: TOURS.length },
   { ico: '🗼', short: 'Biểu tượng', name: 'Biểu tượng', n: landmarks(G, s), max: LANDMARK_WIN },
 ];
-const canTakeover = (G, s, i) => SQ[i].t === 'city' && G.props[i].owner >= 0 && isFoe(G, s, G.props[i].owner) && G.props[i].lv < 5 && !G.pl[G.props[i].owner].out;
+const takeoverOk = (G, s, i) => SQ[i].t === 'city' && G.props[i].owner >= 0 && isFoe(G, s, G.props[i].owner) && G.props[i].lv < 5 && !G.pl[G.props[i].owner].out;
+// Tàng Hình (ENG-3): an invisible seat cannot buy a property another player owns (no takeover offer, no Hacker takeover); takeoverOk is the rule without it
+const canTakeover = (G, s, i) => takeoverOk(G, s, i) && !invisNow(G, s);
 
 // ── máy chơi ──
 const reserve = G => 250 + G.round * 10;
@@ -661,8 +663,10 @@ function mateOf(G, s) {
   for (const o of SEATS) if (o !== s && G.seats[o] && !G.pl[o].out && teamOf(G, o) === t) return o;
   return null;
 }
-// Phong Tỏa (13): s may not buy / build / upgrade / take over during this turn
-const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };
+// Tàng Hình (2, ENG-3): seat s is invisible NOW = it is s's own turn and the turn is one of the move turns of its zen mark. A foe's turn never sees the aura at work. Skills off: false
+const invisNow = (G, s) => { const S = sk(G); return !!S && G.phase === 'play' && G.turn === s && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s); };
+// Phong Tỏa (13): s may not buy / build / upgrade / take over during this turn (an invisible seat is not locked: the lock mark does not bite during a Tàng Hình move turn, its turn is still counted)
+const lockedSeat = (G, s) => { const S = sk(G); return !!S && !invisNow(G, s) && SK.isLocked(S, s); };
 // one `skill` step { k: 'skill', id, s, outcome, ...more } (§3.5): only what the UI and a replay need. outcome: 'use' (a skill was activated: on, i, blocked =
 // 'mirror' | 'shield', reflected), 'effect' (a placed mark / ward acted: what = 'frozen' | 'lock' | 'zen', by) or 'end' (a mark, trap or ward ended: what, why,
 // i). No metric value or kind: statistics go to the telemetry sink (setTelemetry), never into steps or G. `money: [[seat, delta]]` keeps the page's cash mirror
@@ -778,7 +782,7 @@ function skillWhy(G, s, a) {
 function diceMoves(G, s, R) {
   const dbl = R.d[0] === R.d[1];
   if (R.jail) return dbl;
-  return !(dbl && G.doubles + 1 >= 3 && !hasSkill(G, s, 'monkey'));
+  return !(dbl && G.doubles + 1 >= 3 && !hasSkill(G, s, 'monkey') && !invisNow(G, s));
 }
 // the dice-step part of skillWhy (design §2.2): operands and stage of a dice skill. R.stage = the first stage still open: 1 Thời Không (reroll), 2 Thiên Cơ (+-delta),
 // 3 Ngục Trung (+0..maxExtra, last); the stages only go forward. Reasons are internal codes
@@ -849,6 +853,22 @@ function landScore(G, s, to) {
   if (p.owner === s) return 0.1;
   if (!isFoe(G, s, p.owner) || p.mort) return 0;
   return -Math.min(2, rentFor(G, to, s) / Math.max(1, P.cash));
+}
+// Tàng Hình (computer rule, ENG-3): the expected share of the seat's cash that the next roll costs it: the foes' rents on the squares a roll can reach (each weighted by its dice chance,
+// landScore), plus the traps and the Landmark tolls of the foes on the squares it would pass (weighted by the chance to pass them). Only reads G, draws nothing
+const INVIS_DANGER = 0.08;
+function roadDanger(G, s) {
+  const P = G.pl[s], S = sk(G), tp = REG.byId.diavong.params, ml = REG.byId.mailo.params, w = k => (6 - Math.abs(k - 7)) / 36;
+  let d = 0;
+  for (let k = 2; k <= 12; k++) { const sc = landScore(G, s, (P.pos + k) % N); if (sc < 0) d -= w(k) * sc; }
+  for (let m = 1; m <= 11; m++) {
+    let pass = 0; for (let k = m + 1; k <= 12; k++) pass += w(k); // the chance a roll goes beyond square m
+    const q = (P.pos + m) % N, e = squareEffectOf(G, 'trap', q);
+    if (e && isFoe(G, e.owner, s)) d += pass * tp.chance * 0.3;
+    const pr = G.props[q];
+    if (pr && pr.lv === 5 && pr.owner >= 0 && isFoe(G, pr.owner, s) && !G.pl[pr.owner].out && S.pl[pr.owner] && S.pl[pr.owner].ids.includes('mailo')) d += pass * Math.min(1, rentBase(G, q) * ml.tollRate / Math.max(1, P.cash));
+  }
+  return d;
 }
 // the distance from `pos` forward to square i (a normal roll covers 2 .. 12)
 const fwd = (pos, i) => (((i - pos) % N) + N) % N;
@@ -938,8 +958,8 @@ function botSkillPick(G, s) {
   const mateJump = has('tamhuu').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
   if (mateJump.length) return mateJump[0];
   // ── end of S9 block ──
-  // Bế Quan: hide when short of cash; Súc Địa: a short hop that lands on a square worth having
-  if (has('bequan').length && P.cash < startCapital(G) / 4) return has('bequan')[0];
+  // Tàng Hình: hide when the road ahead looks dangerous (roadDanger, ENG-3), or, as the simple fallback of the other computers, when short of cash; Súc Địa: a short hop that lands on a square worth having
+  if (has('bequan').length && ((G.step === 'roll' && roadDanger(G, s) >= INVIS_DANGER) || P.cash < startCapital(G) / 4)) return has('bequan')[0];
   let hop = null, hopScore = 0.25;
   for (const a of has('sucdia')) { const sc = landScore(G, s, (P.pos + a.opt) % N); if (sc > hopScore) { hop = a; hopScore = sc; } }
   return hop;
@@ -958,6 +978,7 @@ function dropSeatEffects(G, s, steps) {
   const S = sk(G);
   if (!S) return;
   const r = SK.clearSeat(S, s);
+  if (SK.removeMarks(S, s, 'zen') && steps) steps.push(skillStep('bequan', s, 'end', { what: 'zen', why: 'bankrupt' })); // Tàng Hình ends with the seat
   if (steps) { for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'bankrupt' })); for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'hot', i, why: 'bankrupt' })); }
 }
 
@@ -1028,16 +1049,21 @@ const casinoX = x => x * (evOn(G, 'casino') ? 2 : 1); // Đêm Hội Sòng Bài:
 const festFee = s => festFeeOf(G, s);
 
 // ── optional skills inside the controller (S2-C): every helper starts from sk(G) and does nothing when skills are off ──
-// Bế Quan (2): foe v of `by` is protected, so the money `amt` it would lose is not taken (money only, O5: positions, arrests, cards stay). true = nothing taken
+// Tàng Hình (2, ENG-3): the money `amt` that a foe `by` would take from the invisible seat v (only the mover is invisible, so in practice the Luật Sư fine of a card used on a foe's land) is not
+// taken: one `effect` step { what: 'invisible', waived: 'take', by, amt }. true = nothing taken
 function zenBlocks(by, v, amt, steps) {
-  const S = sk(G);
-  if (!S || !(amt > 0) || !isFoe(G, by, v) || !SK.isProtected(S, v)) return false;
-  tele('bequan', v, 'trigger', amt);
-  steps.push(skillStep('bequan', v, 'effect', { what: 'zen', by }));
+  if (!(amt > 0) || !isFoe(G, by, v) || !invisNow(G, v)) return false;
+  invisNote(v, 'take', steps, { by, amt });
   return true;
 }
-// Q9 (decided 2026-12-23): Hiệp Đạo against a Bế Quan holder fizzles, the thief does not look for another victim (Kiến Trúc Sư: the pull still moves the token and
-// takes 0, see magnet)
+// one `effect` step of the aura { what: 'invisible', waived, ... }: waived = what was waived: 'rent' (i, by = the owner, amt = the rent that would have been charged, ward: true when a Cửu Cung ward was on the square),
+// 'trap' (i, by), 'toll' (i, by, amt), 'tax' (amt), 'island' (why: 'square' | 'triple'), 'takeover' (i, by), 'card' (why: 'square': the Cơ Hội square gave no card), 'take' (by, amt),
+// 'lock' | 'rentUp' | 'salaryCut' (a mark of a foe that did not bite: by, and mode / i for the lock). Telemetry: a trigger with the money saved
+function invisNote(s, waived, steps, more) {
+  tele('bequan', s, 'trigger', (more && more.amt) || 0);
+  steps.push(skillStep('bequan', s, 'effect', Object.assign({ what: 'invisible', waived }, more)));
+}
+// Q9 (decided 2026-12-23): Hiệp Đạo against a protected seat fizzles (Tàng Hình no longer protects off its own turn, so this is dormant)
 const robinFizzles = (s, v, amt, steps) => zenBlocks(s, v, amt, steps);
 // Phong Tỏa (13): the locked seat s would have been offered `mode` on square i; no offer, one 'effect' step. true = blocked
 function lockBlocks(s, i, mode, steps) {
@@ -1045,6 +1071,7 @@ function lockBlocks(s, i, mode, steps) {
   if (!S || !SK.isLocked(S, s)) return false;
   const lk = S.pl[s].fx.find(f => f.id === 'lock');
   const by = Number.isInteger(lk.by) ? lk.by : s;
+  if (invisNow(G, s)) { invisNote(s, 'lock', steps, { by, i, mode }); return false; } // Tàng Hình: the lock does not bite this turn, the offer is made
   tele('phongtoa', by, 'trigger', 0);
   steps.push(skillStep('phongtoa', s, 'effect', { what: 'lock', by, i, mode }));
   return true;
@@ -1088,6 +1115,12 @@ function pathScan(s, from, n, steps) {
   let any = false, end = len - 1;
   for (let k = 1; k < len; k++) path.push(((from + dir * k) % N + N) % N);
   for (const q of path) { const e = squareEffectOf(G, 'trap', q); if (e) { live.traps[q] = e; any = true; } }
+  // Tàng Hình: nothing on the road touches an invisible seat. No trap fires (no random number is drawn, the traps stay), no toll is paid; one `effect` step per foe trap passed
+  if (invisNow(G, s)) {
+    for (const q of path) { const e = live.traps[q]; if (e && isFoe(G, e.owner, s)) invisNote(s, 'trap', steps, { i: q, by: e.owner }); }
+    tollsOf(s, path, steps);
+    return n;
+  }
   const hit = any ? SK.scanTraps(live, REG, path, s, () => RNG.random('skill'), (a, b) => isFoe(G, a, b)) : null;
   if (hit) {
     delete S.traps[hit.square];
@@ -1117,9 +1150,11 @@ function tollsOf(s, passed, steps) {
   locked.sort((a, b) => b.base - a.base);
   for (const c of locked) lockedNote(G, 'mailo', c.o, steps, { i: c.q, on: s }); // one step per sealed owner (lockedNote keeps the first: its highest rentBase); a seal never changes who else is paid
   cand.sort((a, b) => b.base - a.base);
+  const inv = invisNow(G, s); // Tàng Hình: the tolls that would have been paid are only told (the same candidates, no money moves, the owner's Mãi Lộ is not spent)
   for (const c of cand.slice(0, p.maxPerMove)) {
     const amt = Math.min(Math.max(P.cash, 0), c.toll);
     if (amt <= 0) continue;
+    if (inv) { invisNote(s, 'toll', steps, { i: c.q, by: c.o, amt }); continue; }
     P.cash -= amt; G.pl[c.o].cash += amt;
     tele('mailo', c.o, 'trigger', amt);
     steps.push(skillStep('mailo', s, 'effect', { by: c.o, i: c.q, money: [[s, -amt], [c.o, amt]] }));
@@ -1225,6 +1260,7 @@ function ownershipScan(steps) {
 // share(salary, mark.rate, 10) goes to the seat that cast it. Returns null (no mark) or { by, amt }; amt 0 = nothing taken (the cut rounds to 0, or the caster is out of
 // the game: OPEN POINT, the mark is used up anyway)
 function salaryCut(s, salary) {
+  if (invisNow(G, s)) return null; // Tàng Hình: the cut does not bite this turn and the mark is kept (moveBy tells it)
   const mark = SK.consumeMark(sk(G), s, 'salaryCut');
   if (!mark) return null;
   const by = mark.by, amt = Number.isInteger(by) && G.seats[by] && !G.pl[by].out ? SK.share(salary, mark.rate, 10) : 0;
@@ -1305,8 +1341,10 @@ function resolveDice(s, steps, k) {
     else { P.jail++; G.again = false; steps.push({ k: 'stay', s, left: 4 - P.jail }); G.step = 'roll'; }
   } else {
     if (dbl) G.doubles++;
-    if (dbl && G.doubles >= 3 && !hasSkill(G, s, 'monkey')) { steps.push({ k: 'triple', s }); toIsland(s, steps); }
+    const triple = dbl && G.doubles >= 3 && !hasSkill(G, s, 'monkey');
+    if (triple && !invisNow(G, s)) { steps.push({ k: 'triple', s }); toIsland(s, steps); }
     else {
+      if (triple) invisNote(s, 'island', steps, { why: 'triple' }); // Tàng Hình: no Côn Đảo for a third double, the move (and the chain) goes on
       G.again = dbl;
       let n = total;
       if (P.rolls <= RACER_ROLLS && hasSkill(G, s, 'racer')) { n *= 2; steps.push({ k: 'boost', s, n }); }
@@ -1341,8 +1379,10 @@ function moveBy(s, n, steps, how) {
     if (sk(G)) { cut = salaryCut(s, salary); if (cut) salary -= cut.amt; } // Tiệt Lộ: the mover keeps the net amount
     P.cash += salary;
   }
+  const kept = passGo && invisNow(G, s) ? sk(G).pl[s].fx.find(f => f.id === 'salaryCut') : null; // Tàng Hình: a Chặn Lương mark waits (told after the move step)
   steps.push({ k: 'move', s, from, to, n, passGo, salary, fire, how, fly: how === 'fly', plane: how === 'fly' && hasSkill(G, s, 'pilot') });
   if (cut && cut.amt > 0) steps.push(skillStep('tietlo', s, 'effect', { by: cut.by, money: [[cut.by, cut.amt]] })); // the cut is its own step (Q14): the move step shows the net salary
+  if (kept) invisNote(s, 'salaryCut', steps, { by: kept.by });
   if (lapEnd) skillLapSteps(s, lapEnd, steps); // optional skills: seal / traps / wards that end with this lap
   if (passGo && sk(G)) startGain(s, salary, steps); // P5: Thiên Hàng on the salary
   if (fire) steps.push({ k: 'phoenix', s, why: 'salary' });
@@ -1490,6 +1530,12 @@ function land(s, steps) {
       } else if (!isFoe(G, s, p.owner)) {
         // đất của đồng đội (Team Mode): không trả phí, không mua lại; dịch bệnh / mất điện vẫn hết khi có người ghé
         steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); cure();
+      } else if (invisNow(G, s)) {
+        // Tàng Hình (ENG-3): a foe's city is a visit, nothing more: no rent (not even a ward's extra), no takeover offer, no Hacker takeover. A plague / blackout still ends with the visit
+        scoop(s, i, steps);
+        invisRent(s, i, steps);
+        cure();
+        if (takeoverOk(G, s, i)) invisNote(s, 'takeover', steps, { i, by: p.owner });
       } else {
         scoop(s, i, steps);
         // Hacker: 10% chiếm luôn thành phố, khỏi trả phí; khiên của chủ chặn được
@@ -1527,16 +1573,16 @@ function land(s, steps) {
         else { G.step = 'visit'; G.visit = { i, mode: 'tour' }; steps.push({ k: 'offer', s, i }); }
       }
       else {
-        if (p.owner !== s) { if (isFoe(G, s, p.owner)) { scoop(s, i, steps); payRent(s, i, steps); } else steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); }
+        if (p.owner !== s) { if (isFoe(G, s, p.owner)) { scoop(s, i, steps); if (invisNow(G, s)) invisRent(s, i, steps); else payRent(s, i, steps); } else steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); }
         else { homePay(s, i, steps); steps.push({ k: 'home', s, i, can: false }); }
         // có người ghé (kể cả chủ) thì phí lần sau tăng; người trả phí phá sản thì đất vẫn của chủ nên vẫn tính
         if (p.owner >= 0) { p.visits = (p.visits || 0) + 1; steps.push({ k: 'tourUp', s, i, v: p.visits, amt: rentBase(G, i) }); }
       }
       break;
-    case 'chance': drawCard(s, steps); break;
-    case 'tax': { const ev = evOn(G, 'taxfree'), amt = hasSkill(G, s, 'detective') || ev ? 0 : r10(netWorth(G, s) * TAX_RATE * (evOn(G, 'audit') ? 2 : 1)); if (amt > 0) charge(s, -1, amt, 'tax', steps); else steps.push({ k: 'taxFree', s, ev }); break; }
+    case 'chance': if (invisNow(G, s)) invisNote(s, 'card', steps, { why: 'square' }); else drawCard(s, steps); break; // Tàng Hình: no draw at all (no card leaves the deck, no random number, the Gián Điệp does not flip two)
+    case 'tax': { const ev = evOn(G, 'taxfree'), amt = hasSkill(G, s, 'detective') || ev ? 0 : r10(netWorth(G, s) * TAX_RATE * (evOn(G, 'audit') ? 2 : 1)); if (amt > 0 && invisNow(G, s)) invisNote(s, 'tax', steps, { amt }); else if (amt > 0) charge(s, -1, amt, 'tax', steps); else steps.push({ k: 'taxFree', s, ev }); break; }
     case 'casino': if (P.cash >= CASINO_BET) { G.step = 'casino'; steps.push({ k: 'casinoOffer', s }); } else steps.push({ k: 'casinoSkip', s }); break;
-    case 'island': toIsland(s, steps); break;
+    case 'island': if (invisNow(G, s)) invisNote(s, 'island', steps, { why: 'square' }); else toIsland(s, steps); break; // Tàng Hình: the island square is only a square
     case 'festival': {
       const opts = pickOpts(s, 'festival');
       if (opts.length && P.cash >= festFee(s)) { setPick(s, 'festival', opts, true); steps.push({ k: 'festOffer', s }); }
@@ -1558,6 +1604,15 @@ function land(s, steps) {
       break;
     }
   }
+}
+// Tàng Hình: the invisible seat s stands on a foe's property i and pays nothing. `norent` step (the page's "free visit") + the effect step with the rent that would have been charged
+// (rentFor: tickets, discounts and a ward counted as they would have been; nothing is used up, no ticket, no Tẩu Hỏa mark, no ward). A zero rent says nothing more
+function invisRent(s, i, steps) {
+  const o = G.props[i].owner, ward = wardFor(G, i, s), amt = rentFor(G, i, s);
+  steps.push({ k: 'norent', s, i, o, invisible: true });
+  if (amt > 0) invisNote(s, 'rent', steps, ward ? { i, by: o, amt, ward: true } : { i, by: o, amt });
+  const up = sk(G).pl[s].fx.find(f => f.id === 'rentUp');
+  if (up && amt > 0) invisNote(s, 'rentUp', steps, { by: up.by });
 }
 // Chủ Đất về ô của mình: LANDLORD_CHANCE được ngân hàng trả bằng giá vốn của ô đó (số tiền đã đầu tư: giá đất + các cấp nhà đã xây)
 function homePay(s, i, steps) {
@@ -2155,6 +2210,7 @@ function doEnd(s) {
 function nextTurn(steps) {
   G.doubles = 0; G.again = false; G.visit = null; G.pick = null; G.debt = null; G.party = null; G.partyGo = false; G.turnNo++;
   const prev = G.turn;
+  if (sk(G) && SK.endTurn(sk(G), prev)) steps.push(skillStep('bequan', prev, 'end', { what: 'zen', why: 'turn' })); // Tàng Hình: its last move turn is over
   let t = prev;
   do t = (t + 1) % NS; while (!G.seats[t] || G.pl[t].out);
   if (t <= prev) {
@@ -2513,5 +2569,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo, jumpTo };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, botSkillPick, skillPicksOk, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry };
+return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, botSkillPick, skillPicksOk, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry, invisNow, takeoverOk, roadDanger };
 });

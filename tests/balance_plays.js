@@ -21,12 +21,14 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // Step fields (engine step-stream additions: ward `void` / `gain`, frozen `left`, thienhang `base` / `bonus` / `src`, nhatban `g` / `color` / `gname`, blocked / locked steps): the step log is part of the hash, so onAllBuiltin games 1, 3, 4, 5, 6 and onAllDecided games 1, 4, 5, 6 were re-recorded; the final state of every game is identical (checked against the previous engine).
 // ENG-2 (the 'roll' window is also open at the bus / flight ticket pick): onAllBuiltin games 3 and 6 and onAllDecided game 6 were re-recorded; every skills-OFF set and the mixed set stay as recorded. Checked at merge: in onAllBuiltin 3 (Tăng Giá Thuê, round 5) and 6 (Tiệt Lộ, round 21) a seat uses a skill at its bus-ticket pick; in onAllDecided 6 no skill is used there, the game diverges at the bus-ticket pick of round 20 because the decided seat now chooses among more legal actions (another bus square is drawn).
 // ENG-4 (Sốt Đất replaces Miễn Trả Giá: new rule, new bot choice, new step stream): onAllBuiltin game 3 and onAllDecided game 3 were re-recorded (the games where a seat holds and uses the skill); every skills-OFF set, the mixed set and the other games stay as recorded.
+// ENG-3 (Tàng Hình: the player moves as usual and is immune to everything on the road and at the destination): onAllBuiltin game 3 and onAllDecided game 3 were re-recorded (game 3 holds Bế Quan / Tàng Hình and uses it 3 times; re-recorded again the same day: the Cơ Hội square gives no card to an invisible seat); every skills-OFF set and the mixed set stay as recorded.
+// ENG-4 + ENG-3 merged (2026-12-24): both units re-recorded game 3 of onAllBuiltin and onAllDecided on their own (it holds Sốt Đất and Tàng Hình), so the merged engine gives a third value for those two games (neither unit's own); they were re-recorded once more at the merge. The other ten skills-ON hashes and every skills-OFF hash are what both units had.
 const BEFORE = {
   offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,775714e9295abef2,d69c850f2245f313',
   offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,5670f28b1d0f47b5,34efad2c6fb07001',
-  onAllBuiltin: '7e7166fcd6b1d7e4,a5efe6b4c38b6608,0e265730497ee684,555a25edbed67edd,7762f5a5182b444d,edcbf55f0ff531c9',
+  onAllBuiltin: '7e7166fcd6b1d7e4,a5efe6b4c38b6608,e98f4a02b027db5e,555a25edbed67edd,7762f5a5182b444d,edcbf55f0ff531c9',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: 'eb9926d01b26767e,9585da99084d31f5,38bbc3310ce10988,24314c6a9f70cfca,111ce456b233f960,562a6f943deb79e9',
+  onAllDecided: 'eb9926d01b26767e,9585da99084d31f5,598978ee5c9fda13,24314c6a9f70cfca,111ce456b233f960,562a6f943deb79e9',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

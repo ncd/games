@@ -154,7 +154,7 @@ for (const board of BOARDS) {
   // ═══ 2b. windows (S1 assumption 11, decided 2026-12-23): a skill that changes the dice outcome only before the FIRST roll, the others before any roll of the turn ═══
   {
     const dice = id => REG.byId[id].tags.includes('replaces-roll') || REG.byId[id].window.includes('dice');
-    eq(WIRED.filter(dice), ['bequan'], `${W} the dice-changing skills among the wired ones (tag replaces-roll or window dice)`);
+    eq(WIRED.filter(dice), [], `${W} the dice-changing skills among the wired ones (tag replaces-roll or window dice): none, Tàng Hình moves as usual (ENG-3)`);
     const a0 = (id, h) => (REG.byId[id].target === 'foe' ? { t: 'skill', id, target: 1 } : REG.byId[id].target === 'square' ? { t: 'skill', id, i: tours[0] } : { t: 'skill', id });
     const game = (id, o) => {
       const team = REG.byId[id].teamOnly, h = mk(T, Object.assign({ n: 4, mode: team ? 'team' : 'solo', picks: [[id, id === 'dinhthan' ? 'phongtoa' : 'dinhthan']] }, o));
@@ -184,12 +184,12 @@ for (const board of BOARDS) {
     // the windows in the exactness check: first roll, extra roll, jail
     { const h = game('phongtoa'); give(h, 0, ['phongtoa', 'bequan']);
       const n1 = exactSkills(T, h.G, 0, `${W} first roll`); extra(h); const n2 = exactSkills(T, h.G, 0, `${W} extra roll`);
-      ok(n1 > n2 && n2 > 0 && !T.legalActions(h.G, 0).some(a => a.id === 'bequan') && T.legalActions(h.G, 0).some(a => a.id === 'phongtoa'), `${W} listing: bequan only on the first roll, phongtoa on both (${n1} / ${n2})`);
+      ok(n1 === n2 && n2 > 0 && T.legalActions(h.G, 0).some(a => a.id === 'bequan') && T.legalActions(h.G, 0).some(a => a.id === 'phongtoa'), `${W} listing: bequan (no longer a replace-the-roll skill) and phongtoa on both rolls (${n1} / ${n2})`);
       h.G.pl[0].jail = 1; ok(exactSkills(T, h.G, 0, `${W} in jail`) === 0, `${W} nothing listed in Côn Đảo`); }
     // once per turn: the replace-the-roll group (a flag set by any such skill, S1); it does not hold back the other skills
     { const h = game('bequan'); give(h, 0, ['bequan', 'phongtoa']); h.S.pl[0].rollSkill = true;
-      ok(T.skillWhy(h.G, 0, { id: 'bequan' }) === 'turn' && !T.legalActions(h.G, 0).some(a => a.id === 'bequan') && T.legalActions(h.G, 0).some(a => a.id === 'phongtoa'), `${W} once per turn: a replace-the-roll skill is refused after another one, the others are not`);
-      refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan after another replace-the-roll skill this turn`);
+      ok(T.skillWhy(h.G, 0, { id: 'bequan' }) === null && T.legalActions(h.G, 0).some(a => a.id === 'bequan') && T.legalActions(h.G, 0).some(a => a.id === 'phongtoa'), `${W} once per turn: Tàng Hình is not a replace-the-roll skill, a replace-the-roll skill before it does not refuse it`);
+      accepts(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan after another replace-the-roll skill this turn`);
       accepts(h, 0, { t: 'skill', id: 'phongtoa', target: 1 }, `${W} phongtoa after a replace-the-roll skill`);
       exactSkills(T, h.G, 0, `${W} once per turn`); }
     // a non-dice skill on the first roll AND on the extra roll when its own limit allows (uses = 2), refused when the limit is used up
@@ -203,7 +203,7 @@ for (const board of BOARDS) {
     { const h = game('phongtoa'); accepts(h, 0, { t: 'skill', id: 'phongtoa', target: 1 }, `${W} default limit: first roll`); rollTo(h, 0, 0, [3, 3]);
       refused(h, 0, { t: 'skill', id: 'phongtoa', target: 2 }, `${W} default limit: refused on the extra roll (once per match)`); ok(startOf(h, 0, 'phongtoa') === 1, `${W} default limit: use kept`); }
     // windowOpen without a skill is the strict rule
-    { const h = game('bequan'); extra(h); ok(!T.windowOpen(h.G, 0, 'roll') && T.windowOpen(h.G, 0, 'roll', 'cuucung') && !T.windowOpen(h.G, 0, 'roll', 'bequan') && !T.windowOpen(h.G, 0, 'roll', 'nope'), `${W} windowOpen: strict without an id, per skill with one`); }
+    { const h = game('bequan'); extra(h); ok(!T.windowOpen(h.G, 0, 'roll') && T.windowOpen(h.G, 0, 'roll', 'cuucung') && T.windowOpen(h.G, 0, 'roll', 'bequan') && !T.windowOpen(h.G, 0, 'roll', 'nope'), `${W} windowOpen: strict without an id, per skill with one`); }
   }
 
   // ═══ 3. Định Thân (18) and the turn start (H3) ═══
@@ -374,7 +374,8 @@ for (const board of BOARDS) {
     r = hk(false, 1); ok(r.st.some(x => x.k === 'shield') && r.g.G.pl[0].hold.shield === 0, `${W} control: without a lock the shield card is used`);
   }
 
-  // ═══ 5. Bế Quan (2) and zen (H14a) ═══
+  // ═══ 5. Tàng Hình (2, ENG-3) and the zen mark (H14a) ═══
+  // The full immunity matrix (rent, traps, tolls, tax, cards, takeover, marks, Côn Đảo) is tests/tycoon_skills_invis.js; this block is the lifecycle and the hook seams.
   {
     const h = mk(T, { n: 3, picks: [null, ['bequan', 'cankhon'], null] }), G = h.G, S = h.S;
     G.turn = 1;
@@ -382,133 +383,72 @@ for (const board of BOARDS) {
     refused(h, 1, { t: 'skill', id: 'bequan', i: c1 }, `${W} bequan with a square`);
     const pos = G.pl[1].pos, rolls = G.pl[1].rolls, n0 = h.log.length;
     accepts(h, 1, { t: 'skill', id: 'bequan' }, `${W} bequan`);
-    ok(G.turn === 2 && G.pl[1].pos === pos && G.pl[1].rolls === rolls, `${W} bequan ends the turn without a roll or a move (turn ${G.turn})`);
-    ok(h.log.length === n0 + 1 && h.log[n0].s === 1 && h.log[n0].steps[0].id === 'bequan' && h.log[n0].steps[0].outcome === 'use', `${W} bequan commit ${JSON.stringify(h.log[n0].steps)}`);
-    ok(fxOf(h, 1, 'zen').length === 1 && K.isProtected(S, 1) && S.pl[1].rollSkill === true, `${W} zen raised`);
-    refused(h, 1, { t: 'skill', id: 'bequan' }, `${W} bequan, not my turn / limit`);
-    G.turn = 1; G.step = 'roll'; refused(h, 1, { t: 'skill', id: 'bequan' }, `${W} bequan again (limit 1, mark up)`); G.turn = 2;
-    // zen lasts until the start of the holder's next turn: seats 2, 0 play first
-    playOut(h); ok(G.turn === 0 && K.isProtected(S, 1), `${W} zen still up while the others play`);
-    playOut(h);
-    ok(G.turn === 1 && !K.isProtected(S, 1) && skillSteps(stepsFrom(h, n0), x => x.outcome === 'end' && x.what === 'zen' && x.s === 1 && x.id === 'bequan').length === 1, `${W} zen ends at the holder's next turn start`);
-    // one replace-the-roll skill per turn: a second one the same turn is refused (rollSkill); not tested with wired skills only (they are 1 per match)
-    ok(S.pl[1].rollSkill === false, `${W} rollSkill cleared at the turn start`);
+    ok(G.turn === 1 && G.step === 'roll' && !G.again && G.pl[1].pos === pos && G.pl[1].rolls === rolls, `${W} bequan does not end the turn or move: still seat 1 at the roll step (turn ${G.turn} step ${G.step})`);
+    ok(h.log.length === n0 + 1 && h.log[n0].s === 1 && h.log[n0].steps.length === 1 && h.log[n0].steps[0].id === 'bequan' && h.log[n0].steps[0].outcome === 'use', `${W} bequan commit ${JSON.stringify(h.log[n0].steps)}`);
+    const z = fxOf(h, 1, 'zen');
+    ok(z.length === 1 && z[0].turn === S.pl[1].turns && z[0].last === S.pl[1].turns && K.isInvisible(S, 1) && S.pl[1].rollSkill === false, `${W} zen raised for the current move turn only ${JSON.stringify(z)}`);
+    ok(T.legalActions(G, 1).some(a => a.t === 'roll'), `${W} the roll is still on offer`);
+    refused(h, 1, { t: 'skill', id: 'bequan' }, `${W} bequan again (limit 1, mark up)`);
+    // the seat moves as usual (a free city: the offer), then the turn passes and the aura is consumed with one `end` step
+    const st = rollTo(h, 1, c1);
+    ok(st.some(x => x.k === 'dice') && st.some(x => x.k === 'move' && x.to === c1) && G.turn === 1 && G.step === 'visit', `${W} the roll and the move happen as usual`);
+    ok(K.isInvisible(S, 1), `${W} still invisible while the turn goes on`);
+    const n1 = h.log.length; h.ctl.doSkip(1);
+    ok(G.turn === 2 && !K.isInvisible(S, 1) && fxOf(h, 1, 'zen').length === 0 && skillSteps(stepsFrom(h, n1), x => x.outcome === 'end' && x.what === 'zen' && x.why === 'turn' && x.s === 1 && x.id === 'bequan').length === 1, `${W} the aura ends with the move turn`);
+    ok(S.pl[1].rollSkill === false, `${W} no once-per-turn flag was set (not a replace-the-roll skill)`);
   }
   {
-    // Bế Quan while a double is pending / after a roll: window closed
+    // the window: after a double and on a double counter Tàng Hình is allowed (it does not replace the roll); Côn Đảo, other steps, an auction and the end of the game still close it
     const h = mk(T, { n: 2, picks: [['bequan', 'cankhon'], null] });
-    h.G.again = true; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan after a double`); h.G.again = false;
-    h.G.doubles = 2; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan with doubles on the counter`); h.G.doubles = 0;
     h.G.pl[0].jail = 2; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan in Côn Đảo`); h.G.pl[0].jail = 0;
     for (const st of ['jail', 'visit', 'pick', 'debt', 'casino', 'spy']) { h.G.step = st; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan at step ${st}`); }
     h.G.step = 'roll'; h.G.auc = { id: 1, s: 1, i: c1 }; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan during an auction`); h.G.auc = null;
     h.G.phase = 'over'; refused(h, 0, { t: 'skill', id: 'bequan' }, `${W} bequan after the game`); h.G.phase = 'play';
-    ok(use(h, 0, { t: 'skill', id: 'bequan' }), `${W} bequan accepted once the window is open again`);
+    h.G.again = true; h.G.doubles = 1; ok(use(h, 0, { t: 'skill', id: 'bequan' }), `${W} bequan on the extra roll after a double: accepted (the roll is not replaced)`);
   }
   {
-    // zen at the six loss sites: money only, the rest still happens; teammates are not protected
-    const zen = (h, s) => mark(h, s, { id: 'zen', by: s, turn: h.S.pl[s].turns + 1 });
-    const trig = (st, v) => skillSteps(st, x => x.what === 'zen' && x.outcome === 'effect' && x.s === v);
-    const saved = (hh, v) => metric(hh, 'bequan', 'trigger', v).reduce((a, e) => a + e.value, 0); // the money saved goes to telemetry
-    // Kẻ Cướp: lands on the square of a foe
-    let h = mk(T, { n: 3, chars: ['robber', 'boss', 'fairy'] }); h.G.pl[1].pos = c1; h.G.turn = 0;
-    let st = rollTo(h, 0, c1); const robAmt = st.find(x => x.k === 'rob').amt;
-    ok(robAmt > 0 && h.G.pl[1].cash === T.START_CASH - robAmt, `${W} control: robber takes ${robAmt}`);
-    h = mk(T, { n: 3, chars: ['robber', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon']] }); h.G.pl[1].pos = c1; zen(h, 1);
-    st = rollTo(h, 0, c1);
-    ok(!st.some(x => x.k === 'rob') && h.G.pl[1].cash === T.START_CASH && trig(st, 1).length === 1 && saved(h, 1) === robAmt && trig(st, 1)[0].by === 0 && !('value' in trig(st, 1)[0]) && !('kind' in trig(st, 1)[0]), `${W} zen blocks the robber (value ${robAmt}): ${JSON.stringify(trig(st, 1))}`);
-    ok(saved(h, 1) === robAmt && h.S.events.length === 0 && Object.keys(h.S.stats).length === 0, `${W} zen metric (telemetry): value = money saved, nothing stored in G`);
-    // Người Bảo Hiểm: premium on passing Start
-    const prem = zenOn => { const g = mk(T, { n: 3, chars: ['insurer', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon']] }); if (zenOn) zen(g, 1); return { g, st: rollTo(g, 0, 0) }; };
-    let r = prem(false); ok(r.st.find(x => x.k === 'premium').from.length === 2, `${W} control: both foes pay the premium`);
-    r = prem(true); const pr = r.st.find(x => x.k === 'premium');
-    ok(pr && pr.from.length === 1 && pr.from[0][0] === 2 && r.g.G.pl[1].cash === T.START_CASH && trig(r.st, 1).length === 1, `${W} zen: the premium skips the holder`);
-    ok(saved(r.g, 1) === T.INSURE_PREMIUM, `${W} zen premium value`);
-    // Hiệp Đạo (Q9): the richest foe is protected, the take fizzles, no other victim
-    const rb = zenOn => { const g = mk(T, { n: 3, chars: ['robin', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon']] }); g.G.pl[1].cash = 9000; if (zenOn) zen(g, 1); return { g, st: rollTo(g, 0, 0) }; };
-    r = rb(false); ok(r.st.some(x => x.k === 'rob' && x.robin && x.v === 1 && x.amt === 900), `${W} control: Hiệp Đạo takes 10% of the richest foe`);
-    r = rb(true); ok(!r.st.some(x => x.k === 'rob') && r.g.G.pl[1].cash === 9000 && r.g.G.pl[2].cash === T.START_CASH && trig(r.st, 1).length === 1 && saved(r.g, 1) === 900, `${W} Q9: Hiệp Đạo against zen fizzles (no re-target)`);
-    // Kiến Trúc Sư: the pull happens, no money is taken (the pull step carries 0)
-    const ar = zenOn => {
-      const g = mk(T, { n: 3, chars: ['architect', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon']] }); g.G.pl[0].laps = 1; g.S.pl[0].laps = 1;
-      g.G.props[c1].owner = 0; g.G.props[c1].lv = 4; g.G.pl[1].pos = c1 + 1; if (zenOn) zen(g, 1);
-      g.G.turn = 0; g.G.step = 'visit'; g.G.visit = { i: c1, mode: 'upgrade' }; const n = g.log.length; g.ctl.doBuy(0, 5);
-      return { g, st: stepsFrom(g, n) };
+    // a foe's turn never sees the aura at work: a zen mark on seat 1 does not protect it from the robber's turn (the old Bế Quan did)
+    const h = mk(T, { n: 3, chars: ['robber', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon'], null] }); h.G.pl[1].pos = c1;
+    mark(h, 1, { id: 'zen', by: 1, turn: h.S.pl[1].turns, last: h.S.pl[1].turns });
+    const st = rollTo(h, 0, c1);
+    ok(st.some(x => x.k === 'rob' && x.v === 1) && h.G.pl[1].cash < T.START_CASH && skillSteps(st, x => x.what === 'invisible').length === 0, `${W} off its own turn the aura protects nothing: the robber takes`);
+    // the one money loss left that lands on the mover: the Luật Sư fine for a card used on its land, waived for an invisible seat
+    const lw = inv => {
+      const g = mk(T, { n: 3, chars: ['lawyer', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon'], null] }), G = g.G;
+      G.props[c1].owner = 0; G.props[c1].lv = 1; G.turn = 1; G.step = 'pick'; G.pick = { kind: 'forceSell', opts: [c1], optional: false, data: null };
+      if (inv) mark(g, 1, { id: 'zen', by: 1, turn: g.S.pl[1].turns, last: g.S.pl[1].turns });
+      const n = g.log.length, cash = G.pl[1].cash; bind(g); g.ctl.apply(1, { t: 'pick', i: c1 });
+      return { g, cash, st: stepsFrom(g, n) };
     };
-    r = ar(false); const pl0 = r.st.find(x => x.k === 'pull'); ok(pl0 && pl0.amt > 0 && r.g.G.pl[1].pos === c1, `${W} control: the architect pulls and collects`);
-    r = ar(true); const pl1 = r.st.find(x => x.k === 'pull');
-    ok(pl1 && pl1.amt === 0 && pl1.v === 1 && r.g.G.pl[1].pos === c1 && r.g.G.pl[1].cash === T.START_CASH && trig(r.st, 1).length === 1 && saved(r.g, 1) === pl0.amt, `${W} Q9: zen: the pull still moves the token, takes nothing (${JSON.stringify(pl1)})`);
-    // Kẻ Báo Thù: pays rent to the owner, wrecks a level, the refund from a protected owner is 0
-    const av = zenOn => {
-      const g = mk(T, { n: 3, chars: ['avenger', 'boss', 'fairy'], picks: [null, ['bequan', 'cankhon']] });
-      g.G.props[c1].owner = 1; g.G.props[c1].lv = 2; if (zenOn) zen(g, 1);
-      return { g, st: rollTo(g, 0, c1) };
-    };
-    r = av(false); const rev = r.st.find(x => x.k === 'pay' && x.why === 'revenge'); ok(rev && rev.amt > 0, `${W} control: the avenger takes money back`);
-    r = av(true); ok(!r.st.some(x => x.k === 'pay' && x.why === 'revenge') && r.st.some(x => x.k === 'destroy') && r.g.G.props[c1].lv === 1 && saved(r.g, 1) === rev.amt, `${W} zen: no refund, the level is still destroyed`);
-    // Sinh nhật (Team): foe pays nothing, the teammate pays
-    const bd = mk(T, { n: 4, mode: 'team', chars: ['boss', 'chef', 'fairy', 'rich'], picks: [null, ['bequan', 'cankhon'], null, null] });
-    const mate = T.mateOf(bd.G, 0), foes = [1, 2, 3].filter(x => x !== mate), zs = foes[0];
-    bd.S.pl[zs].ids = ['bequan', 'cankhon']; zen(bd, zs);
-    const bday = T.CARDS.findIndex(c => c.a.fn === 'bday'), chance = T.SQ.findIndex(q => q.t === 'chance');
-    bd.G.deck = T.CARDS.map((_, i) => i); bd.G.deck.splice(bday, 1); bd.G.deck.unshift(bday); bd.G.deckPos = 0;
-    const cashB = bd.G.pl.map(p => p && p.cash);
-    st = rollTo(bd, 0, chance);
-    const gifts = st.filter(x => x.k === 'gift').map(x => x.s).sort();
-    ok(gifts.includes(mate) && !gifts.includes(zs) && gifts.includes(foes[1]) && bd.G.pl[zs].cash === cashB[zs] && trig(st, zs).length === 1 && saved(bd, zs) === T.BDAY_GIFT, `${W} zen: birthday gifts from ${gifts} (protected foe ${zs}, mate ${mate})`);
-    ok(trig(st, mate).length === 0, `${W} a teammate is never "protected" against the card`);
-    // zen: a protected seat is not protected from a teammate (isFoe) and the helper skips amounts of 0
-    const tm = mk(T, { n: 4, mode: 'team', chars: ['robber', 'boss', 'fairy', 'rich'], picks: [null, null, null, null] }), m0 = T.mateOf(tm.G, 0);
-    tm.S.pl[m0].ids = ['bequan', 'cankhon']; tm.G.pl[m0].pos = c1; zen(tm, m0); // teammates are not foes: the robber does not rob them anyway
-    st = rollTo(tm, 0, c1);
-    ok(!st.some(x => x.k === 'rob' && x.v === m0) && trig(st, m0).length === 0, `${W} teammate on the same square: no rob, no zen trigger`);
+    let r = lw(false); const fine = r.cash - r.g.G.pl[1].cash; ok(fine === T.LAWYER_FINE && r.st.some(x => x.k === 'lawyer' && x.amt === fine), `${W} control: the lawyer fines ${fine}`);
+    r = lw(true); const ef = skillSteps(r.st, x => x.what === 'invisible');
+    ok(r.g.G.pl[1].cash === r.cash && r.st.some(x => x.k === 'lawyer' && x.amt === 0) && ef.length === 1 && ef[0].waived === 'take' && ef[0].by === 0 && ef[0].amt === fine && metric(r.g, 'bequan', 'trigger', 1).reduce((t, e) => t + e.value, 0) === fine, `${W} invisible: the fine is waived, one effect step, telemetry value = ${fine}: ${JSON.stringify(ef)}`);
   }
 
-  // ═══ 5b. zen with turns = N: a direct take is refused through the N complete turns and goes through from the START of turn N + 1 (N = 1: from the start of turn 1) ═══
+  // ═══ 5b. Tàng Hình with turns = N: invisible in N of the holder's own move turns, inert between them, consumed after the last ═══
   {
-    const bdayCard = T.CARDS.findIndex(c => c.a.fn === 'bday'), chance = T.SQ.findIndex(q => q.t === 'chance');
-    // attacker = seat 0 with the taker's character, holder = seat 1 (zen from a real Bế Quan), seat 2 bystander
-    const takers = {
-      robber: { char: 'robber', setup: h => { h.G.pl[1].pos = c1; }, go: h => rollTo(h, 0, c1), took: st => st.some(x => x.k === 'rob' && x.v === 1 && !x.robin) },
-      robin: { char: 'robin', setup: h => { h.G.pl[1].cash = 9000; }, go: h => rollTo(h, 0, 0), took: st => st.some(x => x.k === 'rob' && x.robin && x.v === 1) },
-      insurer: { char: 'insurer', setup: () => {}, go: h => rollTo(h, 0, 0), took: st => (st.find(x => x.k === 'premium') || { from: [] }).from.some(f => f[0] === 1) },
-      birthday: { char: 'boss', setup: h => { h.G.deck = T.CARDS.map((_, i) => i); h.G.deck.splice(bdayCard, 1); h.G.deck.unshift(bdayCard); h.G.deckPos = 0; }, go: h => rollTo(h, 0, chance), took: st => st.some(x => x.k === 'gift' && x.s === 1 && x.to === 0) },
-    };
     for (const N of [1, 2, 3]) {
-      const TN = load(board, { skills: { bequan: { params: { turns: N } } } }), expiry = N === 1 ? 1 : N + 1; // the turn whose START ends the protection
-      for (const [name, tk] of Object.entries(takers)) {
-        for (let j = 0; j <= expiry + 1; j++) { // j turn starts of the holder have happened since the placement
-          const h = mk(TN, { n: 3, chars: [tk.char, 'chef', 'fairy'], picks: [null, ['bequan', 'cankhon'], null] });
-          h.G.turn = 1; h.G.step = 'roll'; ok(use(h, 1, { t: 'skill', id: 'bequan' }), `${W} ${name} N=${N}: bequan`);
-          for (let k = 0; k < j; k++) K.tickTurnStart(h.S, 1); // (the engine does this at each turn start of the holder)
-          tk.setup(h); const cash = h.G.pl[1].cash, st = tk.go(h), took = tk.took(st);
-          const protectedNow = j < expiry;
-          ok(took === !protectedNow && (protectedNow ? h.G.pl[1].cash === cash && skillSteps(st, x => x.what === 'zen' && x.outcome === 'effect' && x.s === 1).length === 1 : h.G.pl[1].cash < cash || name === 'birthday'),
-            `${W} zen turns = ${N}, ${name}, after ${j} turn starts: ${protectedNow ? 'must be refused' : 'must go through'} (took ${took})`);
-        }
+      const TN = load(board, { skills: { bequan: { params: { turns: N } } } }), cs = TN.CITIES.find(i => i > 8);
+      const h = mk(TN, { n: 3, chars: ['boss', 'chef', 'fairy'], picks: [['bequan', 'dinhthan'], null, null] }), G = h.G, S = h.S;
+      G.props[cs].owner = 1; G.props[cs].lv = 1;
+      ok(use(h, 0, { t: 'skill', id: 'bequan' }), `${W} N=${N}: bequan`);
+      const seen = [];
+      for (let k = 0; k < N + 1; k++) {
+        const cash = G.pl[0].cash, n = h.log.length, st = rollTo(h, 0, cs);
+        const waived = skillSteps(st, x => x.what === 'invisible' && x.waived === 'rent').length === 1, paid = st.some(x => x.k === 'pay' && x.why === 'rent' && x.s === 0);
+        seen.push([waived, paid, G.pl[0].cash === cash]);
+        if (G.step === 'visit') h.ctl.doSkip(0);
+        if (G.turn !== 0 || k === N) { /* the turn passed */ } 
+        const ended = skillSteps(stepsFrom(h, n), x => x.outcome === 'end' && x.what === 'zen').length;
+        if (k < N - 1) ok(ended === 0 && fxOf(h, 0, 'zen').length === 1, `${W} N=${N} turn ${k + 1}: the aura stays for the next move turn`);
+        else if (k === N - 1) ok(ended === 1 && fxOf(h, 0, 'zen').length === 0, `${W} N=${N} turn ${k + 1}: the last move turn ends it`);
+        playOut(h); playOut(h); // the two others play; seat 0 is next
+        G.pl[0].cash = Math.max(G.pl[0].cash, 3000); // (so the rent of the visible turn can be paid)
+        if (G.turn !== 0) break;
       }
+      eq(seen.map(x => x[0]), Array.from({ length: N + 1 }, (_, k) => k < N), `${W} N=${N}: the rent is waived exactly in the first ${N} turns`);
+      ok(seen.slice(0, N).every(x => !x[1] && x[2]) && seen[N][1], `${W} N=${N}: no rent paid while invisible, paid when visible again`);
     }
-    // the same through real play: a robber moves onto the holder's square just before each of the holder's turns (turns = 2: refused before turns 1, 2 and 3, allowed after turn 3 starts),
-    // the holder passes Start in the middle of protected turn 1, and a new round does not cut it
-    const T2 = load(board, { skills: { bequan: { params: { turns: 2 } } } });
-    const h = mk(T2, { n: 3, chars: ['boss', 'chef', 'robber'], picks: [['bequan', 'dinhthan'], null, null] }), G = h.G;
-    ok(use(h, 0, { t: 'skill', id: 'bequan' }), `${W} real play: bequan`); // ends the turn of seat 0, seat 1 is next
-    const attempt = () => { // the robber (seat 2, the turn before the holder's) lands on the holder's square; its offer to buy the city is skipped so the turn passes to the holder
-      const before = G.pl[0].cash; G.pl[0].pos = c1; G.pl[0].jail = 0; G.pl[2].jail = 0; G.pl[2].bus = false; G.pl[2].fly = false;
-      const st = rollTo(h, 2, c1); if (G.step === 'visit') h.ctl.doSkip(2);
-      return { took: st.some(x => x.k === 'rob' && x.v === 0), before, after: G.pl[0].cash };
-    };
-    const log0 = [];
-    playOut(h); log0.push(attempt()); // seat 1 plays; the robber moves before the holder's turn 1: protected
-    ok(G.turn === 0, `${W} real play: the holder's turn 1`);
-    rollTo(h, 0, 0); // passes Start in the middle of protected turn 1 (the roll ends the turn)
-    ok(G.pl[0].laps === 1 && K.isProtected(h.S, 0), `${W} real play: passing Start does not cut zen`);
-    playOut(h); log0.push(attempt()); // before turn 2 (a later round): protected
-    rollTo(h, 0, 0); playOut(h); log0.push(attempt()); // turn 2 happened; before turn 3's start: still protected
-    ok(G.turn === 0 && !K.isProtected(h.S, 0), `${W} real play: the holder's turn 3 starts and zen is over`);
-    rollTo(h, 0, 0); playOut(h); log0.push(attempt()); // after turn 3 started: not protected
-    eq(log0.map(x => !x.took && x.before === x.after), [true, true, true, false], `${W} real play, zen turns = 2: robber attempts before turns 1, 2, 3 refused, after turn 3 started it takes`);
-    ok(G.round >= 3, `${W} real play: rounds passed (${G.round})`);
   }
 
   // ═══ 6. seal (19): by round and by lap (H2, H7) ═══
@@ -832,13 +772,7 @@ for (const board of BOARDS) {
     playOut(h); playOut(h);
     ok(h.G.round === 3 && h.G.turn === 1 && h.G.pl[0].rolls === r0 && fxOf(h, 0, 'freeze').length === 0, `${W} turns = 2: round 3: seat 0 frozen again (second), then free`);
     playOut(h); playOut(h); playOut(h); ok(h.G.pl[0].rolls > r0, `${W} turns = 2: seat 0 rolls again in round 4`);
-    // zen, turns = 2 (decided 2026-12-23): protected through 2 complete following turns of the holder, over at the START of turn 3
-    h = mk(T2, { n: 2, picks: [['bequan', 'dinhthan'], null] }); h.ctl.apply(0, { t: 'skill', id: 'bequan' });
-    ok(fxOf(h, 0, 'zen')[0].turn === 3, `${W} zen turns = 2: the mark ends at the start of turn 3`);
-    playOut(h); ok(h.G.turn === 0 && K.isProtected(h.S, 0), `${W} bequan turns = 2: protected at the start of turn 1`);
-    playOut(h); playOut(h); ok(h.G.turn === 0 && K.isProtected(h.S, 0), `${W} bequan turns = 2: still protected at the start of turn 2 (turn 1 was a complete protected turn)`);
-    playOut(h); playOut(h);
-    ok(h.G.turn === 0 && !K.isProtected(h.S, 0) && skillSteps(stepsFrom(h, 0), x => x.outcome === 'end' && x.what === 'zen').length === 1, `${W} bequan turns = 2: gone at the start of turn 3`);
+    // (zen with turns = N is tested above, section 5b: Tàng Hình covers N of the holder's own move turns)
     // the default (turns = 1) is the old behaviour: one turn
     h = mk(T, { n: 2, picks: [['phongtoa', 'dinhthan'], null] });
     h.ctl.apply(0, { t: 'skill', id: 'dinhthan', target: 1 }); h.ctl.apply(0, { t: 'skill', id: 'phongtoa', target: 1 });

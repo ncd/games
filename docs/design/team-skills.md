@@ -153,7 +153,7 @@ G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per 
 | **After dice, before moving** (new step, only opened when such a skill is usable) | `dice` | 10 and 11 before every valid roll of the turn, the extra rolls after doubles included (decided 2026-12-23; 10 never in jail; limits still apply across the rolls); the passive choice of 4 keeps the first-roll window |
 | **In debt** | `debt` | 8 |
 
-- **Replace-the-roll skills** (2 Bế Quan, 9 Súc Địa, 12 Di Hình, 25 Tâm Hữu Linh Tê): at most one
+- **Replace-the-roll skills** (~~2 Bế Quan~~ since ENG-3 Tàng Hình moves as usual and is not one, 9 Súc Địa, 12 Di Hình, 25 Tâm Hữu Linh Tê): at most one
   per turn. Using one ends the doubles chain.
 - **Other actives:** any number per turn within their own limits, before the first roll or before an extra roll after doubles (decided 2026-12-23; the dice skills 4, 10, 11 act in the `dice` window: 10 and 11 on every valid roll, 4 on the first roll). Windows are checked by the engine (`windowOpen`), not by the skill module.
 
@@ -195,14 +195,13 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Ends when that debt is paid or the player goes bankrupt. Automatic: it is spent on the first debt
   even if the player then sells nothing (O11).
 
-**2 ★ Bế Quan Tu Luyện** (`bequan`, active, 1/match, `self`, replaces the roll)
-- Window: before rolling, own turn, not in jail.
-- Effect: the player does not roll, stays on their square without resolving it, and the turn ends.
-  Until the start of their next turn, they lose no money to foes' skills, character abilities or
-  Cơ Hội cards. Parameter `turns` (default 1): with N >= 2 the protection lasts for N complete following
-  turns of the player and ends at the start of turn N + 1.
-- Only money is protected (O5): arrests (Cảnh Sát), Kiến Trúc Sư pulls, Di Hình, Định Thân and
-  damage to cities (swap / sell / destroy cards) still apply.
+**2 ★ Tàng Hình** (Hán-Việt Bế Quan Tu Luyện; `bequan`, active, recharge, `self`) — REDESIGNED 2026-12-24 (ENG-3, owner decisions; old text: skip the roll, stand still, no money lost to foes until the next turn)
+- Window: before rolling (also before an extra roll after doubles, and at the bus / flight ticket pick), own turn, not in jail. It does not replace the roll.
+- Effect: the player moves as usual. During that move turn (parameter `turns`, default 1 = the move turn it was used in; N >= 2 adds the player's next N - 1 own turns) nothing on the road or at the
+  destination touches them: no trap, no ward, no Mãi Lộ toll, no rent (also at the destination), no tax, no Côn Đảo (island square, card, third double), no Cơ Hội card at all (the square gives nothing), and the marks foes put on them
+  do not bite (Tăng Giá Thuê, Chặn Lương, Phong Tỏa; a Định Thân freeze still skips the turn). Passing Start still pays. 
+  At the destination the player cannot buy a property another player owns (no takeover); an unowned property can be bought and an own one upgraded. The full table is in `skills-engine-integration.md` §9.15.
+- The aura is public, ends when the move turn passes, and is cleared on bankruptcy. It protects nothing on other players' turns.
 
 **3 Cửu Chuyển Kim Đan** (`kimdan`, passive, 2/match, `self`)
 - Trigger: the player makes a forced payment: rent, tax, Mãi Lộ toll, money taken by a foe (Kẻ

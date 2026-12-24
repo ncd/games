@@ -19,7 +19,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'mode', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'waived', 'amt', 'ward', 'mode', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
 
 // ── harness (same idea as tests/tycoon_skills_s6.js) ──
 function rngOf(seed) {
@@ -184,7 +184,7 @@ for (const board of BOARDS) {
   {
     const R = T.SKILLS.byId, pt = P('phongtoa'), th = P('tauhoa'), tl = P('tietlo'), bq = P('bequan'), ck = P('cankhon');
     eq([pt.uses, pt.turns, th.uses, th.rentMult, tl.uses, tl.cutRate, bq.uses, bq.turns, ck.uses], [1, 1, 1, 1.2, 1, 0.5, 1, 1, 1], `${W} registry numbers of skills 13 / 15 / 16 / 2 / 20`);
-    eq([R.phongtoa.tags, R.tauhoa.tags, R.tietlo.tags, R.bequan.tags.includes('replaces-roll'), R.dieuthu.tags], [['attack.single'], ['debuff.rent'], ['attack.single'], true, ['attack.single']], `${W} tags: 13 / 16 / 14 attack.single, 15 debuff.rent, 2 replaces the roll`);
+    eq([R.phongtoa.tags, R.tauhoa.tags, R.tietlo.tags, R.bequan.tags.includes('replaces-roll'), R.dieuthu.tags], [['attack.single'], ['debuff.rent'], ['attack.single'], false, ['attack.single']], `${W} tags: 13 / 16 / 14 attack.single, 15 debuff.rent, 2 does not replace the roll (ENG-3)`);
     const PKA = [['cankhon', 'bequan'], ['phongtoa', 'tauhoa'], ['tietlo', 'dieuthu'], ['kimdan', 'bequan']];
     const fresh = (o = {}) => mk(T, Object.assign({ picks: PKA, boss: true }, o));
     const PT = t => ({ t: 'skill', id: 'phongtoa', target: t }), TH = t => ({ t: 'skill', id: 'tauhoa', target: t }), TL = t => ({ t: 'skill', id: 'tietlo', target: t });
@@ -248,19 +248,18 @@ for (const board of BOARDS) {
       h = fresh(); h.G.turn = 2; use(h, 2, TL(0)); h.G.pl[0].pos = 3; throwAt(h, 0, [2, 3], 3); ok(h.S.pl[0].fx.some(f => f.id === 'salaryCut'), `${W} 16: a move that does not pass Start keeps the mark`);
       h = fresh(); h.G.turn = 2; use(h, 2, TL(0)); ok(!(h.G.turn = 2, use(h, 2, TL(0))), `${W} 16: one mark per target`); }
 
-    // 2 Bế Quan: no roll, no move, the turn ends; zen until the START of the next turn (turns 1) / of turn N + 1; money only
+    // 2 Tàng Hình (ENG-3): the roll and the move stay, the aura covers the move turn (the matrix is tests/tycoon_skills_invis.js); a foe's turn does not see it; sealed: refused
     { let h = fresh({ picks: [['bequan', 'cankhon'], null, null, null] }); const pos = h.G.pl[0].pos, rolls = h.G.pl[0].rolls; ok(use(h, 0, { t: 'skill', id: 'bequan' }), `${W} 2: accepted`);
-      ok(over(h.G) && h.G.pl[0].pos === pos && h.G.pl[0].rolls === rolls, `${W} 2: no roll, no move, the turn ends`); ok(K.isProtected(h.S, 0), `${W} 2: zen is up`);
-      K.tickTurnStart(h.S, 0); ok(!K.isProtected(h.S, 0), `${W} 2: zen ends at the start of the holder's next turn (turns 1)`);
+      ok(!over(h.G) && h.G.turn === 0 && h.G.step === 'roll' && h.G.pl[0].pos === pos && h.G.pl[0].rolls === rolls, `${W} 2: the turn goes on, the roll is still to come`); ok(K.isInvisible(h.S, 0), `${W} 2: zen is up`);
+      K.endTurn(h.S, 0); ok(!K.isInvisible(h.S, 0), `${W} 2: the aura ends with the move turn (turns 1)`);
       const T5 = load(board, { skills: { bequan: { params: { turns: 2 } } } }), g = mk(T5, { picks: [['bequan', 'cankhon'], null, null, null] }); use(g, 0, { t: 'skill', id: 'bequan' });
-      K.tickTurnStart(g.S, 0); ok(K.isProtected(g.S, 0), `${W} 2: turns 2: protected through the first following turn`); K.tickTurnStart(g.S, 0); ok(K.isProtected(g.S, 0), `${W} 2: turns 2: ... and the second`); K.tickTurnStart(g.S, 0); ok(!K.isProtected(g.S, 0), `${W} 2: turns 2: ends at the start of turn 3`);
-      // a foe's character ability loses money to a protected seat: Kẻ Cướp stops on the holder and takes nothing, with an effect step; the token still stops there
+      K.endTurn(g.S, 0); K.tickTurnStart(g.S, 0); ok(K.isInvisible(g.S, 0), `${W} 2: turns 2: still invisible in the next move turn`); K.endTurn(g.S, 0); ok(!K.isInvisible(g.S, 0) && !K.hasMark(g.S, 0, 'zen'), `${W} 2: turns 2: gone after the second`);
+      // the robber of a foe takes from the holder: only the holder's own turn is covered, so on the robber's turn it takes as usual
       h = fresh({ picks: [['bequan', 'cankhon'], null, null, null], chars: { 0: 'boss', 1: 'robber', 2: 'boss', 3: 'boss' } }); use(h, 0, { t: 'skill', id: 'bequan' }); h.G.pl[1].pos = 3; h.G.pl[0].pos = 3 + 5;
       const c = cashes(h), st = throwAt(h, 1, [2, 3], 3);
-      eq(cashes(h).slice(0, 2), c.slice(0, 2), `${W} 2: the robber takes nothing from a protected seat`); ok(sk(st, 'bequan').some(x => x.outcome === 'effect' && x.what === 'zen' && x.s === 0 && x.by === 1), `${W} 2: an effect step says why`);
-      ok(h.G.pl[1].pos === 8, `${W} 2: the robber still moves (only money is protected)`);
-      // a teammate is not a foe: nothing to protect from
-      h = fresh({ mode: 'team', picks: [['bequan', 'cankhon'], null, null, null] }); use(h, 0, { t: 'skill', id: 'bequan' }); ok(K.isProtected(h.S, 0), `${W} 2: team: the mark is up (a teammate's ability is not a foe's: checked by isFoe at each site)`);
+      ok(cashes(h)[0] < c[0] && !sk(st, 'bequan').some(x => x.what === 'invisible'), `${W} 2: the robber takes from the holder on its own turn (the aura is for the holder's move turn)`);
+      // team: the mark is placed as in Solo
+      h = fresh({ mode: 'team', picks: [['bequan', 'cankhon'], null, null, null] }); use(h, 0, { t: 'skill', id: 'bequan' }); ok(K.isInvisible(h.S, 0), `${W} 2: team: the mark is up`);
       // a sealed seat cannot use it
       h = fresh({ picks: [['bequan', 'cankhon'], null, null, null] }); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); ok(!use(h, 0, { t: 'skill', id: 'bequan' }), `${W} 2: sealed: refused`); }
 

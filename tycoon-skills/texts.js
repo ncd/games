@@ -61,18 +61,19 @@
     }),
 
     bequan: (p, h) => ({
-      summary: 'Bỏ lượt tung xúc xắc để đối thủ không lấy được tiền của bạn.',
-      when: `Lượt của bạn, trước lần tung xúc xắc đầu tiên. Không dùng được khi đang ở Côn Đảo.`,
-      effect: `Bạn không tung xúc xắc, đứng yên tại ô hiện tại (không xử lý ô đó) và kết thúc lượt. ${p.turns === 1 ? 'Từ giờ đến khi bắt đầu lượt kế tiếp của bạn' : `Trong ${turns(p.turns)} đầy đủ kế tiếp của bạn (hết bảo vệ khi bắt đầu lượt thứ ${p.turns + 1})`}, bạn không bị mất tiền vì kỹ năng, khả năng nhân vật hay thẻ Cơ Hội của đối thủ.`,
-      numbers: [`Thời gian bảo vệ: ${p.turns === 1 ? 'đến đầu lượt kế tiếp của bạn' : turns(p.turns) + ' đầy đủ'}`],
+      summary: 'Đi như thường nhưng tàng hình: trong lượt đi này không ai làm gì được bạn.',
+      when: `Lượt của bạn, trước khi tung xúc xắc (hoặc trước khi chọn vé xe buýt, vé bay). Không dùng được khi đang ở Côn Đảo.`,
+      effect: `Bạn vẫn tung xúc xắc và đi như thường. ${p.turns === 1 ? 'Trong lượt đi đó' : `Trong ${turns(p.turns)} đi liền nhau, tính cả lượt dùng`}, bạn tàng hình: không dính bẫy, không trả phí qua đường, không trả tiền thuê ở ô đích, không nộp thuế, không bị đưa ra Côn Đảo. Đi qua Bắt Đầu vẫn nhận lương. Đổi lại, bạn không rút thẻ Cơ Hội (đứng trên ô Cơ Hội không nhận gì) và ở ô đích không mua lại được đất đã có chủ.`,
+      numbers: [`Thời gian tàng hình: ${turns(p.turns)} đi`],
       limits: [],
       targets: null,
       notes: [
-        'Chỉ bảo vệ TIỀN. Bị Cảnh Sát bắt vào Côn Đảo, bị Kiến Trúc Sư kéo đi, bị Hoán Đổi hay Đóng Băng, và các thẻ làm hại đất (đổi, ép bán, phá dỡ) vẫn có hiệu lực.',
-        'Hiệp Đạo nhắm vào bạn thì không lấy được gì và không đổi sang người khác. Kiến Trúc Sư vẫn kéo quân cờ của bạn nhưng không lấy được tiền.',
-        'Không chặn các khoản bạn tự phải trả như phí thuê hay thuế.',
-        h.replaceRoll,
-        'Không dùng được khi bạn đang có sẵn hiệu ứng bảo vệ này.',
+        'Ô đất trống vẫn mua được, đất của bạn vẫn nâng cấp được. Chỉ không mua lại được đất của người khác.',
+        'Đứng trên ô Cơ Hội lúc tàng hình thì không rút thẻ nào: không có thẻ tốt, cũng không có thẻ xấu.',
+        'Bẫy, Miễn Trả Giá và phí qua đường của đối thủ không bị dùng hết khi bạn đi qua.',
+        'Tăng giá thuê và Chặn lương đối thủ đặt lên bạn chưa có tác dụng lần này, được giữ lại cho sau. Khóa đầu tư không chặn bạn mua trong lượt tàng hình. Đóng Băng vẫn làm bạn mất lượt như thường.',
+        'Hết tàng hình khi lượt đi của bạn kết thúc. Tàng hình không bảo vệ bạn trong lượt của người khác.',
+        'Không dùng được khi bạn đang có sẵn hiệu ứng tàng hình.',
       ],
     }),
 

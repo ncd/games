@@ -29,6 +29,7 @@
 // money-ledger (an amount a step declares, skill money or a sale, was not written to that player's cash in the commit, to the unit), stuck (more commits / time than allowed),
 // window (an active skill used outside its window / step / first-roll rule, Ngục Trung without leaving Côn Đảo), target (a skill aimed at a non-foe), semantic (Súc Địa moved
 // another number of squares than asked, Di Hình did not swap the squares, Diệu Thủ did not move exactly its cards, a sale paid another price than 50 % / the fullSale rate).
+// invisible (Tàng Hình, ENG-3: a seat that is invisible on its own turn is touched by a rent, tax, toll, trap, ward, lock, salary cut, rent mark, takeover, Côn Đảo or card fine; an invisible step on another seat's turn; a zen mark past its move turns).
 // limit is also counted from the step log alone (use / effect steps per seat, skill, match / lap / group), not only from the counters the engine writes.
 // legal (legalActions differs from what the rules accept), nondeterministic (same seed, other hash).
 'use strict';
@@ -154,7 +155,7 @@ function playGame(cfg, index, hooks = {}) {
   const bad = (code, msg) => { viol[code] = (viol[code] || 0) + 1; if (violations.length < 40 || viol[code] === 1) violations.push({ code, msg: `${plan.board} #${index} seed ${plan.seed}: ${msg}` }); }; // the first of every code is always kept
   const stats = {}, byId = {}, pending = [];
   const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
-  let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [];
+  let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [], prevInv = [];
   const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {}, partialPaid = {}, doneGroup = {};
   // recharge cadence (P1, §9.12): steps and telemetry events of recharges per 'id|seat', the state of every recharging skill after the previous commit, and the round it ended in
   const rcSteps = {}, teleRc = {}, rcSnap = {}; let rcPrevRound = null, rcPrevOut = [];
@@ -196,6 +197,10 @@ function playGame(cfg, index, hooks = {}) {
       return;
     }
     if (st.outcome !== 'effect') return;
+    if (st.id === 'bequan' && st.what === 'invisible') { // Tàng Hình step shape (§3.5): waived + its fields
+      const w = st.waived, need = { rent: ['i', 'by', 'amt'], trap: ['i', 'by'], toll: ['i', 'by', 'amt'], tax: ['amt'], island: ['why'], takeover: ['i', 'by'], card: ['why'], take: ['by', 'amt'], lock: ['by'], rentUp: ['by'], salaryCut: ['by'] }[w];
+      if (!need || need.some(k => st[k] === undefined) || (st.amt !== undefined && !(st.amt > 0)) || (w === 'island' && !['square', 'triple'].includes(st.why)) || (w === 'card' && st.why !== 'square') || st.money) bad('semantic', `invisible step of an unknown shape: ${JSON.stringify(st)}, seq ${G.seq}`);
+    }
     if (st.id === 'dinhthan' && st.what === 'frozen' && !(isInt(st.left) && st.left >= 0)) bad('semantic', `frozen step without left (turns after this one): ${JSON.stringify(st)}, seq ${G.seq}`);
     if (st.id === 'thienhang' && (st.what === 'start' || st.what === 'bonus')) {
       if (st.src !== (st.what === 'start' ? 'start' : 'card') || !isInt(st.base) || !(st.base > 0) || !isInt(st.bonus) || !(st.bonus > 0) || st.bonus !== st.money[0][1] || (st.what === 'bonus' && !['pot', 'bday'].includes(st.from))) bad('semantic', `thienhang step without a consistent base / bonus / src: ${JSON.stringify(st)}, seq ${G.seq}`);
@@ -290,7 +295,10 @@ function playGame(cfg, index, hooks = {}) {
         if (m.max !== null && seen[f.id] > m.max) bad('mark', `seat ${s} carries ${seen[f.id]} marks ${f.id}`);
         if (f.id === 'freeze') { if (!(P.turns < last)) bad('mark', `seat ${s} freeze past its last turn (turns ${P.turns}, last ${last})`); if (last - f.turn + 1 !== REG.byId.dinhthan.params.turns) bad('mark', `freeze length ${last - f.turn + 1}`); }
         if (f.id === 'lock') { if (!(P.turns <= last)) bad('mark', `seat ${s} lock past its last turn (turns ${P.turns}, last ${last})`); if (last - f.turn + 1 !== REG.byId.phongtoa.params.turns) bad('mark', `lock length ${last - f.turn + 1}`); }
-        if (f.id === 'zen' && !(f.turn > P.turns)) bad('mark', `seat ${s} zen expired but still there (turns ${P.turns}, until turn ${f.turn})`);
+        if (f.id === 'zen') { // Tàng Hình (ENG-3): { turn, last } = the move turns it covers; it ends with the last of them (the turn passes) and never outlives it
+          if (f.last === undefined || f.last - f.turn + 1 !== REG.byId.bequan.params.turns) bad('mark', `seat ${s} zen with the wrong length (turn ${f.turn}, last ${f.last}, params.turns ${REG.byId.bequan.params.turns})`);
+          else if (P.turns > f.last || (P.turns === f.last && G.turn !== s && G.phase === 'play')) bad('mark', `seat ${s} zen outlived its last move turn (turns ${P.turns}, last ${f.last}, now seat ${G.turn}'s turn, seq ${G.seq})`);
+        }
         if (f.id === 'seal') { if (!(S.round < f.untilRound)) bad('mark', `seat ${s} seal expired but still there (round ${S.round}, until ${f.untilRound})`); if (f.untilRound - S.round > REG.byId.phongan.params.maxRounds) bad('mark', `seal longer than maxRounds (round ${S.round}, until ${f.untilRound})`); }
         if (f.id === 'fullSale' && G.phase === 'play' && !(G.step === 'debt' && G.debt && G.turn === s)) bad('fullsale', `seat ${s} carries fullSale outside its debt (step ${G.step}, turn ${G.turn}, seq ${G.seq})`);
       }
@@ -310,6 +318,15 @@ function playGame(cfg, index, hooks = {}) {
     }
     // semantic checks of single skills from the steps and the state before the commit (snap = end of the previous commit)
     if (snap) {
+      // Tàng Hình (ENG-3): the immunity audit. A seat that was invisible when the commit began (its own turn, the aura up) must not be touched by anything on the road or at the destination
+      for (const st of steps) {
+        if (st.k === 'skill' && st.id === 'bequan' && st.outcome === 'effect' && st.what === 'invisible' && !(snap.turn === st.s && snap.inv[st.s])) bad('invisible', `an invisible step for seat ${st.s} that was not invisible on its own turn (turn ${snap.turn}): ${JSON.stringify(st)}, seq ${G.seq}`);
+        const v = st.k === 'pay' || st.k === 'debt' || st.k === 'island' || st.k === 'triple' || st.k === 'takeover' || st.k === 'takeoverOffer' || st.k === 'hack' ? st.s : st.k === 'gift' && st.quick ? st.s : st.k === 'lawyer' ? st.by : st.k === 'skill' ? (st.id === 'cuucung' || st.id === 'tauhoa' ? st.on : st.s) : -1;
+        if (!(v >= 0) || !snap.inv[v]) continue;
+        const hit = st.k === 'pay' || st.k === 'debt' ? ['rent', 'tax'].includes(st.why) : st.k === 'lawyer' ? st.amt > 0
+          : st.k === 'skill' ? (st.outcome === 'effect' && st.what !== 'recharge' && ((st.id === 'mailo') || (st.id === 'diavong' && st.what === 'trap') || (st.id === 'cuucung' && st.what === 'ward') || (st.id === 'tauhoa' && st.what === 'rentUp') || (st.id === 'tietlo') || (st.id === 'phongtoa' && st.what === 'lock'))) : true;
+        if (hit) bad('invisible', `seat ${v} was invisible but ${st.k}${st.id ? '/' + st.id : ''} touched it: ${JSON.stringify(st)}, seq ${G.seq}`);
+      }
       const fs = snap.fullSale.slice(); // the fullSale mark can be set and cleared inside one commit (a loan due): follow the steps in order
       for (const st of steps) {
         if (st.k === 'skill' && st.id === 'hoancot') { if (st.outcome === 'effect') fs[st.s] = true; else if (st.outcome === 'end') fs[st.s] = false; }
@@ -352,7 +369,7 @@ function playGame(cfg, index, hooks = {}) {
       const ends = steps.filter(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'end' && x.what === 'hot'), uses = steps.filter(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'use');
       for (const sq of Object.keys(snap.wards)) {
         const e = snap.wards[sq], now = S.wards[sq], still = !!now && now.owner === e.owner, ownerSame = snap.props[sq].owner === e.owner && G.props[sq].owner === e.owner;
-        const hit = steps.some(x => ((x.k === 'pay' || x.k === 'debt') && x.why === 'rent' && x.i === Number(sq) && x.to === e.owner) || (x.k === 'norent' && x.i === Number(sq) && !x.ally && x.o === e.owner) || ((x.k === 'useFree' || x.k === 'charmFree') && x.i === Number(sq) && x.o === e.owner) || (x.k === 'pull' && x.i === Number(sq) && x.s === e.owner));
+        const hit = steps.some(x => ((x.k === 'pay' || x.k === 'debt') && x.why === 'rent' && x.i === Number(sq) && x.to === e.owner) || (x.k === 'norent' && x.i === Number(sq) && !x.ally && !x.invisible && x.o === e.owner) || ((x.k === 'useFree' || x.k === 'charmFree') && x.i === Number(sq) && x.o === e.owner) || (x.k === 'pull' && x.i === Number(sq) && x.s === e.owner));
         const eff = steps.some(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'effect' && x.what === 'hot' && x.i === Number(sq));
         if (!still && !ends.some(x => x.i === Number(sq))) bad('hot-end', `hot mark of seat ${e.owner} on ${sq} vanished without an end step, seq ${G.seq}`);
         if (ownerSame && !G.props[sq].mort && !ends.some(x => x.i === Number(sq) && x.why !== 'used')) {
@@ -367,7 +384,8 @@ function playGame(cfg, index, hooks = {}) {
     }
     ledger.length = 0;
     snap = { turn: G.turn, step: G.step, ticket: !!(G.step === 'pick' && G.pick && !G.again && G.doubles === 0 && (G.pick.kind === 'bus' || G.pick.kind === 'fly')), again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
-      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner, mort: !!p.mort } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))), wards: JSON.parse(JSON.stringify(S.wards)) };
+      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner, mort: !!p.mort } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))), wards: JSON.parse(JSON.stringify(S.wards)),
+      inv: G.pl.map((p, s) => !!(p && G.phase === 'play' && G.turn === s && SKS.isInvisible(S, s))) }; // Tàng Hình: invisible right now
     // traps and wards
     for (const [table, kind, id] of [['traps', 'trap', 'diavong'], ['wards', 'ward', 'cuucung']]) {
       for (const sq of Object.keys(S[table])) {
@@ -380,7 +398,7 @@ function playGame(cfg, index, hooks = {}) {
     }
     // a locked seat does not buy, build, buy a tour or take over
     const isSealed = require('../tycoon-skills/skills.js').isSealed, isLocked = require('../tycoon-skills/skills.js').isLocked;
-    for (const st of steps) if ((st.k === 'buyTour' || st.k === 'takeover' || (st.k === 'build' && !st.free && st.cost > 0)) && prevLocked[st.s] && isLocked(S, st.s)) bad('locked-buy', `seat ${st.s} ${st.k} while locked (seq ${G.seq})`);
+    for (const st of steps) if ((st.k === 'buyTour' || st.k === 'takeover' || (st.k === 'build' && !st.free && st.cost > 0)) && prevLocked[st.s] && isLocked(S, st.s) && !prevInv[st.s]) bad('locked-buy', `seat ${st.s} ${st.k} while locked (seq ${G.seq})`);
     // recharge cadence (P1, §9.12), audited per commit from the step log and the change of the state since the previous commit (an independent reading of the rule):
     // every spent charge has its own clock { at: round of the use, due: at + (at >= lateRound ? rechargeLate : rechargeRounds) }; a use adds exactly one; a charge is gone
     // exactly when G.round >= due (never early, never late, EVERY return is checked) and each one has its `recharge` step; never more than `uses` stored.
@@ -422,7 +440,7 @@ function playGame(cfg, index, hooks = {}) {
       if (L && L.n !== null && effCount[k] > L.n && L.per !== 'match' && L.per !== 'recharge') bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
       if (L && L.per === 'match' && effCount[k] > L.n) bad('limit', `${k}: ${effCount[k]} effect steps > ${L.n}`);
     }
-    prev = cash; prevSealed = G.pl.map((p, s) => (p ? isSealed(S, s) : false)); prevLocked = G.pl.map((p, s) => (p ? isLocked(S, s) : false));
+    prev = cash; prevSealed = G.pl.map((p, s) => (p ? isSealed(S, s) : false)); prevLocked = G.pl.map((p, s) => (p ? isLocked(S, s) : false)); prevInv = snap ? snap.inv : [];
     // legalActions universe on sampled states with skills in play
     if (budget > 0 && G.phase === 'play' && !G.auc && G.seats[G.turn] && !G.pl[G.turn].out && hash32(`legal/${plan.seed}/${G.seq}`) % 13 === 0) {
       const s = G.turn, lg = T.legalActions(G, s);

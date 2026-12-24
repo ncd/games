@@ -16,7 +16,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'waived', 'amt', 'ward', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_move.js) ──
 function rngOf(seed) {
@@ -274,9 +274,12 @@ for (const board of BOARDS) {
     h = mk(low, { picks: [['kimdan', 'bequan'], null, null], chars: { 0: 'boss', 1: 'lawyer', 2: 'boss' } }); own(h, X, 1, 2); h.G.pl[0].cash = 2000; h.G.turn = 0; h.G.step = 'pick';
     h.G.pick = { kind: 'forceSell', opts: [X], optional: false, data: null }; const n6 = h.log.length; h.ctl.doPick(0, X); st = stepsFrom(h, n6);
     ok(st.some(x => x.k === 'lawyer' && x.amt > 0) && kd(0, st).length === 1, `${W} Luật Sư fine: the payer is refunded`);
-    // zen: a protected foe loses nothing, so there is no payment and no refund
-    h = mk(low, { picks: [null, ['kimdan', 'bequan'], null], chars: { 0: 'robber', 1: 'boss', 2: 'boss' } }); h.G.pl[1].pos = F + 6; mark(h, 1, { id: 'zen', by: 1, turn: 99 }); st = throwAt(h, 0, D, F);
-    ok(!st.some(x => x.k === 'rob') && sk(st, 'kimdan').length === 0, `${W} a protected foe: nothing taken, nothing refunded`);
+    // Tàng Hình: an invisible payer is not fined by the Luật Sư (no payment, so no refund); a zen mark off its holder's own turn protects nothing
+    h = mk(low, { picks: [['kimdan', 'bequan'], null, null], chars: { 0: 'boss', 1: 'lawyer', 2: 'boss' } }); own(h, X, 1, 2); h.G.pl[0].cash = 2000; h.G.turn = 0; h.G.step = 'pick'; mark(h, 0, { id: 'zen', by: 0, turn: h.S.pl[0].turns, last: h.S.pl[0].turns });
+    h.G.pick = { kind: 'forceSell', opts: [X], optional: false, data: null }; const n6b = h.log.length; h.ctl.doPick(0, X); st = stepsFrom(h, n6b);
+    ok(st.some(x => x.k === 'lawyer' && x.amt === 0) && kd(0, st).length === 0 && h.G.pl[0].cash === 2000, `${W} an invisible payer: the fine is waived, nothing is paid, nothing refunded`);
+    h = mk(low, { picks: [null, ['kimdan', 'bequan'], null], chars: { 0: 'robber', 1: 'boss', 2: 'boss' } }); h.G.pl[1].pos = F + 6; mark(h, 1, { id: 'zen', by: 1, turn: 0, last: 0 }); st = throwAt(h, 0, D, F);
+    ok(st.some(x => x.k === 'rob') && sk(st, 'kimdan').length === 1, `${W} a zen mark does not protect its holder on a foe's turn: the robber takes, the refund is paid`);
     // loan interest: the bank takes principal + interest when due; the refund is on the interest part only
     h = mk(low, { picks: [['kimdan', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); h.G.round = 3; h.G.pl[0].loan = { amt: 1000, from: 1, due: 3 }; h.G.pl[0].cash = 3000;
     const n7 = h.log.length; h.G.turn = 2; h.G.step = 'end'; use(h, 2, { t: 'end' }); st = stepsFrom(h, n7); const owed = (st.find(x => x.k === 'repay' && x.due) || { amt: 0 }).amt;

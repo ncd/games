@@ -16,6 +16,12 @@ Entry format:
 
 ## Entries
 
+### 2026-12-24 bequan-tang-hinh - accepted (owner-approved redesign, task ENG-3; numbers provisional, the owner knows it will be very strong)
+- Kind: effect. Change: Ẩn Thân (`bequan`: skip the roll, stand still, no money lost to foes until the next turn) -> `nameVi` Tàng Hình: the player moves as usual and during that one move turn is immune to everything on the road and at the destination (no trap, ward, toll, rent, tax, Côn Đảo, card fine; foes' marks do not bite) and cannot buy a property another player owns. No longer a replace-the-roll skill. Params unchanged: `uses` 1, `turns` 1 (now the number of own MOVE turns), recharge 8 / 4 / 20.
+- Reason: the old skill measured +0.6 .. +1.9 pp (a holder saw it fire in 4 % of its uses): never worth a pick.
+- Measured (4 computers builtin, `skillreport --lift all` with the pool bequan, mailo, kimdan, nguctrung, dinhthan, diavong, hoathach, sucdia, tietlo, seed 8101, round limit 40, 3,000 games per cell, about 1,860 paired games): lift new +5.2 [+3.3, +7.0] hex Solo / +6.8 [+4.9, +8.7] square Solo / +6.8 [+4.9, +8.8] hex Team 4, old +1.2 / +0.6 / +1.9; same pool: mailo +9.2 / +9.3 / +7.1, kimdan +5.3 / +4.3 / +4.4, diavong +5.0 / +5.0 / +5.6 (no longer clearly below the top group; below mailo). 3.2 / 2.8 / 3.4 uses per holder per game (old 1.4 / 1.1 / 1.5), about 414 money saved per trigger.
+- Decision: pending. Levers, not applied (candidate files): recharge 12 / 6 (`bequan-recharge-12.json`: lift +4.2 / +3.7 / +5.2) and 16 / 8 (`bequan-recharge-16.json`: +3.8 / +4.2 / +4.0); a cap on the waived rent / tolls would be a new param (not implemented). Details: `docs/design/skills-engine-integration.md` §9.15.
+
 ### 2026-12-24 nguctrung-double-trigger - accepted (owner-approved redesign, task P5; merged in a9ed79b, approved by Fable 5.2 for the owner after the independent review, verdict approve with fixes, all fixes applied; numbers provisional; plain name `Cướp Đường` chosen by the owner 2026-12-24)
 - Kind: effect. Change: Vượt Ngục Bỏ Trốn / Ngục Trung usable on ANY double (not "the first move after leaving Côn Đảo"); `nameVi` -> `Cướp Đường` (chosen by the owner 2026-12-24); `uses` 2 -> 1, `maxExtra` 3 -> 1 (the `jailExit` mark is retired).
 - Reason: 55 % of holders never saw it (pacing proposals B.3); with the old numbers the new trigger is too strong.

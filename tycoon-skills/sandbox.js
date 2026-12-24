@@ -168,14 +168,14 @@
       expect: [{ id: 'dongsinh', outcome: 'effect' }, { id: 'hoancot', outcome: 'effect' }] });
   }
   {
-    const a = skill('bequan', 'Chủ động, thay lần tung: đứng yên, kết thúc lượt; đến đầu lượt sau không mất tiền vì kỹ năng đối thủ, nhân vật, thẻ Cơ Hội.');
-    a('use', 'Ẩn thân', 'Bạn đứng yên và hết lượt.', 'use', { setup: h => h.base(), expect: { id: 'bequan', outcome: 'use' } });
-    a('zen-bday', 'Che chắn trước thẻ Sinh nhật', 'Sau khi ẩn thân, đối thủ rút Sinh nhật: phần của bạn không bị thu.', 'run', {
-      run: ph(h => h.use('bequan'), h => { bday(h); h.rollTo(h.P, h.chance, 1, 2); }), expect: [{ id: 'bequan', outcome: 'use' }, { id: 'bequan', outcome: 'effect', what: 'zen' }] });
-    a('zen-ends', 'Che chắn hết đến lượt sau', 'Cả bàn đi hết một vòng, tới đầu lượt bạn thì che chắn hết.', 'run', {
-      run: ph(h => h.use('bequan'), h => h.endTurn(1, 0), h => h.endTurn(2, 1), h => h.endTurn(3, 2)), expect: { id: 'bequan', outcome: 'end', what: 'zen' } });
-    a('used', 'Hết lượt dùng', 'Tình huống: bạn đã dùng Ẩn Thân một lần rồi (vừa dùng xong, chưa hồi lại) và giờ lại tới lượt: nút Ẩn Thân không hiện vì đã hết lượt dùng.', 'run', {
-      keepUses: true, why: MS.used, run: ph(h => h.use('bequan'), h => h.turnOf(h.me)), expect: { id: 'bequan', outcome: 'use', times: 1 },
+    const a = skill('bequan', 'Chủ động, đi như thường: trong lượt đi đó không dính bẫy, phí, tiền thuê, thuế, Côn Đảo, thẻ phạt; không mua lại được đất đã có chủ.');
+    a('use', 'Tàng hình', 'Bạn đi như thường và tàng hình trong lượt đi này.', 'use', { setup: h => h.base(), expect: { id: 'bequan', outcome: 'use' } });
+    a('no-rent', 'Không trả tiền thuê', 'Bạn tàng hình rồi dừng ở đất của đối thủ: không phải trả tiền thuê và không được mua lại ô đó.', 'run', {
+      setup: h => { h.own(h.fg[0], h.P, 2); }, run: ph(h => h.use('bequan'), h => h.rollTo(h.me, h.fg[0], 3, 4)), expect: [{ id: 'bequan', outcome: 'use' }, { id: 'bequan', outcome: 'effect', what: 'invisible', kind: 'rent' }] });
+    a('zen-ends', 'Hết tàng hình khi hết lượt', 'Tới khi lượt đi của bạn kết thúc thì hết tàng hình.', 'run', {
+      run: ph(h => h.use('bequan'), h => h.endTurn(h.me, 0)), expect: { id: 'bequan', outcome: 'end', what: 'zen' } });
+    a('used', 'Hết lượt dùng', 'Tình huống: bạn đã dùng Tàng Hình một lần rồi (vừa dùng xong, chưa hồi lại) và giờ lại tới lượt: nút Tàng Hình không hiện vì đã hết lượt dùng.', 'run', {
+      keepUses: true, why: MS.used, run: ph(h => h.use('bequan'), h => h.endTurn(h.me, 0), h => h.turnOf(h.me)), expect: { id: 'bequan', outcome: 'use', times: 1 },
       check: h => !h.usable('bequan') && h.K.usesLeft(h.S, h.REG, h.me, 'bequan') === 0 });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút (không dùng được lúc này).', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }

@@ -1,0 +1,7 @@
+{
+  "id": "bequan-recharge-12",
+  "kind": "value",
+  "reason": "ENG-3 (Tàng Hình, owner redesign 2026-12-24): the move turn with full immunity is a strong effect (Lab seed 8101, 3,000 games per cell, pool of 9 skills: lift +5.2 hex Solo, +6.8 square Solo, +6.8 hex Team 4, about 3 uses per holder per game). This candidate is the first lever: wait 12 rounds (6 from round 20) instead of 8 / 4, i.e. the same cadence as the strongest controls plus a margin. Not applied.",
+  "expected": "uses per holder per game fall from about 3.2 to about 2.2; lift falls by roughly a third; no other skill moves",
+  "overrides": { "skills": { "bequan": { "params": { "rechargeRounds": 12, "rechargeLate": 6 } } } }
+}

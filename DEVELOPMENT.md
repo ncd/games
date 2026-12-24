@@ -93,6 +93,7 @@ node tests/tycoon_team.js                  # Team Mode: hostile abilities and ca
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/texts.js           # skill texts (tycoon-skills/texts.js): 25 ids, clean plain text, summary <= 90 chars, every registry param shown in the text and following overrides
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
+node tests/tycoon_skills_invis.js          # Tàng Hình (ENG-3): every immunity (rent, ward, trap, toll, tax, Côn Đảo, cards, marks) and the no-takeover rule, 3 boards x Solo / Team, computers
 node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
 node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, retired jailExit mark, Ngục Trung on any double, built-in computer / AFK, fuzz
 node tests/tycoon_skills_bot.js            # computer use of skills (S3): the simple rules per skill, games with random picks, strategic computer, skills off
@@ -393,8 +394,8 @@ Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not ad
   bus / flight / Côn Đảo block, `tickTurnStart` (H3: lock / zen end, a freeze skips the turn: no roll, no move, no action, the ticket is kept, the jail counter
   does not advance); `moveBy` calls `tickLap` when Start is passed (H7: seal, trap, ward, per-lap counters; passing Start never touches a freeze / lock / zen; the
   salary split and the path scan are S2-E); a locked seat (Phong Tỏa) gets no offer to buy / build / upgrade / take over (`land`, `pickOptsOf`, `doBuy` /
-  `doBuyTour` / `doTakeover`, `legalActions`: H9-H11); a seat under Bế Quan loses no money to foes at the direct-take sites (H14a: Kẻ Cướp, Hiệp Đạo, Người Bảo
-  Hiểm, Kiến Trúc Sư, Kẻ Báo Thù, Sinh nhật; the pull and the arrest still happen; Hiệp Đạo fizzles). Helpers: `mateOf(G, s)`, `windowOpen(G, s, w, id)`, `okSkill` /
+  `doBuyTour` / `doTakeover`, `legalActions`: H9-H11); a seat under Tàng Hình (ENG-3, ex Bế Quan / Ẩn Thân) is immune to everything on the road and at the destination during its move turn
+  (`invisNow`: trap, toll, rent, ward, tax, Côn Đảo, takeover, card fines; table in `docs/design/skills-engine-integration.md` §9.15; the old "no money lost to foes until the next turn" is gone, `zenBlocks` is now the Luật Sư fine only). Helpers: `mateOf(G, s)`, `windowOpen(G, s, w, id)`, `okSkill` /
   `skillWhy(G, s, a)`, `jumpTo(s, i, steps)` (controller; a flight that never calls `moveBy`), `squareEffectOf(G, 'trap' | 'ward', i)`, `dropSquareEffects` /
   `dropSeatEffects` (Q4; called by the ownership-change sites since S2-F and by bankruptcy). **S2-E / S2-F must read traps and wards only
   through `squareEffectOf`**: it returns the entry only while the square still belongs to the player who placed it and that player is still in the game (a test
@@ -404,18 +405,18 @@ Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not ad
   (they only place their mark / trap / ward / mirror / shield; consuming a trap, ward, rentUp or salaryCut is S2-E / S2-F). The others are neither listed nor accepted.
   - Intent `{ t: 'skill', id, target? | i? }` (`target` = a foe seat for 13, 15, 16, 18, 19; `i` = a non-mortgaged city or tour of the user for 17, 21; none for 2, 20, 23),
     through `apply` / `doSkill`. It is accepted exactly when `legalActions` lists it (window, exact operands, S1 `why`, Q3 invalid targets); a refused intent leaves no
-    trace in `G`. Windows (engine `windowOpen`): own turn, step `roll`, not in Côn Đảo, no auction; a skill that replaces the roll (tag `replaces-roll`: 2 here)
-    only before the first roll, every other one before any roll, also the extra roll after doubles. A skill that replaces the roll (Bế Quan) ends
-    the turn; the others stay in the roll step.
+    trace in `G`. Windows (engine `windowOpen`): own turn, step `roll`, not in Côn Đảo, no auction; a skill that replaces the roll (tag `replaces-roll`: 9, 12, 25; Tàng Hình (2) no longer carries it, ENG-3)
+    only before the first roll, every other one before any roll, also the extra roll after doubles and the bus / flight ticket pick. Súc Địa, Di Hình and Tâm Hữu end
+    the roll; the others (Tàng Hình among them) stay in the roll step.
   - Step `{ k: 'skill', id, s, outcome, … }`, `outcome` = `use` (a skill was activated: `on`, `i`, `blocked` = `mirror` / `shield`, `reflected`), `effect` (a placed mark acted:
-    `what` = `frozen` / `lock` / `zen`, `by`) or `end` (a mark, trap or ward ended: `what`, `why`, `i`); `money: [[seat, delta]]` when money moves (none of the S2-C skills
+    `what` = `frozen` / `lock` / `zen` / `invisible` (+ `waived`, ENG-3), `by`) or `end` (a mark, trap or ward ended: `what`, `why`, `i`); `money: [[seat, delta]]` when money moves (none of the S2-C skills
     moves money; the page's `moneyDelta` needs `case 'skill': return st.money || []` before a skills game can be shown, UI work). No metric value or kind is in a step.
   - **Telemetry** (decided 2026-12-23): the metric events `{ id, seat, kind, value }` (S1 `metricEvent`) go to an optional sink, `T.setTelemetry(fn | null)` (like `setRng`;
     `runGame({ onMetric })` installs it for one run and removes it afterwards, also on error). Nothing is written to `G.skills.events` / `stats` and nothing changes
     without a sink. The sink is global to the engine: code that plays copies of `G` (probes) should remove it meanwhile.
   - **Turn counts** (decided 2026-12-23): `params.turns = N` of Định Thân / Phong Tỏa covers the holder's next N complete turns, counted from the first turn that starts
-    after the placement (marks carry `turn` = first and `last`). Bế Quan: `turns: 1` = until the start of the holder's next turn (§5.2); `turns: N >= 2` = N complete following
-    turns, ending at the start of turn N + 1. `turns: 1` is the old behaviour; passing Start and new rounds never cut these marks.
+    after the placement (marks carry `turn` = first and `last`). Tàng Hình (zen mark `{ turn: t, last: t + turns - 1 }`, ENG-3): `turns` = the number of the holder's own MOVE turns it covers, the one it is used in and the next turns - 1; it is consumed when the last of them
+    passes (`SK.endTurn`, called by `nextTurn`). Passing Start and new rounds never cut these marks.
   - Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q12, Q2 and S1 assumptions 5, 11 are followed as decided; Q10, Q11, Q13-Q18, the lock trigger, the step vocabulary, the expiry rules and traps on mortgaged properties are decided too (design document §8, §9.1). One gap is left: a trap / ward comes back to life on a buy-back, against the decision (§9.3; fix at S2-F / S2-G; tests named `PROVISIONAL` / `OPEN POINT`).
 - **Engine side (S2-G, debt).** `debtAid` (H17 / H20: Đồng Sinh, then Hoán Cốt, before the `debt` step in `charge()` and before the selling loop in `loanDue()`), `sellValue` reads the owner's `fullSale` mark (`SELL_RATE` otherwise), `clearFullSale` at `doPayDebt` / `liquidate` / `insure` / `loanDue`; details and provisional choices in `docs/design/skills-engine-integration.md` §9.5.
 - **Engine side (S2-D, dice step).** `doRoll` is split into `throwPair` (one throw: Ngộ Không's chance of a double, the even / odd loop), the commit of the throw and
@@ -450,7 +451,7 @@ Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not ad
   a third of the starting capital), Phong Ấn (the foe with the most unused actives), Tiệt Lộ (a foe within one roll of Start), Tẩu Hỏa (the foe with most of my squares one roll
   ahead), Địa Võng / Cửu Cung (my dearest square a foe can reach), Hóa Thạch (cash below half the starting capital), Diệu Thủ (the most valuable card a foe holds: free 6, half 4,
   shield 3, jail 2, parity 2, the lowest seat first), Di Hình (swap with the foe on the dearest square I can buy), Tâm Hữu (Team Mode: jump to the teammate when its square is one
-  I can buy), Bế Quan (cash below a quarter of V0), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
+  I can buy), Tàng Hình (a heavy foe rent / trap / toll a roll away, `roadDanger` >= 8 % of my cash; the old rule, cash below a quarter of V0, stays as the fallback), Súc Địa (a hop onto a square I can buy); at the dice step Thời Không (a
   landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better); at the debt step Hóa Thạch, always, before borrowing or selling. The
   rules of Hóa Thạch, Diệu Thủ, Di Hình and Tâm Hữu are provisional (S5 / S7 / S6 / S9 blocks of `botSkillPick`). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
   `tests/tycoon_skills_room.js`.

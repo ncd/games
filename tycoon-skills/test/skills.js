@@ -40,7 +40,7 @@ const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['re
   diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1] };
 const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
-const TAGS = { hoancot: ['self'], bequan: ['self', 'replaces-roll'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
+const TAGS = { hoancot: ['self'], bequan: ['self'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
   thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
   dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'] };
 for (const d of R.list) eq(d.tags, TAGS[d.id], `${d.id} tags`);
@@ -49,7 +49,7 @@ const inWin = w => R.list.filter(d => d.window.includes(w)).map(d => d.num);
 eq(inWin('roll'), [2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'before-rolling window');
 eq(inWin('dice'), [4, 10, 11], 'dice window');
 eq(inWin('debt'), [8], 'debt window');
-eq(R.list.filter(d => d.tags.includes('replaces-roll')).map(d => d.num), [2, 9, 12, 25], 'replace-the-roll skills');
+eq(R.list.filter(d => d.tags.includes('replaces-roll')).map(d => d.num), [9, 12, 25], 'replace-the-roll skills (Tàng Hình, ENG-3, no longer replaces the roll)');
 eq(R.list.filter(d => d.target === 'foe').map(d => d.num), [12, 13, 14, 15, 16, 18, 19], 'foe-targeted skills');
 ok(R.list.every(d => d.variant === null && Object.keys(d.variants).length === 0), 'no variants yet');
 ok(R.list.every(d => Object.keys(d.params).every(k => d.params[k] >= d.ranges[k].min && d.params[k] <= d.ranges[k].max)), 'every default is inside its declared range');
@@ -263,9 +263,9 @@ const clone = x => JSON.parse(JSON.stringify(x));
   ok(!K.isLocked(S, 0), 'not locked during the attacker\'s turn');
   K.tickTurnStart(S, 0); ok(K.isLocked(S, 0), 'locked during the target\'s next turn');
   const t = K.tickTurnStart(S, 0); ok(!K.isLocked(S, 0) && t.expired.includes('lock'), 'lock is over at the following turn');
-  // zen (Bế Quan): from now until the start of the user's next turn
-  K.placeEffect(S, R, 'bequan', { by: 2, on: undefined }); ok(K.isProtected(S, 2), 'protected after Bế Quan');
-  K.tickTurnStart(S, 2); ok(!K.isProtected(S, 2) && !K.hasMark(S, 2, 'zen'), 'protection ends at the start of the own next turn');
+  // zen (Tàng Hình, ENG-3): invisible during the turn it is placed in, consumed when that turn passes
+  K.placeEffect(S, R, 'bequan', { by: 2, on: undefined }); ok(K.isInvisible(S, 2), 'invisible after Tàng Hình');
+  ok(K.endTurn(S, 2) && !K.isInvisible(S, 2) && !K.hasMark(S, 2, 'zen'), 'the aura ends when the own turn passes'); ok(!K.endTurn(S, 2), 'nothing left to end');
   // shields: one each for both members, stay until used, consumed once each
   ok(K.placeEffect(S, R, 'songlong', { by: 3, on: 1 }), 'shields placed');
   ok(K.hasMark(S, 3, 'shield') && K.hasMark(S, 1, 'shield'), 'both members got a shield');
@@ -668,7 +668,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
     const S = mk([['nguctrung', 'kimdan'], null]);
     ok(K.addMark(S, 0, { id: 'jailExit' }) && !K.addMark(S, 0, { id: 'jailExit' }) && K.hasMark(S, 0, 'jailExit'), 'placed once, a second one is refused');
     K.tickTurnStart(S, 0, { round: 3 }); K.tickLap(S, 0, 1); ok(K.hasMark(S, 0, 'jailExit'), 'no tick removes it (the engine consumes it at the first dice move)');
-    ok(!K.isLocked(S, 0) && !K.isProtected(S, 0) && !K.isSealed(S, 0) && K.consumeMark(S, 0, 'jailExit') && !K.hasMark(S, 0, 'jailExit'), 'it changes no other state; consumed once');
+    ok(!K.isLocked(S, 0) && !K.isInvisible(S, 0) && !K.isSealed(S, 0) && K.consumeMark(S, 0, 'jailExit') && !K.hasMark(S, 0, 'jailExit'), 'it changes no other state; consumed once');
     eq(clone(S), S, 'JSON round trip'); }
 
   // S1-c: removeSquareEffect / clearSeat
@@ -691,7 +691,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
   // S1-e: newState for every seat of the game (picks of length NS, null entries); helpers do not throw for a seat without state
   { const S = K.newState(R, { mode: 'team', v0: 3000, picks: [['kimdan', 'sucdia'], null, ['tamlinh', 'songlong'], undefined, null, null], round: 1 });
     eq([S.pl.length, S.pl.map(p => p.ids.length)], [6, [2, 0, 2, 0, 0, 0]], 'one state per seat, null / undefined = no skills');
-    for (const s of [1, 3, 5]) { ok(!K.canUse(S, R, s, 'kimdan') && K.why(S, R, s, 'kimdan') === 'not-picked' && !K.hasMark(S, s, 'shield') && !K.isLocked(S, s) && !K.isProtected(S, s) && !K.isSealed(S, s), `seat ${s} without picks: every reader answers`);
+    for (const s of [1, 3, 5]) { ok(!K.canUse(S, R, s, 'kimdan') && K.why(S, R, s, 'kimdan') === 'not-picked' && !K.hasMark(S, s, 'shield') && !K.isLocked(S, s) && !K.isInvisible(S, s) && !K.isSealed(S, s), `seat ${s} without picks: every reader answers`);
       eq(K.tickTurnStart(S, s), { frozen: false, expired: [] }, `seat ${s}: turn start`); eq(K.tickLap(S, s, 1), { seal: false, traps: [], wards: [] }, `seat ${s}: lap`);
       ok(K.addMark(S, s, { id: 'shield' }) && K.consumeMark(S, s, 'shield') && !K.consumeMark(S, s, 'shield'), `seat ${s}: marks can be added and consumed`); }
     const sparse = new Array(4); sparse[0] = ['kimdan', 'sucdia']; const SP = K.newState(R, { mode: 'solo', v0: 2000, picks: sparse });
@@ -700,7 +700,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
     // a seat outside picks has no state: readers answer "nothing", writers that need a state still throw
     for (const bad of [6, 9, -1, 1.5, NaN, undefined, null, 'length', 'constructor']) {
       const w = String(bad);
-      ok(!K.hasMark(S, bad, 'shield') && !K.isLocked(S, bad) && !K.isProtected(S, bad) && !K.isSealed(S, bad) && K.consumeMark(S, bad, 'shield') === null && K.removeMarks(S, bad, 'shield') === 0, `seat ${w}: readers do not throw`);
+      ok(!K.hasMark(S, bad, 'shield') && !K.isLocked(S, bad) && !K.isInvisible(S, bad) && !K.isSealed(S, bad) && K.consumeMark(S, bad, 'shield') === null && K.removeMarks(S, bad, 'shield') === 0, `seat ${w}: readers do not throw`);
       eq(K.tickTurnStart(S, bad, { round: 1 }), { frozen: false, expired: [] }, `seat ${w}: tickTurnStart`); eq(K.tickLap(S, bad, 3), { seal: false, traps: [], wards: [] }, `seat ${w}: tickLap`);
       eq(K.why(S, R, bad, 'kimdan'), 'not-picked', `seat ${w}: why`); ok(!K.canUse(S, R, bad, 'kimdan'), `seat ${w}: canUse`);
       throws(() => K.addMark(S, bad, { id: 'shield' }), `seat ${w}: addMark throws`, /no skill state/); throws(() => K.usesLeft(S, R, bad, 'kimdan'), `seat ${w}: usesLeft throws`, /no skill state/);
@@ -754,10 +754,10 @@ const clone = x => JSON.parse(JSON.stringify(x));
   for (const c of [0, 1, 4]) {
     const S = fresh(R, c);
     K.placeEffect(S, R, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R, 'phongtoa', { by: 0, on: 1 }); K.placeEffect(S, R, 'bequan', { by: 1 });
-    eq(S.pl[1].fx.map(f => [f.id, f.turn]), [['freeze', c + 1], ['lock', c + 1], ['zen', c + 1]], `turns = 1 (holder at turn ${c}): marks start at the next turn`);
-    ok(K.isProtected(S, 1) && !K.isLocked(S, 1), 'turns = 1: zen up, lock not yet');
+    eq(S.pl[1].fx.map(f => [f.id, f.turn]), [['freeze', c + 1], ['lock', c + 1], ['zen', c]], `turns = 1 (holder at turn ${c}): freeze / lock start at the next turn, the aura now`);
+    ok(K.isInvisible(S, 1) && !K.isLocked(S, 1), 'turns = 1: zen up, lock not yet');
     const t1 = K.tickTurnStart(S, 1);
-    eq([t1.frozen, K.isLocked(S, 1), K.isProtected(S, 1), t1.expired.slice().sort()], [true, true, false, ['freeze', 'zen']], 'turns = 1: next turn start = frozen, locked, zen over');
+    eq([t1.frozen, K.isLocked(S, 1), K.isInvisible(S, 1), t1.expired.slice().sort()], [true, true, false, ['freeze', 'zen']], 'turns = 1: next turn start = frozen, locked, a zen the turn did not consume is dropped');
     const t2 = K.tickTurnStart(S, 1);
     eq([t2.frozen, K.isLocked(S, 1), t2.expired], [false, false, ['lock']], 'turns = 1: the turn after is free, the lock is gone');
   }
@@ -766,10 +766,10 @@ const clone = x => JSON.parse(JSON.stringify(x));
     const S = fresh(R3, 2);
     K.placeEffect(S, R3, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R3, 'phongtoa', { by: 0, on: 1 }); K.placeEffect(S, R3, 'bequan', { by: 1 });
     eq(S.pl[1].fx.map(f => [f.id, f.turn, f.last, f.turn === 3 ? 'first' : '']).slice(0, 2), [['freeze', 3, 5, 'first'], ['lock', 3, 5, 'first']], 'turns = 3: first affected turn and last affected turn');
-    ok(!K.isLocked(S, 1) && K.isProtected(S, 1), 'before the first affected turn: not locked, zen up');
+    ok(!K.isLocked(S, 1) && K.isInvisible(S, 1), 'before the first affected turn: not locked, zen up');
     const seen = [];
-    for (let k = 1; k <= 5; k++) { const t = K.tickTurnStart(S, 1); seen.push([t.frozen, K.isLocked(S, 1), K.isProtected(S, 1)]); }
-    eq(seen, [[true, true, true], [true, true, true], [true, true, true], [false, false, false], [false, false, false]], 'turns = 3: frozen / locked for exactly 3 turns, zen for 3 complete turns and over at the start of the 4th');
+    for (let k = 1; k <= 5; k++) { const t = K.tickTurnStart(S, 1); seen.push([t.frozen, K.isLocked(S, 1), K.isInvisible(S, 1)]); }
+    eq(seen, [[true, true, true], [true, true, true], [true, true, false], [false, false, false], [false, false, false]], 'turns = 3: frozen / locked for exactly 3 turns; a zen placed at turn 2 covers turns 2 .. 4 and the safety net drops it at the start of turn 5');
     ok(S.pl[1].fx.length === 0, 'turns = 3: nothing left over');
     // the counter is spent only by turns that start: a lap in the middle does not shorten or end it
     const L = fresh(R3, 0);
@@ -798,31 +798,25 @@ const clone = x => JSON.parse(JSON.stringify(x));
     const seen = [K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen, K.tickTurnStart(S, 0).frozen];
     eq(seen, [true, true, true, false], 'a freeze placed on the last turn of a round covers the next 3 turns of the first seat of the next round');
   }
-  // zen (Bế Quan) in detail: protected through each of the N complete turns and the time between them, unprotected from the START of turn N + 1; N = 1 is §5.2 unchanged
+  // zen (Tàng Hình) in detail: invisible during the turn it is placed in and the next N - 1 turns of the holder; endTurn consumes it after the last of them; a lap or a new round does not end it
   for (const N of [1, 2, 3]) {
     const RN = K.withSkillParams({ bequan: { params: { turns: N } } });
     for (const c of [0, 3]) {
       const S = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, ['bequan', 'cankhon'], null], round: 1 }); S.pl[1].turns = c;
       K.placeEffect(S, RN, 'bequan', { by: 1 });
-      const expiry = N === 1 ? 1 : N + 1; // the turn whose START ends the protection
-      eq(S.pl[1].fx.map(f => f.turn), [c + expiry], `zen turns = ${N} (holder at ${c}): ends at the start of turn ${expiry} after the placement`);
-      const prot = [K.isProtected(S, 1)]; // before any turn starts
-      for (let k = 1; k <= N + 2; k++) { K.tickTurnStart(S, 1); prot.push(K.isProtected(S, 1)); }
-      eq(prot, Array.from({ length: N + 3 }, (_, j) => j < expiry), `zen turns = ${N}: protected after ${expiry} turn starts at most (the turn ${N === 1 ? 1 : N + 1} start ends it)`);
-      if (N >= 2) { const S2 = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, ['bequan', 'cankhon'], null], round: 1 }); K.placeEffect(S2, RN, 'bequan', { by: 1 });
-        const through = []; for (let k = 1; k <= N; k++) { K.tickTurnStart(S2, 1); through.push(K.isProtected(S2, 1)); }
-        eq(through, Array(N).fill(true), `zen turns = ${N}: protected during each of the N complete turns (counted from the first turn that starts after the placement)`);
-        const t = K.tickTurnStart(S2, 1); eq([K.isProtected(S2, 1), t.expired], [false, ['zen']], `zen turns = ${N}: the start of turn ${N + 1} ends it`); }
+      eq(S.pl[1].fx.map(f => [f.turn, f.last]), [[c, c + N - 1]], `zen turns = ${N} (holder at turn ${c}): covers turns ${c} .. ${c + N - 1}`);
+      const seen = [];
+      for (let k = 0; k < N + 2; k++) { if (k > 0) K.tickTurnStart(S, 1); seen.push(K.isInvisible(S, 1)); const ended = K.endTurn(S, 1); seen.push(ended); }
+      eq(seen, [].concat(...Array.from({ length: N + 2 }, (_, k) => [k < N, k === N - 1])), `zen turns = ${N}: invisible in each of the ${N} turns, consumed by the end of the last`);
     }
-    // a lap in the middle of a protected turn and new table rounds do not end it; placed on the last seat of a round
-    const S = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, null, ['bequan', 'cankhon']], round: 1 }); // seat 2 is the last of the round
+    const S = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, null, ['bequan', 'cankhon']], round: 1 });
     S.pl[0].turns = 1; S.pl[1].turns = 1; S.pl[2].turns = 1;
     K.placeEffect(S, RN, 'bequan', { by: 2 });
-    K.tickRound(S, 2); K.tickTurnStart(S, 0); K.tickTurnStart(S, 1); // round 2 starts
-    ok(K.isProtected(S, 2), `zen turns = ${N}: a new round does not end it`);
-    const t1 = K.tickTurnStart(S, 2); // the holder's turn 1 starts
-    K.tickLap(S, 2, 1); // passes Start in the middle of that turn
-    eq([K.isProtected(S, 2), t1.expired.includes('zen')], [N >= 2, N === 1], `zen turns = ${N}: during turn 1 (after a lap): ${N >= 2 ? 'still protected' : 'over, as §5.2 says'}`);
+    K.tickLap(S, 2, 1); K.tickRound(S, 2);
+    ok(K.isInvisible(S, 2), `zen turns = ${N}: a lap and a new round do not end it`);
+    // a mark of the retired Bế Quan (no `last`) is inert and goes at the next turn start
+    const O = K.newState(RN, { mode: 'solo', v0: 3000, picks: [null, ['bequan', 'cankhon'], null], round: 1 }); K.addMark(O, 1, { id: 'zen', by: 1, turn: 1 });
+    ok(!K.isInvisible(O, 1) && K.tickTurnStart(O, 1).expired.includes('zen') && !K.hasMark(O, 1, 'zen'), `zen turns = ${N}: an old-format zen does nothing and is dropped`);
   }
   // marks without `last` (written by hand) cover just their `turn`
   {

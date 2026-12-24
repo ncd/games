@@ -93,9 +93,18 @@ for (const board of BOARDS) {
       G.skills.pl[foe].ids = NONE; eq(T.botSkillPick(G, 0), null, `${W} Song Long Hợp Bích is kept without a threat`);
     }
   }
-  // Bế Quan: short of cash only
-  { const h = mk(T, [['bequan', 'hoancot'], NONE, NONE]); h.G.pl[0].cash = 200; plays(h, { t: 'skill', id: 'bequan' }, 'Bế Quan when short of cash'); ok(h.G.turn !== 0 || h.G.turnNo > 0, `${W} Bế Quan ended the turn`);
-    const h2 = mk(T, [['bequan', 'hoancot'], NONE, NONE]); plays(h2, null, 'Bế Quan is kept with cash'); }
+  // Tàng Hình (ENG-3): hide when the road ahead is dangerous (roadDanger >= 0.08 of my cash: a heavy foe rent a roll away, a foe's trap, a Landmark toll); the old rule (short of cash) stays as the simple fallback
+  { const h = mk(T, [['bequan', 'hoancot'], NONE, NONE]); h.G.pl[0].cash = 200; plays(h, { t: 'skill', id: 'bequan' }, 'Tàng Hình when short of cash (fallback)');
+    ok(h.G.turn === 0 && h.G.step === 'roll' && h.T.legalActions(h.G, 0).some(x => x.t === 'roll') && h.S.pl[0].fx.some(f => f.id === 'zen'), `${W} Tàng Hình does not end the turn: the computer rolls next`);
+    const h2 = mk(T, [['bequan', 'hoancot'], NONE, NONE]); plays(h2, null, 'Tàng Hình is kept with cash and a quiet road');
+    const q = P[2], rich = mk(T, [['bequan', 'hoancot'], NONE, NONE]); rich.G.pl[0].cash = T.startCapital(rich.G) / 4 + 10; rich.G.props[q].owner = 1; rich.G.props[q].lv = 5; rich.G.pl[0].pos = ((q - 7) % T.N + T.N) % T.N;
+    ok(T.roadDanger(rich.G, 0) >= 0.08, `${W} (setup: the danger ${T.roadDanger(rich.G, 0).toFixed(3)}, rent ${T.rentFor(rich.G, q, 0)} of cash ${rich.G.pl[0].cash})`);
+    plays(rich, { t: 'skill', id: 'bequan' }, 'Tàng Hình before a heavy foe rent a roll away');
+    const mild = mk(T, [['bequan', 'hoancot'], NONE, NONE]); mild.G.pl[0].cash = 9000; mild.G.props[q].owner = 1; mild.G.props[q].lv = 1; mild.G.pl[0].pos = ((q - 7) % T.N + T.N) % T.N; plays(mild, null, 'Tàng Hình is kept for a light rent and a full wallet');
+    const own = mk(T, [['bequan', 'hoancot'], NONE, NONE]); own.G.pl[0].cash = T.startCapital(own.G) / 4 + 10; own.G.props[q].owner = 0; own.G.props[q].lv = 5; own.G.pl[0].pos = ((q - 7) % T.N + T.N) % T.N; plays(own, null, 'Tàng Hình is kept when the heavy square is mine');
+    const trap = mk(T, [['bequan', 'hoancot'], ['diavong', 'hoancot'], NONE]); trap.G.pl[0].cash = 9000;
+    let any = 0; for (let m = 1; m <= 11; m++) { const sq = (trap.G.pl[0].pos + m) % T.N; if (T.PROPS.includes(sq) && T.SQ[sq].t === 'city') { trap.G.props[sq].owner = 1; trap.S.traps[sq] = { owner: 1, until: 99 }; any++; } }
+    ok(T.roadDanger(trap.G, 0) > 0, `${W} (a foe's trap on the road adds to the danger: ${T.roadDanger(trap.G, 0).toFixed(3)} from ${any} traps)`); }
   // Súc Địa: a hop onto a square I can buy; nothing when every landing is a foe's rent or nothing
   { const h = mk(T, [['sucdia', 'hoancot'], NONE, NONE]); h.G.pl[0].pos = ((a - 3) % T.N + T.N) % T.N;
     const g = pick(h); const land = g ? (h.G.pl[0].pos + g.opt) % T.N : -1;

@@ -12,7 +12,7 @@
 | # | id | Hán-Việt (`name`) | Display name (`nameVi`, approved) | What it does |
 |---|---|---|---|---|
 | 1 | `hoancot` | Hoán Cốt Đoạt Thai | Bán Đúng Giá | First debt: properties are sold to the bank at 100% instead of 50% |
-| 2 | `bequan` | Bế Quan Tu Luyện | Ẩn Thân | Skip the roll; no money lost to foes until the next turn |
+| 2 | `bequan` | Bế Quan Tu Luyện | Tàng Hình | Name changed by the owner 2026-12-24 (ENG-3; was Ẩn Thân). Move as usual; during that one move turn nothing on the road or at the destination touches you (no trap, toll, rent, tax, Côn Đảo), you cannot buy a property another player owns |
 | 3 | `kimdan` | Cửu Chuyển Kim Đan | Hoàn Tiền | The bank refunds 30% of a forced payment (2 times per match) |
 | 4 | `nguctrung` | Ngục Trung Luyện Công | Cướp Đường | Name chosen by the owner 2026-12-24 (P5; was Vượt Ngục Bỏ Trốn). On any double, choose +0 to +1 extra squares (1 charge, recharges) |
 | 5 | `nhatban` | Nhất Bản Vạn Lợi | Sưu Tầm Sinh Lời | Bonus from the bank on a whole colour group (20% first time, 10% later) and on a group one city short (8%) |

@@ -1,0 +1,7 @@
+{
+  "id": "bequan-recharge-16",
+  "kind": "value",
+  "reason": "ENG-3 (Tàng Hình): the second, stronger lever on the recharge: wait 16 rounds (8 from round 20). Not applied.",
+  "expected": "about 1.6 uses per holder per game; lift about half of the 8 / 4 cadence",
+  "overrides": { "skills": { "bequan": { "params": { "rechargeRounds": 16, "rechargeLate": 8 } } } }
+}

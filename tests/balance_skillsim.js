@@ -149,7 +149,22 @@ const t0 = Date.now();
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, 10]] }]); // a completion paid with the wrong amount
   inject('money-pure', ev => { ev.steps = [{ k: 'skill', id: 'hoathach', s: 0, outcome: 'use', money: [[0, 10]] }]; });
   inject('sealed-use', (ev, G, n) => { const S = G.skills; if (n === 1) S.pl[0].fx.push({ id: 'seal', by: 1, untilRound: S.round + 3 }); else ev.steps = (ev.steps || []).concat([{ k: 'skill', id: S.pl[0].ids[0], s: 0, outcome: 'use' }]); });
-  inject('locked-buy', (ev, G, n) => { const S = G.skills, P = S.pl[0]; if (n === 1) P.fx.push({ id: 'lock', by: 1, turn: P.turns, last: P.turns }); else ev.steps = (ev.steps || []).concat([{ k: 'buyTour', s: 0, i: T.TOURS[0], cost: 100, n: 1 }]); });
+  inject('locked-buy', (ev, G, n) => { const S = G.skills, P = S.pl[0]; if (n === 1) { P.fx = P.fx.filter(f => f.id !== 'zen'); /* a Tàng Hình move turn is not locked (ENG-3): the fault is injected in a visible turn */ P.fx.push({ id: 'lock', by: 1, turn: P.turns, last: P.turns + 1 }); /* still on when seat 0's next turn starts */ } else ev.steps = (ev.steps || []).concat([{ k: 'buyTour', s: 0, i: T.TOURS[0], cost: 100, n: 1 }]); });
+  { // ENG-3: the immunity audit. Seat v (whose turn it is) gets the aura at the end of one commit; the next commit then pays rent / tax / a toll, or is a Côn Đảo, for it
+    const faults = {
+      rent: v => ({ k: 'pay', s: v, to: (v + 1) % 3, amt: 10, why: 'rent' }), tax: v => ({ k: 'pay', s: v, to: -1, amt: 10, why: 'tax' }), island: v => ({ k: 'island', s: v }),
+      toll: v => ({ k: 'skill', id: 'mailo', s: v, outcome: 'effect', by: (v + 1) % 3, i: 1, money: [[v, -10], [(v + 1) % 3, 10]] }), trap: v => ({ k: 'skill', id: 'diavong', s: v, outcome: 'effect', what: 'trap', by: (v + 1) % 3, i: 1 }),
+      takeover: v => ({ k: 'takeover', s: v, i: 1, o: (v + 1) % 3, price: 10 }),
+    };
+    for (const [name, mkStep] of Object.entries(faults)) {
+      let v = -1;
+      inject('invisible', (ev, G, n) => { if (n === 1) { v = G.turn; const P = G.skills.pl[v]; P.fx.push({ id: 'zen', by: v, turn: P.turns, last: P.turns }); } else ev.steps = (ev.steps || []).concat([mkStep(v)]); });
+    }
+    // an aura step on somebody else's turn, and an aura that is not on any seat
+    inject('invisible', (ev, G, n) => { if (n === 2) ev.steps = (ev.steps || []).concat([{ k: 'skill', id: 'bequan', s: (G.turn + 1) % 3, outcome: 'effect', what: 'invisible', waived: 'tax', amt: 10 }]); });
+    // a zen mark that outlives its move turns
+    inject('mark', (ev, G, n) => { const P = G.skills.pl[(G.turn + 1) % 3]; if (n === 1) P.fx.push({ id: 'zen', by: 0, turn: P.turns, last: P.turns - 1 }); });
+  }
   inject('tele-use', (ev, G, n) => { ev.steps = (ev.steps || []).concat([{ k: 'skill', id: G.skills.pl[0].ids[0], s: 0, outcome: 'use' }]); });
   { // a replace-the-roll skill twice in one turn
     const r = inject('limit', (ev, G) => { const id = G.skills.pl[0].ids[0]; ev.steps = (ev.steps || []).concat([{ k: 'skill', id: 'bequan', s: 0, outcome: 'use' }, { k: 'skill', id: 'bequan', s: 0, outcome: 'use' }]); G.skills.pl[0].ids.push('bequan'); });
