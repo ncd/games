@@ -16,6 +16,24 @@ Entry format:
 
 ## Entries
 
+### 2026-12-24 nguctrung-double-trigger - accepted (owner-approved redesign, task P5; merged in a9ed79b, approved by Fable 5.2 for the owner after the independent review, verdict approve with fixes, all fixes applied; numbers provisional; plain name `Cướp Đường` chosen by the owner 2026-12-24)
+- Kind: effect. Change: Vượt Ngục Bỏ Trốn / Ngục Trung usable on ANY double (not "the first move after leaving Côn Đảo"); `nameVi` -> `Cướp Đường` (chosen by the owner 2026-12-24); `uses` 2 -> 1, `maxExtra` 3 -> 1 (the `jailExit` mark is retired).
+- Reason: 55 % of holders never saw it (pacing proposals B.3); with the old numbers the new trigger is too strong.
+- Measured (4 computers builtin, `skillreport --lift all` with the pool thienhang, nhatban, nguctrung, kimdan, mailo, hoathach, bequan, sucdia, tietlo, seed 7101, round limit 40; hex Solo / square Solo / hex Team 4): holders that saw it 81 / 77 / 85 % (was 45 / 37 / 44 %); lift old numbers +5.8 / +7.0 / +7.9 pp (1,500 games, G1 fails in Team), chosen numbers +2.9 [+1.0, +4.9] / +4.0 [+2.0, +6.0] / +3.8 [+1.3, +6.2] (3,000 games). Other variants in `docs/design/skills-engine-integration.md` §9.13.
+- Decision: the redesign is the owner's; the name is decided (`Cướp Đường`); the numbers stay provisional (owner to confirm whether +3 to +4 pp is acceptable for a double-triggered skill).
+
+### 2026-12-24 nhatban-partial-later - accepted (owner-approved redesign, task P5; merged in a9ed79b, approved by Fable 5.2 for the owner after the independent review, verdict approve with fixes, all fixes applied; rates provisional)
+- Kind: effect + value. Change: Sưu Tầm Sinh Lời pays when a colour group reaches level "one city short" (new `partialRate` 0.08, once per group and match, groups of 3+ cities) and on every completion: `rate` 0.2 for the first, new `laterRate` 0.1 for later ones, `uses` 1 -> 3 completions per group; no cooldown (owner: buy / sell abuse is allowed).
+- Reason: 75 % of holders never completed a group (pacing proposals B.3).
+- Measured (same runs as above, 3,000 games per cell): holders that saw it 80 / 77 / 87 % (was 27 / 66 / 22 %); money moved 4.1 / 6.0 / 4.9 % of V0 per holder (was 1.2 %, hex Solo); lift +0.9 [+0.2, +1.6] / +0.9 [-0.1, +1.9] / +0.6 [-0.4, +1.6] pp.
+- Decision: `uses` 3 is the only cap on repeated completions; the owner may raise it (range 9) if it reads as an anti-abuse limit.
+
+### 2026-12-24 thienhang-start-bonus - accepted (owner-approved redesign, task P5; merged in a9ed79b, approved by Fable 5.2 for the owner after the independent review, verdict approve with fixes, all fixes applied; rate provisional)
+- Kind: effect + value. Change: Lộc Trời also pays `startRate` 0.1 of the net salary every time its holder passes Start (no use limit; the card bonus 50 %, 1 per lap, is unchanged).
+- Reason: 67 % of holders never drew a money card (pacing proposals B.3).
+- Measured (same runs, 3,000 games per cell): holders that saw it 100 % in every cell (was 28 / 16 / 28 %); money moved 9.2 / 10.6 / 10.5 % of V0 per holder (was 4.5 %, hex Solo); lift +0.9 [+0.1, +1.6] / +1.4 [+0.3, +2.4] / +1.6 [+0.3, +2.9] pp; guards G1 to G3 hold on the 9-skill pool (G1 -1.4 .. +2.0 for the three skills, G2 none below -3, G3 sd 3.2 / 2.5 / 2.0).
+- Decision: owner approved the trigger; `startRate` 0.1 follows the pacing proposal and was not tuned.
+
 ### 2026-12-24 dongsinh-pass-75 - accepted (owner feedback FB1-D; not a Lab candidate; merged in 02fb946; 0.75 provisional until the Q4 re-measure)
 - Kind: effect + value. Change: Viện Trợ Đồng Đội became a lossy transfer, new param `passRate` 1 (equal) -> 0.75 (the teammate gets 75% of what the helper pays).
 - Reason: owner: the helper loses little and the teammate gains a lot, like a gift.

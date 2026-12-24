@@ -14,10 +14,10 @@
 | 1 | `hoancot` | Hoán Cốt Đoạt Thai | Bán Đúng Giá | First debt: properties are sold to the bank at 100% instead of 50% |
 | 2 | `bequan` | Bế Quan Tu Luyện | Ẩn Thân | Skip the roll; no money lost to foes until the next turn |
 | 3 | `kimdan` | Cửu Chuyển Kim Đan | Hoàn Tiền | The bank refunds 30% of a forced payment (2 times per match) |
-| 4 | `nguctrung` | Ngục Trung Luyện Công | Vượt Ngục Bỏ Trốn | After leaving Côn Đảo, choose +0 to +3 extra squares (2 times) |
-| 5 | `nhatban` | Nhất Bản Vạn Lợi | Sưu Tầm Sinh Lời | Bonus from the bank when you own a whole colour group |
+| 4 | `nguctrung` | Ngục Trung Luyện Công | Cướp Đường | Name chosen by the owner 2026-12-24 (P5; was Vượt Ngục Bỏ Trốn). On any double, choose +0 to +1 extra squares (1 charge, recharges) |
+| 5 | `nhatban` | Nhất Bản Vạn Lợi | Sưu Tầm Sinh Lời | Bonus from the bank on a whole colour group (20% first time, 10% later) and on a group one city short (8%) |
 | 6 | `mailo` | Mãi Lộ Tiền | Thu Phí Qua Đường | A foe passing your Landmark pays 10% of its rent |
-| 7 | `thienhang` | Thiên Hàng Hoành Tài | Lộc Trời | +50% on money received from Cơ Hội cards (once per lap) |
+| 7 | `thienhang` | Thiên Hàng Hoành Tài | Lộc Trời | +50% on money received from Cơ Hội cards (once per lap), +10% of the salary each time you pass Start |
 | 8 | `hoathach` | Hóa Thạch Thành Kim | Hóa Vàng | The bank pays 5% of starting cash, once per match |
 | 9 | `sucdia` | Súc Địa Thành Thốn | Đi Đường Tắt | Instead of rolling, move 1–4 squares |
 | 10 | `thoikhong` | Thời Không Nghịch Chuyển | Đổi Vận | Reroll both dice once per lap |

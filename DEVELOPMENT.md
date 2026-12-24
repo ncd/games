@@ -75,19 +75,20 @@ node tests/balance_personalities.js        # Lab personalities (L6): registered,
 node tests/balance_team.js                # Team Player (T4): `team` policy in Team Mode games of 4 / 6 / 8 players (never refused, finish, deterministic), team records, team metrics / anomalies / report tables
 node tests/balance_skillsim.js           # B0: skill simulation with the base bots (CI-size, ~5 s): invariants per game, coverage of every wired skill, same seed => same game for any worker count, legalActions universe on sampled states, every check fired on injected state faults (shows the checks can fire, not that engine bugs are found), Lab records / replay / report with skills (SKILLSIM_GAMES=n, SKILLSIM_SEED=s)
 node tests/balance_plays.js              # Lab plays(G, s) per seat: builtin seats of a mixed table use skills, unchanged hashes (skills off, all builtin, all decided), worker count, resume / refusal
-node tests/balance_skillsim_mut.js       # B0: 33 real engine mutations on a temporary copy of the source, each played by the checker (~2 min, not CI): 31 caught (9 of them cover the recharge cadence); the 2 missed are an equivalent mutant (a second mirror mark is refused anyway) and the lockedSeat guard (a lock is enforced twice)
+node tests/balance_skillsim_mut.js       # B0: 38 real engine mutations on a temporary copy of the source, each played by the checker (~2-3 min, not CI): 36 caught (9 of them cover the recharge cadence, 5 the P5 triggers; rare events use 1,500 games); the 2 missed are an equivalent mutant (a second mirror mark is refused anyway) and the lockedSeat guard (a lock is enforced twice)
 node tests/balance_skillreport.js        # B1: skill / ability report (CI-size, ~4 s): statistics on known data (Wilson, Bonferroni, McNemar, paired lift), pairs / trios minimum-sample rule, ability events, plan purity, a skill that is off does nothing, resume, CLI (SKILLREPORT_GAMES=n)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
 node tycoon-skills/test/texts.js           # skill texts (tycoon-skills/texts.js): 25 ids, clean plain text, summary <= 90 chars, every registry param shown in the text and following overrides
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
-node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, jailExit mark, built-in computer / AFK, fuzz
+node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, retired jailExit mark, Ngục Trung on any double, built-in computer / AFK, fuzz
 node tests/tycoon_skills_bot.js            # computer use of skills (S3): the simple rules per skill, games with random picks, strategic computer, skills off
 node tests/tycoon_skills_room.js           # skills over the room (S3): skillsOn cfg, picks message, skill intent with seq anti-replay, go, forged / stale / replayed messages
 node tests/tycoon_skills_move.js           # movement and path of the skills (S2-E): Địa Võng cut, Mãi Lộ tolls, Tiệt Lộ salary split, Súc Địa, fly exemption
 node tests/tycoon_skills_rent.js           # rent, payments, cards and ownership of the skills (S2-F): Cửu Cung ward / Tẩu Hỏa / tickets, Cửu Chuyển / Tâm Linh after every forced payment, Thiên Hàng, Nhất Bản scan, trap / ward life cycle (no revival), owner-write sites
 node tests/tycoon_skills_debt.js           # debt and bankruptcy of the skills (S2-G): Đồng Sinh -> Hoán Cốt -> debt -> insure -> bankruptcy (2^3 matrix x 3 tiers x rent / loan due), sellValue mark, instant bankruptcy at full value, mark cleared at the four exits
+node tests/tycoon_skills_p5.js            # P5 (skills-engine-integration §9.13): Lộc Trời on the salary (net of Siêu MC / Tiệt Lộ, jump = no salary, params), Sưu Tầm Sinh Lời levels (partial, first / later completion, uses cap, lost and won back, foe takeover, seal, Team, groups of two, uses 1 = the old skill), Ngục Trung only on doubles in seeded computer games
 node tests/tycoon_skills_recharge.js      # recharge cadence (P1, skills-engine-integration §9.12): a spent use returns 8 rounds later (4 from round 20; control skills 10 / 5), `recharge` step + telemetry, Lab params, skills off / empty picks, computer reads the charges
 node tests/tycoon_skills_hoancot_bug.js    # Hoán Cốt debt invariant (owner report 2026-12-24): never bankrupt or stuck while cash + the full-value sales cover a marked debt (sale orders, loan, mortgage, loan due, 400 random debts per board); documents the single-use rule (second debt at 50 %) and the always-accepted bankrupt action
 node tests/tycoon_skills_s6.js             # S6: Di Hình (12: listing, swap, landing, mirror / shield, limits, seal, Team / Solo, computer rule), formula table of skills 9 / 10 / 11, 102 seeded computer games with those skills (both boards, Solo and Team)
@@ -337,7 +338,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   reflected by Càn Khôn onto an attacker who already carries the mark, where the use is spent and the engine records `wasted`).
   Shields stay unlimited.
 - **Helpers for S2** (no engine hook calls them yet): `share(base, rate, unit = 1)` (the engine passes unit 10 = its `r10`; an amount that
-  rounds to 0 does nothing), mark `jailExit` (max 1, placed / consumed by the engine at the first dice move after Côn Đảo),
+  rounds to 0 does nothing), mark `jailExit` (max 1; retired by P5, the engine no longer places it), `groupNote` (P5, the per-group notes of Sưu Tầm Sinh Lời),
   `removeSquareEffect(S, square)` (property changed owner, Q4), `clearSeat(S, seat)` (bankrupt seat: drops its traps / wards, keeps its
   state, marks and stats), `placeEffect('songlong', { by, on: null })` (teammate out: only `by` gets the shields). `newState` takes `picks`
   with one entry per seat of the game (`null` = no skills; the engine passes length NS); readers and ticks (`hasMark`, `isLocked`,
@@ -394,10 +395,9 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   adjusted total is what Tay Đua doubles and Vũ Công reverses. Thiên Cơ and Ngục Trung are only offered when a move happens (not on a jail roll that is not a double, not on a
   third double); Thời Không may be used even then (a reroll can undo a third double; a rerolled double on the third roll is still the island; `G.doubles` counts the final dice
   only). Stages only go forward (10 → 11 → 4). **Windows (decided 2026-12-23):** Thời Không and Thiên Cơ before EVERY valid roll of the turn, the extra rolls after doubles
-  included (Thời Không never in Côn Đảo; once per lap / 1 per match still apply across the rolls); Ngục Trung keeps the first-roll window (decided 2026-12-23; its mark applies only to the first move made with the dice after leaving Côn Đảo; the pinning test is still labelled `OPEN POINT: Ngục
-  Trung is not offered on the extra roll`). `windowOpen(…, 'dice', id)` and `diceWhy` hold the rules.
-  `leftJail(s)` is the only place that clears `P.jail` (the five ways out: doubles, served time, Đại Xá, fee, card): a seat that picked Ngục Trung gets the `jailExit` mark;
-  the first move made with the dice (`diceMove`) consumes it, whether or not the skill was used; a bus ride, a jump (Di Hình / Tâm Hữu), Súc Địa do not (Q10). `settle` and
+  included (Thời Không never in Côn Đảo; once per lap / 1 per match still apply across the rolls); Ngục Trung (P5) is offered on any roll that is a double, the extra roll included (the first-roll window and the `jailExit` mark are gone). `windowOpen(…, 'dice', id)` and `diceWhy` hold the rules.
+  `leftJail(s)` is the only place that clears `P.jail` (the five ways out: doubles, served time, Đại Xá, fee, card); until P5 it placed the `jailExit` mark of Ngục Trung, now it
+  only clears the jail (Ngục Trung reads the dice: a double). `settle` and
   `botAct` know the step: the built-in computer and an AFK human continue with `go` (never a skill). A seat that only the built-in computer plays (no `decide` hook) is not
   stopped at all (its roll resolves in the same commit), so a skills game with the built-in computer is still the skills-off game (golden trace); a seat with a `decide`
   hook (Lab personality) or a human stops like any other. `stepMs`: a reroll lasts as long as a throw.
