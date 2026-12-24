@@ -387,7 +387,7 @@
     const atk = h => { h.skills(h.P, ['phongtoa']); h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); };
     a('use', 'Dựng gương', 'Chạm kỹ năng: bạn có gương phản đòn.', 'use', { expect: { id: 'cankhon', outcome: 'use' } });
     a('reflect', 'Phản lại tấn công', 'Sau khi dựng gương, đối thủ nhắm kỹ năng vào bạn: bị phản lại.', 'run', { run: [h => h.use('cankhon'), atk], expect: [{ id: 'cankhon', outcome: 'use' }, { id: 'phongtoa', outcome: 'use', reflected: true }] });
-    a('once', 'Chỉ chặn một lần', 'Gương chỉ phản một đòn: đòn thứ hai trúng bạn.', 'run', { run: [h => h.use('cankhon'), atk, h => { h.G.skills.pl[h.P].used = {}; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', reflected: true, times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
+    a('once', 'Chỉ chặn một lần', 'Gương chỉ phản một đòn: đòn thứ hai trúng bạn.', 'run', { run: [h => h.use('cankhon'), atk, h => { h.G.skills.pl[h.P].used = {}; delete h.G.skills.pl[h.P].rc; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', reflected: true, times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
     a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }
   {
@@ -413,7 +413,7 @@
     a('use', 'Dựng khiên', 'Chạm kỹ năng: bạn và đồng đội cùng có khiên.', 'use', { team: true, expect: { id: 'songlong', outcome: 'use' } });
     a('mate', 'Khiên chặn đòn vào đồng đội', 'Đối thủ nhắm kỹ năng vào đồng đội và bị khiên chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.mate)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
     a('me', 'Khiên chặn đòn vào bạn', 'Đối thủ nhắm vào bạn: khiên của bạn chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
-    a('once', 'Khiên dùng một lần', 'Đòn thứ hai vào cùng người không còn khiên: trúng.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me), h => { h.G.skills.pl[h.P].used = {}; h.G.skills.pl[h.P].fx = []; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', blocked: 'shield', times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
+    a('once', 'Khiên dùng một lần', 'Đòn thứ hai vào cùng người không còn khiên: trúng.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me), h => { h.G.skills.pl[h.P].used = {}; delete h.G.skills.pl[h.P].rc; h.G.skills.pl[h.P].fx = []; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', blocked: 'shield', times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
     a('solo', 'Chơi một mình', 'Không có đồng đội: nút mờ ngoài Team Mode.', 'limit', { team: false, why: MS.idle });
   }
   {
@@ -456,8 +456,8 @@
     if (sc) { G.skills.pl[ME].ids = [id]; if (sc.setup) sc.setup(h); if (!sc.keepUses) resetUses(G); }
     return { G, h, sc, id, team, key: sc && sc.key };
   }
-  // unlimited uses: every counter of every seat back to zero (limits per match / lap / group and the once-per-turn flag)
-  function resetUses(G) { if (G.skills) for (const P of G.skills.pl) if (P) { P.used = {}; P.lapUsed = {}; P.groups = {}; P.rollSkill = false; } }
+  // unlimited uses: every counter of every seat back to zero (limits per match / recharge / lap / group, the recharge clocks and the once-per-turn flag)
+  function resetUses(G) { if (G.skills) for (const P of G.skills.pl) if (P) { P.used = {}; delete P.rc; P.lapUsed = {}; P.groups = {}; P.rollSkill = false; } }
 
   // the phases of a scenario: functions of h (a phase that makes no commit is silent) and loop objects { passed, before } (computer turns played by the real engine)
   function phasesOf(sc) {
