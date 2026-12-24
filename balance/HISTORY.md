@@ -22,11 +22,11 @@ Entry format:
 - Measured (this unit, hex Solo, 4 computers, `balance/skillreport.js --lift 0 --max-round 40`, seed 31, 1,500 games per side, HEAD 522e54a vs the worktree): active uses per seat 1.55 -> 4.11; median uses per active pick 1.0 -> 2.7; mean game length 29.3 -> 29.8 rounds. Guards G1 to G7 are not measured here (task P0 / the approver's runs).
 - Decision: approver (Fable), `docs/design/pacing/decisions.md` §2b-2c. The class split of the cooldowns is PROVISIONAL until P0.
 
-### 2026-12-24 thoikhong-recharge-6-3 - proposed (task P1b, pacing decision §R2.4; not merged)
+### 2026-12-24 thoikhong-recharge-6-3 - accepted (task P1b, pacing decision §R2.4; merged in 2876fcf; numbers provisional until the §R2.4 acceptance run and P6)
 - Kind: effect (limit kind, not a Lab candidate). Change: `thoikhong` (Đổi Vận) `per: 'lap'` -> `per: 'recharge'`, `rechargeRounds` 6, `rechargeLate` 3, `lateRound` 20, 1 charge. Registry `tycoon-skills/skills.js`; text generated in `tycoon-skills/texts.js`.
 - Reason: strongest skill (lift +16.9 pp square Solo under the lap kind) and board dependent (a lap is 6 rounds on hex, 4.6 on square); one limit kind for every limited active (`docs/design/pacing/decisions.md` §R2.4, replaces Q2).
 - Measured (this unit, 4 computers builtin, `skillreport --lift all` with the pool thoikhong, mailo, kimdan, bequan, tietlo, sucdia, seed 31, 1,500 games per side, round limit 25, 1,208 paired games): hex Solo lift +11.6 pp [+8.8, +14.3] -> +7.0 pp [+4.3, +9.7], uses per holder 2.46 -> 1.95; square Solo +12.5 pp [+9.7, +15.3] -> +9.4 pp [+6.5, +12.2], 3.09 -> 2.04. Acceptance of §R2.4 (5 cells, 2,500 games, fresh seed) is still to run.
-- Decision: approver of §R2.4 (GO); this unit is the implementation, awaiting review and merge. PROVISIONAL (re-measured in P6).
+- Decision: approver of §R2.4 (GO); this unit is the implementation, reviewed and merged by the approver (2876fcf). PROVISIONAL (re-measured in P6).
 
 ### 2026-12-24 banker-rate-25 - accepted (temporary)
 - Kind: value. Change: `BANKER_RATE` 0.05 -> 0.025 (`tycoon-hex/engine.js` BALANCE, generated `tycoon2/engine.js`; task Q1).
