@@ -376,6 +376,21 @@
     } catch (e) { /* no state: no number */ }
     return { n: null, unit: '' };
   }
+  // cooldown(S, seat, id) -> the public recharge state of a recharging skill, or null (no state / not a recharging skill): { cap, held, next, wait, text, tip }
+  //   cap = charges the skill holds when full, held = charges ready now, next = table round the next missing charge returns (null when full), wait = rounds until then (>= 1;
+  //   the engine already halves the wait from round 20: this only reads S.pl[seat].rc and S.round). text = the badge: '⏳ N' while a charge is missing, 'k/cap' when full of a
+  //   multi-use skill, '' when a single-use skill is ready. tip = 'hồi sau N vòng' (+ ', còn k/cap lượt' for a multi-use skill) / '' when there is nothing to say.
+  function cooldown(S, seat, id) {
+    try {
+      const P = S && S.pl && S.pl[seat], d = SK && SK.REGISTRY && SK.REGISTRY.byId[id];
+      if (!P || !d || d.limit.per !== 'recharge') return null;
+      const cap = d.limit.n, e = P.rc && P.rc[id], miss = e ? e.q.length : 0, held = Math.max(0, cap - miss);
+      const next = SK.nextCharge(S, seat, id), wait = next === null ? null : Math.max(1, next - S.round);
+      const k = cap > 1 ? `còn ${held}/${cap} lượt` : '';
+      const tip = wait === null ? k : `hồi sau ${wait} vòng` + (k ? ', ' + k : '');
+      return { cap, held, next, wait, text: wait !== null ? '⏳ ' + wait : cap > 1 ? `${held}/${cap}` : '', tip };
+    } catch (e) { return null; }
+  }
   // short text shown on the card badge next to the glyph ("2 lượt", "3 vòng"; '' for marks that end by an event)
   function markShort(m, S, seat) { const L = markLeft(m, S, seat); return L.n === null ? '' : L.n + ' ' + L.unit; }
   // tooltip of a mark with the remaining duration and the rule that ends it
@@ -394,5 +409,5 @@
     return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ dừng ở đây phải trả đủ giá'}${left}`;
   }
 
-  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
+  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
 });

@@ -181,5 +181,37 @@ ok(mism === 0, `the view agrees with the engine on every turn with skill steps (
 ok(Object.keys(seen).some(k => k.endsWith('/effect/recharge')), 'the games produced recharge steps');
 ok(skillSteps > 0, 'the games produced skill steps (' + skillSteps + ')');
 console.log('real step kinds seen: ' + Object.keys(seen).sort().join(', '));
+// 5. cooldown(): the countdown shown on the skill icon / button (P2)
+{
+  const mk = (picks) => K.newState(R, { mode: 'solo', v0: 1500, picks });
+  const use = (S, id, round, seat = 0) => { S.round = round; K.countUse(S, R, seat, id); };
+  const at = (S, r) => { K.tickRound(S, r); return S; };
+  let S = mk([['bequan', 'dinhthan']]);
+  ok(A.cooldown(S, 0, 'bequan').text === '' && A.cooldown(S, 0, 'bequan').tip === '' && A.cooldown(S, 0, 'bequan').held === 1, 'cooldown: a ready single-use skill shows nothing');
+  use(S, 'bequan', 3);
+  let c = A.cooldown(S, 0, 'bequan');
+  ok(c.next === 11 && c.wait === 8 && c.text === '⏳ 8' && c.tip === 'hồi sau 8 vòng', 'cooldown: used at round 3 -> back at 11, shows 8 at round 3 (' + JSON.stringify(c) + ')');
+  at(S, 10); c = A.cooldown(S, 0, 'bequan');
+  ok(c.wait === 1 && c.text === '⏳ 1', 'cooldown: 1 at round 10');
+  at(S, 11); c = A.cooldown(S, 0, 'bequan');
+  ok(c.text === '' && c.next === null && c.held === 1, 'cooldown: nothing at round 11 (recharged)');
+  use(S, 'bequan', 20); // late rule: wait 4
+  ok(A.cooldown(S, 0, 'bequan').next === 24 && A.cooldown(S, 0, 'bequan').text === '⏳ 4', 'cooldown: late rule (used at 20 -> 24)');
+  S = mk([['bequan', 'dinhthan']]); use(S, 'dinhthan', 20);
+  ok(A.cooldown(S, 0, 'dinhthan').text === '⏳ 5', 'cooldown: control class late: 5');
+  // two charges (kimdan: used in rounds 2 and 5 is due 10 and 13)
+  const two = R.byId.kimdan.limit.n;
+  if (two === 2) {
+    S = mk([['kimdan', 'bequan']]);
+    ok(A.cooldown(S, 0, 'kimdan').text === '2/2' && A.cooldown(S, 0, 'kimdan').tip === 'còn 2/2 lượt', 'cooldown: multi-use skill, full: 2/2');
+    use(S, 'kimdan', 2); use(S, 'kimdan', 5); S.round = 5;
+    c = A.cooldown(S, 0, 'kimdan');
+    ok(c.held === 0 && c.next === 10 && c.text === '⏳ 5' && c.tip === 'hồi sau 5 vòng, còn 0/2 lượt', 'cooldown: both used: next return is the first (' + JSON.stringify(c) + ')');
+    at(S, 10); c = A.cooldown(S, 0, 'kimdan');
+    ok(c.held === 1 && c.next === 13 && c.text === '⏳ 3' && c.tip === 'hồi sau 3 vòng, còn 1/2 lượt', 'cooldown: one back, the other due 13');
+    at(S, 13); ok(A.cooldown(S, 0, 'kimdan').text === '2/2', 'cooldown: all back: 2/2');
+  } else ok(false, 'cooldown: kimdan expected to hold 2 charges, has ' + two);
+  ok(A.cooldown(S, 9, 'bequan') === null && A.cooldown(null, 0, 'bequan') === null && A.cooldown(mk([['mailo', 'bequan']]), 0, 'mailo') === null, 'cooldown: null without state / for a skill that does not recharge');
+}
 console.log(bad ? `FAILED ${bad} of ${checks} checks` : `OK ${checks} checks (${plans} plans, ${skillSteps} real skill steps in ${events} events)`);
 process.exit(bad ? 1 : 0);

@@ -91,6 +91,8 @@ a.set-btn { text-decoration: none; }
 .skillbar.side { position: absolute; flex-direction: column; flex-wrap: nowrap; width: 40px; gap: 6px; }
 .skillbar.side .sk-lbl { display: none; } .skillbar.side .sk-btn { width: 38px; padding: 0; justify-content: center; }
 .sk-btn:active { transform: scale(.94); }
+.sk-cd { position: absolute; right: -4px; top: -6px; padding: 1px 4px; border-radius: 999px; background: rgba(4,24,18,.88); border: 1.5px solid var(--sc, #fff); color: #fff; font: 800 10px/1.1 'Baloo 2', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.pl-sk .ski .sk-cd { right: -5px; top: auto; bottom: -5px; font-size: 9px; padding: 0 3px; border-width: 1px; border-color: var(--c, #fff); z-index: 1; }
 .sk-btn.ready { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 55%, transparent), 0 3px 10px rgba(0,0,0,.3); }
 .sk-btn.idle, .sk-btn.passive { opacity: .72; cursor: default; }
 .sk-btn.used { opacity: .4; filter: grayscale(.7); cursor: default; }
@@ -5921,6 +5923,7 @@ function skNoMate(g, s, id) {
   return !g.pl.some((p, k) => k !== s && p && !p.out && g.seats[k] && g.seats[k].team === g.seats[s].team);
 }
 const SK_NO_MATE = 'đồng đội đã phá sản: không còn tác dụng';
+const skCd = (S, s, id) => (typeof SKA !== 'undefined' && SKA ? SKA.cooldown(S, s, id) : null);
 function skOtherStatus(g, s, id) {
   const d = SKREG.byId[id], S = g.skills;
   if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
@@ -5929,9 +5932,10 @@ function skOtherStatus(g, s, id) {
     return { st: 'blocked', sealed: true, why: (d.kind === 'passive' ? 'bị khóa kỹ năng: không kích hoạt' : 'bị khóa kỹ năng: không dùng được') + lf };
   }
   if (skNoMate(g, s, id)) return { st: 'used', why: SK_NO_MATE };
-  if (d.kind === 'passive' && !d.window.length) return { st: 'ready', why: 'bị động, tự kích hoạt' };
+  const cd = skCd(S, s, id); // đếm ngược hồi chiêu (thông tin công khai)
+  if (d.kind === 'passive' && !d.window.length) return { st: 'ready', cd, why: 'bị động, tự kích hoạt' + (cd && cd.tip ? ' · ' + cd.tip : '') };
   let left = 1; try { left = TycoonSkills.usesLeft(S, SKREG, s, id); } catch (e) { /* giới hạn theo nhóm màu: không đếm được lượt */ }
-  return left > 0 ? { st: 'ready', why: 'còn dùng được' } : { st: 'used', why: 'đã dùng hết' };
+  return left > 0 ? { st: 'ready', cd, why: 'còn dùng được' + (cd && cd.tip ? ' · ' + cd.tip : '') } : { st: 'used', cd, why: 'đã dùng hết' + (cd && cd.tip ? ' · ' + cd.tip : '') };
 }
 function skillMini(s, g) {
   g = g || G;
@@ -5943,6 +5947,7 @@ function skillMini(s, g) {
     const r = skOtherStatus(g, s, id), i = document.createElement('span');
     i.className = 'ski ' + r.st + (r.sealed ? ' sealed' : ''); i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
     i.innerHTML = SKI.svg(id, { size: 20, state: r.st });
+    if (r.cd && r.cd.text) { const c = document.createElement('b'); c.className = 'sk-cd'; c.textContent = r.cd.text; c.style.setProperty('--c', SKI.color(id)); i.appendChild(c); }
     if (isMine(s)) { i.style.cursor = 'pointer'; i.tabIndex = 0; i.onclick = e => { e.stopPropagation(); openSkillDesc(id); }; i.onkeydown = e => { if (e.key === 'Enter') openSkillDesc(id); }; }
     box.appendChild(i);
   }
@@ -5960,9 +5965,10 @@ function skStatus(me, id, legalIds) {
   if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
   if (TycoonSkills.isSealed(S, me)) return { st: 'blocked', why: 'đang bị phong ấn' };
   if (skNoMate(G, me, id)) return { st: 'used', why: SK_NO_MATE };
-  if (legalIds.has(id)) return { st: skSel && skSel.id === id ? 'target' : 'ready', use: true, why: skSel && skSel.id === id ? 'đang chọn mục tiêu — chạm lần nữa để huỷ' : 'chạm để dùng' };
+  if (legalIds.has(id)) { const cd = skCd(S, me, id); return { st: skSel && skSel.id === id ? 'target' : 'ready', use: true, cd, why: (skSel && skSel.id === id ? 'đang chọn mục tiêu — chạm lần nữa để huỷ' : 'chạm để dùng') + (cd && cd.tip ? ' · ' + cd.tip : '') }; }
   if (d.kind === 'passive' && !d.window.length) return { st: 'ready', cls: 'passive', why: 'tự kích hoạt' };
-  if (TycoonSkills.usesLeft(S, SKREG, me, id) <= 0) return { st: 'used', why: 'đã dùng hết' };
+  const cd = skCd(S, me, id), cdt = cd && cd.tip ? ' · ' + cd.tip : '';
+  if (TycoonSkills.usesLeft(S, SKREG, me, id) <= 0) return { st: 'used', cd, why: 'đã dùng hết' + cdt };
   return { st: 'ready', cls: 'idle', why: G.turn === me ? 'chưa dùng được lúc này' : 'chờ tới lượt bạn' };
 }
 let skBarKey = '';
@@ -5977,7 +5983,7 @@ function renderSkillBar() {
   const legal = skLegal(me), lids = new Set(legal.map(a => a.id));
   const rows = P.ids.filter(id => lids.has(id)).map(id => [id, skStatus(me, id, lids)]);
   if (!rows.length) { hide(); return; }
-  const key = me + '|' + rows.map(([id, r]) => id + r.st).join(',');
+  const key = me + '|' + rows.map(([id, r]) => id + r.st + (r.cd ? r.cd.text : '')).join(',');
   if (key === skBarKey && !bar.hidden) return;
   skBarKey = key; bar.hidden = false; bar.innerHTML = '';
   for (const [id, r] of rows) {
@@ -5986,6 +5992,7 @@ function renderSkillBar() {
     b.title = skTip(id, r.why); b.setAttribute('aria-label', skName(id) + ' — ' + r.why);
     b.innerHTML = SKI.svg(id, { size: 28, state: r.st });
     const t = document.createElement('span'); t.className = 'sk-lbl'; t.textContent = skName(id); b.appendChild(t);
+    if (r.cd && r.cd.text) { const c = document.createElement('b'); c.className = 'sk-cd'; c.textContent = r.cd.text; b.appendChild(c); }
     b.onclick = () => skillTap(id);
     bar.appendChild(b);
   }
