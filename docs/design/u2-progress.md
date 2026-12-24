@@ -114,3 +114,12 @@ Approval of UI-D (Fable 5.2, 2026-12-24): APPROVE, merged in d392765, with one i
 - The sandbox edits merged cleanly with the ENG-1 sealed scenarios (different lines).
 - Tests on the merged tree: tycoon-skills/test/* (sandbox 2788/2788, anim 4574, texts 5170), golden, chk_scripts (3 pages), build idempotent, ui_sandbox (1279 ok), ui_anim (156 ok), ui_skills (231 ok), ui_overlap (75 ok).
 - Open: at 844x390 the board is zoomed on the mover, so the line starts outside the screen when the teammate is far away (same as the flying token); the human debtor popup after Viện Trợ was not watched in the sandbox (the dev's note above).
+
+## UI-E: consuming the ENG-1 step fields (2026-12-24, merged)
+Shapes: `docs/design/skills-engine-integration.md` §3.5 "UI step fields (U2)". Plan side in `tycoon-skills/anim.js` (`P.stamps`, `P.kept`, `P.locked`, `P.split`, `P.color`), drawing in `tycoon-hex/index.html` (`skStamps`, `skShakeLock`, the `locked` branch of `skPlayStep`), tests in `tycoon-skills/test/anim.js` (block "U2-e"). Every field is optional: a step without it keeps the old text.
+- U2-i DONE: Miễn Trả Giá `void` / `gain`: a red "VÔ HIỆU" stamp per cancelled item (ticket, charm, discount) next to the payer's card, the toast lists them (+ extra rent, "vé được giữ lại" for a kept ticket), tone `bad` so the payer hears the bad-effect sound.
+- U2-j DONE: `outcome: 'blocked', what: 'locked'`: one toast + log line "<skill> không kích hoạt: bị Khóa Kỹ Năng", no banner, bad sound for the holder, a short shake of the seal overlay on the token and the seal badge on the card. Changes no view (apply / rewind ignore it).
+- U2-k DONE: Đóng Băng `left`: the toast uses the engine's `left` (0 = last turn); the count computed from the game state stays as fallback.
+- U2-l DONE: Lộc Trời `src` / `base` / `bonus` / `from`: toast and floating label "gốc X + thưởng Y", worded by source (card Quỹ Thuế / Sinh nhật vs Start salary).
+- U2-m DONE: Sưu Tầm Sinh Lời `gname` / `color`: the toast and label name the group ("nhóm <gname>") and the toast is tinted by `color`.
+- Not done / not verified: no browser run of the stamp / shake placement on small screens (only the scripted tests); the lock shake is skipped when the holder has no seal mark on view.

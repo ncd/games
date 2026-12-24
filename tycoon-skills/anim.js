@@ -41,7 +41,7 @@
     nguctrung: E('dice',          { use: st => '+' + st.n + ' ô' }),
     nhatban:   E('passive-money', { effect: (st, o) => '+' + money(gain(st)) + NHATBAN_WHAT(st, o) }),
     mailo:     E('passive-money', { effect: (st, o) => obj(o, st.s) + ' trả ' + money(gain(st)) + ' phí qua đường' }),
-    thienhang: E('passive-money', { effect: st => 'Ngân hàng thưởng +' + money(gain(st)) + (st.what === 'start' ? ' (thêm ' + Math.round(par('thienhang', 'startRate', 0.1) * 100) + '% lương)' : ' (thêm ' + Math.round(par('thienhang', 'bonusRate', 0.5) * 100) + '%)') }),
+    thienhang: E('passive-money', { effect: st => Number.isFinite(st.base) && Number.isFinite(st.bonus) && st.bonus > 0 ? (st.src === 'card' ? 'Thẻ' : 'Lương') + ': gốc ' + money(st.base) + ' + thưởng ' + money(st.bonus) : 'Ngân hàng thưởng +' + money(gain(st)) + (st.what === 'start' ? ' (thêm ' + Math.round(par('thienhang', 'startRate', 0.1) * 100) + '% lương)' : ' (thêm ' + Math.round(par('thienhang', 'bonusRate', 0.5) * 100) + '%)') }),
     hoathach:  E('debt',          { use: st => 'Ngân hàng trả +' + money(gain(st)) }),
     sucdia:    E('move',          { use: st => 'Đi tắt ' + st.n + ' ô' }),
     thoikhong: E('dice',          { use: st => st.d ? 'Đổ lại: ' + st.d[0] + ' + ' + st.d[1] : 'Đổ lại' }),
@@ -62,8 +62,9 @@
     tamhuu:    E('swap',          { use: (st, o) => 'Nhảy tới ' + obj(o, st.on) }),
   };
   // Sưu Tầm Sinh Lời (P5): what 'group' = first full group, 'again' = a full group won back, 'partial' = one city short; n = group index (o.group(n) names it when given)
+  const groupName = (st, o) => (typeof st.gname === 'string' && st.gname ? st.gname : Number.isInteger(st.n) && o && o.group ? o.group(st.n) : '');
   const NHATBAN_WHAT = (st, o) => {
-    const g = Number.isInteger(st.n) && o && o.group ? o.group(st.n) : '';
+    const g = groupName(st, o);
     const grp = g ? ' ' + g : ' màu';
     return st.what === 'partial' ? ' (thiếu một ô của nhóm' + grp + ')' : st.what === 'again' ? ' (lại gom đủ nhóm' + grp + ')' : ' (nhóm' + grp + ' đủ bộ)';
   };
@@ -107,6 +108,11 @@
     if (isRecharge(st)) { // quiet note: nothing happens to anyone, the skill is simply usable again
       P.fx = 'ready'; P.quiet = true; P.target = null; P.money = []; P.label = READY;
       P.toast = `${nameOf(id, o)}: ${subj(o, st.s)} dùng lại được`;
+      return P;
+    }
+    if (out === 'blocked' && what === 'locked') { // ENG-1: a passive that did not fire because its holder is under Khóa Kỹ Năng: a short note + a shake of the lock on the holder
+      P.fx = 'locked'; P.tone = 'bad'; P.locked = true; P.target = null; P.money = [];
+      P.label = 'Bị Khóa Kỹ Năng'; P.toast = `${nameOf(id, o)} không kích hoạt: bị Khóa Kỹ Năng`;
       return P;
     }
     if (out === 'use') {
@@ -153,9 +159,19 @@
       P.target = P.actor;
     }
     P.label = known ? TABLE[id].label(st, o) : generic(st, o);
+    if (out === 'effect' && id === 'cuucung' && what === 'ward' && Array.isArray(st.void) && st.void.length) { // Miễn Trả Giá cancelled something: one "VÔ HIỆU" stamp per item, bad news for the payer
+      P.stamps = st.void.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'VÔ HIỆU', what: VOID_NAME[k] }));
+      P.kept = st.void.some(k => k === 'free' || k === 'half'); P.tone = 'bad'; P.gain = st.gain > 0 ? st.gain : 0;
+    }
+    if (out === 'effect' && id === 'thienhang' && Number.isFinite(st.base) && Number.isFinite(st.bonus) && st.bonus > 0) P.split = { base: st.base, bonus: st.bonus, src: st.src === 'card' ? 'card' : 'start' };
+    if (out === 'effect' && id === 'nhatban' && typeof st.color === 'string' && st.color) P.color = st.color; // tint of the toast
     P.toast = toastOf(P, st, o);
     return P;
   }
+  // Miễn Trả Giá: what the ward cancelled (the step's `void` codes)
+  const VOID_NAME = { free: 'vé miễn phí', half: 'vé nửa giá', charm: 'bùa miễn phí của Lãng Tử', fairy: 'giảm giá của Cô Tiên', tourist: 'giảm giá của Du Khách' };
+  const CARD_NAME = { pot: 'Quỹ Thuế', bday: 'Sinh nhật' };
+  const splitText = P => P.split ? `gốc ${money(P.split.base)} + thưởng ${money(P.split.bonus)}` : '';
   const generic = (st, o) => (st && st.id ? nameOf(st.id, o) : 'Kỹ năng') + (st && st.outcome === 'end' ? ': kết thúc' : '');
   function toastOf(P, st, o) {
     const nm = nameOf(P.id, o);
@@ -171,14 +187,17 @@
       const by = Number.isInteger(st.by) ? subj(o, st.by) : '';
       switch (P.id) {
         case 'dinhthan': if (st.what === 'frozen') { // moment 2: every skipped turn says how many are left; the last one says the freeze is over
-          const k = o && o.left ? o.left(st) : null;
+          const k = Number.isInteger(st.left) && st.left >= 0 ? st.left : o && o.left ? o.left(st) : null; // the engine's `left` wins, the page's own count is the fallback
           return `${nm}: ${subj(o, st.s)} bị đóng băng, bỏ qua lượt` + (k === null || k === undefined ? '' : k > 0 ? ` (còn ${k})` : ' (lượt cuối, hết đóng băng)');
         } break;
         case 'bequan': if (st.what === 'zen') return `${nm}: ${subj(o, st.s)} không bị mất tiền vì kỹ năng của ${by || 'đối thủ'}`; break;
         case 'tietlo': return `${nm}: lương của ${obj(o, st.s)} bị cắt, ${by || 'đối thủ'} nhận ${money(gain(st))}`;
         case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
         case 'tauhoa': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả thuê tăng ×${num(par('tauhoa', 'rentMult', 1.2))}`;
-        case 'cuucung': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} phải trả đủ giá`;
+        case 'cuucung': {
+          if (!P.stamps || !P.stamps.length) return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} phải trả đủ giá`;
+          return `${nm} của ${subj(o, st.s)}: vô hiệu ${P.stamps.map(x => x.what).join(', ')}, ${obj(o, st.on)} phải trả đủ giá` + (P.gain ? ` (thêm ${money(P.gain)})` : '') + (P.kept ? ', vé được giữ lại' : '');
+        }
         case 'phongtoa': if (st.what === 'lock') return `${nm}: ${subj(o, st.s)} bị khóa đầu tư (${(LOCK_MODE[st.mode] || '').replace('Bị khóa: ', '') || 'không được mua, xây'})`; break;
         case 'tamlinh': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} nhận ${money(gain(st))}`;
         case 'dongsinh': { // a lossy transfer (FB1): say what the helper pays AND what the teammate gets when they differ
@@ -186,8 +205,13 @@
           if (give > 0 && got > 0 && give !== got) return `${nm}: ${subj(o, st.s)} chi ${money(give)}, ${obj(o, st.on)} nhận ${money(got)}`;
           return `${nm}: ${subj(o, st.s)} viện trợ ${money(Math.max(0, ...P.money.map(e => Math.abs(e[1]))))} cho ${obj(o, st.on)}`;
         }
-        case 'nhatban': return `${nm}: ${subj(o, st.s)} ${st.what === 'partial' ? 'thiếu một ô là đủ nhóm' : st.what === 'again' ? 'lại gom đủ một nhóm màu' : 'gom đủ một nhóm màu'}, ngân hàng thưởng ${money(gain(st))}`;
-        case 'thienhang': if (st.what === 'start') return `${nm}: ${subj(o, st.s)} qua Bắt Đầu, ngân hàng thưởng thêm ${money(gain(st))} lương`; break;
+        case 'nhatban': { // the colour group is named from the step (`gname`), else from the page's lookup, else "một nhóm màu"
+          const gn = groupName(st, o), grp = gn ? 'nhóm ' + gn : 'một nhóm màu';
+          return `${nm}: ${subj(o, st.s)} ${st.what === 'partial' ? 'thiếu một ô là đủ ' + grp : st.what === 'again' ? 'lại gom đủ ' + grp : 'gom đủ ' + grp}, ngân hàng thưởng ${money(gain(st))}`;
+        }
+        case 'thienhang':
+          if (P.split) return P.split.src === 'card' ? `${nm}: ${subj(o, st.s)} nhận ${CARD_NAME[st.from] ? 'thẻ ' + CARD_NAME[st.from] : 'tiền thẻ'}, ${splitText(P)}` : `${nm}: ${subj(o, st.s)} qua Bắt Đầu, lương ${splitText(P)}`;
+          if (st.what === 'start') return `${nm}: ${subj(o, st.s)} qua Bắt Đầu, ngân hàng thưởng thêm ${money(gain(st))} lương`; break;
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }

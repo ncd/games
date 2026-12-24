@@ -97,6 +97,39 @@ ok(A.toast({ k: 'skill', id: 'tietlo', s: 0, outcome: 'effect', what: 'recharge'
   ok(/còn 2 lượt; hết khi: /.test(A.markTip({ id: 'freeze' }, S, 0)), 'markTip carries the remaining time and the ending rule');
 }
 ok(A.plan({ k: 'skill', id: 'tietlo', s: 0, by: 1, outcome: 'effect', money: [[1, 200]] }, names).quiet === false && A.plan({ k: 'skill', id: 'tietlo', s: 0, outcome: 'use', on: 1 }, names).quiet === false, 'real triggers / uses are not quiet');
+// U2-e: the step fields of ENG-1 (additive: a step without them keeps the old text)
+{
+  const T = st => A.plan(Object.assign({ k: 'skill', outcome: 'effect' }, st), names);
+  // (1) Miễn Trả Giá: a stamp per voided item, bad tone for the payer, ticket kept note
+  const w = T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward', void: ['free', 'fairy'], gain: 300 });
+  ok(w.stamps.length === 2 && w.stamps.every(x => x.text === 'VÔ HIỆU') && w.stamps[0].code === 'free' && w.kept === true && w.tone === 'bad' && w.gain === 300, 'U2-e ward: two VÔ HIỆU stamps, ticket kept, bad tone');
+  ok(/vô hiệu vé miễn phí, giảm giá của Cô Tiên/.test(w.toast) && /thêm \$300/.test(w.toast) && /vé được giữ lại/.test(w.toast), 'U2-e ward toast: ' + w.toast);
+  const w2 = T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward', void: ['tourist'], gain: 50 });
+  ok(w2.stamps.length === 1 && w2.kept === false && !/giữ lại/.test(w2.toast), 'U2-e ward: a discount is no ticket, no kept note');
+  ok(!T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward' }).stamps && /phải trả đủ giá$/.test(T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward' }).toast), 'U2-e ward without void: the old plain text');
+  // (2) locked passive
+  for (const id of ['kimdan', 'tamlinh', 'thienhang', 'mailo', 'hoancot', 'dongsinh', 'nhatban']) {
+    const P = A.plan({ k: 'skill', id, s: 0, outcome: 'blocked', what: 'locked', by: 1 }, names), nm = I.info(id).nameVi;
+    ok(P.locked === true && P.fx === 'locked' && P.tone === 'bad' && P.money.length === 0 && P.toast === `${nm} không kích hoạt: bị Khóa Kỹ Năng` && !P.quiet, `U2-e locked ${id}: ${P.toast}`);
+    ok(A.recent({ k: 'skill', id, s: 0, outcome: 'blocked', what: 'locked' }, names).length === 0, `U2-e locked ${id}: no recent badge`);
+  }
+  { const V = A.emptyView(), st = { k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }, b = JSON.stringify(V); A.applyStep(V, st); ok(JSON.stringify(V) === b && JSON.stringify(A.rewind(V, [st])) === b, 'U2-e locked: changes no view'); }
+  // (3) frozen: `left` of the step wins, the page's count is the fallback
+  const fz = (st, o) => A.toast(Object.assign({ k: 'skill', id: 'dinhthan', s: 1, by: 0, outcome: 'effect', what: 'frozen' }, st), Object.assign({}, names, o));
+  ok(/\(còn 2\)/.test(fz({ left: 2 }, { left: () => 9 })) && /lượt cuối/.test(fz({ left: 0 }, { left: () => 9 })), 'U2-e frozen: left from the step');
+  ok(/\(còn 9\)/.test(fz({}, { left: () => 9 })) && !/còn|lượt cuối/.test(fz({})), 'U2-e frozen: fallback to the page count, nothing without either');
+  // (4) Lộc Trời: base + bonus, card vs Start
+  const th = T({ id: 'thienhang', s: 0, what: 'bonus', src: 'card', from: 'pot', base: 400, bonus: 200, money: [[0, 200]] }), ts = T({ id: 'thienhang', s: 0, what: 'start', src: 'start', base: 2000, bonus: 200, money: [[0, 200]] });
+  ok(/thẻ Quỹ Thuế, gốc \$400 \+ thưởng \$200/.test(th.toast) && th.label === 'Thẻ: gốc $400 + thưởng $200' && th.split.src === 'card', 'U2-e thienhang card: ' + th.toast + ' | ' + th.label);
+  ok(/qua Bắt Đầu, lương gốc \$2.000 \+ thưởng \$200/.test(ts.toast) && ts.label === 'Lương: gốc $2.000 + thưởng $200' && ts.split.src === 'start', 'U2-e thienhang start: ' + ts.toast);
+  ok(/thẻ Sinh nhật/.test(T({ id: 'thienhang', s: 0, what: 'bonus', src: 'card', from: 'bday', base: 100, bonus: 50, money: [[0, 50]] }).toast) && /thưởng thêm \$50 lương/.test(T({ id: 'thienhang', s: 0, what: 'start', money: [[0, 50]] }).toast), 'U2-e thienhang: Sinh nhật, and the old text without the fields');
+  // (5) Sưu Tầm Sinh Lời: group name + colour
+  const nb = T({ id: 'nhatban', s: 0, what: 'group', n: 3, g: 3, color: '#7bd88f', gname: 'Xanh lá nhạt', money: [[0, 600]] });
+  ok(/gom đủ nhóm Xanh lá nhạt, ngân hàng thưởng \$600/.test(nb.toast) && nb.color === '#7bd88f' && /Xanh lá nhạt/.test(nb.label), 'U2-e nhatban: ' + nb.toast + ' | ' + nb.label);
+  ok(/thiếu một ô là đủ nhóm Cam/.test(T({ id: 'nhatban', s: 0, what: 'partial', n: 1, gname: 'Cam', money: [[0, 100]] }).toast) && /lại gom đủ nhóm Cam/.test(T({ id: 'nhatban', s: 0, what: 'again', n: 1, gname: 'Cam', money: [[0, 100]] }).toast), 'U2-e nhatban: partial / again name the group');
+  ok(/một nhóm màu/.test(T({ id: 'nhatban', s: 0, what: 'group', money: [[0, 600]] }).toast) && T({ id: 'nhatban', s: 0, what: 'group', money: [[0, 600]] }).color === undefined, 'U2-e nhatban: no gname, no colour: the old text');
+}
+
 // 3. view of the persisted indicators: unit cases
 {
   const V = A.emptyView();
