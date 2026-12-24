@@ -155,3 +155,10 @@ say "chuyển giúp tối đa 10% vốn": the UI unit must follow `texts.js` (su
 **FB1-E. "V0" removed from player text.** `texts.js` says "tiền khởi đầu" (it was "vốn ban đầu (V0)" / "V0") in kimdan, hoathach, dongsinh; `tycoon-skills/test/texts.js` now fails on
 `\bV0\b` in any player-visible string. Still to fix by the UI unit (not under tycoon-skills/): root `index.html` line ~771 explains "V0" in the rules hub, and
 `tycoon-skills/sandbox.js` descriptions still quote the old 5% of Hóa Thạch (now 12%) and "10% vốn" for Viện Trợ.
+
+**FB1 approval (2026-12-24, Fable 5.2 for the owner; merged in 02fb946).** Decisions taken for the owner, each can be overruled by the owner:
+- B: Tăng Giá Thuê stays single-target (option 1). Marking every foe is about 3x the power at 4 players and removes the target flow; the clearer text answers the question that was asked.
+- C: Phản Đòn is not changed and `cankhon-recharge-10` is not applied. Two independent measurements (the developer's and the reviewer's) show no reproducible lift above Khiên Đồng Đội.
+- D: `passRate` 0.75 is accepted, PROVISIONAL. It answers the "free gift" complaint (pay $300, get $220) without making the skill useless; the win-rate effect is inside the noise, so the number is a feel choice to be re-measured in Q4.
+
+Open sync items for the UI unit U2 (skill-text-sync; they block the release, not this merge): picker hint of dongsinh (`tycoon-hex/index.html` ~5675, the generated pages follow), rules hub "V0" (`index.html` ~771), sandbox wording for dongsinh and Hóa Thạch (`tycoon-skills/sandbox.js` ~420-424), the Hóa Vàng `debt` scenario (`keepUses` or a sentence that the sandbox refills charges; FB1-A is not closed for the owner until then), and the unscripted computers in the `cuucung/ward` and `diavong/fires` scenarios (status line FB1 in `docs/design/team-skills.md`).

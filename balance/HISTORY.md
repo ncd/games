@@ -16,11 +16,11 @@ Entry format:
 
 ## Entries
 
-### 2026-12-24 dongsinh-pass-75 - accepted (owner feedback FB1-D; not a Lab candidate)
+### 2026-12-24 dongsinh-pass-75 - accepted (owner feedback FB1-D; not a Lab candidate; merged in 02fb946; 0.75 provisional until the Q4 re-measure)
 - Kind: effect + value. Change: Viện Trợ Đồng Đội became a lossy transfer, new param `passRate` 1 (equal) -> 0.75 (the teammate gets 75% of what the helper pays).
 - Reason: owner: the helper loses little and the teammate gains a lot, like a gift.
 - Measured (hex Team and square Team, 4 computers, seed 5101, 3,000 games, `skillreport --lift all`): holder lift +1.3 -> +0.9 pp (hex), -0.1 -> -0.1 pp (square), both intervals contain 0; 0.8 uses per pick.
-- Decision: owner request relayed by the lead; details `docs/design/b2/decisions.md` §6 FB1-D. `cankhon-recharge-10` was measured in the same batch and NOT applied (lift -0.1 to -0.3 pp).
+- Decision: owner request relayed by the lead; details `docs/design/b2/decisions.md` §6 FB1-D. `cankhon-recharge-10` was measured in the same batch and NOT applied (lift -0.1 to -0.3 pp). Reviewed independently and merged by the approver (Fable, 02fb946); the reviewer's own 1,200-game run gave -2.8 pp [-5.9, +0.2] for hex Team, so the effect is inside the noise: tune only on 3,000 games or more.
 
 ### 2026-12-24 skill-recharge-cadence - accepted (engine change P1, merged in 27f2f9d; cooldown numbers provisional until P0)
 - Kind: effect (a new limit kind, not a Lab candidate). Change: the 20 skills with `per: 'match'` become `per: 'recharge'` (8 rounds, 4 from round 20; control skills 10 / 5; params `rechargeRounds`, `rechargeLate`, `lateRound`); hoathach `amountV0` 0.05 -> 0.12.
