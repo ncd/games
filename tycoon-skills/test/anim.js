@@ -84,6 +84,17 @@ for (const id of ids) {
   ok(JSON.stringify(A.applyStep(V, Object.assign({ i: 5, on: 0, by: 0 }, st), [])) === before && JSON.stringify(A.unapplyStep(V, Object.assign({ i: 5, on: 0, by: 0 }, st))) === before && JSON.stringify(A.rewind(V, [st])) === before, `${id} recharge: the view of marks / traps / wards is untouched (forward and rewind)`);
 }
 ok(A.toast({ k: 'skill', id: 'tietlo', s: 0, outcome: 'effect', what: 'recharge', n: 1 }, names) === 'Chặn Lương: Bạn dùng lại được' && !/cắt|\$/.test(A.toast({ k: 'skill', id: 'tietlo', s: 0, outcome: 'effect', what: 'recharge', n: 1 }, names)), 'Chặn Lương recharge is not announced as a salary cut');
+// U2-b: three moments of a timed mark (applied + length, each skipped turn "còn N", end line); U2-a: every mark has a lifetime rule and a short remaining-time text
+{
+  const fr = o => A.toast({ k: 'skill', id: 'dinhthan', s: 1, outcome: 'effect', what: 'frozen', by: 0 }, Object.assign({}, names, o));
+  ok(/\(còn 2\)/.test(fr({ left: () => 2 })) && /lượt cuối, hết đóng băng/.test(fr({ left: () => 0 })) && !/còn/.test(fr({})), 'frozen turn: "còn N", last turn says the freeze is over, no hook: plain text');
+  ok(/\(\d+ lượt\)/.test(A.toast({ k: 'skill', id: 'dinhthan', s: 0, outcome: 'use', on: 1 }, names)), 'Đóng Băng "use" line states how many turns it lasts');
+  ok(/hết bị khóa kỹ năng.*qua Xuất phát/.test(A.toast({ k: 'skill', id: 'phongan', s: 1, outcome: 'end', what: 'seal', why: 'lap' }, names)), 'seal end line says why it ended');
+  ok(Object.keys(A.MARKS).every(k => A.MARKS[k].until), 'every mark has a lifetime rule (until)');
+  const S = { round: 3, pl: [{ turns: 4, fx: [{ id: 'freeze', turn: 5, last: 6 }, { id: 'seal', untilRound: 5 }] }] };
+  ok(A.markShort({ id: 'freeze' }, S, 0) === '2 lượt' && A.markShort({ id: 'seal' }, S, 0) === '2 vòng' && A.markShort({ id: 'shield' }, S, 0) === '', 'markShort: turns / rounds left, empty for event-ended marks');
+  ok(/còn 2 lượt; hết khi: /.test(A.markTip({ id: 'freeze' }, S, 0)), 'markTip carries the remaining time and the ending rule');
+}
 ok(A.plan({ k: 'skill', id: 'tietlo', s: 0, by: 1, outcome: 'effect', money: [[1, 200]] }, names).quiet === false && A.plan({ k: 'skill', id: 'tietlo', s: 0, outcome: 'use', on: 1 }, names).quiet === false, 'real triggers / uses are not quiet');
 // 3. view of the persisted indicators: unit cases
 {

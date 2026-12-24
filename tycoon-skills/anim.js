@@ -156,13 +156,17 @@
       if (P.wasted) return `${nm} của ${subj(o, st.s)}: không có tác dụng`;
       if (st.blocked === 'shield') return `${nm} của ${subj(o, st.s)} bị khiên của ${obj(o, st.on)} chặn`;
       if (st.reflected || st.blocked === 'mirror') return `${nm} của ${subj(o, st.s)} bị ${obj(o, st.on)} phản lại`;
+      const dur = USE_DUR(P.id); // moment 1 of the life-cycle: say how long the mark lasts
       const act = P.kind === 'mark-on-token' || P.kind === 'attack-card' || P.kind === 'steal' ? ` lên ${obj(o, st.on)}` : P.fx === 'place' && P.square !== null ? ' lên ' + (o && o.sq ? o.sq(P.square) : 'một ô') : '';
-      return `${subj(o, st.s)} dùng ${nm}${act}${P.money.some(e => e[1] > 0) ? ': ' + P.label : ''}`;
+      return `${subj(o, st.s)} dùng ${nm}${act}${P.money.some(e => e[1] > 0) ? ': ' + P.label : dur ? ' (' + dur + ')' : ''}`;
     }
     if (P.outcome === 'effect') { // state WHO is affected (the step's `s` is not always the victim)
       const by = Number.isInteger(st.by) ? subj(o, st.by) : '';
       switch (P.id) {
-        case 'dinhthan': if (st.what === 'frozen') return `${nm}: ${subj(o, st.s)} bị đóng băng, bỏ qua lượt`; break;
+        case 'dinhthan': if (st.what === 'frozen') { // moment 2: every skipped turn says how many are left; the last one says the freeze is over
+          const k = o && o.left ? o.left(st) : null;
+          return `${nm}: ${subj(o, st.s)} bị đóng băng, bỏ qua lượt` + (k === null || k === undefined ? '' : k > 0 ? ` (còn ${k})` : ' (lượt cuối, hết đóng băng)');
+        } break;
         case 'bequan': if (st.what === 'zen') return `${nm}: ${subj(o, st.s)} không bị mất tiền vì kỹ năng của ${by || 'đối thủ'}`; break;
         case 'tietlo': return `${nm}: lương của ${obj(o, st.s)} bị cắt, ${by || 'đối thủ'} nhận ${money(gain(st))}`;
         case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
@@ -178,7 +182,15 @@
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }
+    if (P.outcome === 'end' && END_LINE[st.what]) return `${nm}: ${subj(o, st.s)} ${END_LINE[st.what]}${st.why === 'lap' ? ' (qua Xuất phát)' : ''}`; // moment 3
     return P.label === nm ? nm : `${nm}: ${P.label}`;
+  }
+  const END_LINE = { freeze: 'hết bị đóng băng', lock: 'hết bị khóa đầu tư', seal: 'hết bị khóa kỹ năng', zen: 'hết ẩn thân', shield: 'hết khiên', mirror: 'hết gương', fullSale: 'hết bán đúng giá', rentUp: 'hết tăng thuê', salaryCut: 'hết bị cắt lương' };
+  // how long a freshly placed mark lasts (a param of the skill): used in the "applied" line
+  function USE_DUR(id) {
+    if (id === 'dinhthan' || id === 'phongtoa') { const k = par(id, 'turns', 0); return k ? `${k} lượt` : ''; }
+    if (id === 'phongan') { const k = par(id, 'maxRounds', 0); return k ? `tối đa ${k} vòng, hoặc tới khi qua Xuất phát` : ''; }
+    return '';
   }
   // instantaneous effects leave no engine mark: the page shows a transient "recently affected" badge on these seats' cards (lifetime: one round)
   // -> [{ seat, skill, text, hostile }]
@@ -201,15 +213,15 @@
   // ── persisted indicators ──
   // marks drawn on a token / card. glyph = a text symbol (shape cue next to the icon), text = 2-4 letter tag
   const MARKS = Object.freeze({
-    freeze:    Object.freeze({ skill: 'dinhthan', glyph: '❄', text: 'BĂNG', tip: 'không được tung xúc xắc' }),
-    lock:      Object.freeze({ skill: 'phongtoa', glyph: '🔒', text: 'KHÓA', tip: 'không được mua, xây, nâng cấp, mua lại' }),
-    zen:       Object.freeze({ skill: 'bequan', glyph: '☯', text: 'ẨN', tip: 'không mất tiền vì kỹ năng đối thủ' }),
-    seal:      Object.freeze({ skill: 'phongan', glyph: '⛔', text: 'ẤN', tip: 'không dùng được kỹ năng' }),
-    shield:    Object.freeze({ skill: 'songlong', glyph: '🛡', text: 'KHIÊN', tip: 'chặn đòn tấn công đơn kế tiếp' }),
-    mirror:    Object.freeze({ skill: 'cankhon', glyph: '◈', text: 'GƯƠNG', tip: 'bật ngược đòn tấn công đơn kế tiếp' }),
-    rentUp:    Object.freeze({ skill: 'tauhoa', glyph: '▲', text: '×' + num(par('tauhoa', 'rentMult', 1.2)), tip: 'Lần trả thuê kế tiếp bị tăng' }),
-    fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn' }),
-    salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt' }),
+    freeze:    Object.freeze({ skill: 'dinhthan', glyph: '❄', text: 'BĂNG', tip: 'không được tung xúc xắc', until: 'hết lượt bị băng cuối cùng' }),
+    lock:      Object.freeze({ skill: 'phongtoa', glyph: '🔒', text: 'KHÓA', tip: 'không được mua, xây, nâng cấp, mua lại', until: 'hết lượt khóa cuối cùng' }),
+    zen:       Object.freeze({ skill: 'bequan', glyph: '☯', text: 'ẨN', tip: 'không mất tiền vì kỹ năng đối thủ', until: 'tới đầu lượt sau của họ' }),
+    seal:      Object.freeze({ skill: 'phongan', glyph: '⛔', text: 'ẤN', tip: 'không dùng được kỹ năng', until: 'qua Xuất phát hoặc hết số vòng bàn' }),
+    shield:    Object.freeze({ skill: 'songlong', glyph: '🛡', text: 'KHIÊN', tip: 'chặn đòn tấn công đơn kế tiếp', until: 'khi chặn một đòn' }),
+    mirror:    Object.freeze({ skill: 'cankhon', glyph: '◈', text: 'GƯƠNG', tip: 'bật ngược đòn tấn công đơn kế tiếp', until: 'khi phản một đòn' }),
+    rentUp:    Object.freeze({ skill: 'tauhoa', glyph: '▲', text: '×' + num(par('tauhoa', 'rentMult', 1.2)), tip: 'Lần trả thuê kế tiếp bị tăng', until: 'sau lần trả thuê kế tiếp' }),
+    fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn', until: 'hết khoản nợ này' }),
+    salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt', until: 'sau lần nhận lương kế tiếp' }),
   });
   const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '◎', text: 'MIỄN' } });
   const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
@@ -320,21 +332,26 @@
     for (let k = (steps || []).length - 1; k >= 0; k--) unapplyStep(W, steps[k]);
     return W;
   }
-  // tooltip of a mark with the remaining duration (engine data: S.pl[seat].fx / S.round)
+  // remaining life of a mark: { n, unit } (n = turns / rounds left, null when it ends by an event, not by time). Engine data: S.pl[seat].fx / S.round
+  function markLeft(m, S, seat) {
+    try {
+      const P = S && S.pl && S.pl[seat], f = P && P.fx.find(x => x.id === m.id);
+      if (!f) return { n: null, unit: '' };
+      if (m.id === 'freeze' || m.id === 'lock') { const last = f.last === undefined ? f.turn : f.last; return { n: Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)), unit: 'lượt' }; }
+      if (m.id === 'seal') return { n: Math.max(1, f.untilRound - S.round), unit: 'vòng' };
+      if (m.id === 'zen') return { n: Math.max(1, f.turn - P.turns), unit: 'lượt' };
+    } catch (e) { /* no state: no number */ }
+    return { n: null, unit: '' };
+  }
+  // short text shown on the card badge next to the glyph ("2 lượt", "3 vòng"; '' for marks that end by an event)
+  function markShort(m, S, seat) { const L = markLeft(m, S, seat); return L.n === null ? '' : L.n + ' ' + L.unit; }
+  // tooltip of a mark with the remaining duration and the rule that ends it
   function markTip(m, S, seat) {
     const info = MARKS[m.id];
     if (!info) return '';
-    const nm = nameOf(info.skill, null);
-    let left = '';
-    try {
-      const P = S && S.pl && S.pl[seat], f = P && P.fx.find(x => x.id === m.id);
-      if (f) {
-        if (m.id === 'freeze' || m.id === 'lock') { const last = f.last === undefined ? f.turn : f.last, k = Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)); left = `, còn ${k} lượt`; }
-        else if (m.id === 'seal') { const k = Math.max(1, f.untilRound - S.round); left = `, còn ${k} vòng bàn (hoặc tới khi qua Xuất phát)`; }
-        else if (m.id === 'zen') left = ', tới đầu lượt sau của họ';
-      }
-    } catch (e) { left = ''; }
-    return `${nm}: ${info.tip}${m.id === 'shield' && m.n > 1 ? ` (×${m.n})` : ''}${left}`;
+    const nm = nameOf(info.skill, null), L = markLeft(m, S, seat);
+    const left = L.n === null ? '' : `, còn ${L.n} ${L.unit}`;
+    return `${nm}: ${info.tip}${m.id === 'shield' && m.n > 1 ? ` (×${m.n})` : ''}${left}; hết khi: ${info.until}`;
   }
   function squareTip(kind, i, e, S) {
     const q = SQUARE_KINDS[kind];
@@ -344,5 +361,5 @@
     return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ dừng ở đây phải trả đủ giá'}${left}`;
   }
 
-  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
+  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
 });

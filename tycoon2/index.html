@@ -535,6 +535,8 @@ a.set-btn { text-decoration: none; }
 .pl-sk .ski { width: 20px; height: 20px; display: inline-flex; }
 .pl-sk .ski svg { width: 100%; height: 100%; display: block; }
 .pl-sk .ski.used { opacity: .4; filter: grayscale(.7); } .pl-sk .ski.blocked { opacity: .5; }
+.pl-sk .ski { position: relative; } .pl-sk .ski.sealed { opacity: .75; } .pl-sk .ski.sealed svg { filter: grayscale(.8); }
+.pl-sk .ski.sealed::after { content: '🔒'; position: absolute; right: -4px; bottom: -4px; font-size: 11px; line-height: 1; filter: drop-shadow(0 0 2px #000); pointer-events: none; }
 @media (orientation: portrait) and (max-width: 699px) { .pl-sk { display: none; } }
 /* ── U2 banner / huy hiệu ── */
 .skfx.sk-banner { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: 18px; background: rgba(4,24,18,.94); border: 3px solid var(--c); box-shadow: 0 8px 28px rgba(0,0,0,.5); color: #fff; box-sizing: border-box; z-index: 2; }
@@ -563,6 +565,7 @@ a.set-btn { text-decoration: none; }
 .pl .pl-sk .skm, .skm { display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 0 1px; border-radius: 999px; background: rgba(4,24,18,.7); border: 1.5px solid var(--c, #fff); color: #fff; font-style: normal; line-height: 1; }
 .skm svg { width: 16px; height: 16px; display: block; }
 .skm i { font-style: normal; font-size: 11px; font-weight: 800; }
+.skm u { text-decoration: none; font-size: 10px; font-weight: 700; margin-left: 2px; white-space: nowrap; }
 .pl-sk { flex-wrap: wrap; }
 .sk-sqm .sk-in, .sk-mk .sk-aura, .sk-mk .sk-bd { transform-box: fill-box; transform-origin: center; }
 .sk-sqm.new .sk-in { animation: skpop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -5905,7 +5908,10 @@ const SK_NO_MATE = 'đồng đội đã phá sản: không còn tác dụng';
 function skOtherStatus(g, s, id) {
   const d = SKREG.byId[id], S = g.skills;
   if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
-  if (TycoonSkills.isSealed(S, s)) return { st: 'blocked', why: 'đang bị phong ấn' };
+  if (TycoonSkills.isSealed(S, s)) { // U2-c: khoá kỹ năng: ổ khoá phủ lên biểu tượng; bị động cũng không kích hoạt
+    let lf = ''; try { const L = SKA.markLeft({ id: 'seal' }, S, s); lf = L.n ? `, còn ${L.n} ${L.unit} (hoặc tới khi qua Xuất phát)` : ''; } catch (e) { lf = ''; }
+    return { st: 'blocked', sealed: true, why: (d.kind === 'passive' ? 'bị khóa kỹ năng: không kích hoạt' : 'bị khóa kỹ năng: không dùng được') + lf };
+  }
   if (skNoMate(g, s, id)) return { st: 'used', why: SK_NO_MATE };
   if (d.kind === 'passive' && !d.window.length) return { st: 'ready', why: 'bị động, tự kích hoạt' };
   let left = 1; try { left = TycoonSkills.usesLeft(S, SKREG, s, id); } catch (e) { /* giới hạn theo nhóm màu: không đếm được lượt */ }
@@ -5919,7 +5925,7 @@ function skillMini(s, g) {
   const box = document.createElement('span'); box.className = 'pl-sk'; box.dataset.s = s;
   for (const id of ids) {
     const r = skOtherStatus(g, s, id), i = document.createElement('span');
-    i.className = 'ski ' + r.st; i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
+    i.className = 'ski ' + r.st + (r.sealed ? ' sealed' : ''); i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
     i.innerHTML = SKI.svg(id, { size: 20, state: r.st });
     if (isMine(s)) { i.style.cursor = 'pointer'; i.tabIndex = 0; i.onclick = e => { e.stopPropagation(); openSkillDesc(id); }; i.onkeydown = e => { if (e.key === 'Enter') openSkillDesc(id); }; }
     box.appendChild(i);
@@ -6157,7 +6163,9 @@ const TycoonAnim = window.TycoonAnim = { speed: 1, reduced: null, maxMs: 900, pa
    plays: 0, live: () => skLive.size, clear: () => skClear(), play: st => skPlayLoose(st), plan: st => SKA.plan(st, skNames) };
 const skT = ms => ms / Math.max(0.05, +TycoonAnim.speed || 1);
 const skReduced = () => (TycoonAnim.reduced === null || TycoonAnim.reduced === undefined ? matchMedia('(prefers-reduced-motion: reduce)').matches : !!TycoonAnim.reduced);
-const skNames = { who: s => { try { return who(s); } catch (e) { return ''; } }, sq: i => (SQ[i] ? SQ[i].name : 'một ô'), name: id => (SKREG.byId[id] ? SKREG.byId[id].nameVi : String(id)) };
+const skNames = { who: s => { try { return who(s); } catch (e) { return ''; } }, sq: i => (SQ[i] ? SQ[i].name : 'một ô'), name: id => (SKREG.byId[id] ? SKREG.byId[id].nameVi : String(id)),
+  // U2-b: lượt bị băng còn lại SAU lượt vừa bị bỏ qua (0 = lượt cuối); null khi không biết
+  left: st => { try { const P = G.skills.pl[st.s], f = P.fx.find(x => x.id === 'freeze'); if (!f) return 0; return Math.max(0, (f.last === undefined ? f.turn : f.last) - P.turns); } catch (e) { return null; } } };
 const skKnown = id => !!(id && SKREG.byId[id]);
 const skColor = id => (skKnown(id) ? SKI.color(id) : '#ffd23f');
 const skIcon = (id, size) => (skKnown(id) ? SKI.svg(id, { size }) : `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ffd23f" stroke="#fff" stroke-width="2"/><text x="16" y="21" text-anchor="middle" font-size="15" font-weight="800" fill="#1b1b1b">?</text></svg>`);
@@ -6438,6 +6446,7 @@ function skMarkBadges(s, box, V) {
     b.style.setProperty('--c', skColor(info.skill));
     b.innerHTML = skIcon(info.skill, 16);
     const g = document.createElement('i'); g.textContent = info.glyph + (m.n > 1 ? '×' + m.n : ''); b.appendChild(g);
+    const lf = SKA.markShort(m, G.skills, s); if (lf) { const t = document.createElement('u'); t.textContent = lf; b.appendChild(t); }   // thời gian còn lại nhìn thấy ngay trên thẻ
     box.appendChild(b);
   }
   let hostile = V.marks.some(m => m.s === s && SK_HOSTILE.includes(m.id));
@@ -6513,14 +6522,20 @@ async function skPlayStep(st, tok, ms) {
       case 'attack': case 'guard': case 'reflect': case 'steal': {
         skGlow(skBarBtn(P.id, P.actor), c);
         const from = src(), to = skSeatPt(P.target, 'card');   // đích là thẻ của người bị nhắm (không có thẻ thì quân)
+        if (P.fx === 'reflect') { // U2-d: 3 nhịp: (1) đòn trúng, (2) Cẩn Khôn phản lại, (3) kết quả trên người ra đòn
+          const mk = SKA.MARK_OF[P.id], res = st.wasted || !mk ? 'Đòn bị vô hiệu' : 'Dính chính đòn: ' + SKA.MARKS[mk].text;
+          skFly(P, from, to, c, nominal * .28);
+          at(.28, () => { skRing(P, to, c, nominal * .22); skHitEl(tcard(), c); skLabel(P, to, c, 'Trúng đòn: ' + skNames.name(P.id), nominal * .25); });
+          at(.5, () => { skBubble(P, to, c, '◈', nominal * .25); skLabel(P, to, c, 'Phản lại!', nominal * .25); });
+          at(.62, () => skFly(P, to, from, c, nominal * .26, 32));
+          at(.88, () => { skRing(P, from, c, nominal * .12); skHitEl(acard(), c); skLabel(P, from, c, res, nominal * .3); commit(); });
+          break;
+        }
         skFly(P, from, to, c, nominal * .5);
         at(.5, () => {
           skRing(P, to, c, nominal * .5); skHitEl(tcard(), c);
           if (P.fx === 'guard') { skBubble(P, to, c, '🛡', nominal * .5); skLabel(P, to, c, P.label, nominal * .5); }
-          else if (P.fx === 'reflect') {
-            skBubble(P, to, c, '◈', nominal * .3); skFly(P, to, from, c, nominal * .35, 32);
-            at(.88, () => { skRing(P, from, c, nominal * .3); skHitEl(acard(), c); skLabel(P, from, c, P.label, nominal * .35); });
-          } else {
+          else {
             skLabel(P, to, c, P.label, nominal * .5);
             if (P.fx === 'steal' && st.n !== 0) { skChip(P, to, from, c, '🃏', nominal * .4); at(.92, () => skRing(P, from, c, nominal * .1)); }
           }
