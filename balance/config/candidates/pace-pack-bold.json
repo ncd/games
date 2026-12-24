@@ -1,0 +1,145 @@
+{
+  "id": "pace-pack-bold",
+  "kind": "value",
+  "reason": "Pacing study (docs/design/pacing): the skill-value part of the bold package = every match-limited skill gets 2 charges (cap of the recharge) plus the bold strengthening of pace-impact-bold; measured with the recharge emulation in docs/design/pacing/tools/pace.js",
+  "expected": "Active uses per seat about 5 in a 28-round hex Solo game (base 1.5); no skill beyond +-8 pp of lift except mailo and thoikhong, which are already strong in the baseline",
+  "overrides": {
+    "skills": {
+      "hoancot": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "bequan": {
+        "params": {
+          "uses": 2,
+          "turns": 3
+        }
+      },
+      "nguctrung": {
+        "params": {
+          "uses": 4,
+          "maxExtra": 6
+        }
+      },
+      "hoathach": {
+        "params": {
+          "uses": 2,
+          "amountV0": 0.25
+        }
+      },
+      "sucdia": {
+        "params": {
+          "uses": 2,
+          "minSteps": 2,
+          "maxSteps": 8
+        }
+      },
+      "thienco": {
+        "params": {
+          "uses": 2,
+          "delta": 3
+        }
+      },
+      "dihinh": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "phongtoa": {
+        "params": {
+          "uses": 2,
+          "turns": 3
+        }
+      },
+      "dieuthu": {
+        "params": {
+          "uses": 2,
+          "takeCount": 3
+        }
+      },
+      "tauhoa": {
+        "params": {
+          "uses": 2,
+          "rentMult": 2
+        }
+      },
+      "tietlo": {
+        "params": {
+          "uses": 2,
+          "cutRate": 1
+        }
+      },
+      "diavong": {
+        "params": {
+          "uses": 2,
+          "chance": 0.7,
+          "laps": 2
+        }
+      },
+      "dinhthan": {
+        "params": {
+          "uses": 2,
+          "turns": 3
+        }
+      },
+      "phongan": {
+        "params": {
+          "uses": 2,
+          "maxRounds": 6
+        }
+      },
+      "cankhon": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "cuucung": {
+        "params": {
+          "uses": 2,
+          "laps": 3
+        }
+      },
+      "songlong": {
+        "params": {
+          "uses": 2,
+          "shields": 3
+        }
+      },
+      "dongsinh": {
+        "params": {
+          "uses": 2,
+          "capV0": 0.4
+        }
+      },
+      "tamhuu": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "kimdan": {
+        "params": {
+          "uses": 4,
+          "refundRate": 0.5,
+          "minPaymentV0": 0.05
+        }
+      },
+      "thienhang": {
+        "params": {
+          "bonusRate": 1.5,
+          "uses": 2
+        }
+      },
+      "nhatban": {
+        "params": {
+          "rate": 0.5
+        }
+      },
+      "tamlinh": {
+        "params": {
+          "shareRate": 0.12
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+ "cfg": {
+  "board": "tycoon-hex",
+  "seed": 24122911,
+  "players": [
+   4,
+   6
+  ],
+  "chars": [],
+  "maxRound": 40,
+  "cash": "luck",
+  "opts": {
+   "mortOn": true,
+   "aucOn": true,
+   "loanOn": true,
+   "skills": true
+  },
+  "balance": {
+   "skills": {
+    "hoathach": {
+     "params": {
+      "amountV0": 0.12
+     }
+    }
+   }
+  },
+  "eval": false,
+  "proto": {
+   "lever": {
+    "landmarkAdd": 1,
+    "groupAdd": 1
+   }
+  },
+  "recharge": {
+   "every": 8,
+   "lateFrom": 20,
+   "lateEvery": 4,
+   "classes": [
+    {
+     "ids": [
+      "dinhthan",
+      "phongan",
+      "phongtoa",
+      "diavong"
+     ],
+     "every": 10,
+     "lateEvery": 5
+    }
+   ]
+  },
+  "lift": true,
+  "note": "recharge {\"every\":8,\"lateFrom\":20,\"lateEvery\":4,\"classes\":[{\"ids\":[\"dinhthan\",\"phongan\",\"phongtoa\",\"diavong\"],\"every\":10,\"lateEvery\":5}]} proto {\"lever\":{\"landmarkAdd\":1,\"groupAdd\":1}}"
+ },
+ "games": 2500,
+ "engineHash": "14c1bf8d6b9a3bdc",
+ "balanceHash": "01ffd4af7482d91f",
+ "skillsHash": "6f00013fa312093e",
+ "started": "2026-12-24T06:09:52.249Z",
+ "argv": [
+  "--board",
+  "tycoon-hex",
+  "--players",
+  "4-6",
+  "--max-round",
+  "40",
+  "--games",
+  "2500",
+  "--seed",
+  "24122911",
+  "--workers",
+  "1",
+  "--lift",
+  "1",
+  "--no-eval",
+  "1",
+  "--recharge",
+  "{\"every\":8,\"lateFrom\":20,\"lateEvery\":4,\"classes\":[{\"ids\":[\"dinhthan\",\"phongan\",\"phongtoa\",\"diavong\"],\"every\":10,\"lateEvery\":5}]}",
+  "--balance",
+  "balance/config/candidates/pace-hoathach-12.json",
+  "--proto",
+  "{\"lever\":{\"landmarkAdd\":1,\"groupAdd\":1}}",
+  "--run-id",
+  "pace-b-V1C-hexS-a"
+ ]
+}

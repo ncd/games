@@ -1,0 +1,116 @@
+{
+  "id": "pace-impact-bold",
+  "kind": "value",
+  "reason": "Pacing study (docs/design/pacing): bold strengthening (thienco +-3, sucdia 2-8, hoathach 25% V0, kimdan 50% x4, durations x3 ...)",
+  "expected": "Same direction as pace-impact-mod, larger; some attack skills may exceed +-8 pp (that is what the run is for)",
+  "overrides": {
+    "skills": {
+      "thienco": {
+        "params": {
+          "delta": 3
+        }
+      },
+      "sucdia": {
+        "params": {
+          "minSteps": 2,
+          "maxSteps": 8
+        }
+      },
+      "hoathach": {
+        "params": {
+          "amountV0": 0.25
+        }
+      },
+      "kimdan": {
+        "params": {
+          "refundRate": 0.5,
+          "uses": 4,
+          "minPaymentV0": 0.05
+        }
+      },
+      "thienhang": {
+        "params": {
+          "bonusRate": 1.5,
+          "uses": 2
+        }
+      },
+      "hoancot": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "nguctrung": {
+        "params": {
+          "maxExtra": 6,
+          "uses": 4
+        }
+      },
+      "nhatban": {
+        "params": {
+          "rate": 0.5
+        }
+      },
+      "bequan": {
+        "params": {
+          "turns": 3
+        }
+      },
+      "tauhoa": {
+        "params": {
+          "rentMult": 2
+        }
+      },
+      "tietlo": {
+        "params": {
+          "cutRate": 1
+        }
+      },
+      "diavong": {
+        "params": {
+          "chance": 0.7,
+          "laps": 2
+        }
+      },
+      "phongan": {
+        "params": {
+          "maxRounds": 6
+        }
+      },
+      "dinhthan": {
+        "params": {
+          "turns": 3
+        }
+      },
+      "phongtoa": {
+        "params": {
+          "turns": 3
+        }
+      },
+      "cuucung": {
+        "params": {
+          "laps": 3
+        }
+      },
+      "dieuthu": {
+        "params": {
+          "takeCount": 3
+        }
+      },
+      "songlong": {
+        "params": {
+          "shields": 3
+        }
+      },
+      "dongsinh": {
+        "params": {
+          "capV0": 0.4
+        }
+      },
+      "tamlinh": {
+        "params": {
+          "shareRate": 0.12
+        }
+      }
+    }
+  }
+}

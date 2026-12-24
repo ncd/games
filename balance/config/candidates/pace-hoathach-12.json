@@ -1,0 +1,15 @@
+{
+  "id": "pace-hoathach-12",
+  "kind": "value",
+  "reason": "Pacing decisions (docs/design/pacing/decisions.md 2c): Hóa Vàng pays 5% of V0 once, about 3.9% of V0 per holder and game, lift +0.2 / +0.2 / -1.1 pp (hex Solo / square Solo / hex Team 4, run pace-lift-*, seed 24122802)",
+  "expected": "Money per holder about 10% of V0 per game with the recharge; lift 0 -> +1 to +3 pp; no other skill moves",
+  "overrides": {
+    "skills": {
+      "hoathach": {
+        "params": {
+          "amountV0": 0.12
+        }
+      }
+    }
+  }
+}

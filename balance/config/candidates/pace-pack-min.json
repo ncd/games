@@ -1,0 +1,36 @@
+{
+  "id": "pace-pack-min",
+  "kind": "value",
+  "reason": "Pacing study (docs/design/pacing): the skill-value part of the recommended minimal package: only the skills that are weak because their effect is small (hoathach 5 -> 12% of V0, thienhang +50% -> +100%, nhatban 20 -> 30%, hoancot 2 uses, nguctrung 3 uses and up to +5); the attack, control and movement skills are left to the recharge cadence, which already moved their lifts in the A / B runs (seed 24122803)",
+  "expected": "Lift of hoathach, thienhang, nhatban and hoancot rises by 1 to 3 pp each (from about 0); no other skill moves except through the cadence",
+  "overrides": {
+    "skills": {
+      "hoathach": {
+        "params": {
+          "amountV0": 0.12
+        }
+      },
+      "thienhang": {
+        "params": {
+          "bonusRate": 1
+        }
+      },
+      "nhatban": {
+        "params": {
+          "rate": 0.3
+        }
+      },
+      "hoancot": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "nguctrung": {
+        "params": {
+          "uses": 3,
+          "maxExtra": 5
+        }
+      }
+    }
+  }
+}

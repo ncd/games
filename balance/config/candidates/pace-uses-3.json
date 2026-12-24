@@ -1,0 +1,110 @@
+{
+  "id": "pace-uses-3",
+  "kind": "value",
+  "reason": "Pacing study (docs/design/pacing): every match-limited skill has 3 charges",
+  "expected": "Active uses per seat about x2.5 and more skew toward the first 15 rounds (the base bot spends at the first chance)",
+  "overrides": {
+    "skills": {
+      "hoancot": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "bequan": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "nguctrung": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "hoathach": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "sucdia": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "thienco": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "dihinh": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "phongtoa": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "dieuthu": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "tauhoa": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "tietlo": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "diavong": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "dinhthan": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "phongan": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "cankhon": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "cuucung": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "songlong": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "dongsinh": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "tamhuu": {
+        "params": {
+          "uses": 3
+        }
+      },
+      "kimdan": {
+        "params": {
+          "uses": 3
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "id": "pace-uses-2",
+  "kind": "value",
+  "reason": "Pacing study (docs/design/pacing): every match-limited skill has 2 charges instead of 1; median hex Solo game lasts 27 rounds and an active skill fires once per match (run pace-hex-solo-L, seed 24122801)",
+  "expected": "Active uses per seat roughly double (about 1.5 -> 2.5 with the base bot, which spends charges early); win-rate lifts of single skills move by a few pp",
+  "overrides": {
+    "skills": {
+      "hoancot": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "bequan": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "nguctrung": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "hoathach": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "sucdia": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "thienco": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "dihinh": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "phongtoa": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "dieuthu": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "tauhoa": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "tietlo": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "diavong": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "dinhthan": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "phongan": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "cankhon": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "cuucung": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "songlong": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "dongsinh": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "tamhuu": {
+        "params": {
+          "uses": 2
+        }
+      },
+      "kimdan": {
+        "params": {
+          "uses": 2
+        }
+      }
+    }
+  }
+}
