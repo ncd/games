@@ -79,6 +79,7 @@ node tests/balance_skillsim_mut.js       # B0: 23 real engine mutations on a tem
 node tests/balance_skillreport.js        # B1: skill / ability report (CI-size, ~4 s): statistics on known data (Wilson, Bonferroni, McNemar, paired lift), pairs / trios minimum-sample rule, ability events, plan purity, a skill that is off does nothing, resume, CLI (SKILLREPORT_GAMES=n)
 node tests/tycoon_team.js                  # Team Mode: hostile abilities and cards never hit a teammate
 node tests/tycoon_golden.js                # golden trace: all-computer games must equal the trace recorded before the skill hooks (see below)
+node tycoon-skills/test/texts.js           # skill texts (tycoon-skills/texts.js): 25 ids, clean plain text, summary <= 90 chars, every registry param shown in the text and following overrides
 node tycoon-skills/test/skills.js          # skill registry, picks, limits, marks, seals, traps, order of resolution, param overrides, metric events
 node tests/tycoon_skills_hooks.js          # skill hooks of the rules (S2-C): turn start / round / lap, lock gates, zen, jumpTo, mateOf, doSkill, legalActions, fuzz
 node tests/tycoon_skills_dice.js           # dice step of the skills (S2-D): reroll / +-1 / +k, final-dice consequences, jailExit mark, built-in computer / AFK, fuzz
@@ -102,6 +103,8 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 
 ## Balance Lab
 
+- **`SKILLS_IN_LOBBY` (index.html, rules script).** The rules hub tells players that skills are switched on in the lobby and that each player picks 2 (and the Team section says Team skills are picked). The flag defaults to `true` because the skill picker (U0) merges together with the rules unit; it must be `true` ONLY when the picker is merged. If the rules land without the picker, set it to `false`: the lobby sentences are hidden and the Kỹ năng section is shown as a preview. Check it in the merge checklist of the picker.
+- **Skill texts must not go stale.** `tycoon-skills/texts.js` (UMD, `TycoonSkillTexts.get(id, { params, registry, v0 })`) holds the player-facing description of the 25 skills; the picker and the rules hub (`index.html`, section Kỹ năng, lazy-loaded with `tycoon-skills/{skills,icons,texts}.js`) read it. Numbers are interpolated from the registry, so a param change flows in; a change of EFFECT needs the wording edited by hand (and `texts.PROVISIONAL` lists entries that rest on provisional engine choices). Checklist when accepting a Lab candidate: edit `skills.js` params / variant, update `texts.js` (an `effect` candidate carries the new wording in `texts.<id>`), update the rules hub if a general rule changed, run `node tycoon-skills/test/texts.js`.
 - `balance/rng.js`: seeded random streams; plug into the rules with `T.setRng(makeRng(seed))`
   (`T.setRng(null)` restores the default). The real game never calls `setRng`.
 - `balance/runner.js`: `runGame(T, { seed, seats, … })` plays one all-computer game of the real rules on

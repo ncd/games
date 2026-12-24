@@ -306,6 +306,21 @@ div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba
 .rules-list b { white-space: nowrap; }
 .rules-close { display: block; width: 100%; margin-top: 16px; background: var(--gold); color: #1a1000; border: 0; border-radius: 12px; padding: 10px; font: 800 16px 'Nunito', sans-serif; cursor: pointer; }
 .rules-msg { text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0; }
+.rules-sub p.rule-p { font-size: 13px; line-height: 1.45; margin: 5px 0; }
+.sk-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0; font-size: 12.5px; }
+.sk-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sk-group { margin-top: 10px; }
+.sk-group > h4 { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--gold); margin-bottom: 4px; }
+.sk-group > h4 small { font-weight: 600; color: var(--muted); font-size: 12px; }
+.sk-item { margin: 4px 0; border: 1px solid var(--border); border-radius: 10px; padding: 4px 10px; background: rgba(255,255,255,.02); }
+.sk-item > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 800; color: #fff; list-style-position: inside; }
+.sk-item > summary svg { flex: none; }
+.sk-item > summary .sk-sum { display: block; font-weight: 600; font-size: 12px; color: var(--muted); }
+.sk-tag { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 1px 7px; border: 1px solid var(--border); color: var(--parch); white-space: nowrap; }
+.sk-body { margin: 6px 0 4px; font-size: 13px; line-height: 1.45; }
+.sk-body h5 { font-size: 12px; font-weight: 800; color: var(--cyan); margin: 7px 0 2px; text-transform: uppercase; letter-spacing: .03em; }
+.sk-body ul { padding-left: 18px; }
+.sk-body li { margin: 2px 0; }
 </style>
 </head>
 <body>
@@ -347,7 +362,7 @@ div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba
       <div class="card-tag">Cờ · Nhiều Người</div>
       <h2 class="card-title">Cờ Tỷ Phú</h2>
       <div class="card-footer">
-        <span class="card-meta">2–4 người · 30 nhân vật · Chơi online qua link · Có máy chơi cùng</span>
+        <span class="card-meta">2–4 người · 32 nhân vật · Chơi online qua link · Có máy chơi cùng</span>
       </div>
     </div>
   
@@ -556,8 +571,8 @@ div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba
     <p class="rules-msg" id="rulesMsg" hidden></p>
     <div class="rules-grid">
     <section><h3>🎲 Cơ bản</h3><ul class="rules">
-      <li>2–<span data-rl="ns">10</span> người, <b><span data-rl="board">bàn lục giác 42 ô</span></b>, tung <b>2 xúc xắc</b>. Vốn <b><span data-rl="cash">$3.000</span></b> (80% được ×2 thành <span data-rl="cash2">$6.000</span>).</li>
-      <li>Qua <b>Bắt Đầu</b> +$300; dừng đúng ô (từ vòng 2) được nâng cấp 1 thành phố.</li>
+      <li>2–<span data-rl="ns">10</span> người, <b><span data-rl="board">bàn lục giác 42 ô</span></b>, tung <b>2 xúc xắc</b>. Vốn <b><span data-rl="cash">$3.000</span></b>; ở sảnh chọn <b>Gấp đôi</b> (<span data-rl="cash2">$6.000</span>) hoặc <b>Ngẫu nhiên</b> (mỗi người <span data-rl="luck">80</span>% được ×2).</li>
+      <li>Qua <b>Bắt Đầu</b> +<span data-rl="salary">$300</span>; dừng đúng ô (từ vòng 2) được nâng cấp 1 thành phố.</li>
       <li>Tung <b>đôi</b> đi tiếp; 3 lần liền thì vào Côn Đảo.</li>
       <li><b>3 thẻ Chẵn/Lẻ</b> 🎲 phát đầu ván (không rút thêm được): dùng trước khi tung để chắc ra chẵn/lẻ.</li>
       <li><b>Nút ĐỔ</b>: chạm = ngẫu nhiên, giữ rồi thả = lực cao dễ ra số lớn.</li>
@@ -565,27 +580,42 @@ div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba
     <section><h3>🏙️ Đất &amp; phí</h3><ul class="rules">
       <li>Mua thành phố rồi xây: Nhà → Biệt thự → Chung cư → Khách sạn (sau khi qua Bắt Đầu) → Biểu tượng 🗼.</li>
       <li>Vào đất người khác: trả <b>phí tham quan</b>, rồi được <b>mua lại</b> bằng giá chủ đã đầu tư (trừ Biểu tượng, điểm du lịch).</li>
-      <li>Phí <b>×2</b>: đủ nhóm màu · mỗi lần mở <b>lễ hội</b> (cộng dồn, mỗi lúc 1 nơi) · <span data-rl="gold">4</span> <b>ô đất vàng ⭐</b>.</li>
+      <li>Phí <b>×2</b>: đủ nhóm màu · mỗi lần mở <b>lễ hội</b> (cộng dồn, mỗi lúc 1 nơi) · <span data-rl="gold">4</span> <b>ô đất vàng</b> (nền ô được tô màu vàng).</li>
       <li><b><span data-rl="tours">6</span> điểm du lịch</b> 🏖️ ($150–$300): phí × số điểm chủ có, +50% mỗi lần có người ghé.</li>
     </ul></section>
     <section><h3>📍 Ô đặc biệt</h3><ul class="rules">
-      <li><b>Côn Đảo</b>: kẹt 3 lượt; ra bằng tung đôi, $100 hoặc thẻ ra tù.</li>
-      <li><b>Bến Xe</b>: lượt sau đi tới ô bất kỳ ($40); đổ đôi vào thì đi xe ngay. <b>Đại Nhạc Hội</b>: $40 mở lễ hội.</li>
-      <li><b>Thuế</b> 10% tài sản vào <b>Quỹ Thuế</b>; thẻ Quỹ Thuế lấy cả quỹ.</li>
-      <li><b>Sòng bài</b>: cược $100 Chẵn/Lẻ (×2) hoặc Đôi (×6).</li>
+      <li><b>Côn Đảo</b>: kẹt 3 lượt; ra bằng tung đôi, <span data-rl="jailfee">$100</span> hoặc thẻ ra tù.</li>
+      <li><b>Bến Xe</b>: lượt sau đi tới ô bất kỳ (<span data-rl="busfee">$40</span>); đổ đôi vào thì đi xe ngay. <b>Đại Nhạc Hội</b>: <span data-rl="festfee">$40</span> mở lễ hội.</li>
+      <li><b>Thuế</b> <span data-rl="taxrate">10</span>% tài sản vào <b>Quỹ Thuế</b>; thẻ Quỹ Thuế lấy cả quỹ.</li>
+      <li><b>Sòng bài</b>: cược <span data-rl="bet">$100</span> Chẵn/Lẻ (×2) hoặc Đôi (×6).</li>
       <li><b>Cơ Hội</b>: rút thẻ (xem dưới).</li>
     </ul></section>
     <section><h3>🏆 Thắng / thua</h3><ul class="rules">
-      <li>Thắng ngay: <b><span data-rl="groups">2</span> nhóm màu</b> · <b>cả một cạnh bàn</b> · <b><span data-rl="tours">6</span> điểm du lịch</b> · <b><span data-rl="landmarks">6</span> Biểu tượng</b> · đối thủ phá sản hết. Hết vòng: <b>giàu nhất</b> thắng.</li>
+      <li>Thắng ngay: <b><span data-rl="groups">2</span> nhóm màu</b> · <b>cả một cạnh bàn</b> · <b><span data-rl="tours">6</span> điểm du lịch</b> · <b><span data-rl="landmarks">6</span> Biểu tượng</b> · đối thủ phá sản hết. Hết số vòng đã chọn (<span data-rl="lens">Ngắn 15 · Vừa 30 · Dài 40</span>): người <b>giàu nhất</b> (tiền + đất đã đầu tư, trừ nợ) thắng.</li>
       <li>Thiếu tiền: bán đất (nửa vốn); vẫn không đủ thì <b>phá sản</b>.</li>
-      <li><b>Vay ngân hàng</b> 🏦 (nếu bật): $500–$2.000, mỗi lúc một khoản; lãi 5% rồi mỗi vòng +5%; sau 8 vòng ngân hàng tự thu (thiếu thì bán đất).</li>
+      <li><b>Vay ngân hàng</b> 🏦 (nếu bật ở sảnh): <span data-rl="loan">$500–$2.000</span>, mỗi lúc một khoản; lãi <span data-rl="loanint">5</span>% rồi mỗi vòng +<span data-rl="loanint2">5</span>%; sau <span data-rl="loanrounds">8</span> vòng ngân hàng tự thu (thiếu thì bán đất).</li>
+      <li><b>Thế chấp Biểu tượng</b> (nếu bật): nhận ngay <span data-rl="mortrate">50</span>% vốn đã đầu tư; lãi <span data-rl="mortint">5</span>% rồi mỗi vòng +<span data-rl="mortint2">5</span>%; quá <span data-rl="mortrounds">5</span> vòng không chuộc thì ngân hàng thu đất. <b>Đấu giá Biểu tượng</b> (nếu bật): giá sàn <span data-rl="aucfloor">80</span>% vốn đã xây, <span data-rl="aucsec">15</span> giây; không ai mua thì ngân hàng mua đúng giá sàn.</li>
     </ul></section>
   </div>
   <details class="rules-sub"><summary>🌐 Online &amp; tiện ích</summary><ul class="rules">
-    <li>Quá <b>30 giây</b> không thao tác thì máy đánh thay mọi lượt sau tới khi bấm <b>✋ Tôi quay lại rồi</b>; bấm <b>💤 Máy đánh thay</b> để nhờ máy chơi ngay.</li>
+    <li>Quá <b>30 giây</b> không thao tác thì máy đánh thay mọi lượt sau tới khi bạn bấm lại nút <b>💤 Máy đánh thay</b> (nút bật / tắt, sáng lên khi máy đang đánh thay; bấm bất cứ lúc nào, kể cả chưa tới lượt, để tự chơi lại). Bấm nút này lúc đang chơi để nhờ máy chơi thay ngay.</li>
     <li>Khách bấm <b>✅ Sẵn sàng</b>; vào giữa ván thì ngồi ghế máy. Tải lại trang → mở lại link là về đúng ghế.</li>
-    <li>🎤 nói chuyện (⚙️ Cài đặt) · 😊 cảm xúc · 📍 đánh dấu ô · chạm thẻ người khác để 🎁 tặng tiền.</li>
+    <li>🎤 nói chuyện (⚙️ Cài đặt) · 😊 cảm xúc · 📍 đánh dấu ô · chạm thẻ người khác để 🎁 tặng tiền (<span data-rl="gifts">$50–$500</span> mỗi lần).</li>
+    <li>🤖 <b>Máy chơi</b> có hai mức, chọn ở sảnh: <b>Thường</b> (máy có sẵn) và <b>🧠 Khó</b> (máy tính ô đất theo nơi đối thủ hay dừng, xây và mua lại mạnh tay hơn). Máy cũng thế chỗ người vắng mặt.</li>
+    <li>📱 <b>Điện thoại phải xoay ngang</b> mới chơi được (cầm dọc sẽ có màn nhắc xoay). Máy tính và máy tính bảng không bị chặn.</li>
   </ul></details>
+  <details class="rules-sub" id="rulesTeam"><summary>👥 Chơi theo đội</summary><ul class="rules">
+    <li>Bật <b>Chơi theo đội</b> ở sảnh. Đội 2 người nên chỉ có <b><span data-rl="teamsizes">4, 6 hoặc 8</span> người</b> (máy điền cho đủ). Các đội đi xen kẽ (A B A B...), chủ phòng đổi chỗ người giữa các đội được ở sảnh.</li>
+    <li>Đồng đội <b>không phải đối thủ</b>: không trả phí thuê cho nhau, không mua lại đất của nhau, và kỹ năng / nhân vật / thẻ Cơ Hội nhắm vào "đối thủ" không nhắm vào đồng đội.</li>
+    <li><b>Thắng</b>: đội cuối cùng còn người chơi; hoặc một thành viên đạt điều kiện thắng ngay (nhóm màu, cạnh bàn, điểm du lịch, Biểu tượng) thì cả đội thắng (đất của hai người không gộp lại). Hết vòng: đội có <b>tổng tài sản</b> cao nhất thắng, hòa thì đội có thành viên giàu nhất. Bảng xếp hạng hiện tổng đội rồi từng người.</li>
+    <li>Một người phá sản thì rời bàn, người còn lại chơi tiếp; cả hai phá sản thì đội bị loại.</li>
+    <li>Tặng tiền cho đồng đội bị giới hạn <b><span data-rl="giftcap">10</span>% vốn ban đầu</b> mỗi vòng của người tặng (tặng đối thủ không giới hạn). Muốn giúp nhiều hơn thì dùng kỹ năng Đồng Đội.</li>
+    <li data-needs-picker>Có thêm <b>4 kỹ năng Đồng Đội</b> (nhóm cuối của mục Kỹ năng); chỉ chọn được khi chơi theo đội.</li>
+  </ul></details>
+  <details class="rules-sub" id="rulesSkills"><summary>🎯 Kỹ năng</summary>
+    <p class="rules-msg" id="rulesSkMsg">Mở mục này để xem chi tiết từng kỹ năng.</p>
+    <div id="rulesSkBody"></div>
+  </details>
   <details class="rules-sub"><summary>🏠 Cấp nhà</summary><table class="rules-tbl" id="rulesLevels"></table><p class="rule">Tính theo giá gốc thành phố. Ví dụ Sài Gòn ($400): nhà $400, phí $140.</p></details>
   <details class="rules-sub"><summary>🎭 Nhân vật</summary><ul class="rules-list cols" id="rulesChars"></ul></details>
   <details class="rules-sub"><summary>❓ Thẻ Cơ Hội</summary><ul class="rules-list cols" id="rulesCards"></ul></details>
@@ -698,7 +728,12 @@ applyFilter(CATS.some(c => c[0] === fromHash) ? fromHash : 'all');
   const pct = v => Math.round(v * 100) + '%';
   function fill() {
     const E = window.Tycoon2Engine.forMap(map);
-    const vals = { ns: E.NS, board: `${E.MAP.shape.toLowerCase()} ${E.N} ô`, cash: E.fmt(E.START_CASH), cash2: E.fmt(E.START_CASH * 2), gold: E.GOLD_N, tours: E.TOURS.length, groups: E.GROUP_WIN, landmarks: E.LANDMARK_WIN };
+    const lm = E.LOAN_PKGS, pc = v => Math.round(v * 100);
+    const vals = { ns: E.NS, board: `${E.MAP.shape.toLowerCase()} ${E.N} ô`, cash: E.fmt(E.START_CASH), cash2: E.fmt(E.START_CASH * 2), gold: E.GOLD_N, tours: E.TOURS.length, groups: E.GROUP_WIN, landmarks: E.LANDMARK_WIN,
+      luck: pc(E.LUCK_CHANCE), salary: E.fmt(E.SALARY), jailfee: E.fmt(E.JAIL_FEE), busfee: E.fmt(E.BUS_FEE), festfee: E.fmt(E.FEST_FEE), taxrate: pc(E.TAX_RATE), bet: E.fmt(E.CASINO_BET),
+      lens: E.LENS.map(L => `${L.label} ${L.rounds}`).join(' · '), loan: `${E.fmt(lm[0])}–${E.fmt(lm[lm.length - 1])}`, loanint: pc(E.LOAN_INT), loanint2: pc(E.LOAN_INT), loanrounds: E.LOAN_ROUNDS,
+      mortrate: pc(E.MORT_RATE), mortint: pc(E.MORT_INT), mortint2: pc(E.MORT_INT), mortrounds: E.MORT_ROUNDS, aucfloor: pc(E.AUC_FLOOR), aucsec: Math.round(E.AUC_MS / 1000),
+      gifts: `${E.fmt(E.GIFTS[0])}–${E.fmt(E.GIFTS[E.GIFTS.length - 1])}`, teamsizes: E.TEAM_SIZES.length > 1 ? E.TEAM_SIZES.slice(0, -1).join(', ') + ' hoặc ' + E.TEAM_SIZES[E.TEAM_SIZES.length - 1] : String(E.TEAM_SIZES[0]), giftcap: pc(E.TEAM_GIFT_CAP) };
     for (const e of ov.querySelectorAll('[data-rl]')) if (e.dataset.rl in vals) e.textContent = vals[e.dataset.rl];
     $('rulesLevels').innerHTML = '<tr><th>Cấp</th><th>Chi phí xây</th><th>Phí tham quan</th></tr>' +
       E.LEVELS.slice(1).map(L => `<tr><td>${L.icon} ${L.name}</td><td>${pct(L.cost)}</td><td>${pct(L.rent)}</td></tr>`).join('');
@@ -715,12 +750,64 @@ applyFilter(CATS.some(c => c[0] === fromHash) ? fromHash : 'all');
     try { await ready(); fill(); msg.hidden = true; }
     catch (e) { msg.textContent = 'Không tải được luật chơi. Hãy mở trang này qua máy chủ và thử lại.'; }
   }
+  // Kỹ năng: tycoon-skills/{skills,icons,texts}.js are loaded only when the "🎯 Kỹ năng" section is first opened; every text comes from texts.js (numbers from the registry), set with textContent
+  // SKILLS_IN_LOBBY: true only when the skill switch + picker of the lobby (U0) is part of the game. false hides every sentence that tells players they can
+  // switch skills on / pick 2 (the descriptions stay as a preview). Keep it in step with the picker: see "Skill texts" in DEVELOPMENT.md.
+  const SKILLS_IN_LOBBY = true;
+  if (!SKILLS_IN_LOBBY) for (const e of ov.querySelectorAll('[data-needs-picker]')) e.hidden = true;
+  const sk = $('rulesSkills'), skMsg = $('rulesSkMsg'), skBody = $('rulesSkBody');
+  let skLoading = null, skDone = false;
+  const skReady = () => skLoading || (skLoading = load('tycoon-skills/skills.js').then(() => Promise.all([load('tycoon-skills/icons.js'), load('tycoon-skills/texts.js')])).catch(e => { skLoading = null; throw e; }));
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  function skRender() {
+    const T = window.TycoonSkillTexts, I = window.TycoonSkillIcons, K = window.TycoonSkills;
+    const solo = K.pool(K.REGISTRY, 'solo').length, team = K.pool(K.REGISTRY, 'team').length;
+    skBody.textContent = '';
+    for (const t of [
+      SKILLS_IN_LOBBY
+        ? `Ngoài khả năng của nhân vật (kỹ năng cố định, xem mục Nhân vật), mỗi người chơi có thể mang thêm 2 kỹ năng tùy chọn. Bật hoặc tắt ở sảnh bằng mục "Kỹ năng"; khi tắt thì ván chơi như thường. Khi bật, mỗi người chọn 2 kỹ năng khác nhau trong danh sách trước khi vào bàn: ${solo} kỹ năng khi chơi thường, ${team} kỹ năng khi chơi theo đội (thêm ${team - solo} kỹ năng Đồng Đội). Máy chọn ngẫu nhiên.`
+        : `Kỹ năng tùy chọn chưa có trong bản chơi này; đây là bản xem trước. Khi có, mỗi người chơi mang thêm 2 kỹ năng tùy chọn bên cạnh khả năng của nhân vật (${solo} kỹ năng, thêm ${team - solo} kỹ năng Đồng Đội khi chơi theo đội).`,
+      'Kỹ năng chủ động: bạn bấm dùng đúng lúc (mỗi kỹ năng ghi rõ khi nào dùng được). Kỹ năng bị động: tự kích hoạt khi điều kiện xảy ra. Kỹ năng và khả năng nhân vật hoạt động riêng, trừ vài chỗ được ghi rõ trong phần "Cần lưu ý".',
+      '"V0" là vốn ban đầu của ván (bàn vuông và bàn lục giác có V0 khác nhau, gấp đôi nếu chọn Gấp đôi). "Vòng" của một người là từ lần họ qua ô Bắt Đầu này đến lần kế tiếp; "vòng bàn" là khi mọi người đã đi một lượt. Số tiền từ kỹ năng được làm tròn đến $10.',
+      'Kỹ năng bị Khóa Kỹ Năng thì không dùng được và không kích hoạt. Chủ động nhắm một người: bị Khiên Đồng Đội chặn hoặc bị Phản Đòn quay lại (trừ ngoại lệ ghi ở từng kỹ năng).',
+    ]) skBody.appendChild(mk('p', 'rule-p', t));
+    const leg = mk('div', 'sk-legend');
+    for (const g of T.groups()) { const s = mk('span'); const ic = mk('span'); ic.innerHTML = I.svg(g.ids[0], { size: 18, title: false }); s.appendChild(ic); s.appendChild(document.createTextNode(`${g.nameVi}: ${g.meaning}`)); leg.appendChild(s); }
+    skBody.appendChild(leg);
+    const list = (title, arr, ul) => { if (!arr.length) return null; const box = mk('div'); box.appendChild(mk('h5', null, title)); if (ul === false) { box.appendChild(mk('div', null, arr[0])); return box; } const u = mk('ul'); for (const x of arr) u.appendChild(mk('li', null, x)); box.appendChild(u); return box; };
+    for (const g of T.groups()) {
+      const sec = mk('div', 'sk-group'), h = mk('h4');
+      const ic = mk('span'); ic.innerHTML = I.svg(g.ids[0], { size: 20, title: false }); h.appendChild(ic);
+      h.appendChild(document.createTextNode(g.nameVi)); h.appendChild(mk('small', null, g.meaning)); sec.appendChild(h);
+      for (const id of g.ids) {
+        const t = T.get(id), d = mk('details', 'sk-item'), sm = mk('summary');
+        const i2 = mk('span'); i2.innerHTML = I.svg(id, { size: 24, title: false }); sm.appendChild(i2);
+        const nm = mk('span'); nm.appendChild(document.createTextNode(`${t.num}. ${t.nameVi} `)); nm.appendChild(mk('span', 'sk-tag', t.kind === 'active' ? 'Chủ động' : 'Bị động'));
+        if (t.teamOnly) { nm.appendChild(document.createTextNode(' ')); nm.appendChild(mk('span', 'sk-tag', 'Chỉ chơi theo đội')); }
+        nm.appendChild(mk('span', 'sk-sum', t.summary)); /* the Han-Viet name (t.name) is hidden for now (owner request) */ sm.appendChild(nm); d.appendChild(sm);
+        const body = mk('div', 'sk-body');
+        for (const [title, v] of [['Khi nào', t.when], ['Hiệu ứng', t.effect], ['Mục tiêu', t.targets]]) if (v) { body.appendChild(mk('h5', null, title)); body.appendChild(mk('div', null, v)); }
+        for (const [title, arr] of [['Con số', t.numbers], ['Giới hạn', t.limits], ['Cần lưu ý', t.notes]]) { const b = list(title, arr); if (b) body.appendChild(b); }
+        d.appendChild(body); sec.appendChild(d);
+      }
+      skBody.appendChild(sec);
+    }
+  }
+  sk.addEventListener('toggle', async () => {
+    if (!sk.open || skDone) return;
+    skMsg.hidden = false; skMsg.textContent = 'Đang tải kỹ năng…';
+    try { await skReady(); skRender(); skDone = true; skMsg.hidden = true; }
+    catch (e) { skMsg.textContent = 'Không tải được danh sách kỹ năng. Hãy mở trang này qua máy chủ và thử lại.'; }
+  });
   $('rulesBtn').onclick = () => { show(); };
-  $('rulesClose').onclick = () => { ov.hidden = true; if (location.hash === '#luat') history.replaceState(null, '', location.pathname); };
+  $('rulesClose').onclick = () => { ov.hidden = true; if (location.hash === '#luat' || location.hash === '#luat-kynang') history.replaceState(null, '', location.pathname); };
   ov.onclick = e => { if (e.target === ov) $('rulesClose').onclick(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) $('rulesClose').onclick(); });
   for (const b of $('rulesBoards').children) b.onclick = () => show(b.dataset.map);
-  if (location.hash === '#luat') show();
+  // /#luat (the 📖 Luật link of the games' ⚙️ sheet, opened in a new tab): rules open, with the 12-events list expanded too
+  if (location.hash === '#luat') show().then(() => { const d = $('rulesEvents').closest('details'); if (d) d.open = true; });
+  // /#luat-kynang (the skill picker can link here): rules open with the 🎯 Kỹ năng section expanded (loads the skill files)
+  else if (location.hash === '#luat-kynang') show().then(() => { sk.open = true; sk.scrollIntoView(); });
 })();
 </script>
 </body>

@@ -1,0 +1,481 @@
+// Player-facing descriptions of the 25 optional skills (the skill picker and the rules page read them; docs/design/team-skills.md §5, §9 of
+// docs/design/skills-engine-integration.md). Plain Vietnamese, plain text (the caller escapes it), no HTML.
+// EVERY number in a text is interpolated from the skill registry (tycoon-skills/skills.js REGISTRY, or the `params` / `registry` option), never typed
+// into a string, so a balance change of a param flows into the texts by itself. The WORDING does not: when a skill's EFFECT changes, edit its entry
+// here (and the rules hub, and run `node tycoon-skills/test/texts.js`). See the maintenance checklist in DEVELOPMENT.md.
+//   const T = TycoonSkillTexts            (window.TycoonSkillTexts in the browser; needs window.TycoonSkills loaded before it)
+//   T.ids() -> the 25 ids (registry order)        T.groups() -> [{ group, name, nameVi, meaning, ids }]     T.PROVISIONAL -> ids whose wording depends on a PROVISIONAL engine choice
+//   T.get(id, { params, registry, v0 }) -> {
+//     id, num, name (Han-Viet), nameVi, group (1..6), groupName, kind: 'active' | 'passive', teamOnly,
+//     summary (one line, <= 90 chars), when, effect, numbers: [..], limits: [..], targets: string | null, notes: [..],
+//     used: [param keys the text interpolated]   (the test checks that every param of the registry is used) }
+//   options: params = { key: value } of THIS skill laid over the registry values (or the candidate-file shape { <id>: { params } }),
+//            registry = a registry from TycoonSkills.withSkillParams(...) (the Lab candidate), v0 = the starting cash of the table: amounts of V0 get the money value too.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./skills.js'));
+  else root.TycoonSkillTexts = factory(root.TycoonSkills);
+})(typeof self !== 'undefined' ? self : this, function (SK) {
+  'use strict';
+  if (!SK || !SK.REGISTRY) throw new Error('TycoonSkillTexts: load tycoon-skills/skills.js first (window.TycoonSkills)');
+
+  const GROUPS = {
+    1: { name: 'Survival', nameVi: 'Sinh Tồn', meaning: 'Giữ tiền và giữ mạng khi gặp nạn.' },
+    2: { name: 'Finance', nameVi: 'Tài Chính', meaning: 'Kiếm thêm tiền từ tài sản, thẻ và ngân hàng.' },
+    3: { name: 'Movement', nameVi: 'Di Chuyển', meaning: 'Đổi bước đi và xúc xắc của mình.' },
+    4: { name: 'Attack', nameVi: 'Tấn Công', meaning: 'Đánh vào tiền, thẻ và lương của đối thủ.' },
+    5: { name: 'Control', nameVi: 'Khống Chế', meaning: 'Trói chân, khóa kỹ năng, đặt bẫy.' },
+    6: { name: 'Team', nameVi: 'Đồng Đội', meaning: 'Chỉ dùng ở Chơi theo đội, phối hợp với đồng đội.' },
+  };
+  // ids whose wording rests on a choice the design docs still call PROVISIONAL (skills-engine-integration §9.1 / §9.5-§9.10). Revisit these first when the owner decides.
+  //  kimdan / thienhang / tamlinh: rounding and formula of the refund / bonus / share (formulas still in the engine, 9.1 last paragraph)
+  //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
+  //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
+  //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
+  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu']);
+
+  // ── number formatting (the test imports these to know what a value looks like in a text) ──
+  const num = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
+  const pct = x => num(x * 100) + '%';
+  const mult = x => '×' + num(x);
+  const times = n => n + ' lần';
+  const turns = n => n + ' lượt';
+  const money = n => '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const range = (a, b) => (a === b ? String(a) : a + '–' + b);
+
+  // ── the entries: (p = params with usage tracking, h = helpers) -> { summary, when, effect, numbers, limits?, targets?, notes } ──
+  const ENTRIES = {
+    hoancot: (p, h) => ({
+      summary: `Khi vỡ nợ, bán đất cho ngân hàng được ${pct(p.sellRate)} số tiền đã đầu tư.`,
+      when: `Tự động, khi bạn không đủ tiền trả một khoản bắt buộc (phí thuê, thuế, tiền bị lấy, khoản vay đến hạn...), ${p.uses === 1 ? 'chỉ ở khoản nợ đầu tiên' : `ở ${times(p.uses)} đầu tiên bạn lâm nợ`}.`,
+      effect: `Trong khoản nợ đó, mỗi miếng đất bạn bán cho ngân hàng được trả ${pct(p.sellRate)} số tiền đã đầu tư vào nó, thay cho mức thường (một nửa). Việc xét phá sản cũng tính theo giá này: nếu bán hết đất theo giá mới mà đủ trả nợ thì bạn không bị phá sản.`,
+      numbers: [`Giá bán đất: ${pct(p.sellRate)} vốn đã đầu tư (mức thường là một nửa)`],
+      limits: [`Mỗi lần dùng chỉ áp dụng cho đúng một khoản nợ: ${p.uses === 1 ? 'khoản nợ đầu tiên' : `${p.uses} khoản nợ đầu tiên`} mà đồng đội (nếu có) không giúp nổi.`],
+      targets: null,
+      notes: [
+        'Kích hoạt tự động ngay khi vỡ nợ. Dù sau đó bạn chưa bán miếng đất nào thì lượt dùng vẫn mất.',
+        'Hết hiệu lực khi nợ được trả xong, khi bạn phá sản, hoặc khi Người Bảo Hiểm cứu bạn.',
+        `Chỉ áp dụng khi bán đất trong lúc đang nợ. Không áp dụng cho đấu giá hay thế chấp tự nguyện.`,
+        `Nếu đồng đội có ${h.nm('dongsinh')} và giúp đủ thì khoản thiếu được lấp trước, và bạn chưa mất lượt dùng.`,
+      ],
+    }),
+
+    bequan: (p, h) => ({
+      summary: 'Bỏ lượt tung xúc xắc để đối thủ không lấy được tiền của bạn.',
+      when: `Lượt của bạn, trước lần tung xúc xắc đầu tiên. Không dùng được khi đang ở Côn Đảo.`,
+      effect: `Bạn không tung xúc xắc, đứng yên tại ô hiện tại (không xử lý ô đó) và kết thúc lượt. ${p.turns === 1 ? 'Từ giờ đến khi bắt đầu lượt kế tiếp của bạn' : `Trong ${turns(p.turns)} đầy đủ kế tiếp của bạn (hết bảo vệ khi bắt đầu lượt thứ ${p.turns + 1})`}, bạn không bị mất tiền vì kỹ năng, khả năng nhân vật hay thẻ Cơ Hội của đối thủ.`,
+      numbers: [`Thời gian bảo vệ: ${p.turns === 1 ? 'đến đầu lượt kế tiếp của bạn' : turns(p.turns) + ' đầy đủ'}`],
+      limits: [],
+      targets: null,
+      notes: [
+        'Chỉ bảo vệ TIỀN. Bị Cảnh Sát bắt vào Côn Đảo, bị Kiến Trúc Sư kéo đi, bị Hoán Đổi hay Đóng Băng, và các thẻ làm hại đất (đổi, ép bán, phá dỡ) vẫn có hiệu lực.',
+        'Hiệp Đạo nhắm vào bạn thì không lấy được gì và không đổi sang người khác. Kiến Trúc Sư vẫn kéo quân cờ của bạn nhưng không lấy được tiền.',
+        'Không chặn các khoản bạn tự phải trả như phí thuê hay thuế.',
+        h.replaceRoll,
+        'Không dùng được khi bạn đang có sẵn hiệu ứng bảo vệ này.',
+      ],
+    }),
+
+    kimdan: (p, h) => ({
+      summary: `Mỗi khoản bắt buộc từ ${pct(p.minPaymentV0)} V0 trở lên được ngân hàng hoàn ${pct(p.refundRate)}.`,
+      when: `Tự động, mỗi khi bạn phải trả một khoản BẮT BUỘC từ ${pct(p.minPaymentV0)} vốn ban đầu (V0) trở lên: phí thuê, thuế, phí qua đường (${h.nm('mailo')}), tiền bị đối thủ lấy bằng nhân vật hay kỹ năng, tiền phải đưa vì thẻ Cơ Hội, lãi khoản vay đến hạn.`,
+      effect: `Ngân hàng hoàn lại cho bạn ${pct(p.refundRate)} của khoản vừa trả.`,
+      numbers: [`Hoàn lại: ${pct(p.refundRate)} khoản phải trả`, `Chỉ tính từ ${pct(p.minPaymentV0)} V0 trở lên${h.v0of(p.minPaymentV0)}`],
+      limits: ['Khoản nhỏ hơn ngưỡng không kích hoạt và không mất lượt dùng.'],
+      targets: null,
+      notes: [
+        'Không tính: mua đất, xây nhà, mua lại đất; phí tự nguyện (ra tù, vé xe, lễ hội); cược sòng bài; quà tặng; thu nhập bị mất (như lương bị Chặn Lương).',
+        'Khoản vay đến hạn: chỉ phần lãi được tính, không phải tiền gốc. Thế chấp không có khoản bắt buộc nào để hoàn.',
+        'Thẻ Sinh nhật: mỗi người chỉ đưa một khoản nhỏ nên thường không đạt ngưỡng.',
+        'Không hoàn khi nợ kết thúc bằng phá sản hay bằng việc Người Bảo Hiểm cứu.',
+        'Tiền hoàn làm tròn đến $10. Tiền hoàn không kích hoạt thêm hiệu ứng tiền nào khác.',
+      ],
+    }),
+
+    nguctrung: (p, h) => ({
+      summary: `Sau khi ra Côn Đảo, nước đi đầu tiên được chọn thêm 0 đến ${p.maxExtra} ô.`,
+      when: 'Ở nước đi đầu tiên bằng xúc xắc sau khi bạn rời Côn Đảo, dù bạn ra bằng cách nào (đổ đôi, nộp phí, thẻ ra tù, hết hạn, sự kiện Đại Xá, nhân vật Du Khách).',
+      effect: `Sau khi xúc xắc rơi, bạn được chọn đi thêm từ 0 đến ${p.maxExtra} ô, cộng vào tổng xúc xắc.`,
+      numbers: [`Đi thêm: 0 đến ${p.maxExtra} ô`],
+      limits: ['Chọn +0 thì không mất lượt dùng.'],
+      targets: null,
+      notes: [
+        'Chỉ áp dụng cho nước đi đầu tiên bằng xúc xắc sau khi ra tù. Nếu bạn ra tù bằng đổ đôi thì chính nước đi đó là nước đi đầu tiên.',
+        `Đi bằng ${h.nm('sucdia')} hay ${h.nm('dihinh')} xen giữa không làm mất cơ hội này (chúng không dùng xúc xắc).`,
+        'Không áp dụng ở lần tung thêm sau khi ra đôi.',
+        'Số ô cộng thêm tính vào tổng trước các hiệu ứng nhân vật: Tay Đua nhân đôi cả phần này.',
+      ],
+    }),
+
+    nhatban: (p, h) => ({
+      summary: `Gom đủ một nhóm màu thì ngân hàng thưởng ${pct(p.rate)} tổng giá gốc của nhóm.`,
+      when: 'Tự động, ngay khi bạn trở thành chủ của cả một nhóm màu, bằng bất cứ cách nào: mua, mua lại, đổi đất bằng thẻ, Hacker, đấu giá.',
+      effect: `Ngân hàng trả cho bạn ${pct(p.rate)} tổng giá gốc (giá mua đất, chưa tính tiền xây nhà) của các thành phố trong nhóm màu đó.`,
+      numbers: [`Thưởng: ${pct(p.rate)} tổng giá gốc của nhóm màu`],
+      limits: [`Mỗi nhóm màu thưởng tối đa ${times(p.uses)} cho bạn trong cả ván, kể cả khi bạn mất rồi lấy lại nhóm đó.`],
+      targets: null,
+      notes: [
+        'Điểm du lịch không phải nhóm màu nên không được thưởng.',
+        'Tiền thưởng làm tròn đến $10 và được trả trước khi xét thắng.',
+        'Nếu lúc hoàn thành nhóm bạn đang bị Khóa Kỹ Năng, bạn được thưởng ở lần kiểm tra sở hữu đầu tiên sau khi hết khóa.',
+      ],
+    }),
+
+    mailo: (p, h) => ({
+      summary: `Đối thủ đi ngang Biểu tượng của bạn phải nộp ${pct(p.tollRate)} phí thuê của nó.`,
+      when: 'Khi một đối thủ ĐI QUA (không dừng lại) Biểu tượng của bạn (thành phố đã xây tới cấp cao nhất).',
+      effect: `Đối thủ đó nộp cho bạn ${pct(p.tollRate)} phí thuê hiện tại của Biểu tượng. Mỗi nước đi chỉ thu tối đa ${times(p.maxPerMove)} (lấy Biểu tượng có phí cao nhất trong số đã đi qua).`,
+      numbers: [`Phí qua đường: ${pct(p.tollRate)} phí thuê của Biểu tượng`, `Tối đa ${times(p.maxPerMove)} mỗi nước đi`],
+      limits: ['Không giới hạn số lần trong ván.'],
+      targets: null,
+      notes: [
+        'Dừng đúng ô Biểu tượng thì trả phí thuê bình thường, không phải phí qua đường.',
+        'Chỉ tính khi đi từng ô: xúc xắc, Đi Đường Tắt, thẻ "đi tới", Bến Xe, đi lùi. Không tính khi bay (Phi Công, vé máy bay), Hoán Đổi, Hội Quân, bị Kiến Trúc Sư kéo, hay bị bẫy chặn trước Biểu tượng.',
+        'Đối thủ không đủ tiền thì trả số đang có, không bị ghi nợ. Biểu tượng đang thế chấp vẫn thu.',
+        'Phí tính theo phí thuê phía chủ đất, các giảm giá của người trả không áp dụng. Đồng đội của bạn không phải trả.',
+        `Với người trả đây là khoản bắt buộc nên ${h.nm('kimdan')} của họ có thể hoàn tiền; nhưng ${h.nm('tamlinh')} không chia phần (phí qua đường không phải phí thuê).`,
+      ],
+    }),
+
+    thienhang: (p, h) => ({
+      summary: `Nhận tiền từ thẻ Cơ Hội thì ngân hàng cộng thêm ${pct(p.bonusRate)} số đó.`,
+      when: 'Tự động, khi bạn nhận tiền từ một thẻ Cơ Hội (thẻ Quỹ Thuế, thẻ Sinh nhật).',
+      effect: `Ngân hàng cộng thêm cho bạn ${pct(p.bonusRate)} số tiền bạn vừa nhận.`,
+      numbers: [`Thưởng thêm: ${pct(p.bonusRate)} số tiền nhận từ thẻ`],
+      limits: [`Tối đa ${times(p.uses)} mỗi vòng (vòng tính từ lần bạn đi qua ô Bắt Đầu này đến lần kế tiếp).`],
+      targets: null,
+      notes: [
+        'Không áp dụng cho lì xì Tết và các quà của sự kiện, không áp dụng cho lương hay tiền nhận từ kỹ năng khác.',
+        'Thẻ Sinh nhật: phần thưởng tính trên tổng số tiền cả thẻ mang lại.',
+        'Thẻ Quỹ Thuế hiện chưa có mức trần thưởng.',
+        'Tiền thưởng làm tròn đến $10.',
+      ],
+    }),
+
+    hoathach: (p, h) => ({
+      summary: `Bấm để nhận ngay ${pct(p.amountV0)} vốn ban đầu từ ngân hàng.`,
+      when: 'Khi bạn muốn: trong lượt của bạn trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi), hoặc khi đang bị nợ.',
+      effect: `Ngân hàng đưa bạn ${pct(p.amountV0)} vốn ban đầu (V0)${h.v0of(p.amountV0)}.`,
+      numbers: [`Số tiền nhận: ${pct(p.amountV0)} V0${h.v0of(p.amountV0)}`],
+      limits: [],
+      targets: null,
+      notes: [
+        'Không thay lần tung: dùng xong bạn vẫn tung xúc xắc bình thường.',
+        'Khi đang nợ: tiền chỉ được cộng vào ví, khoản nợ không tự động được trả. Bạn phải tự bấm trả nợ.',
+        'Nếu bán hết tài sản và vay hết mức vẫn không đủ trả thì bạn bị phá sản ngay, không có cơ hội dùng kỹ năng này.',
+        'Số tiền làm tròn đến $10; làm tròn ra 0 thì không có gì xảy ra.',
+      ],
+    }),
+
+    sucdia: (p, h) => ({
+      summary: `Thay lần tung: tự chọn đi tiến ${range(p.minSteps, p.maxSteps)} ô.`,
+      when: 'Lượt của bạn, trước lần tung xúc xắc đầu tiên. Không dùng được khi đang ở Côn Đảo.',
+      effect: `Thay vì tung xúc xắc, bạn chọn đi tiến ${range(p.minSteps, p.maxSteps)} ô. Đi như bình thường: qua Bắt Đầu nhận lương, gặp phí qua đường, gặp bẫy.`,
+      numbers: [`Bước đi: ${range(p.minSteps, p.maxSteps)} ô`],
+      limits: [],
+      targets: null,
+      notes: [
+        'Tính như nước đi không phải đôi: bạn không được tung thêm lượt.',
+        'Không tính là một lần tung: hiệu ứng xúc xắc của nhân vật (Tay Đua, Vũ Công, Ngộ Không) không áp dụng.',
+        'Đi từng ô nên Cảnh Sát, Kẻ Cướp và các hiệu ứng khi đi qua ô vẫn kích hoạt.',
+        h.replaceRoll,
+      ],
+    }),
+
+    thoikhong: (p, h) => ({
+      summary: 'Không ưng kết quả xúc xắc thì tung lại cả hai viên, và phải dùng kết quả mới.',
+      when: 'Sau khi xúc xắc đã rơi, trước khi đi. Dùng được ở bất kỳ lần tung nào trong lượt, kể cả lần tung thêm sau khi ra đôi. Không dùng được khi đang ở Côn Đảo.',
+      effect: 'Tung lại cả hai viên xúc xắc một lần. Kết quả mới là kết quả bắt buộc phải dùng.',
+      numbers: [],
+      limits: [`Tối đa ${times(p.uses)} mỗi vòng (vòng tính từ lần bạn đi qua ô Bắt Đầu này đến lần kế tiếp). Giới hạn tính chung cho mọi lần tung trong lượt.`],
+      targets: null,
+      notes: [
+        'Mọi hệ quả của xúc xắc (ra đôi, ba đôi liền bị vào Côn Đảo, thưởng của Ngộ Không, đếm lượt của Tay Đua) chỉ tính trên kết quả CUỐI CÙNG.',
+        'Đổi từ đôi sang không đôi thì bạn mất lượt tung thêm; đổi sang đôi thì có.',
+        'Lần tung lại là một lần tung bình thường: thẻ Chẵn/Lẻ không áp dụng cho nó.',
+      ],
+    }),
+
+    thienco: (p, h) => ({
+      summary: `Chỉnh tổng xúc xắc cộng hoặc trừ ${p.delta}.`,
+      when: 'Sau khi xúc xắc đã rơi, trước khi đi. Dùng được ở bất kỳ lần tung nào trong lượt, kể cả lần tung thêm sau khi ra đôi, miễn là lần đó có nước đi.',
+      effect: `Bạn chọn cộng hoặc trừ ${p.delta} vào tổng hai viên xúc xắc. Luôn đi ít nhất ${p.minMove} ô.`,
+      numbers: [`Chỉnh: cộng hoặc trừ ${p.delta}`, `Đi tối thiểu ${p.minMove} ô`],
+      limits: [],
+      targets: null,
+      notes: [
+        'Đôi hay không đôi vẫn do hai viên xúc xắc quyết định, không đổi theo phần chỉnh.',
+        'Tay Đua và Vũ Công tính trên tổng đã chỉnh.',
+        `Có thể dùng cùng ${h.nm('nguctrung')}: hai phần cộng dồn.`,
+      ],
+    }),
+
+    dihinh: (p, h) => ({
+      summary: 'Thay lần tung: đổi chỗ với một đối thủ, bạn xử lý ô mới như vừa đi tới.',
+      when: 'Lượt của bạn, trước lần tung xúc xắc đầu tiên. Không dùng được khi đang ở Côn Đảo.',
+      effect: 'Bạn và mục tiêu đổi chỗ cho nhau. Bạn xử lý ô mới như vừa đi tới (trả phí thuê, được mua đất...). Mục tiêu chỉ bị chuyển chỗ và không xử lý gì. Không có lương.',
+      numbers: [],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, không ở Côn Đảo (kể cả người vừa được thả nhưng còn đứng ở ô Côn Đảo), không đứng cùng ô với bạn.',
+      notes: [
+        'Nếu ô mới của bạn là ô vào Côn Đảo thì bạn vào Côn Đảo.',
+        `Nếu bị chặn bởi ${h.nm('songlong')} hoặc bị ${h.nm('cankhon')} phản lại thì không ai di chuyển, nhưng bạn vẫn mất lượt dùng, mất lượt tung và kết thúc lượt.`,
+        'Đây là di chuyển nhảy chứ không đi từng ô: Cảnh Sát, Kẻ Cướp và phí qua đường không kích hoạt.',
+        'Vé xe, vé bay và các hiệu ứng khác của mục tiêu được giữ nguyên.',
+        h.replaceRoll,
+      ],
+    }),
+
+    phongtoa: (p, h) => ({
+      summary: `Mục tiêu không được mua, xây, nâng cấp hay cướp đất trong ${turns(p.turns)} kế tiếp của họ.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Trong ${turns(p.turns)} kế tiếp của mục tiêu, họ không thể mua đất hay điểm du lịch, xây hoặc nâng cấp nhà (kể cả nâng cấp ở ô Bắt Đầu và thẻ nâng cấp miễn phí), hay mua lại (cướp) thành phố của người khác.`,
+      numbers: [`Thời gian: ${turns(p.turns)} kế tiếp của mục tiêu`],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, chưa bị phong tỏa.',
+      notes: [
+        'Chặn cả việc cướp đất của nhân vật Hacker trong những lượt đó.',
+        'Thẻ Cơ Hội đổi đất vẫn có thể giúp mục tiêu lấy đất, không bị chặn.',
+        'Mục tiêu vẫn trả phí thuê, vẫn đi và vẫn dùng kỹ năng bình thường.',
+        'Các lượt tính là những lượt đầy đủ bắt đầu SAU khi bạn dùng kỹ năng.',
+      ],
+    }),
+
+    dieuthu: (p, h) => ({
+      summary: `Lấy ${p.takeCount} thẻ do bạn chọn loại từ tay một đối thủ.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi). Không thay lần tung.',
+      effect: `Bạn chọn một loại thẻ (vé miễn phí, phiếu giảm nửa phí, khiên bảo vệ thành phố, thẻ ra tù hoặc thẻ Chẵn/Lẻ) và lấy ${p.takeCount} thẻ loại đó từ mục tiêu.`,
+      numbers: [`Số thẻ lấy: ${p.takeCount}`, `Thẻ Chẵn/Lẻ: bạn giữ tối đa ${p.parityCap}`],
+      limits: [],
+      targets: 'Một đối thủ đang giữ ít nhất một thẻ thuộc loại bạn chọn.',
+      notes: [
+        `Thẻ Chẵn/Lẻ: bạn không giữ quá ${p.parityCap} thẻ. Đã đủ ${p.parityCap} thẻ thì không lấy thêm loại này được.`,
+        `Mục tiêu có ít thẻ hơn số bạn lấy thì bạn lấy hết số thẻ họ có.`,
+        `Nếu mục tiêu có ${h.nm('cankhon')}: gương quay lại, mục tiêu lấy ${p.reflectCount} thẻ NGẪU NHIÊN của bạn (thẻ nào cũng như nhau; bạn không có thẻ thì không mất gì). Lượt dùng và gương vẫn mất.`,
+        `Bị ${h.nm('songlong')} chặn: không thẻ nào bị lấy, lượt dùng vẫn mất.`,
+        'Khiên bảo vệ thành phố (thẻ Cơ Hội) khác với khiên của Khiên Đồng Đội. Nó có thể bị trộm, kể cả khiên khởi đầu của nhân vật Thám Tử.',
+        'Mục tiêu đang bị khóa, đóng băng hay đang có khiên vẫn bị trộm thẻ bình thường.',
+      ],
+    }),
+
+    tauhoa: (p, h) => ({
+      summary: `Khoản phí thuê kế tiếp mục tiêu phải trả bị nhân ${mult(p.rentMult)}.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Khoản phí thuê kế tiếp mà mục tiêu phải trả (cho bất kỳ đối thủ nào của họ) bị nhân ${mult(p.rentMult)}.`,
+      numbers: [`Phí thuê kế tiếp của mục tiêu: ${mult(p.rentMult)}`],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, chưa mang dấu tăng giá.',
+      notes: [
+        'Hiệu ứng kéo dài đến khi mục tiêu thật sự trả một khoản phí thuê. Phí bằng 0, đi bằng vé miễn phí hoặc được miễn của Lãng Tử thì chưa tính là đã dùng.',
+        'Vé giảm nửa phí tính trên mức đã tăng.',
+        `Bị ${h.nm('songlong')} chặn. KHÔNG bị ${h.nm('cankhon')} phản lại (đây không phải đòn nhắm một người).`,
+        'Không có phí thuê giữa đồng đội nên không tiêu hao hiệu ứng khi mục tiêu đi vào đất đồng đội.',
+      ],
+    }),
+
+    tietlo: (p, h) => ({
+      summary: `Lần nhận lương kế tiếp của mục tiêu bị cắt ${pct(p.cutRate)}, phần cắt chuyển cho bạn.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Lần nhận lương kế tiếp của mục tiêu ở ô Bắt Đầu bị cắt ${pct(p.cutRate)}, và phần bị cắt chuyển cho bạn.`,
+      numbers: [`Phần lương bị cắt: ${pct(p.cutRate)}`],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, chưa bị cắt lương.',
+      notes: [
+        'Hiệu ứng kéo dài đến khi mục tiêu thật sự nhận lương. Mỗi người chỉ mang một dấu cắt lương cùng lúc.',
+        'Tính trên lương sau khi nhân các hệ số của Siêu MC, Tết và Phượng Hoàng; không cắt phần thưởng của Nhà Sưu Tầm.',
+        'Đây là thu nhập bị mất chứ không phải khoản mục tiêu phải trả nên không có tiền hoàn của Hoàn Tiền.',
+        'Tiền cắt làm tròn đến $10.',
+      ],
+    }),
+
+    diavong: (p, h) => ({
+      summary: `Đặt bẫy lên đất của bạn: đối thủ đi ngang có ${pct(p.chance)} khả năng bị chặn lại.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Bạn đặt bẫy lên một ô đất của mình trong ${p.laps} vòng của bạn. Đối thủ ĐI QUA ô đó có ${pct(p.chance)} khả năng bị dừng lại ngay tại ô. Nước đi kết thúc ở đó và ô được xử lý bình thường (trả phí thuê, được mua lại...). Không mất thêm phí.`,
+      numbers: [`Khả năng chặn: ${pct(p.chance)} mỗi lần có đối thủ đi qua`, `Thời gian: ${p.laps} vòng của bạn`],
+      limits: [`Mỗi ô chỉ có một bẫy. Bẫy hết khi bạn đi qua ô Bắt Đầu (tính cả phần vòng dở dang từ lúc đặt).`],
+      targets: 'Một thành phố hoặc điểm du lịch của chính bạn, chưa có bẫy và không đang thế chấp.',
+      notes: [
+        'Đối thủ chỉ dừng ĐÚNG ô có bẫy thì xử lý ô bình thường: bẫy không kích hoạt và vẫn còn.',
+        'Bẫy mất khi kích hoạt, khi hết thời gian, khi ô đổi chủ hoặc khi bạn phá sản. Chủ cũ lấy lại ô thì bẫy cũng không sống lại.',
+        'Bẫy không bao giờ chặn bạn hay đồng đội. Nó làm kết thúc chuỗi đôi của người bị chặn, và người đó không có lương nếu chưa tới ô Bắt Đầu.',
+        'Chỉ có tác dụng khi đối thủ đi từng ô; bay, Hoán Đổi, Hội Quân không bị chặn.',
+        'Ô đã đặt bẫy rồi mới thế chấp thì bẫy vẫn hoạt động. Khi bạn bị Khóa Kỹ Năng, bẫy đã đặt vẫn hoạt động.',
+      ],
+    }),
+
+    dinhthan: (p, h) => ({
+      summary: `Mục tiêu không tung xúc xắc và không đi trong ${turns(p.turns)} kế tiếp.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Trong ${turns(p.turns)} kế tiếp của mục tiêu, họ không tung xúc xắc và không di chuyển.`,
+      numbers: [`Thời gian: ${turns(p.turns)} kế tiếp của mục tiêu`],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, không ở Côn Đảo, chưa bị đóng băng.',
+      notes: [
+        'Các việc bắt buộc đầu lượt vẫn diễn ra (lãi của Chủ Ngân Hàng, sự kiện, khoản vay đến hạn). Vé xe, vé bay đang chờ được giữ cho lượt sau.',
+        'Mục tiêu không đi nên không thể mua hay xây thêm trong lượt đó, nhưng vẫn dùng được kỹ năng không cần đi.',
+        'Nếu mục tiêu bị bắt vào Côn Đảo sau khi bạn đóng băng, lượt đóng băng vẫn bị tính và bộ đếm tù không tăng.',
+        'Các lượt tính là những lượt đầy đủ bắt đầu SAU khi bạn dùng kỹ năng.',
+      ],
+    }),
+
+    phongan: (p, h) => ({
+      summary: `Khóa kỹ năng của mục tiêu đến khi họ qua Bắt Đầu hoặc sau ${p.maxRounds} vòng bàn.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Hai kỹ năng tùy chọn của mục tiêu bị khóa cho đến khi họ đi qua ô Bắt Đầu, hoặc sau ${p.maxRounds} vòng bàn, cái nào đến trước. Khi bị khóa, kỹ năng chủ động không dùng được, kỹ năng bị động không kích hoạt, và lượt dùng không bị trừ. Kỹ năng Đồng Đội của họ cũng bị khóa.`,
+      numbers: [`Thời gian khóa: tối đa ${p.maxRounds} vòng bàn (tính cả vòng bạn dùng)`],
+      limits: ['"Vòng bàn" là khi mọi người đã đi một lượt.'],
+      targets: 'Một đối thủ còn trong ván, chưa bị khóa kỹ năng.',
+      notes: [
+        'Hiệu ứng đã đặt từ trước vẫn còn: gương đã dựng, khiên, bẫy, vùng miễn trả giá.',
+        'Không ảnh hưởng khả năng của nhân vật (kỹ năng cố định).',
+        `Người đang bị khóa khi gặp nợ thì ${h.nm('hoancot')} của họ không kích hoạt.`,
+      ],
+    }),
+
+    cankhon: (p, h) => ({
+      summary: 'Dựng sẵn gương: đòn tấn công một mục tiêu kế tiếp nhắm vào bạn bị quay lại kẻ tấn công.',
+      when: 'Lượt của bạn, trước khi tung xúc xắc. Gương dựng sẵn và đứng đó đến khi dùng.',
+      effect: `Đòn tấn công đơn mục tiêu kế tiếp nhắm vào bạn bị quay ngược lại kẻ tấn công, với đúng các thông số của nó.`,
+      numbers: [],
+      limits: ['Gương không hết hạn, chỉ mất khi đã phản một đòn.'],
+      targets: null,
+      notes: [
+        `Phản được: ${h.names(h.reg.list.filter(d => d.tags.includes('attack.single') && d.id !== 'cankhon').map(d => d.id))}.`,
+        `KHÔNG phản: ${h.names(h.reg.list.filter(d => d.kind === 'active' && (d.tags.includes('debuff.rent') || d.tags.includes('rent.mod') || d.tags.includes('trap'))).map(d => d.id))}, khả năng của nhân vật và thẻ Cơ Hội.`,
+        'Đòn đã bị phản không phản lại lần nữa, nhưng có thể bị khiên của kẻ tấn công chặn.',
+        'Hoán Đổi bị phản thì không ai di chuyển (kẻ tấn công vẫn mất lượt).',
+        'Không dựng được khi gương đang có sẵn. Khóa Kỹ Năng không gỡ gương đã dựng.',
+      ],
+    }),
+
+    cuucung: (p, h) => ({
+      summary: `Ô của bạn trong ${p.laps} vòng: đối thủ dừng lại phải trả đủ phí, không dùng được giảm giá.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Bạn chọn một ô đất của mình. Trong ${p.laps} vòng của bạn, đối thủ dừng ở ô đó phải trả ĐỦ phí thuê: không dùng được vé miễn phí hay phiếu giảm nửa phí (vé không bị mất), và mọi giảm giá của người trả bị bỏ qua (Cô Tiên, Lãng Tử, Du Khách).`,
+      numbers: [`Thời gian: ${p.laps} vòng của bạn`],
+      limits: ['Mỗi ô chỉ có một vùng. Vùng hết khi bạn đi qua ô Bắt Đầu (tính cả phần vòng dở dang từ lúc đặt).'],
+      targets: 'Một thành phố hoặc điểm du lịch của chính bạn, chưa có vùng và không đang thế chấp.',
+      notes: [
+        'Hiệu ứng của ô (dịch bệnh, mất điện) và các hệ số phía chủ đất vẫn tính như thường.',
+        'Có thể nằm cùng ô với bẫy Thiên La Địa Võng.',
+        'Vùng mất khi ô đổi chủ hoặc khi bạn phá sản. Không có tác dụng với đồng đội.',
+        `Không bị ${h.nm('songlong')} chặn hay ${h.nm('cankhon')} phản lại (không nhắm người). Khi bạn bị Khóa Kỹ Năng, vùng đã đặt vẫn hoạt động.`,
+      ],
+    }),
+
+    tamlinh: (p, h) => ({
+      summary: `Mỗi lần bạn nhận phí thuê, ngân hàng trả đồng đội ${pct(p.shareRate)} số đó.`,
+      when: 'Tự động, mỗi lần bạn NHẬN phí thuê từ một đối thủ.',
+      effect: `Ngân hàng trả cho đồng đội của bạn ${pct(p.shareRate)} số phí thuê đó. Tiền này do ngân hàng chi, bạn không bị trừ gì.`,
+      numbers: [`Phần chia cho đồng đội: ${pct(p.shareRate)} phí thuê nhận được`],
+      limits: ['Không giới hạn số lần trong ván.'],
+      targets: null,
+      notes: [
+        `Chỉ tính phí thuê. Phí qua đường của ${h.nm('mailo')} không phải phí thuê nên không chia.`,
+        'Tính trên số tiền thực nhận (đã nhân ×2, ×1,2, giảm nửa bằng vé...).',
+        'Chỉ có tác dụng khi bạn không bị Khóa Kỹ Năng. Đồng đội đang bị khóa hay đóng băng vẫn nhận được.',
+        'Tiền chia làm tròn đến $10; làm tròn ra 0 thì không có gì xảy ra. Tiền chia không kích hoạt thêm hiệu ứng tiền nào khác.',
+      ],
+    }),
+
+    songlong: (p, h) => ({
+      summary: `Cả hai đồng đội nhận ${p.shields} khiên, mỗi khiên chặn một đòn kỹ năng nhắm vào mình.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
+      effect: `Cả bạn và đồng đội mỗi người nhận ${p.shields} khiên. Một khiên chặn đòn kế tiếp nhắm vào chủ khiên thuộc loại tấn công một người hoặc ${h.nm('tauhoa')}, rồi biến mất.`,
+      numbers: [`Số khiên mỗi người: ${p.shields}`],
+      limits: ['Khiên tồn tại đến khi bị dùng.'].concat(p.uses > 1 ? ['Dùng nhiều lần thì khiên cộng dồn.'] : []),
+      targets: null,
+      notes: [
+        'Chỉ chặn đòn của KỸ NĂNG. Khả năng của nhân vật và thẻ Cơ Hội có cách phòng thủ riêng (Luật Sư, Thám Tử, thẻ khiên).',
+        'Đòn bị chặn thì kẻ tấn công vẫn mất lượt dùng.',
+        'Nếu đồng đội đã bị loại khỏi ván thì chỉ mình bạn nhận khiên.',
+        `Không chặn ${h.nm('cuucung')}, ${h.nm('diavong')} (không nhắm người) và không chặn khi chính đồng đội dùng kỹ năng lên bạn (đồng đội không phải đối thủ).`,
+      ],
+    }),
+
+    dongsinh: (p, h) => ({
+      summary: `Đồng đội thiếu tiền trả nợ thì bạn tự động chuyển giúp tối đa ${pct(p.capV0)} V0.`,
+      when: `Tự động, khi đồng đội của bạn không đủ tiền trả một khoản bắt buộc (cùng điều kiện với ${h.nm('hoancot')}).`,
+      effect: `Bạn tự động chuyển cho đồng đội số nhỏ nhất trong ba số: ${pct(p.capV0)} vốn ban đầu (V0)${h.v0of(p.capV0)}, số tiền đồng đội còn thiếu, và số tiền mặt bạn đang có.`,
+      numbers: [`Mức viện trợ tối đa: ${pct(p.capV0)} V0${h.v0of(p.capV0)}`],
+      limits: [],
+      targets: null,
+      notes: [
+        'Chuyển được 0 đồng thì không mất lượt dùng.',
+        'Bạn phải còn trong ván và không bị Khóa Kỹ Năng. Đồng đội đang bị đóng băng vẫn được giúp.',
+        'Khoản chuyển không tính là quà tặng nên không dính giới hạn tặng quà giữa đồng đội.',
+        'Nếu đã giúp mà vẫn thiếu, đồng đội phải bán đất như thường.',
+        'Số tiền làm tròn đến $10.',
+      ],
+    }),
+
+    tamhuu: (p, h) => ({
+      summary: 'Thay lần tung: nhảy tới ô của đồng đội và xử lý ô đó như vừa đi tới.',
+      when: 'Lượt của bạn, trước lần tung xúc xắc đầu tiên. Không dùng được khi đang ở Côn Đảo.',
+      effect: 'Bạn nhảy thẳng tới ô đồng đội đang đứng và xử lý ô đó như vừa đi tới. Đất của đồng đội không phải trả phí thuê. Không có lương, kể cả khi nhảy qua ô Bắt Đầu.',
+      numbers: [],
+      limits: [],
+      targets: 'Đồng đội còn trong ván, không ở Côn Đảo (kể cả người vừa được thả nhưng còn đứng ở ô Côn Đảo), không đứng cùng ô với bạn.',
+      notes: [
+        'Ô của đối thủ thì bạn trả phí; ô trống thì bạn được đề nghị mua.',
+        'Đây là di chuyển nhảy: Cảnh Sát, Kẻ Cướp và phí qua đường không kích hoạt; Bẫy cũng không chặn được.',
+        'Không bị chặn hay phản (đồng đội không phải đối thủ). Đồng đội đang bị khóa, đóng băng hay mang hiệu ứng vẫn là mục tiêu hợp lệ và hiệu ứng của họ giữ nguyên.',
+        'Dùng xong thì chuỗi đôi kết thúc.',
+        h.replaceRoll,
+      ],
+    }),
+  };
+
+  // ── assembly ──
+  function paramsOf(reg, id, opt) {
+    const base = reg.byId[id].params, out = Object.assign({}, base);
+    let o = opt && opt.params;
+    if (o && typeof o === 'object' && o[id] && typeof o[id] === 'object' && o[id].params) o = o[id].params; // candidate-file shape { <id>: { params } }
+    if (o && typeof o === 'object') for (const k of Object.keys(o)) if (k in base) { if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error('TycoonSkillTexts: param ' + k + ' must be a finite number'); out[k] = o[k]; }
+    return out;
+  }
+  function limitsOf(d, p, used) {
+    const lim = d.limit, out = [];
+    const u = () => { used.add('uses'); return p.uses; };
+    if (lim.per === 'match') out.push(`Dùng tối đa ${times(u())} trong cả ván.`);
+    else if (lim.per === 'lap') u();
+    else if (lim.per === 'group') u();
+    else out.push('Không giới hạn số lần.');
+    return out;
+  }
+  function get(id, opt) {
+    const reg = (opt && opt.registry) || SK.REGISTRY;
+    const d = reg.byId[id];
+    if (!d || !ENTRIES[id]) throw new Error('TycoonSkillTexts: unknown skill id ' + id);
+    const vals = paramsOf(reg, id, opt), used = new Set(), p = {};
+    for (const k of Object.keys(vals)) Object.defineProperty(p, k, { enumerable: true, get() { used.add(k); return vals[k]; } });
+    const v0 = opt && typeof opt.v0 === 'number' && opt.v0 > 0 ? opt.v0 : 0;
+    const h = {
+      reg, nm: x => reg.byId[x].nameVi,
+      names: ids => ids.map(x => reg.byId[x].nameVi).join(', '),
+      v0of: r => (v0 ? ` (= ${money(SK.share ? SK.share(v0, r, 10) : v0 * r)} ở bàn này)` : ''),
+      replaceRoll: `Là kỹ năng thay lần tung: mỗi lượt chỉ dùng được một kỹ năng loại này (${h_names(reg, 'replaces-roll')}), và dùng xong thì chuỗi đôi kết thúc.`,
+    };
+    const e = ENTRIES[id](p, h);
+    const lim = limitsOf(d, p, used).concat(e.limits || []);
+    const notes = (e.notes || []).slice();
+    // notes every player must be told, derived from the registry tags so they stay true when a tag moves
+    notes.push(d.kind === 'active'
+      ? `Khi bạn đang bị ${h.nm('phongan')} thì không dùng được kỹ năng này (lượt dùng không bị mất).`
+      : `Khi bạn đang bị ${h.nm('phongan')} thì kỹ năng này không kích hoạt (lượt dùng không bị mất).`);
+    if (d.tags.includes('attack.single') && !d.tags.includes('symmetric')) notes.push(`Nếu mục tiêu có ${h.nm('songlong')} thì đòn bị chặn; nếu mục tiêu đã dựng ${h.nm('cankhon')} thì đòn quay lại trúng chính bạn với cùng thông số. Cả hai trường hợp bạn đều mất lượt dùng.`);
+    if (d.target === 'foe') notes.push('Chỉ nhắm vào đối thủ, không bao giờ nhắm vào đồng đội (Chơi theo đội).');
+    if (d.teamOnly) notes.push('Chỉ có trong Chơi theo đội: ở ván Solo kỹ năng này không có trong danh sách chọn.');
+    const out = {
+      id, num: d.num, name: d.name, nameVi: d.nameVi, group: d.group, groupName: GROUPS[d.group].nameVi, kind: d.kind, teamOnly: d.teamOnly,
+      summary: e.summary, when: e.when, effect: e.effect, numbers: e.numbers || [], limits: lim, targets: e.targets || null, notes,
+      used: [...used],
+    };
+    return out;
+  }
+  function h_names(reg, tag) { return reg.list.filter(d => d.tags.includes(tag)).map(d => d.nameVi).join(', '); }
+  const ids = () => SK.REGISTRY.ids.slice();
+  const groups = () => [1, 2, 3, 4, 5, 6].map(g => Object.assign({ group: g, ids: SK.REGISTRY.list.filter(d => d.group === g).map(d => d.id) }, GROUPS[g]));
+
+  return { ids, get, groups, PROVISIONAL, GROUPS, fmt: { num, pct, mult, times, turns, money, range } };
+});

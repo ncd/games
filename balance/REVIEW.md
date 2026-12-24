@@ -78,6 +78,12 @@ yours to invent: ask the owner to add it.
   = (teams that hold a new seat) / teams. A Team compare made before 2026-12-24 counted the winning seat: do not mix its `winner changed` / seat rows with new ones.
 - `reason` and `expected` are required and must be specific: a number, a run id, a direction.
 
+## Texts follow the skill
+
+The player-facing description of every optional skill lives in `tycoon-skills/texts.js` (read by the skill picker and by the rules hub, section "Kỹ năng"). When a skill's params or effect change: (1) numbers flow into the texts by themselves from the registry, the WORDING does not, so re-read the entry of that skill and rewrite it if the effect changed (a skill listed in `texts.PROVISIONAL` depends on a provisional engine choice: revisit it too); (2) update the rules hub (`index.html`, `/#luat`) if a general rule changed; (3) run `node tycoon-skills/test/texts.js` (it fails when a param is not mentioned or a number is typed into a string). A candidate of kind `effect` already carries `texts.<skill id>`; when the owner accepts it, those final texts go into `tycoon-skills/texts.js`.
+
+You may not edit `tycoon-skills/texts.js`; for an `effect` candidate write the new wording in `texts.<skill id>` so the owner can copy it there.
+
 ## Do not
 
 - Propose an effect change for a character ability, or a new character or skill.
