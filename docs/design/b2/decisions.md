@@ -75,6 +75,17 @@ the rules hub, the skill picker / tooltip (`docs/design/team-skills.md` §8 chec
 `--opts-replace` without `--opts` records `optsRule: "replace"` while `cfg.opts` equals the defaults; the "short-games" anomaly lists normal games when most games
 end at the round limit (L4); the Lab has no snowball metric (L6).
 
+**Q6. Hoán Cốt: spend the use only on a real full-rate sale** (decision of 2026-12-24, `docs/design/skills-engine-integration.md` §9.11 (a); amends O11; rule change of a skill, not a
+balance value). Own unit, after the sandbox and U2 units are merged. Files: `debtAid` / `charge` / `noteSale` / `clearFullSale` in `tycoon-hex/engine.js` (+ `node tycoon2/build.js`),
+`tests/tycoon_skills_debt.js`, the "second debt" block of `tests/tycoon_skills_hoancot_bug.js`, `tycoon-skills/texts.js` (uses / limits / notes wording) with `tycoon-skills/test/texts.js`,
+the rules hub, the picker tooltip, the sandbox scenarios, `docs/design/team-skills.md` (the Hoán Cốt entry, O11). Acceptance: mark on every shortfall while a use is left (unsealed), use spent at the first
+sale paid at the mark's rate (manual, automatic, rescue), use kept when the debt ends without a sale, at most one debt per use, instant-bankruptcy test unchanged for a marked debt,
+golden traces unchanged, telemetry `use` at the spending sale. Re-measured with the low-activity skills in Q4.
+
+**Q7. Confirmation on the '☠️ Phá sản' button** (decision of 2026-12-24, §9.11 (b)): UI only, for the **U2 unit** (running; if U2 is already closed, the next UI unit). In the debt step,
+when cash + the sale value at the applicable rate (+ loan room when loans are on) covers the debt: warning dialog with both numbers, default = go back; otherwise one plain confirmation.
+The engine keeps accepting `{ t: 'bankrupt' }`; no protocol, bot or golden change. Test: `tests/ui_skills.js` (or the page test of U2) clicks the button in a payable debt and checks the dialog.
+
 ## 4. Đổi Vận (`thoikhong`): does it need a variant?
 
 **Yes.** It is the strongest optional skill in every cell (paired lift +10.6 / +15.4 / +6.1 / +11.9 pp in all-builtin tables, +4.6 to +10.5 in mixed tables), it has
