@@ -25,7 +25,7 @@ const M = [
   ['recharge-step-for-out-seat', E, "if (!G.pl[r.seat] || G.pl[r.seat].out) continue;", "", true],
   ['recharge-step-missing', E, "steps.push(skillStep(r.id, r.seat, 'effect', { what: 'recharge', n: r.n }));", "", true],
   ['recharge-tele-missing', E, "tele(r.id, r.seat, 'recharge', 0);", "", true],
-  ['seal-ignored', K, "if (isSealed(S, seat)) return 'sealed';", "", true],
+  ['seal-ignored', K, "if (!ctx.ignoreSeal && isSealed(S, seat)) return 'sealed';", "", true],
   ['lock-noop (lockedSeat)', E, "const lockedSeat = (G, s) => { const S = sk(G); return !!S && SK.isLocked(S, s); };", "const lockedSeat = (G, s) => false;", false],
   ['lockblocks-noop', E, "if (!S || !SK.isLocked(S, s)) return false;\n  const lk", "return false;\n  const lk", true], // caught only as `unfinished` (the games stall), never as locked-buy
   ['kimdan-refund-extra', E, "G.pl[v].cash += back; tele('kimdan'", "G.pl[v].cash += back + 10; tele('kimdan'", true],
