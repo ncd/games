@@ -227,12 +227,17 @@ for (const board of BOARDS) {
     const n1 = h.log.length; playOut(h);
     // seat 1's turn start: frozen, skipped; seat 0 plays again in the next round
     const sk = skillSteps(stepsFrom(h, n1), x => x.what === 'frozen');
-    eq(sk, [{ k: 'skill', id: 'dinhthan', s: 1, outcome: 'effect', what: 'frozen', by: 0 }], `${W} frozen step`);
+    eq(sk, [{ k: 'skill', id: 'dinhthan', s: 1, outcome: 'effect', what: 'frozen', by: 0, left: 0 }], `${W} frozen step (one turn: left 0)`);
     ok(G.turn === 0 && G.round === 2 && G.pl[1].rolls === rolls1 && G.pl[1].pos === pos1 && fxOf(h, 1, 'freeze').length === 0, `${W} freeze: turn skipped (turn ${G.turn}, round ${G.round})`);
     ok(metric(h, 'dinhthan', 'trigger', 0).length === 1 && S.events.length === 0 && Object.keys(S.stats).length === 0, `${W} freeze trigger goes to telemetry only`);
     playOut(h);
     ok(G.turn === 1 && G.step !== undefined && G.pl[1].rolls === rolls1, `${W} freeze lasts one turn only: seat 1 plays next (turn ${G.turn})`);
     playOut(h); ok(G.pl[1].rolls > rolls1, `${W} the following turn is played normally`);
+    // U2: a freeze of three turns says how many frozen turns follow each one (left 2, 1, 0); every one of them is skipped
+    { const T3 = load(board, { skills: { dinhthan: { params: { turns: 3 } } } }), f = mk(T3, { n: 2, picks: [['dinhthan', 'phongtoa'], ['kimdan', 'sucdia']] });
+      accepts(f, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} freeze 3: placed`);
+      const n3 = f.log.length; for (let k = 0; k < 8; k++) playOut(f);
+      eq(skillSteps(stepsFrom(f, n3), x => x.what === 'frozen').map(x => x.left), [2, 1, 0], `${W} freeze 3: left 2, 1, 0 on the three frozen turns`); }
     // Q7 (decided 2026-12-23): turn-start obligations first, then the freeze; the frozen turn skips everything; ticket kept; jail counter untouched
     const t = mk(T, { n: 2, picks: [['dinhthan', 'phongtoa'], null], chars: ['boss', 'banker'] });
     t.ctl.apply(0, { t: 'skill', id: 'dinhthan', target: 1 });
@@ -933,7 +938,7 @@ for (const board of BOARDS) {
 }
 
 // ═══ 12. fuzz: random legal seats (skills on, Solo and Team) finish with 0 refused actions, invariants after every commit, reproducible, exact listing ═══
-const OUTCOMES = ['use', 'effect', 'end'];
+const OUTCOMES = ['use', 'effect', 'end', 'blocked'];
 for (const board of BOARDS) {
   const T = load(board), REG = T.SKILLS;
   const univ = [];

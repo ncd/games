@@ -14,7 +14,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_rent.js) ──
 function rngOf(seed) {
@@ -37,10 +37,11 @@ function mk(T, o = {}) {
 const bind = h => { h.T.setRng(h.rng); h.T.setTelemetry(ev => h.metrics.push(ev)); };
 const use = (h, s, a) => { bind(h); const seq = h.G.seq; h.ctl.apply(s, a); return h.G.seq !== seq; };
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && (!id || x.id === id));
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
 const own = (h, sq, o, lv) => { const p = h.G.props[sq]; p.owner = o; if ('lv' in p) p.lv = lv === undefined ? 1 : lv; };
 const mark = (h, s, m) => K.addMark(h.S, s, m);
-const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end'].includes(x.outcome));
+const lk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome === 'blocked' && (!id || x.id === id)); // the `blocked` / what 'locked' steps (U2: a passive that did not fire because its holder is sealed)
+const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end', 'blocked'].includes(x.outcome));
 const kinds = steps => steps.map(x => x.k + (x.k === 'skill' ? ':' + x.id + ':' + x.outcome : ''));
 
 for (const board of BOARDS) {
@@ -205,11 +206,13 @@ for (const board of BOARDS) {
     // a sealed debtor: no Hoán Cốt (seal blocks every use), so the half value does not cover the rent
     let { h } = setup(); mark(h, DEB, { id: 'seal', by: FOE, untilRound: 99 }); let st = throwAt(h, DEB, D, F);
     ok(h.S.pl[DEB].used.hoancot === undefined || h.S.pl[DEB].used.hoancot === 0, `${W} sealed debtor: Hoán Cốt not spent`);
-    ok(!st.some(x => x.k === 'skill' && x.id === 'hoancot'), `${W} sealed debtor: no Hoán Cốt step`);
+    ok(!st.some(x => x.k === 'skill' && x.id === 'hoancot' && x.outcome !== 'blocked'), `${W} sealed debtor: no Hoán Cốt step`);
+    eq(lk(st, 'hoancot'), [{ k: 'skill', id: 'hoancot', s: DEB, outcome: 'blocked', what: 'locked', by: FOE }], `${W} sealed debtor: one locked step`);
     // a sealed teammate gives no aid; Hoán Cốt of the debtor still fires
     ({ h } = setup()); mark(h, MATE, { id: 'seal', by: FOE, untilRound: 99 }); st = throwAt(h, DEB, D, F);
     ok(sk(st, 'dongsinh').length === 0 && h.S.pl[MATE].used.dongsinh === undefined && h.G.pl[MATE].cash === 3000, `${W} sealed teammate: no aid, nothing spent`);
     ok(sk(st, 'hoancot').length === 1, `${W} sealed teammate: Hoán Cốt still fires`);
+    eq(lk(st, 'dongsinh'), [{ k: 'skill', id: 'dongsinh', s: MATE, outcome: 'blocked', what: 'locked', by: FOE, on: DEB }], `${W} sealed teammate: one locked step for the aid`);
     // a teammate with no cash: a transfer of 0 spends nothing
     ({ h } = setup()); h.G.pl[MATE].cash = 0; st = throwAt(h, DEB, D, F);
     ok(sk(st, 'dongsinh').length === 0 && h.S.pl[MATE].used.dongsinh === undefined, `${W} teammate without cash: aid not spent`);

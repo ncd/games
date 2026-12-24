@@ -21,7 +21,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money'];
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
 
 // ── harness (same idea as tests/tycoon_skills_s6.js) ──
 function rngOf(seed) {
@@ -62,7 +62,7 @@ const mark = (h, s, m) => K.addMark(h.S, s, m);
 const skillActs = (h, s) => h.T.legalActions(h.G, s).filter(a => a.t === 'skill');
 const cashes = h => h.G.pl.map(p => (p ? p.cash : null));
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
-const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end'].includes(x.outcome));
+const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end', 'blocked'].includes(x.outcome));
 const metric = (h, id, kind) => h.metrics.filter(e => e.id === id && e.kind === kind);
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
 function throwAt(h, s, d, pos, o = {}) {
@@ -185,7 +185,7 @@ for (const board of BOARDS) {
     // 2d. what the frozen turn skips: no roll, no move, no cash change except turn-start effects; the next turn is normal; the roll counter is untouched
     h = mk(T, { n: 3, picks: [FZ, null, null] }); place(h, 0, { t: 'skill', id: 'dinhthan', target: 1 });
     const pos1 = h.G.pl[1].pos, c1 = h.G.pl[1].cash, r1 = h.G.pl[1].rolls; let st = passTurn(h);
-    eq(sk(st, 'dinhthan'), [{ k: 'skill', id: 'dinhthan', s: 1, outcome: 'effect', what: 'frozen', by: 0 }], `${W} the frozen step`);
+    eq(sk(st, 'dinhthan'), [{ k: 'skill', id: 'dinhthan', s: 1, outcome: 'effect', what: 'frozen', by: 0, left: 0 }], `${W} the frozen step`);
     ok(h.G.turn === 2 && h.G.pl[1].pos === pos1 && h.G.pl[1].cash === c1 && h.G.pl[1].rolls === r1 && !fxOf(h, 1, 'freeze').length, `${W} seat 1 lost exactly its turn (now seat ${h.G.turn})`);
     eq(metric(h, 'dinhthan', 'trigger').map(e => [e.seat, e.value]), [[0, 0]], `${W} metric: one trigger of the caster (value 0: PROVISIONAL, the turn lost has no money value)`);
     passTurn(h); ok(h.G.turn === 0 && h.G.step === 'roll', `${W} the round goes on`);

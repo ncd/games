@@ -17,7 +17,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_debt.js) ──
 function rngOf(seed) {
@@ -45,7 +45,7 @@ const own = (h, sq, o, lv) => { const p = h.G.props[sq]; p.owner = o; if ('lv' i
 const mark = (h, s, m) => K.addMark(h.S, s, m);
 const total = h => h.G.pl.reduce((t, p) => t + (p ? p.cash : 0), 0);
 const skillActs = (h, s) => h.T.legalActions(h.G, s).filter(a => a.t === 'skill');
-const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end'].includes(x.outcome));
+const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end', 'blocked'].includes(x.outcome));
 const HT = { t: 'skill', id: 'hoathach' };
 
 for (const board of BOARDS) {

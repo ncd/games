@@ -36,7 +36,7 @@ function mk(T, o = {}) {
 const bind = h => { h.T.setRng(h.rng); h.T.setTelemetry(ev => h.metrics.push(ev)); };
 const use = (h, s, a) => { bind(h); const seq = h.G.seq; h.ctl.apply(s, a); return h.G.seq !== seq; };
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && (!id || x.id === id));
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
 function throwAt(h, s, d, pos) {
@@ -66,7 +66,7 @@ for (const board of BOARDS) {
     const mv = st.find(x => x.k === 'move');
     ok(mv && mv.passGo && mv.salary === T.SALARY, `${W} the move passed Start with the salary ${T.SALARY} (${JSON.stringify(mv)})`);
     const want = K.share(T.SALARY, P('thienhang').startRate, 10);
-    eq(bonusOf(st), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'start', money: [[0, want]] }], `${W} one start bonus of startRate x salary (${want})`);
+    eq(bonusOf(st), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'start', src: 'start', base: T.SALARY, bonus: want, money: [[0, want]] }], `${W} one start bonus of startRate x salary (${want})`);
     ok(want > 0 && st.indexOf(bonusOf(st)[0]) > st.indexOf(mv), `${W} the bonus step follows the move step`);
     eq(h.G.pl[0].cash, 1000 + T.SALARY + want, `${W} cash: salary + bonus (the landing on Start costs nothing)`);
     ok(h.metrics.some(e => e.id === 'thienhang' && e.seat === 0 && e.kind === 'trigger' && e.value === want), `${W} telemetry: a trigger worth ${want}`);

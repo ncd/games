@@ -183,6 +183,26 @@ function playGame(cfg, index, hooks = {}) {
   const gameRng = makeRng(plan.seed);
   const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } if (e.kind === 'recharge') { const k = e.id + '|' + e.seat; teleRc[k] = (teleRc[k] || 0) + 1; } };
   const lim = id => REG.byId[id].limit;
+  // step-stream fields the UI reads (docs/design/skills-engine-integration.md §3.5, "UI step fields"): checked on every skill step of a commit; code 'semantic'
+  function stepFields(st, G, steps) {
+    const S = G.skills, isInt = Number.isInteger;
+    if (st.outcome === 'blocked') {
+      const sealNow = S.pl[st.s] && S.pl[st.s].fx.some(f => f.id === 'seal'), endsHere = steps.some(x => x.k === 'skill' && x.id === 'phongan' && x.outcome === 'end');
+      if (st.what !== 'locked' || !isInt(st.by) || !G.pl[st.by] || st.money || (!sealNow && !endsHere)) bad('semantic', `blocked step is not a locked passive of a sealed seat: ${JSON.stringify(st)}, seq ${G.seq}`);
+      if (!REG.byId[st.id] || REG.byId[st.id].kind !== 'passive') bad('semantic', `blocked / locked step of a skill that is not passive: ${JSON.stringify(st)}, seq ${G.seq}`);
+      return;
+    }
+    if (st.outcome !== 'effect') return;
+    if (st.id === 'dinhthan' && st.what === 'frozen' && !(isInt(st.left) && st.left >= 0)) bad('semantic', `frozen step without left (turns after this one): ${JSON.stringify(st)}, seq ${G.seq}`);
+    if (st.id === 'thienhang' && (st.what === 'start' || st.what === 'bonus')) {
+      if (st.src !== (st.what === 'start' ? 'start' : 'card') || !isInt(st.base) || !(st.base > 0) || !isInt(st.bonus) || !(st.bonus > 0) || st.bonus !== st.money[0][1] || (st.what === 'bonus' && !['pot', 'bday'].includes(st.from))) bad('semantic', `thienhang step without a consistent base / bonus / src: ${JSON.stringify(st)}, seq ${G.seq}`);
+    }
+    if (st.id === 'nhatban' && ['group', 'again', 'partial'].includes(st.what)) {
+      const gr = T.GROUPS[st.n];
+      if (!gr || st.g !== st.n || st.color !== gr.color || st.gname !== gr.name) bad('semantic', `nhatban step without its group (g / color / gname): ${JSON.stringify(st)}, seq ${G.seq}`);
+    }
+    if (st.id === 'cuucung' && st.what === 'ward' && (!Array.isArray(st.void) || st.void.some(x => !['free', 'half', 'charm', 'fairy', 'tourist'].includes(x)) || !(st.gain > 0))) bad('semantic', `ward step without void / gain: ${JSON.stringify(st)}, seq ${G.seq}`);
+  }
   function check(ev, G) {
     if (++commits > cfg.maxCommits || Date.now() - tStart > cfg.maxMs) { const e = new Error(`stuck: ${commits} commits, ${Date.now() - tStart} ms, round ${G.round}, step ${G.step}`); e.stuck = true; throw e; } // a broken limit must not hang the run
     watch(G);
@@ -196,6 +216,7 @@ function playGame(cfg, index, hooks = {}) {
     for (const st of steps) {
       if (st.k !== 'skill') { pure = false; continue; }
       if (st.outcome === 'use') { const k = st.id + '|' + st.s; useSteps[k] = (useSteps[k] || 0) + 1; usedBy.push(st); }
+      stepFields(st, G, steps);
       if (!st.money) continue;
       const cls = MONEY[st.id], ms = st.money, sum = ms.reduce((a, m) => a + m[1], 0);
       for (const [s, d] of ms) { if (!Number.isInteger(s) || !G.pl[s] || !Number.isInteger(d)) bad('money-class', `${st.id} step ${JSON.stringify(st)} bad entry`); else { stepNet[s] = (stepNet[s] || 0) + d; if (d % 10 && cls === 'create') bad('money-10', `${st.id} step ${JSON.stringify(st)}`); } }

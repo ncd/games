@@ -20,7 +20,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money'];
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
 
 // ── harness (same idea as tests/tycoon_skills_s8.js) ──
 function rngOf(seed) {
@@ -52,7 +52,7 @@ function refused(h, s, a, m) {
   ok(!listed(h, s, a), `${m}: legalActions lists a refused action`);
 }
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && (!id || x.id === id));
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id));
 const own = (h, sq, o, lv) => { const p = h.G.props[sq]; p.owner = o; if ('lv' in p) p.lv = lv === undefined ? 1 : lv; };
 const mark = (h, s, m) => K.addMark(h.S, s, m);
 const skillActs = (h, s) => h.T.legalActions(h.G, s).filter(a => a.t === 'skill');
@@ -189,6 +189,7 @@ for (const board of BOARDS) {
       }
       // the holder (receiver) sealed: the passive does not work
       h = mkT(); seal(h, 1); st = throwAt(h, 0, D, F); eq(sk(st, 'tamlinh').length, 0, `${W} ${n}p: sealed holder: no share`);
+      eq(st.filter(x => x.k === 'skill' && x.id === 'tamlinh' && x.outcome === 'blocked').map(x => [x.s, x.what, x.by, x.on]), [[1, 'locked', 9, T.mateOf(h.G, 1)]], `${W} ${n}p: sealed holder: one locked step`);
       // a foe's teammate of the PAYER is not paid; only the receiver's team
       if (n >= 6) { h = mkT(); const pm = T.mateOf(h.G, 0), c2 = cashes(h); throwAt(h, 0, D, F); ok(h.G.pl[pm].cash === c2[pm], `${W} ${n}p: the payer's teammate gets nothing`); }
     }

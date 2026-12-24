@@ -15,7 +15,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_dice.js) ──
 function rngOf(seed) {
@@ -50,7 +50,7 @@ function accepts(h, s, a, m) { ok(listed(h, s, a), `${m}: not listed by legalAct
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
 const fxOf = (h, s, id) => h.S.pl[s].fx.filter(f => !id || f.id === id);
 const moveOf = steps => steps.find(x => x.k === 'move');
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && (!id || x.id === id));
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
 // the 'dice' stream for faces d (u8 = face - 1; a Ngộ Không throw that is not a double also draws one float)
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
@@ -73,7 +73,8 @@ function explained(h, s, before, steps, m) {
   for (const x of steps) { if (x.k === 'move') want[x.s] += x.salary; else if (x.k === 'skill' && x.money) for (const [t, d] of x.money) want[t] += d; }
   eq(cashes(h), want, `${m}: cash explained by the steps`);
 }
-const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end'].includes(x.outcome));
+const lk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome === 'blocked' && (!id || x.id === id)); // the `blocked` / what 'locked' steps (U2: a passive that did not fire because its holder is sealed)
+const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end', 'blocked'].includes(x.outcome));
 
 const noDihinh = (T, f) => { const w = T.SKILLS_WIRED, back = ['dihinh', 'dieuthu'].map(id => [id, w.indexOf(id)]).filter(x => x[1] >= 0); back.slice().reverse().forEach(x => w.splice(x[1], 1)); try { return f(); } finally { back.forEach(x => w.splice(x[1], 0, x[0])); } }; // S7: Diệu Thủ acts too since S7 // S6: Di Hình acts since S6; these cases need a pick that never acts
 for (const board of BOARDS) {
@@ -288,6 +289,7 @@ for (const board of BOARDS) {
     {
       const s = mkM(); landmark(s, A, 1); K.addMark(s.S, 1, { id: 'seal', by: 0, untilRound: 99 });
       const b = cashes(s); throwAt(s, 0, D, F); ok(sk(s.log.flatMap(e => e.steps), 'mailo').length === 0 && s.G.pl[1].cash === b[1], `${W} a sealed Mãi Lộ owner takes nothing`);
+      eq(lk(s.log.flatMap(e => e.steps), 'mailo'), [{ k: 'skill', id: 'mailo', s: 1, outcome: 'blocked', what: 'locked', by: 0, i: A, on: 0 }], `${W} a sealed Mãi Lộ owner: one locked step (square, mover)`);
       const n = mk(T, { picks: [null, ['bequan', 'phongtoa'], null] }); landmark(n, A, 1); ok(sk(throwAt(n, 0, D, F), 'mailo').length === 0, `${W} the owner did not pick Mãi Lộ`);
       const m = mk(T, { picks: [['mailo', 'bequan'], null, null] }); landmark(m, A, 0); ok(sk(throwAt(m, 0, D, F), 'mailo').length === 0, `${W} the mover's own Landmark`);
       const tm = mk(T, { n: 4, mode: 'team', picks: [null, null, null, null] });
@@ -497,7 +499,7 @@ for (const board of BOARDS) {
 }
 
 // ═══ 11. fuzz: random legal skills games (Súc Địa, traps, Tiệt Lộ, Mãi Lộ among the picks) finish with no refused action ═══
-const OUT = ['use', 'effect', 'end'];
+const OUT = ['use', 'effect', 'end', 'blocked'];
 for (const board of BOARDS) {
   const T = load(board), REG = T.SKILLS, W = `[${board}]`, st = { games: 0, finished: 0, refused: 0, decisions: 0, trap: 0, toll: 0, cut: 0, sucdia: 0, tollPaid: 0 };
   const play = (seed, mode, n) => {

@@ -127,6 +127,13 @@ const t0 = Date.now();
   money('money-10', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, 15]] }]);
   // P5: the second triggers of Thiên Hàng (Start salary) and Nhất Bản (partial group, later completion)
   money('semantic', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'start', money: [[0, 30]] }]); // a start bonus with no salary move in the commit
+  // U2 step fields: each one missing / wrong is a violation (the checks above only see the fields; these see their absence)
+  money('semantic', [{ k: 'skill', id: 'dinhthan', s: 0, outcome: 'effect', what: 'frozen', by: 1 }]); // frozen without left
+  money('semantic', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, 30]] }]); // Lộc Trời without base / bonus / src
+  money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }]); // Sưu Tầm without g / color / gname
+  money('semantic', [{ k: 'skill', id: 'cuucung', s: 0, outcome: 'effect', what: 'ward', on: 1, i: 1 }]); // ward without void / gain
+  money('semantic', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of a seat that is not sealed
+  money('semantic', [{ k: 'skill', id: 'bequan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of an active skill
   money('limit', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }, { k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }]); // a partial reward paid twice
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'again', n: 0, money: [[0, 40]] }]); // a first completion paid as a later one
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, 10]] }]); // a completion paid with the wrong amount

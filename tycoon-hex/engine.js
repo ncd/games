@@ -666,6 +666,16 @@ function skillStep(id, s, outcome, more) {
   if (st.money) { st.money = st.money.filter(m => m[1] !== 0); if (!st.money.length) delete st.money; }
   return st;
 }
+// A passive skill of seat s that WOULD have fired but its holder is under Khóa Kỹ Năng (the seal mark of Phong Ấn): one `blocked` step { k: 'skill', id, s, outcome: 'blocked',
+// what: 'locked', by (the seat that sealed it), ...more } per would-be trigger (the callers check that the trigger would pay / act first). Returns true when sealed (the caller skips
+// the skill). Only the sealed reason counts: a skill the seat did not pick, a used-up limit or a wrong window say nothing. No telemetry, no state, no draw
+function lockedNote(G, id, s, steps, more) {
+  const S = sk(G);
+  if (!S || SK.why(S, REG, s, id) !== 'sealed') return false;
+  const f = S.pl[s].fx.find(x => x.id === 'seal');
+  steps.push(skillStep(id, s, 'blocked', Object.assign({ what: 'locked', by: f && Number.isInteger(f.by) ? f.by : s }, more)));
+  return true;
+}
 // telemetry: an optional sink (the Balance Lab installs one with setTelemetry) called with { id, seat, kind, value } (tycoon-skills metricEvent: kind =
 // 'use' | 'trigger' | 'blocked' | 'wasted', value = money or squares gained by the user and lost by foes). Nothing is stored in G (G.skills.events / stats stay
 // untouched: S1's record / drainEvents are for tools); without a sink the engine does nothing extra
@@ -1029,7 +1039,8 @@ function skillTurnStart(t, steps) {
   if (!r.frozen) return false;
   const by = fz && Number.isInteger(fz.by) ? fz.by : t;
   tele('dinhthan', by, 'trigger', 0);
-  steps.push(skillStep('dinhthan', t, 'effect', { what: 'frozen', by }));
+  const left = Math.max(0, (fz && (fz.last === undefined ? fz.turn : fz.last) || 0) - S.pl[t].turns); // frozen turns still to come after this one
+  steps.push(skillStep('dinhthan', t, 'effect', { what: 'frozen', by, left }));
   return true;
 }
 // H7: seat s passed Start: SK.tickLap already ran (returns what ended), here the steps
@@ -1064,8 +1075,10 @@ function tollsOf(s, passed, steps) {
   const S = sk(G), p = REG.byId.mailo.params, P = G.pl[s], cand = [];
   for (const q of passed) {
     const pr = G.props[q], o = pr ? pr.owner : -1;
-    if (!pr || pr.lv !== 5 || o < 0 || !isFoe(G, o, s) || G.pl[o].out || !SK.canUse(S, REG, o, 'mailo')) continue;
+    if (!pr || pr.lv !== 5 || o < 0 || !isFoe(G, o, s) || G.pl[o].out) continue;
     const base = rentBase(G, q), toll = SK.share(base, p.tollRate, 10);
+    if (toll > 0 && Math.max(P.cash, 0) > 0 && lockedNote(G, 'mailo', o, steps, { i: q, on: s })) continue; // the sealed owner would have been paid
+    if (!SK.canUse(S, REG, o, 'mailo')) continue;
     if (toll > 0) cand.push({ q, o, base, toll });
   }
   cand.sort((a, b) => b.base - a.base);
@@ -1087,33 +1100,40 @@ function afterPay(v, to, amt, kind, steps) {
   const S = sk(G);
   if (!S || !(amt > 0) || !G.seats[v]) return;
   const hooks = SK.paymentHooks(REG, S, { kind, amount: amt });
-  if (hooks.kimdan && !G.pl[v].out && SK.canUse(S, REG, v, 'kimdan')) {
+  if (hooks.kimdan && !G.pl[v].out) {
     const back = SK.share(amt, REG.byId.kimdan.params.refundRate, 10);
-    if (back > 0 && SK.spend(S, REG, v, 'kimdan')) { G.pl[v].cash += back; tele('kimdan', v, 'trigger', back); steps.push(skillStep('kimdan', v, 'effect', { what: 'refund', money: [[v, back]] })); }
+    if (back > 0 && lockedNote(G, 'kimdan', v, steps)) { /* sealed: the refund is not paid */ }
+    else if (back > 0 && SK.canUse(S, REG, v, 'kimdan') && SK.spend(S, REG, v, 'kimdan')) { G.pl[v].cash += back; tele('kimdan', v, 'trigger', back); steps.push(skillStep('kimdan', v, 'effect', { what: 'refund', money: [[v, back]] })); }
   }
-  if (hooks.tamlinh && to >= 0 && G.seats[to] && !G.pl[to].out && SK.canUse(S, REG, to, 'tamlinh')) {
+  if (hooks.tamlinh && to >= 0 && G.seats[to] && !G.pl[to].out) {
     const mate = mateOf(G, to), part = mate === null ? 0 : SK.share(amt, REG.byId.tamlinh.params.shareRate, 10);
-    if (part > 0) { G.pl[mate].cash += part; tele('tamlinh', to, 'trigger', part); steps.push(skillStep('tamlinh', to, 'effect', { what: 'share', on: mate, money: [[mate, part]] })); }
+    if (part > 0 && lockedNote(G, 'tamlinh', to, steps, { on: mate })) { /* sealed: nothing is shared */ }
+    else if (part > 0 && SK.canUse(S, REG, to, 'tamlinh')) { G.pl[mate].cash += part; tele('tamlinh', to, 'trigger', part); steps.push(skillStep('tamlinh', to, 'effect', { what: 'share', on: mate, money: [[mate, part]] })); }
   }
 }
 // a Mãi Lộ toll was paid: it counts for Cửu Chuyển (the payer's forced-payment refund, kind 'toll', on the amount actually paid) and fires no Chia Lộc (not rent), S1 assumption 6
 const afterToll = (s, o, amt, steps) => afterPay(s, o, amt, 'toll', steps);
 // H15 (S2-F): seat s has just been paid `amt` by a card (Quỹ Thuế pot, Sinh nhật): Thiên Hàng adds bonusRate of it from the bank, once per lap. Not a payment (no hook fires), not for
 // event gifts or salary. Call it after the card's own step
-function cardGain(s, amt, steps) {
+function cardGain(s, amt, steps, from) {
   const S = sk(G);
-  if (!S || !(amt > 0) || G.pl[s].out || !SK.canUse(S, REG, s, 'thienhang')) return;
+  if (!S || !(amt > 0) || G.pl[s].out) return;
   const extra = SK.share(amt, REG.byId.thienhang.params.bonusRate, 10);
-  if (extra > 0 && SK.spend(S, REG, s, 'thienhang')) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'bonus', money: [[s, extra]] })); }
+  if (extra > 0 && lockedNote(G, 'thienhang', s, steps)) return;
+  if (!SK.canUse(S, REG, s, 'thienhang')) return;
+  // base = the card money the bonus is a share of, bonus = the bank's extra (= money), src 'card', from = which card ('pot' Quỹ Thuế | 'bday' Sinh nhật)
+  if (extra > 0 && SK.spend(S, REG, s, 'thienhang')) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'bonus', src: 'card', from, base: amt, bonus: extra, money: [[s, extra]] })); }
 }
 // P5: seat s was paid `salary` for passing Start (the net amount it keeps: after Siêu MC / Tết / Phượng Hoàng and Tiệt Lộ, the same number as `move.salary`): Thiên Hàng adds
 // params.startRate of it from the bank. A second trigger next to cardGain, with NO use limit of its own (passing Start is once per lap by nature, and the lap use of the card
 // bonus stays free); only a salary written by moveBy counts (a card / flight / jump / Hội Quân / Di Hình move never pays salary). Not a payment: no payment hook fires on it
 function startGain(s, salary, steps) {
   const S = sk(G);
-  if (!S || !(salary > 0) || G.pl[s].out || !SK.canUse(S, REG, s, 'thienhang')) return;
+  if (!S || !(salary > 0) || G.pl[s].out) return;
   const extra = SK.share(salary, REG.byId.thienhang.params.startRate, 10);
-  if (extra > 0) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'start', money: [[s, extra]] })); }
+  if (extra > 0 && lockedNote(G, 'thienhang', s, steps)) return;
+  if (!SK.canUse(S, REG, s, 'thienhang')) return;
+  if (extra > 0) { G.pl[s].cash += extra; tele('thienhang', s, 'trigger', extra); steps.push(skillStep('thienhang', s, 'effect', { what: 'start', src: 'start', base: salary, bonus: extra, money: [[s, extra]] })); }
 }
 // H16 (S2-F, reworked by P5): a SCAN, not a hook on every owner write, so every owner write is covered (buy, takeover, Hacker, both sides of a swap, the auction buyer, Nhà Đầu Tư):
 // each seat still in the game that picked Nhất Bản is paid by the bank when it REACHES a level of a colour group (groupLevel: 2 = the whole group, 1 = one city short in a group of
@@ -1145,7 +1165,11 @@ function ownershipScan(steps) {
     for (let g = 0; g < GROUP_IDX.length; g++) {
       const lv = groupLevel(G, s, g), key = 'l' + g, seen = SK.groupNote(S, s, 'nhatban', key);
       if (lv <= seen) { if (lv < seen) SK.groupNote(S, s, 'nhatban', key, lv); continue; } // nothing new, or a level lost (the group can pay again when it is won back)
-      if (SK.why(S, REG, s, 'nhatban', { group: g }) === 'sealed') continue; // paid at the first scan after the seal ends
+      if (SK.why(S, REG, s, 'nhatban', { group: g }) === 'sealed') { // paid at the first scan after the seal ends; announced once per group and seal
+        const seal = S.pl[s].fx.find(x => x.id === 'seal'), told = seal.told || (seal.told = {}); // the seal mark remembers which groups were announced: once per group and seal, no state elsewhere
+        if (!told[g]) { told[g] = 1; lockedNote(G, 'nhatban', s, steps, { n: g, g, color: GROUPS[g].color }); }
+        continue;
+      }
       const total = GROUP_IDX[g].reduce((t, i) => t + SQ[i].base, 0);
       let amt = 0, what = 'group';
       if (lv === 2) {
@@ -1158,7 +1182,7 @@ function ownershipScan(steps) {
         amt = SK.share(total, p.partialRate, 10); what = 'partial';
       }
       SK.groupNote(S, s, 'nhatban', key, lv);
-      if (amt > 0) { G.pl[s].cash += amt; tele('nhatban', s, 'trigger', amt); steps.push(skillStep('nhatban', s, 'effect', { what, n: g, money: [[s, amt]] })); }
+      if (amt > 0) { G.pl[s].cash += amt; tele('nhatban', s, 'trigger', amt); steps.push(skillStep('nhatban', s, 'effect', { what, n: g, g, color: GROUPS[g].color, gname: GROUPS[g].name, money: [[s, amt]] })); }
     }
   }
 }
@@ -1505,11 +1529,16 @@ function homePay(s, i, steps) {
 // trả phí tham quan ở ô i; dùng vé miễn phí / phiếu giảm giá nếu có
 function payRent(s, i, steps) {
   const S = sk(G), o = G.props[i].owner, H = G.pl[s].hold, ward = wardFor(G, i, s);
-  let amt = rentFor(G, i, s), gain = 0; // gain = what the ward of the owner made the payer pay more (telemetry only)
+  let amt = rentFor(G, i, s), gain = 0; // gain = what the ward of the owner made the payer pay more (telemetry and the ward step)
+  const voided = []; // what the ward cancelled for this payment (the ward step's `void`)
   if (amt <= 0) { steps.push({ k: 'norent', s, i, o }); return; }
-  if (ward) gain = amt - rentWith(G, i, s, null);
+  if (ward) {
+    gain = amt - rentWith(G, i, s, null);
+    if (gain > 0 && hasSkill(G, s, 'fairy')) voided.push('fairy');
+    if (gain > 0 && SQ[i].t === 'tour' && hasSkill(G, s, 'tourist')) voided.push('tourist');
+  }
   // Lãng Tử: 25% được miễn phí tham quan (a ward ignores it; the random number is drawn anyway, same stream order)
-  if (hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE) { if (!ward) { steps.push({ k: 'charmFree', s, i, o, amt }); return; } gain += amt; }
+  if (hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE) { if (!ward) { steps.push({ k: 'charmFree', s, i, o, amt }); return; } voided.push('charm'); gain += amt; }
   // Thần Bài: 25% khách phải trả gấp đôi
   if (hasSkill(G, o, 'gambler') && RNG.random('proc') < GAMBLER_CHANCE) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
   // Phượng Hoàng đang ở nhóm nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
@@ -1521,9 +1550,10 @@ function payRent(s, i, steps) {
   // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền (a ward: no ticket is used or spent)
   const freeOk = H.free > 0 && (amt >= 100 || amt > G.pl[s].cash);
   if (freeOk && !ward) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
-  if (freeOk) gain += amt;
-  else if (H.half > 0 && amt >= 100) { if (!ward) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); } else gain += amt - r10(amt / 2); }
-  if (ward && gain > 0) { tele('cuucung', ward.owner, 'trigger', gain); steps.push(skillStep('cuucung', ward.owner, 'effect', { what: 'ward', on: s, i })); }
+  if (freeOk) { voided.push('free'); gain += amt; }
+  else if (H.half > 0 && amt >= 100) { if (!ward) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); } else { voided.push('half'); gain += amt - r10(amt / 2); } }
+  // `void` = what the ward cancelled (stamp 'VÔ HIỆU'): 'free' / 'half' (a ticket the payer holds, kept unspent), 'charm' (Lãng Tử), 'fairy' / 'tourist' (a discount); `gain` = the extra rent
+  if (ward && gain > 0) { tele('cuucung', ward.owner, 'trigger', gain); steps.push(skillStep('cuucung', ward.owner, 'effect', { what: 'ward', on: s, i, void: voided, gain })); }
   if (up) {
     SK.consumeMark(S, s, 'rentUp');
     if (Number.isInteger(up.by) && G.seats[up.by]) { tele('tauhoa', up.by, 'trigger', extra); steps.push(skillStep('tauhoa', up.by, 'effect', { what: 'rentUp', on: s, i })); }
@@ -1541,12 +1571,14 @@ function debtAid(s, amt, steps) {
     if (P.cash >= amt) return;
     if (id === 'dongsinh') {
       const m = mateOf(G, s);
-      if (m === null || !SK.canUse(S, REG, m, 'dongsinh')) continue;
+      if (m === null) continue;
       const dp = REG.byId.dongsinh.params, { pay, recv } = SK.aidAmounts(SK.share(S.v0, dp.capV0, 10), dp.passRate, amt - P.cash, G.pl[m].cash, 10);
+      if (!SK.canUse(S, REG, m, 'dongsinh')) { if (recv > 0) lockedNote(G, 'dongsinh', m, steps, { on: s }); continue; }
       if (!(recv > 0) || !SK.spend(S, REG, m, 'dongsinh')) continue;
       G.pl[m].cash -= pay; P.cash += recv; tele('dongsinh', m, 'trigger', recv);
       steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -pay], [s, recv]] }));
     } else if (id === 'hoancot') {
+      if (lockedNote(G, 'hoancot', s, steps)) continue;
       if (!SK.canUse(S, REG, s, 'hoancot') || !SK.spend(S, REG, s, 'hoancot')) continue;
       SK.addMark(S, s, { id: 'fullSale', extra: 0 });
       steps.push(skillStep('hoancot', s, 'effect', { what: 'fullSale' }));
@@ -1676,7 +1708,7 @@ function applyCard(s, c, steps) {
   else if (a.pot) {
     // thẻ Quỹ Thuế: nhận toàn bộ tiền thuế đã dồn lại
     const pot = G.pot || 0;
-    if (pot > 0) { P.cash += pot; G.pot = 0; steps.push({ k: 'pot', s, amt: pot }); cardGain(s, pot, steps); } else steps.push({ k: 'nothing', s });
+    if (pot > 0) { P.cash += pot; G.pot = 0; steps.push({ k: 'pot', s, amt: pot }); cardGain(s, pot, steps, 'pot'); } else steps.push({ k: 'nothing', s });
   }
   else if (a.pick) { const opts = pickOpts(s, a.pick); if (opts.length) setPick(s, a.pick, opts, a.pick === 'swapMine' || a.pick === 'flyAny'); else steps.push({ k: 'nothing', s }); }
   else if (a.fn) cardFn(s, a.fn, steps);
@@ -1694,7 +1726,7 @@ function cardFn(s, fn, steps) {
         if (amt > 0 && !zenBlocks(s, o, amt, steps)) { G.pl[o].cash -= amt; P.cash += amt; got++; sum += amt; steps.push({ k: 'gift', s: o, to: s, amt, quick: true }); afterPay(o, s, amt, 'card', steps); }
       }
       if (!got) steps.push({ k: 'nothing', s });
-      else cardGain(s, sum, steps);
+      else cardGain(s, sum, steps, 'bday');
       break;
     }
     case 'treat': {

@@ -16,7 +16,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_move.js) ──
 function rngOf(seed) {
@@ -39,7 +39,8 @@ function mk(T, o = {}) {
 const bind = h => { h.T.setRng(h.rng); h.T.setTelemetry(ev => h.metrics.push(ev)); };
 const use = (h, s, a) => { bind(h); const seq = h.G.seq; h.ctl.apply(s, a); return h.G.seq !== seq; };
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && (!id || x.id === id));
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
+const lk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome === 'blocked' && (!id || x.id === id)); // the `blocked` / what 'locked' steps (U2: a passive that did not fire because its holder is sealed)
 const eqj = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
@@ -53,7 +54,7 @@ function throwAt(h, s, d, pos) {
   return stepsFrom(h, n);
 }
 const own = (h, sq, o, lv) => { const p = h.G.props[sq]; p.owner = o; if ('lv' in p) p.lv = lv === undefined ? 1 : lv; };
-const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end'].includes(x.outcome));
+const SQ_OK = steps => steps.filter(x => x.k === 'skill').every(x => Object.keys(x).every(f => ALLOWED.includes(f)) && ['use', 'effect', 'end', 'blocked'].includes(x.outcome));
 const place = (h, s, id, i) => { const G = h.G; G.turn = s; G.step = 'roll'; G.again = false; G.doubles = 0; G.visit = null; G.pick = null; G.debt = null; G.pl[s].jail = 0; ok(use(h, s, { t: 'skill', id, i }), `placing ${id} on ${i} by ${s}`); };
 const mark = (h, s, m) => K.addMark(h.S, s, m);
 const fxOf = (h, s, id) => h.S.pl[s].fx.filter(f => !id || f.id === id);
@@ -78,7 +79,7 @@ for (const board of BOARDS) {
     let st = throwAt(h, 0, D, F); eq(payOf(st), disc, `${W} control: Cô Tiên pays the discounted rent`); eq(sk(st), [], `${W} control: no skill step without a ward`);
     h = setup(); wardIt(h); const c0 = h.G.pl[0].cash; st = throwAt(h, 0, D, F);
     eq(payOf(st), base, `${W} ward: the full rent is charged`); eq(sk(st, 'cuucung').length, 1, `${W} ward: one effect step`);
-    eq(sk(st, 'cuucung')[0], { k: 'skill', id: 'cuucung', s: 1, outcome: 'effect', what: 'ward', on: 0, i: X }, `${W} ward: the step`);
+    eq(sk(st, 'cuucung')[0], { k: 'skill', id: 'cuucung', s: 1, outcome: 'effect', what: 'ward', on: 0, i: X, void: ['fairy'], gain: base - disc }, `${W} ward: the step`);
     ok(h.metrics.some(e => e.id === 'cuucung' && e.seat === 1 && e.kind === 'trigger' && e.value === base - disc), `${W} ward: telemetry value = the extra rent`);
     ok(SQ_OK(st), `${W} step vocabulary`); eq(h.G.pl[0].cash, c0 - base, `${W} ward: cash of the payer`);
     // a ward that does not change anything (a payer with no discount) leaves no step
@@ -98,6 +99,7 @@ for (const board of BOARDS) {
     h = setup({ chars: { 0: 'charmer', 1: 'boss' } }); wardIt(h); h.rng.queue.proc = [0, 0.99]; st = throwAt(h, 0, D, F);
     ok(!st.some(x => x.k === 'charmFree') && payOf(st) === T.r10(base * 0.8 / 0.8) && h.rng.queue.proc.length === 1, `${W} ward: the Lãng Tử free pass is ignored, its random number is still drawn`);
     ok(h.metrics.some(e => e.id === 'cuucung' && e.value === base), `${W} ward: telemetry counts the free pass it cancelled`);
+    eq(sk(st, 'cuucung').map(x => [x.void, x.gain]), [[['charm'], base]], `${W} ward: the step says the Lãng Tử free pass was voided (charm, gain = the rent)`);
     // (c) tickets: not used and not spent under a ward
     for (const kind of ['free', 'half']) {
       h = setup({ chars: { 0: 'boss', 1: 'boss' } }); own(h, X, 1, 4); h.G.pl[0].hold[kind] = 1; st = throwAt(h, 0, D, F);
@@ -105,6 +107,7 @@ for (const board of BOARDS) {
       h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); h.G.pl[0].hold[kind] = 1; st = throwAt(h, 0, D, F);
       ok(h.G.pl[0].hold[kind] === 1 && !st.some(x => x.k === 'useFree' || x.k === 'useHalf') && payOf(st) === base, `${W} ward: the ${kind} ticket is neither used nor spent`);
       ok(h.metrics.some(e => e.id === 'cuucung' && e.value === (kind === 'free' ? base : base - T.r10(base / 2))), `${W} ward: telemetry counts the ticket it cancelled (${kind})`);
+      eq(sk(st, 'cuucung').map(x => [x.void, x.gain]), [[[kind], kind === 'free' ? base : base - T.r10(base / 2)]], `${W} ward: the step names the voided ticket (${kind}) and the extra rent`);
     }
     // a payer who cannot pay: the ticket does not save him under a ward, the rent goes to debt
     h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); h.G.pl[0].hold.free = 1; h.G.pl[0].cash = base - 10; own(h, c1(T), 0, 3); st = throwAt(h, 0, D, F);
@@ -166,6 +169,8 @@ for (const board of BOARDS) {
     // sealed: nothing, and the use is kept
     h = hi(); own(h, lm, 1, 5); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pl[0].cash = 4000; st = throwAt(h, 0, D, f2);
     ok(sk(st, 'kimdan').length === 0 && !h.S.pl[0].used.kimdan, `${W} a sealed payer is not refunded, nothing spent`);
+    eq(lk(st), [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }], `${W} a sealed payer: one locked step (Cửu Chuyển would have fired), no spam`);
+    ok(!h.metrics.some(e => e.kind === 'blocked'), `${W} the locked step has no telemetry`);
     // a free ticket: no payment, no hook
     h = hi(); own(h, lm, 1, 5); h.G.pl[0].hold.free = 1; h.G.pl[0].cash = 4000; st = throwAt(h, 0, D, f2); ok(sk(st).length === 0 && !h.S.pl[0].used.kimdan, `${W} a free ticket is no payment`);
     // team: Tâm Linh of the RECEIVER pays the receiver's teammate; anti-loop
@@ -213,7 +218,7 @@ for (const board of BOARDS) {
     const gifts = st.filter(x => x.k === 'gift'), sum = gifts.reduce((t, x) => t + x.amt, 0);
     ok(gifts.length === 2 && kd(1, st).length === 1 && kd(2, st).length === 1, `${W} Sinh nhật: both foes refunded (${gifts.length})`);
     const bonus = K.share(sum, P('thienhang').bonusRate, 10);
-    eq(sk(st, 'thienhang'), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, bonus]] }], `${W} Thiên Hàng: +50 % of what was received`);
+    eq(sk(st, 'thienhang'), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', src: 'card', from: 'bday', base: sum, bonus, money: [[0, bonus]] }], `${W} Thiên Hàng: +50 % of what was received`);
     ok(st.indexOf(sk(st, 'thienhang')[0]) > st.indexOf(gifts[gifts.length - 1]), `${W} Thiên Hàng: after the card's own steps`);
     eq(h.G.pl[0].cash, c0 + sum + bonus, `${W} cash of the receiver`); eq(h.S.pl[0].used.thienhang, 1, `${W} one use`);
     st = cardAt(h, 0, BDAY); eq(sk(st, 'thienhang').length, 0, `${W} Thiên Hàng: once per lap`);
@@ -223,6 +228,10 @@ for (const board of BOARDS) {
     h.G.pot = 0; h.S.pl[0].lapUsed = {}; h.S.pl[0].used = {}; delete h.S.pl[0].rc; st = cardAt(h, 0, POT); eq(sk(st).length, 0, `${W} an empty pot gives nothing and spends nothing`);
     h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pot = 1000; st = cardAt(h, 0, POT);
     ok(sk(st).length === 0 && !h.S.pl[0].used.thienhang, `${W} a sealed seat gets no bonus`);
+    eq(lk(st), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'blocked', what: 'locked', by: 1 }], `${W} a sealed seat: one locked step for the card bonus`);
+    // base / bonus / src of the Quỹ Thuế bonus
+    h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); h.G.pot = 1000; st = cardAt(h, 0, POT);
+    eq(sk(st, 'thienhang'), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', src: 'card', from: 'pot', base: 1000, bonus: 500, money: [[0, 500]] }], `${W} Thiên Hàng on the pot: src card, from pot, base 1000, bonus 500`);
     // Bao cả bàn: one aggregated payment for the card (refund on the total); no Thiên Hàng (paying, not receiving)
     h = mk(low, { picks: [['kimdan', 'thienhang'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); st = cardAt(h, 0, TREAT);
     const tg = st.filter(x => x.k === 'gift'), total = tg.reduce((t, x) => t + x.amt, 0);
@@ -265,7 +274,7 @@ for (const board of BOARDS) {
     const visit = (h, s, i, mode) => { h.G.turn = s; h.G.step = 'visit'; h.G.visit = { i, mode }; h.G.pl[s].pos = i; };
     let h = nb(); giveGroup(h, 0, 0, L0); h.G.pl[0].cash = 3000; visit(h, 0, L0, 'buy');
     let c = h.G.pl[0].cash, n = h.log.length; ok(use(h, 0, { t: 'buy', lv: 1 }), `${W} bought`); let st = stepsFrom(h, n);
-    eq(nbSteps(st), [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, g0amt]] }], `${W} Nhất Bản: the group pays ${g0amt} (20 % of the base prices, r10)`);
+    eq(nbSteps(st), [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, g: 0, color: T.GROUPS[0].color, gname: T.GROUPS[0].name, money: [[0, g0amt]] }], `${W} Nhất Bản: the group pays ${g0amt} (20 % of the base prices, r10)`);
     eq(h.G.pl[0].cash, c - T.levelCost(L0, 1, h.G, 0) + g0amt, `${W} cash`); eq(h.S.pl[0].groups.nhatban, { 0: 1, p0: 1, l0: 2 }, `${W} one paid completion for the group (P5: partial closed, level 2 noted)`); ok(g0amt > 0, `${W} amount > 0`);
     ok(h.metrics.some(e => e.id === 'nhatban' && e.seat === 0 && e.kind === 'trigger' && e.value === g0amt), `${W} telemetry`);
     // lost and won again (P5): no cooldown, the same group pays again at the REDUCED later rate (what 'again'); another group pays its own first completion
@@ -297,6 +306,8 @@ for (const board of BOARDS) {
     // sealed: not paid while sealed, paid at the first scan after the seal while it still owns the group
     h = nb(); giveGroup(h, 0, 0, L0); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pl[0].cash = 3000; visit(h, 0, L0, 'buy'); use(h, 0, { t: 'buy', lv: 1 });
     ok(nbSteps(h.log.flatMap(e => e.steps)).length === 0 && !h.S.pl[0].groups.nhatban, `${W} sealed: no payout, nothing spent`);
+    eq(lk(h.log.flatMap(e => e.steps), 'nhatban'), [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'blocked', what: 'locked', by: 1, n: 0, g: 0, color: T.GROUPS[0].color }], `${W} sealed: one locked step naming the group`);
+    visit(h, 0, G0[0], 'upgrade'); use(h, 0, { t: 'skip' }); eq(lk(h.log.flatMap(e => e.steps), 'nhatban').length, 1, `${W} sealed: a second scan under the same seal announces nothing again`);
     h.S.pl[0].fx = []; visit(h, 0, G0[0], 'upgrade'); n = h.log.length; use(h, 0, { t: 'skip' });
     eq(nbSteps(stepsFrom(h, n)).length, 1, `${W} a group owned while sealed is paid at the first scan after the seal (owner decision)`);
     // before the monopoly check: a completing purchase that also wins is paid first
