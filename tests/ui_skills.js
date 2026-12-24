@@ -58,6 +58,9 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       ok(g.n === 25 && g.legend === 6, `${tag}: picker lists 25 skills and a 6-group legend`);
       ok(g.team && g.unwiredOff && g.off >= 25 - g.wired, `${tag}: team and not-yet-wired skills are disabled (${g.off} disabled, ${g.wired} wired)`);
       ok(g.labels && g.noText, `${tag}: picker buttons are icons with title + aria-label`);
+      // the passives the rules run through hooks are not in the engine's SKILLS_WIRED (no activation) but are implemented: they must be selectable, not "sắp có"
+      const hk = await p.evaluate(`(() => { const hooked = SKREG.list.filter(d => d.kind === 'passive' && !d.window.length).map(d => d.id); return { n: hooked.length, sel: hooked.filter(id => skSelectable(id, 'team') && skWhyNot(id, 'team') === '').length, engine: SKE.SKILLS_WIRED.every(id => skSelectable(id, 'team')), total: SKREG.list.filter(d => skSelectable(d.id, 'team')).length }; })()`);
+      ok(hk.n > 0 && hk.sel === hk.n && hk.engine, `${tag}: the ${hk.n} hooked passives and every skill with an activation are selectable (${hk.total} of 25 in Team Mode)`);
       const sel = await p.evaluate(`SK_WIRED.filter(id => skSelectable(id, 'solo')).slice(0, 3)`);
       ok(await p.evaluate(`document.querySelector('#setupSeats .sk-st').dataset.st === 'wait' && !!document.querySelector('#setupSeats .sk-st[data-st="bot"]')`), `${tag}: Ván mới shows "đang chọn" for the human and "máy chọn ngẫu nhiên" for the computer`);
       for (const id of sel) {
@@ -66,9 +69,13 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
         await p.click('#skInfo .sd-pick');
       }
       ok(await p.evaluate(`skPick.ids.length === 2 && $('skGrid').querySelectorAll('.on').length === 2`), `${tag}: a third pick replaces the oldest, 2 stay selected`);
-      const un = await p.evaluate(`SKREG.list.find(d => !SK_WIRED.includes(d.id)).id`);
-      await p.click(`#skGrid button[aria-label^="${await p.evaluate(`SKREG.byId['${un}'].nameVi`)}"]`);
-      ok(await p.evaluate(`$('skInfo').querySelector('.sd-pick').disabled && /Sắp có/.test($('skInfo').querySelector('.sd-pick').textContent)`), `${tag}: unwired skill ${un} shows a disabled "Sắp có" button`);
+      // a skill that cannot be picked shows a disabled button with the reason: "Sắp có" when the engine does not implement it yet (none today), "Chỉ khi chơi theo đội" for a Team skill outside Team Mode
+      const un = await p.evaluate(`(SKREG.list.find(d => !SK_WIRED.includes(d.id)) || {}).id || null`), tm = await p.evaluate(`SKREG.list.find(d => d.teamOnly && SK_WIRED.includes(d.id)).id`);
+      for (const [id, re, what] of [[un, /Sắp có/, "unwired"], [tm, /Chỉ khi chơi theo đội/, "team-only (solo game)"]]) {
+        if (!id) { console.log(`     ${tag}: no ${what} skill on this engine, check skipped`); continue; }
+        await p.click(`#skGrid button[aria-label^="${await p.evaluate(`SKREG.byId['${id}'].nameVi`)}"]`);
+        ok(await p.evaluate(`$('skInfo').querySelector('.sd-pick').disabled && ${re}.test($('skInfo').querySelector('.sd-pick').textContent)`), `${tag}: ${what} skill ${id} shows a disabled button with the reason`);
+      }
       await p.click(`#skGrid button[aria-label^="${await p.evaluate(`SKREG.byId['${sel[2]}'].nameVi`)}"]`);
       ok(await p.evaluate(`$('skRules').getAttribute('href') === '../#luat-kynang' && new URL($('skRules').href).pathname === '/' && new URL($('skRules').href).hash === '#luat-kynang' && $('skRules').target === '_blank' && /noopener/.test($('skRules').rel)`), `${tag}: picker links to the detailed rules in a new tab`);
       ok(await p.evaluate(`window.TycoonSkillTexts ? $('skInfo').querySelectorAll('h4').length >= 3 : true`), `${tag}: detail panel has its sections when texts.js is loaded (texts.js ${await p.evaluate('!!window.TycoonSkillTexts')})`);

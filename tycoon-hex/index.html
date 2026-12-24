@@ -1249,7 +1249,9 @@ const BOT_MODES = [{ key: 'normal', label: 'Thường', hint: 'Máy chơi như t
 let teamMode = store.get('typhu6.team', 'off');
 let setupTeams = toNS(store.get('typhu6.teams', null), null, null);
 // kỹ năng tuỳ chọn (U0): bật / tắt khi tạo ván (G.skillsOn); mỗi ghế người chọn 2 kỹ năng (G.seats[s].skills), để trống = chọn ngẫu nhiên
-const SKE = TycoonHexEngine, SKREG = SKE.SKILLS || null, SK_WIRED = SKE.SKILLS_WIRED || [], SK_ON = !!SKREG && !!SKE.skillPicksOk && typeof TycoonSkills !== 'undefined';
+// SK_WIRED = every skill the engine implements: the ones with an activation (SKILLS_WIRED) plus the passives without a window, which the rules run through hooks
+// (hoancot, kimdan, nhatban, mailo, thienhang, tamlinh, dongsinh: the HOOKED list of balance/skillsim.js); only a skill outside both is shown as "sắp có"
+const SKE = TycoonHexEngine, SKREG = SKE.SKILLS || null, SK_WIRED = SKREG ? SKREG.list.filter(d => (SKE.SKILLS_WIRED || []).includes(d.id) || (d.kind === 'passive' && !d.window.length)).map(d => d.id) : [], SK_ON = !!SKREG && !!SKE.skillPicksOk && typeof TycoonSkills !== 'undefined';
 let skillsMode = SK_ON ? store.get('typhu6.skills', 'off') : 'off';
 let setupPicks = toNS(store.get('typhu6.picks', null), null, null);
 let skSel = null; // kỹ năng đang chờ chọn mục tiêu: { id, seq, kind: 'foe' | 'square' | 'opt', acts }
