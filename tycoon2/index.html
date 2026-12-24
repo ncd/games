@@ -566,7 +566,7 @@ a.set-btn { text-decoration: none; }
 .skm svg { width: 16px; height: 16px; display: block; }
 .skm i { font-style: normal; font-size: 11px; font-weight: 800; }
 .skm u { text-decoration: none; font-size: 10px; font-weight: 700; margin-left: 2px; white-space: nowrap; }
-.pl-sk { flex-wrap: wrap; }
+.pl-sk { flex-wrap: wrap; } .pl-sk .hold { order: 9; margin-left: auto; }
 .sk-sqm .sk-in, .sk-mk .sk-aura, .sk-mk .sk-bd { transform-box: fill-box; transform-origin: center; }
 .sk-sqm.new .sk-in { animation: skpop .5s cubic-bezier(.3,1.6,.5,1) both; }
 .sk-sqm .sk-halo { transform-box: fill-box; transform-origin: center; animation: skpulse 1.6s ease-in-out infinite; }
@@ -575,7 +575,7 @@ a.set-btn { text-decoration: none; }
 .sk-sqlayer, .sk-tm { pointer-events: none; }
 @keyframes skpop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes skpulse { 0%, 100% { opacity: .9; transform: scale(1); } 50% { opacity: .25; transform: scale(1.35); } }
-@media (orientation: landscape) and (max-height: 500px) { #players .pl .pl-sk { position: absolute; top: 4px; right: 7px; margin: 0; } .pl-sk .ski { width: 16px; height: 16px; } }
+@media (orientation: landscape) and (max-height: 500px) { #players .pl .pl-sk { position: absolute; top: 4px; right: 7px; margin: 0; } .pl-sk .ski { width: 16px; height: 16px; } #players .pl .pl-sk .hold { display: none; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .back, .mute { width: 32px; height: 32px; font-size: 20px; } .mute { font-size: 15px; }
   .board-wrap { top: 30px; bottom: 38px; }
@@ -4246,10 +4246,12 @@ function renderPlayers() {
     if (x.afk && !out) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = '⏳ vắng mặt · máy đánh thay'; props.appendChild(b); }
     const hold = document.createElement('span'); hold.className = 'hold';
     for (const k of Object.keys(HOLD_INFO)) if (P.hold[k]) { const h = document.createElement('span'); h.textContent = HOLD_INFO[k][0] + (P.hold[k] > 1 ? P.hold[k] : ''); h.title = HOLD_INFO[k][1]; hold.appendChild(h); }
-    if (hold.children.length) props.appendChild(hold);
     // danh sách ô đất xem trong bảng người chơi (chạm vào thẻ), không liệt kê ở đây cho gọn
+    const sm = !out && typeof skillMini === 'function' ? skillMini(s, G) : null;
+    // thẻ đang giữ: nếu hàng dưới không có gì khác thì nằm chung hàng với biểu tượng kỹ năng, để thẻ người chơi không cao thêm một hàng (10 người @1280x800)
+    if (hold.children.length) (sm && !props.children.length ? sm : props).appendChild(hold);
     if (props.children.length) d.appendChild(props);
-    if (!out && typeof skillMini === 'function') { const sm = skillMini(s, G); if (sm) d.appendChild(sm); }
+    if (sm) d.appendChild(sm);
     d.title = `${x.name} · ${ch.name}: ${ch.skill} · tài sản ${fmt(netWorth(G, s))}`;
     d.onclick = () => openPlayer(s);
     pl.appendChild(d);
