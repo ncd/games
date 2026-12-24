@@ -131,7 +131,7 @@
   //   mode 'dice'  : `run` (phases) rolls until the dice step is open, then the owner taps the skill; `pick = { opt }`
   //   mode 'run'   : the "Kích hoạt tình huống" button runs the phases `run` (functions of h; each real commit is awaited before the next one)
   //   mode 'limit' : nothing fires, the skill must be dimmed with the reason `why` (a text of the skill bar)
-  // `expect` / `expectNot`: a step pattern or a list of them; { k?, id?, outcome?, what?, on?, blocked?, reflected?, times? } (k defaults to 'skill' when id is given; times = exactly that many).
+  // `expect` / `expectNot`: a step pattern or a list of them; { k?, id?, outcome?, what?, waived?, on?, blocked?, reflected?, times? } (k defaults to 'skill' when id is given; times = exactly that many).
   // `check(h, steps, phaseSteps)` (Node only) is a free-form condition on the final state. `keepUses`: the use counters are NOT reset (limit scenarios). Preconditions only: no scenario writes an outcome.
   // `fragile`: the scenario scripts the engine's random streams (dice faces, the trap chance); it breaks loudly in Node if the engine changes the order of its draws.
   const SC = {};
@@ -181,8 +181,15 @@
   {
     const a = skill('bequan', 'Chủ động, đi như thường: trong lượt đi đó không dính bẫy, phí, tiền thuê, thuế, Côn Đảo, thẻ phạt; không mua lại được đất đã có chủ.');
     a('use', 'Tàng hình', 'Bạn đi như thường và tàng hình trong lượt đi này.', 'use', { setup: h => h.base(), expect: { id: 'bequan', outcome: 'use' } });
-    a('no-rent', 'Không trả tiền thuê', 'Bạn tàng hình rồi dừng ở đất của đối thủ: không phải trả tiền thuê và không được mua lại ô đó.', 'run', {
-      setup: h => { h.own(h.fg[0], h.P, 2); }, run: ph(h => h.use('bequan'), h => h.rollTo(h.me, h.fg[0], 3, 4)), expect: [{ id: 'bequan', outcome: 'use' }, { id: 'bequan', outcome: 'effect', what: 'invisible', kind: 'rent' }] });
+    a('no-rent', 'Không trả tiền thuê', 'Bạn tàng hình rồi dừng ở đất của đối thủ: dấu MIỄN trên ô, một dòng "miễn tiền thuê", không phải trả tiền.', 'run', {
+      setup: h => { h.own(h.fg[0], h.P, 2); }, run: ph(h => h.use('bequan'), h => h.rollTo(h.me, h.fg[0], 3, 4)), expect: [{ id: 'bequan', outcome: 'use' }, { id: 'bequan', outcome: 'effect', what: 'invisible', waived: 'rent' }], expectNot: { k: 'pay' } });
+    a('no-trap', 'Bẫy trên đường không nổ', 'Đối thủ có bẫy trên đường bạn đi: bạn đi xuyên qua, dấu MIỄN "bẫy không nổ", bẫy vẫn còn đó.', 'run', {
+      setup: h => { h.skills(h.P, ['diavong']); h.own(h.fg[0], h.P, 1); h.place('diavong', { by: h.P, square: h.fg[0] }); },
+      run: ph(h => h.use('bequan'), h => h.roll(h.me, h.back(h.fg[0], 2), 3, 4)), expect: [{ id: 'bequan', outcome: 'effect', what: 'invisible', waived: 'trap' }], expectNot: { id: 'diavong', outcome: 'effect' } });
+    a('no-card', 'Ô Cơ Hội không bốc thẻ', 'Bạn tàng hình rồi dừng ở ô Cơ Hội: dấu MIỄN "không bốc thẻ", không có thẻ nào (tốt hay xấu).', 'run', {
+      run: ph(h => h.use('bequan'), h => h.rollTo(h.me, h.chance, 3, 4)), expect: [{ id: 'bequan', outcome: 'effect', what: 'invisible', waived: 'card' }], expectNot: { k: 'card' } });
+    a('no-takeover', 'Không mua lại được ô của người khác', 'Bạn có đủ tiền nhưng ô đích là đất của đối thủ: không có lời đề nghị mua lại, dòng "không được mua lại ô này".', 'run', {
+      setup: h => { h.cash(h.me, 6000); h.own(h.fg[0], h.P, 2); }, run: ph(h => h.use('bequan'), h => h.rollTo(h.me, h.fg[0], 3, 4)), expect: [{ id: 'bequan', outcome: 'effect', what: 'invisible', waived: 'takeover' }], expectNot: { k: 'takeoverOffer' } });
     a('zen-ends', 'Hết tàng hình khi hết lượt', 'Tới khi lượt đi của bạn kết thúc thì hết tàng hình.', 'run', {
       run: ph(h => h.use('bequan'), h => h.endTurn(h.me, 0)), expect: { id: 'bequan', outcome: 'end', what: 'zen' } });
     a('used', 'Hết lượt dùng', 'Tình huống: bạn đã dùng Tàng Hình một lần rồi (vừa dùng xong, chưa hồi lại) và giờ lại tới lượt: nút Tàng Hình không hiện vì đã hết lượt dùng.', 'run', {
@@ -536,7 +543,7 @@
   }
 
   // ── judging: expect / expectNot against the steps a scenario produced ──
-  const FIELDS = ['id', 'outcome', 'what', 'on', 'blocked', 'reflected', 's', 'why', 'passGo', 'fly', 'n'];
+  const FIELDS = ['id', 'outcome', 'what', 'waived', 'on', 'blocked', 'reflected', 's', 'why', 'passGo', 'fly', 'n'];
   function matches(st, e, h) {
     if (st.k !== (e.k || 'skill')) return false;
     for (const f of FIELDS) if (e[f] !== undefined) { const v = e[f] === 'P' ? h.P : e[f]; if (st[f] !== v) return false; }

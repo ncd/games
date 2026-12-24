@@ -242,5 +242,44 @@ console.log('real step kinds seen: ' + Object.keys(seen).sort().join(', '));
   } else ok(false, 'cooldown: kimdan expected to hold 2 charges, has ' + two);
   ok(A.cooldown(S, 9, 'bequan') === null && A.cooldown(null, 0, 'bequan') === null && A.cooldown(mk([['mailo', 'bequan']]), 0, 'mailo') === null, 'cooldown: null without state / for a skill that does not recharge');
 }
+// Tàng Hình (ENG-3 / UI-TH): the aura's steps
+{
+  const inv = (waived, more) => Object.assign({ k: 'skill', id: 'bequan', s: 0, outcome: 'effect', what: 'invisible', waived }, more);
+  const stampOf = st => { const P = A.plan(st, names); return P.stamps && P.stamps[0]; };
+  const WANT = { rent: 'miễn tiền thuê', trap: 'bẫy không nổ', toll: 'không mất phí đường', tax: 'miễn thuế', island: 'không bị đưa ra Côn Đảo', card: 'không bốc thẻ', takeover: 'không được mua lại ô này',
+    take: 'không bị phạt tiền', lock: 'không bị khóa đầu tư', rentUp: 'chưa bị tăng thuê', salaryCut: 'lương không bị cắt' };
+  for (const w of Object.keys(WANT)) {
+    const st = inv(w, { i: 5, by: 1, amt: 300 }), P = A.plan(st, names), sp = stampOf(st);
+    ok(P.invis === true && P.fx === 'waive' && P.tone === 'good' && P.actor === 0 && P.target === null && P.outcome === 'effect' && !P.quiet && !P.soft, `invisible/${w}: plan shape`);
+    ok(sp && sp.code === w && /^(MIỄN|KHÔNG MUA)$/.test(sp.text) && sp.what.startsWith(WANT[w]) && P.label.startsWith(WANT[w]), `invisible/${w}: stamp + label (${P.label})`);
+    ok(P.toast.startsWith('Tàng Hình: Bạn ') && P.toast.includes(WANT[w]) && !/Ẩn|Miễn Trả/.test(P.toast), `invisible/${w}: toast names the skill and the holder (${P.toast})`);
+  }
+  ok(stampOf(inv('rent', { i: 5, by: 1, amt: 300 })).what === 'miễn tiền thuê $300' && A.plan(inv('rent', { i: 5, by: 1, amt: 300 }), names).toast.endsWith('ở Ô 5'), 'invisible/rent: the amount and the square are told');
+  ok(stampOf(inv('card', { why: 'square' })).what === 'không bốc thẻ' && A.plan(inv('card', { why: 'square' }), names).square === null, 'invisible/card: no square, no amount');
+  ok(A.plan(inv('rent', { i: 5, by: 1, amt: 300, ward: true }), names).label.startsWith('miễn tiền thuê'), 'invisible/rent with a ward: same text');
+  ok(A.plan(inv('???'), names).stamps[0].text === 'MIỄN' && A.plan(inv('???'), names).label === 'được miễn', 'invisible: an unknown waived code still plays (additive)');
+  // one grouped line for several waivers of one move
+  const grp = [inv('rent', { i: 5, by: 1, amt: 300 }), inv('trap', { i: 3, by: 1 }), inv('trap', { i: 4, by: 2 }), inv('card', { why: 'square' }), inv('rent', { i: 5, by: 1, amt: 100 })], line = A.waiveLine(grp, names);
+  ok(line === 'Tàng Hình: Bạn miễn tiền thuê $400 ×2, bẫy không nổ ×2, không bốc thẻ' && !line.includes('\n'), 'waiveLine: kinds merged, amounts added, one line (' + line + ')');
+  ok(A.waiveLine([], names) === '' && A.waiveLine([{ k: 'skill', id: 'kimdan', outcome: 'effect' }], names) === '', 'waiveLine: nothing waived says nothing');
+  // activation, end, marks
+  const use = A.plan({ k: 'skill', id: 'bequan', s: 0, outcome: 'use' }, names);
+  ok(use.label === 'Tàng Hình' && use.fx === 'self' && /^Bạn dùng Tàng Hình/.test(use.toast) && /lượt đi này/.test(use.toast), 'invisible: activation banner says Tàng Hình (' + use.toast + ')');
+  for (const why of ['turn', 'bankrupt']) {
+    const e = A.plan({ k: 'skill', id: 'bequan', s: 0, outcome: 'end', what: 'zen', why }, names);
+    ok(e.soft === true && e.fx === 'unmark' && e.label === 'Hết tàng hình' && /hết tàng hình/.test(e.toast), `zen end (${why}): quiet line, aura removed`);
+  }
+  ok(A.MARKS.zen.text === 'TÀNG HÌNH' && !/ẩn|ẨN/.test(JSON.stringify(A.MARKS.zen)), 'zen mark: new name, no old text');
+  let V = A.emptyView(); V = A.applyStep(V, { k: 'skill', id: 'bequan', s: 0, outcome: 'use' });
+  ok(V.marks.length === 1 && V.marks[0].id === 'zen' && V.marks[0].s === 0, 'aura: appears on use');
+  for (const g of grp) V = A.applyStep(V, g);
+  ok(V.marks.length === 1, 'aura: waived steps neither add nor drop it');
+  const before = JSON.stringify(V); V = A.applyStep(V, { k: 'skill', id: 'bequan', s: 0, outcome: 'end', what: 'zen', why: 'turn' });
+  ok(V.marks.length === 0, 'aura: removed on end');
+  V = A.unapplyStep(V, { k: 'skill', id: 'bequan', s: 0, outcome: 'end', what: 'zen', why: 'turn' }); ok(JSON.stringify(V) === before, 'aura: rewind of the end step');
+  const S1 = { round: 3, pl: [{ fx: [{ id: 'zen', by: 0, turn: 2, last: 2 }], turns: 2 }, { fx: [], turns: 1 }], traps: {}, wards: {} };
+  ok(A.viewFromState(S1).marks.some(m => m.id === 'zen' && m.s === 0) && A.markShort({ id: 'zen' }, S1, 0) === '1 lượt', 'aura: resync from the state shows it, 1 turn left');
+  ok(A.viewFromState({ round: 3, pl: [{ fx: [], turns: 3 }, { fx: [] }], traps: {}, wards: {} }).marks.length === 0, 'aura: a state without the mark has none (new game / bankruptcy)');
+}
 console.log(bad ? `FAILED ${bad} of ${checks} checks` : `OK ${checks} checks (${plans} plans, ${skillSteps} real skill steps in ${events} events)`);
 process.exit(bad ? 1 : 0);

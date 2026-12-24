@@ -79,6 +79,14 @@ for (const board of BOARDS) for (const mode of ['solo', 'team']) {
     const nxt = rollTo(after, 0, sq); ok(nxt.some(x => x.k === 'pay' && x.why === 'rent' && x.s === 0), `${W} ${label}: on the next turn the rent is paid again`);
   }
 
+  // an invisible visit does not raise the foe's tour rent (owner default, 2026-12-25); a visible one does
+  {
+    const tq = T.TOURS[0], vis = tr => { const h = table(); own(h, tq, h.foe, 0); h.G.props[tq].visits = 0; if (tr) hideFirst(h); const st = rollTo(h, 0, tq); return { h, st }; };
+    const a = vis(false), b = vis(true);
+    ok(a.h.G.props[tq].visits === 1 && a.st.some(x => x.k === 'tourUp'), `${W} control: a visible visit counts`);
+    ok(b.h.G.props[tq].visits === 0 && !b.st.some(x => x.k === 'tourUp'), `${W} invisible visit to a foe's tour is not counted`);
+  }
+
   // ═══ 2. Cửu Cung ward and Tẩu Hỏa mark: nothing is used up ═══
   {
     const h = table();

@@ -1617,7 +1617,7 @@ function land(s, steps) {
         if (p.owner !== s) { if (isFoe(G, s, p.owner)) { scoop(s, i, steps); if (invisNow(G, s)) invisRent(s, i, steps); else payRent(s, i, steps); } else steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); }
         else { homePay(s, i, steps); steps.push({ k: 'home', s, i, can: false }); }
         // có người ghé (kể cả chủ) thì phí lần sau tăng; người trả phí phá sản thì đất vẫn của chủ nên vẫn tính
-        if (p.owner >= 0) { p.visits = (p.visits || 0) + 1; steps.push({ k: 'tourUp', s, i, v: p.visits, amt: rentBase(G, i) }); }
+        if (p.owner >= 0 && !(p.owner !== s && invisNow(G, s))) { p.visits = (p.visits || 0) + 1; steps.push({ k: 'tourUp', s, i, v: p.visits, amt: rentBase(G, i) }); }
       }
       break;
     case 'chance': if (invisNow(G, s)) invisNote(s, 'card', steps, { why: 'square' }); else drawCard(s, steps); break; // Tàng Hình: no draw at all (no card leaves the deck, no random number, the Gián Điệp does not flip two)

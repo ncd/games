@@ -37,7 +37,7 @@
   const RAW = {
     hoanno:    E('debt',          { use: 'Hoãn nợ', effect: st => HOANNO_WHAT(st) }), // ENG-5 / ENG-5c Hoãn Nợ (26): minimal entry (banner + text); the debt / interest chips and the button are UI follow-ups
     hoancot:   E('debt',          { effect: 'Bán đúng giá: 100% vốn', end: 'Hết bán đúng giá' }),
-    bequan:    E('self-buff',     { use: 'Ẩn thân', effect: 'Không bị mất tiền', end: 'Hết ẩn thân' }),
+    bequan:    E('self-buff',     { use: 'Tàng Hình', effect: st => (st.what === 'invisible' ? WAIVE_TEXT(st) : 'Không bị mất tiền'), end: 'Hết tàng hình' }), // ENG-3: the holder moves as usual; the `effect` steps (what: 'invisible') say what was waived
     kimdan:    E('passive-money', { effect: st => 'Nhận lại ' + money(gain(st)) }),
     nguctrung: E('dice',          { use: st => '+' + st.n + ' ô' }),
     nhatban:   E('passive-money', { effect: (st, o) => '+' + money(gain(st)) + NHATBAN_WHAT(st, o) }),
@@ -73,6 +73,21 @@
   // ENG-4 / UI-HOT: why a hot square cooled (one short phrase each, used in the toast and the floating label)
   const HOT_WHY = { used: 'có khách dừng', moved: 'đổi sang ô khác', owner: 'ô đổi chủ', mortgage: 'ô bị thế chấp', bankrupt: 'chủ phá sản' };
   const HOT_SQ = (st, o) => (Number.isInteger(st.i) && o && o.sq ? o.sq(st.i) : '');
+  // Tàng Hình (ENG-3 / UI-TH): what the aura waived = the step's `waived` code -> [plain phrase, stamp text, does the phrase take an amount?]
+  const WAIVE = Object.freeze({
+    rent: ['miễn tiền thuê', 'MIỄN', true], trap: ['bẫy không nổ', 'MIỄN', false], toll: ['không mất phí đường', 'MIỄN', true], tax: ['miễn thuế', 'MIỄN', true],
+    island: ['không bị đưa ra Côn Đảo', 'MIỄN', false], card: ['không bốc thẻ', 'MIỄN', false], takeover: ['không được mua lại ô này', 'KHÔNG MUA', false],
+    take: ['không bị phạt tiền', 'MIỄN', true], lock: ['không bị khóa đầu tư', 'MIỄN', false], rentUp: ['chưa bị tăng thuê (giữ lại)', 'MIỄN', false], salaryCut: ['lương không bị cắt (giữ lại)', 'MIỄN', false],
+  });
+  const WAIVE_TEXT = st => { const w = WAIVE[st.waived]; return w ? w[0] + (w[2] && st.amt > 0 ? ' ' + money(st.amt) : '') : 'được miễn'; };
+  const isInvis = st => !!st && st.k === 'skill' && st.id === 'bequan' && st.outcome === 'effect' && st.what === 'invisible';
+  // one line for SEVERAL waived things of the same move: "Tàng Hình: Bạn miễn tiền thuê $300, bẫy không nổ ×2, không bốc thẻ" (same kind merged, amounts added)
+  function waiveLine(steps, o) {
+    const list = (steps || []).filter(isInvis), seat = list.length ? list[0].s : null, by = {}, order = [];
+    for (const st of list) { const k = WAIVE[st.waived] ? st.waived : '?'; if (!by[k]) { by[k] = { n: 0, amt: 0 }; order.push(k); } by[k].n++; by[k].amt += st.amt > 0 ? st.amt : 0; }
+    const parts = order.map(k => { const w = WAIVE[k], e = by[k]; return w ? w[0] + (w[2] && e.amt > 0 ? ' ' + money(e.amt) : '') + (e.n > 1 ? ' ×' + e.n : '') : 'được miễn'; });
+    return parts.length ? `${nameOf('bequan', o)}: ${subj(o, seat)} ${parts.join(', ')}` : '';
+  }
   const HOT_PCT = st => Math.round(((st.mult > 1 ? st.mult : 1 + par('cuucung', 'rentUp', 0.5)) - 1) * 100);
   const END_WHY = { owner: 'đổi chủ nên tan', bankrupt: 'tan (chủ phá sản)', lap: 'hết hạn', round: 'hết hạn', turn: 'hết hạn' };
   const obj = (o, s) => { const w = (o && o.who ? o.who(s) : s === undefined || s === null ? '' : 'người ' + (s + 1)) || ''; return w === 'Bạn' ? 'bạn' : w; };
@@ -147,7 +162,9 @@
         case 'tauhoa': P.fx = 'hit'; P.tone = 'attack'; break;
         case 'tietlo': P.fx = 'money'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'attack'; break;
         case 'dinhthan': case 'phongtoa': P.fx = 'hit'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'bad'; break;
-        case 'bequan': P.fx = 'guard'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'good'; break;
+        case 'bequan':
+          if (st.what === 'invisible') { P.fx = 'waive'; P.target = null; P.tone = 'good'; break; } // the aura waived something: shown at the square (or on the token) with a MIỄN stamp
+          P.fx = 'guard'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'good'; break;
         case 'mailo': P.fx = 'flow'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'good'; break;
         case 'dongsinh': P.fx = 'flow'; P.tone = 'good'; break;
         case 'tamlinh': P.fx = 'money'; P.tone = 'good'; break;
@@ -170,10 +187,15 @@
       if (Array.isArray(st.eased)) for (const k of st.eased) if (VOID_NAME[k]) P.stamps.push({ code: k, text: 'CÒN MỘT NỬA', what: VOID_NAME[k] });
       P.eased = Array.isArray(st.eased) ? st.eased.filter(k => VOID_NAME[k]) : [];
     }
+    if (isInvis(st)) { // Tàng Hình: one stamp for the waived thing (MIỄN), `invis` tells the page to play it without a banner (the group toast says it)
+      const w = WAIVE[st.waived];
+      P.invis = true; P.waived = st.waived; P.stamps = [{ code: st.waived, text: w ? w[1] : 'MIỄN', what: WAIVE_TEXT(st) }];
+    }
+    if (out === 'end' && id === 'bequan' && what === 'zen') { P.soft = true; P.silent = false; P.tone = 'info'; } // the aura is over: a quiet line, no banner, no sound
     if (out === 'end' && id === 'cuucung' && what === 'hot') { // the mark left the square: a quiet toast (no banner, no sound); silent after a foe's stop (the effect step just said it)
       P.soft = true; P.silent = st.why === 'used'; P.tone = 'info';
     }
-    if (out === 'effect' && id === 'cuucung' && what === 'ward' && Array.isArray(st.void) && st.void.length) { // Miễn Trả Giá cancelled something: one "VÔ HIỆU" stamp per item, bad news for the payer
+    if (out === 'effect' && id === 'cuucung' && what === 'ward' && Array.isArray(st.void) && st.void.length) { // legacy Miễn Trả Giá ward step (before ENG-4) cancelled something: one "VÔ HIỆU" stamp per item, bad news for the payer
       P.stamps = st.void.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'VÔ HIỆU', what: VOID_NAME[k] }));
       P.kept = st.void.some(k => k === 'free' || k === 'half'); P.tone = 'bad'; P.gain = st.gain > 0 ? st.gain : 0;
     }
@@ -182,7 +204,7 @@
     P.toast = toastOf(P, st, o);
     return P;
   }
-  // Miễn Trả Giá: what the ward cancelled (the step's `void` codes)
+  // legacy Miễn Trả Giá (now Sốt Đất, ENG-4): what the ward cancelled / eased (the step's `void` / `eased` codes)
   const VOID_NAME = { free: 'vé miễn phí', half: 'vé nửa giá', charm: 'bùa miễn phí của Lãng Tử', fairy: 'giảm giá của Cô Tiên', tourist: 'giảm giá của Du Khách' };
   const CARD_NAME = { pot: 'Quỹ Thuế', bday: 'Sinh nhật' };
   const splitText = P => P.split ? `gốc ${money(P.split.base)} + thưởng ${money(P.split.bonus)}` : '';
@@ -217,7 +239,9 @@
           const k = Number.isInteger(st.left) && st.left >= 0 ? st.left : o && o.left ? o.left(st) : null; // the engine's `left` wins, the page's own count is the fallback
           return `${nm}: ${subj(o, st.s)} bị đóng băng, bỏ qua lượt` + (k === null || k === undefined ? '' : k > 0 ? ` (còn ${k})` : ' (lượt cuối, hết đóng băng)');
         } break;
-        case 'bequan': if (st.what === 'zen') return `${nm}: ${subj(o, st.s)} không bị mất tiền vì kỹ năng của ${by || 'đối thủ'}`; break;
+        case 'bequan':
+          if (st.what === 'invisible') return `${nm}: ${subj(o, st.s)} ${P.label}${st.waived === 'rent' || st.waived === 'toll' || st.waived === 'trap' || st.waived === 'takeover' ? (HOT_SQ(st, o) ? ' ở ' + HOT_SQ(st, o) : '') : ''}`;
+          if (st.what === 'zen') return `${nm}: ${subj(o, st.s)} không bị mất tiền vì kỹ năng của ${by || 'đối thủ'}`; break;
         case 'tietlo': return `${nm}: lương của ${obj(o, st.s)} bị cắt, ${by || 'đối thủ'} nhận ${money(gain(st))}`;
         case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
         case 'tauhoa': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả thuê tăng ×${num(par('tauhoa', 'rentMult', 1.2))}`;
@@ -258,10 +282,11 @@
     if (P.outcome === 'end' && END_LINE[st.what]) return `${nm}: ${subj(o, st.s)} ${END_LINE[st.what]}${st.why === 'lap' ? ' (qua Xuất phát)' : ''}`; // moment 3
     return P.label === nm ? nm : `${nm}: ${P.label}`;
   }
-  const END_LINE = { freeze: 'hết bị đóng băng', lock: 'hết bị khóa đầu tư', seal: 'hết bị khóa kỹ năng', zen: 'hết ẩn thân', shield: 'hết khiên', mirror: 'hết gương', fullSale: 'hết bán đúng giá', rentUp: 'hết tăng thuê', salaryCut: 'hết bị cắt lương' };
+  const END_LINE = { freeze: 'hết bị đóng băng', lock: 'hết bị khóa đầu tư', seal: 'hết bị khóa kỹ năng', zen: 'hết tàng hình', shield: 'hết khiên', mirror: 'hết gương', fullSale: 'hết bán đúng giá', rentUp: 'hết tăng thuê', salaryCut: 'hết bị cắt lương' };
   // how long a freshly placed mark lasts (a param of the skill): used in the "applied" line
   function USE_DUR(id) {
     if (id === 'dinhthan' || id === 'phongtoa') { const k = par(id, 'turns', 0); return k ? `${k} lượt` : ''; }
+    if (id === 'bequan') return 'lượt đi này không dính bẫy, thuế, tiền thuê, không bốc thẻ';
     if (id === 'phongan') { const k = par(id, 'maxRounds', 0); return k ? `tối đa ${k} vòng, hoặc tới khi qua Xuất phát` : ''; }
     return '';
   }
@@ -288,7 +313,7 @@
   const MARKS = Object.freeze({
     freeze:    Object.freeze({ skill: 'dinhthan', glyph: '❄', text: 'BĂNG', tip: 'không được tung xúc xắc', until: 'hết lượt bị băng cuối cùng' }),
     lock:      Object.freeze({ skill: 'phongtoa', glyph: '🔒', text: 'KHÓA', tip: 'không được mua, xây, nâng cấp, mua lại', until: 'hết lượt khóa cuối cùng' }),
-    zen:       Object.freeze({ skill: 'bequan', glyph: '☯', text: 'ẨN', tip: 'không mất tiền vì kỹ năng đối thủ', until: 'tới đầu lượt sau của họ' }),
+    zen:       Object.freeze({ skill: 'bequan', glyph: '◌', text: 'TÀNG HÌNH', tip: 'đi như thường nhưng không dính bẫy, phí đường, thuế, tiền thuê; không bốc thẻ, không mua lại đất người khác', until: 'hết lượt đi này' }),
     seal:      Object.freeze({ skill: 'phongan', glyph: '⛔', text: 'ẤN', tip: 'không dùng được kỹ năng', until: 'qua Xuất phát hoặc hết số vòng bàn' }),
     shield:    Object.freeze({ skill: 'songlong', glyph: '🛡', text: 'KHIÊN', tip: 'chặn đòn tấn công đơn kế tiếp', until: 'khi chặn một đòn' }),
     mirror:    Object.freeze({ skill: 'cankhon', glyph: '◈', text: 'GƯƠNG', tip: 'bật ngược đòn tấn công đơn kế tiếp', until: 'khi phản một đòn' }),
@@ -412,9 +437,8 @@
     try {
       const P = S && S.pl && S.pl[seat], f = P && P.fx.find(x => x.id === m.id);
       if (!f) return { n: null, unit: '' };
-      if (m.id === 'freeze' || m.id === 'lock') { const last = f.last === undefined ? f.turn : f.last; return { n: Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)), unit: 'lượt' }; }
+      if (m.id === 'freeze' || m.id === 'lock' || m.id === 'zen') { const last = f.last === undefined ? f.turn : f.last; return { n: Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)), unit: 'lượt' }; }
       if (m.id === 'seal') return { n: Math.max(1, f.untilRound - S.round), unit: 'vòng' };
-      if (m.id === 'zen') return { n: Math.max(1, f.turn - P.turns), unit: 'lượt' };
     } catch (e) { /* no state: no number */ }
     return { n: null, unit: '' };
   }
@@ -451,5 +475,5 @@
     return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : `ô nóng: đối thủ đầu tiên dừng ở đây trả thêm ${Math.round(par('cuucung', 'rentUp', 0.5) * 100)}% phí thuê (vé và giảm giá chỉ còn một nửa tác dụng), rồi ô nguội`}${left}`;
   }
 
-  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
+  return { KINDS, TABLE: Object.freeze(TABLE), recent, waiveLine, WAIVE_TEXT, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
 });

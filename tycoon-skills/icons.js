@@ -74,8 +74,8 @@
   const GLYPH = {
     // 1 Bán Đúng Giá: a price tag with a hole (sold at the full price)
     hoancot: c => P(c, 'M9 16L16 9H23V16L16 23Z') + D(c, 19.5, 12.5, 1.5),
-    // 2 Tàng Hình: a dashed, fading figure (head + body) = hidden
-    bequan: c => `<circle cx="16" cy="16" r="7" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>` + D(c, 16, 16, 2),
+    // 2 Tàng Hình: a figure whose shoulders fade into a dashed outline (head ring + dashed body) = invisible
+    bequan: c => C(c, 16, 11.5, 3.2) + `<path d="M9 23.5C9 18.5 12 16 16 16C20 16 23 18.5 23 23.5" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="2.2 2.6" stroke-linecap="round"/>`,
     // 3 Hoàn Tiền: a circular arrow going back with a coin in the middle (a refund)
     kimdan: c => P(c, 'M22 12.2A7.5 7.5 0 1 0 23.5 16') + P(c, 'M22.5 7.5V12.5H17.5') + D(c, 16, 16, 2.4),
     // 4 Cướp Đường (P5, any double): two dice side by side on a diagonal, the front one with a pair of dots (a double)

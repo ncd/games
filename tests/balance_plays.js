@@ -27,12 +27,13 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // ENG-5 merged after ENG-4 + ENG-3 (2026-12-24): all twelve skills-ON hashes change because of the bigger pick pool (ENG-5's reason above). Nine of them are the values ENG-5 recorded alone; onAllBuiltin 6 and onAllDecided 1 and 6 differ from them: ENG-5 was recorded on an engine without ENG-3 / ENG-4, whose new rules (Tàng Hình, Sốt Đất) play in the merged one (the three games were not opened one by one). Skills-OFF sets unchanged.
 // HIDDEN_SKILLS (2026-12-24, Đóng Băng hidden; merged after ENG-5, so the numbers are those of the merged tree, not the unit's own): the random draw takes 2 of a pool of 21 Solo / 25 Team (22 / 26 with Hoãn Nợ, minus the hidden one) with the same shuffle, so every skills-ON set that draws picks (onAllBuiltin, onAllDecided) was re-recorded; skills-OFF sets and the mixed set stay as recorded.
 // ENG-5c (Hoãn Nợ becomes active, 2026-12-24): the built-in computer now activates it (debt step, or right after borrowing), so one all-builtin skills-ON game (game 3 of onAllBuiltin and of the no-policy run) plays differently: 539223277ebe8ce6 -> f5b40ddc263e46bb. The other eleven skills-ON hashes and every skills-OFF hash are unchanged.
+// UI-TH (2026-12-25, engine one-liner: an invisible stop on another player's tour no longer counts a visit): onAllDecided game 3 was re-recorded at the merge (the game that uses Tàng Hình; checked: with the one line reverted all 33 checks pass with the old hash). The developer had not run this test.
 const BEFORE = {
   offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,775714e9295abef2,d69c850f2245f313',
   offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,5670f28b1d0f47b5,34efad2c6fb07001',
   onAllBuiltin: '5fd17c83b3baf82c,a5efe6b4c38b6608,f5b40ddc263e46bb,f7550d48323ba44e,c1d67cd8c7ab406f,857c9b4b1de8e492',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: '8f74339adb1468be,9585da99084d31f5,27a3d9d387c9f235,f89bb1f2ed2fc991,ac0f424b82d6ff59,a62049a9f5dac935',
+  onAllDecided: '8f74339adb1468be,9585da99084d31f5,d3c279a91d094063,f89bb1f2ed2fc991,ac0f424b82d6ff59,a62049a9f5dac935',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

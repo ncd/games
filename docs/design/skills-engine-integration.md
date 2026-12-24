@@ -985,6 +985,7 @@ Why: the old Ẩn Thân (skip the roll, stay put, no money lost to foes until th
 | What happens during the invisible move turn | Rule | Step |
 |---|---|---|
 | Rent of a foe's city / tour at the destination (also with a Cửu Cung ward; free / half tickets are kept) | waived, nothing is used up (ticket, ward, Tăng Giá Thuê mark), the plague / blackout still ends with the visit (a visit is a visit) | `norent` `invisible: true` + `waived: 'rent'` |
+| Tour visit counter of a tour another player owns (`props[i].visits`, the counter behind the rising tour rent) | NOT incremented and no `tourUp` step: an invisible stop leaves no trace on the square (rule added with the UI pass UI-TH, 2026-12-25). The holder's own tour still counts its visit | – (the `norent` step with `invisible: true` and the `waived: 'rent'` step are all that is told) |
 | Takeover (forced purchase) of a property another player owns, Hacker takeover | NOT possible: no offer, `canTakeover` is false, `doTakeover` is refused, no Hacker draw | `waived: 'takeover'` (once, when the offer would have been made) |
 | Unowned city / tour at the destination | normal offer and buy | – |
 | Own city | normal upgrade offer | – |

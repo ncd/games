@@ -71,7 +71,7 @@
       notes: [
         'Ô đất trống vẫn mua được, đất của bạn vẫn nâng cấp được. Chỉ không mua lại được đất của người khác.',
         'Đứng trên ô Cơ Hội lúc tàng hình thì không rút thẻ nào: không có thẻ tốt, cũng không có thẻ xấu.',
-        'Bẫy, Miễn Trả Giá và phí qua đường của đối thủ không bị dùng hết khi bạn đi qua.',
+        `Bẫy và phí qua đường của đối thủ không bị dùng hết khi bạn đi qua; ô nóng của ${h.nm('cuucung')} cũng không nguội khi bạn dừng ở đó.`,
         'Tăng giá thuê và Chặn lương đối thủ đặt lên bạn chưa có tác dụng lần này, được giữ lại cho sau. Khóa đầu tư không chặn bạn mua trong lượt tàng hình.',
         'Hết tàng hình khi lượt đi của bạn kết thúc. Tàng hình không bảo vệ bạn trong lượt của người khác.',
         'Không dùng được khi bạn đang có sẵn hiệu ứng tàng hình.',

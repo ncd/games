@@ -572,6 +572,7 @@ a.set-btn { text-decoration: none; }
 .skfx.lbl { padding: 3px 10px; border-radius: 999px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 800 14px 'Baloo 2', system-ui, sans-serif; white-space: nowrap; }
 .skfx.chip { min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 900 16px 'Baloo 2', system-ui, sans-serif; }
 .skfx.stamp { padding: 2px 10px; border: 3px solid #ff4d4d; border-radius: 6px; background: rgba(4,24,18,.82); color: #ff6b6b; font: 900 15px/1.1 'Baloo 2', system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap; text-align: center; }
+.skfx.stamp.ok { border-color: var(--c); color: #eafff4; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent); }
 .skfx.stamp small { display: block; font: 700 11px system-ui, sans-serif; letter-spacing: 0; color: #fff; }
 .skfx.bubble { width: 64px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 4px solid var(--c); background: rgba(255,255,255,.2); color: #fff; font-size: 28px; }
 .skfx.sk-toast { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 12px; background: rgba(4,24,18,.92); border: 1px solid rgba(255,255,255,.3); border-left: 4px solid var(--c); color: #fff; font: 700 14px/1.3 system-ui, sans-serif; transform: translate(-50%, -100%); }
@@ -589,6 +590,10 @@ a.set-btn { text-decoration: none; }
 .sk-mk.new .sk-aura, .sk-mk.new .sk-bd { animation: skpop .45s cubic-bezier(.3,1.6,.5,1) both; }
 .sk-sqm-t, .sk-bd-t { font: 800 9px system-ui, sans-serif; fill: #fff; dominant-baseline: central; pointer-events: none; }
 .sk-sqlayer, .sk-tm { pointer-events: none; }
+/* Tàng Hình: quầng mờ lấp lánh quanh quân (nét chấm, khác vòng lượt liền của trang); thân quân mờ đi */
+.sk-aura-zen .zen-o { animation: skshimmer 2.4s ease-in-out infinite; } .sk-aura-zen .zen-i { animation: skshimmer 2.4s ease-in-out -1.2s infinite; }
+.token.sk-ghost .tbody { opacity: .55; }
+@keyframes skshimmer { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
 @keyframes skpop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes skpulse { 0%, 100% { opacity: .9; transform: scale(1); } 50% { opacity: .25; transform: scale(1.35); } }
 @media (orientation: landscape) and (max-height: 500px) { #players .pl .pl-sk { position: absolute; top: 4px; right: 7px; margin: 0; } .pl-sk .ski { width: 16px; height: 16px; } #players .pl .pl-sk .hold { display: none; } }
@@ -830,7 +835,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 @media (prefers-reduced-motion: reduce) {
   .token { transition: none; }
   .ev-tag, .token .ring, .token .halo, .roll-lbl, .roll-sum, .roll-sum::before, .dots span, .panel, .overlay, .cardpop, .actions button.primary::after, #board.shake, .pick-ring, .chars button.on, .tour-flag, .tour-warn, .fx-badge, .fx-edge, .mort-edge, .mort-badge.urgent { animation: none; }
-  .sk-sqm.new .sk-in, .sk-sqm .sk-halo, .sk-mk.new .sk-aura, .sk-mk.new .sk-bd { animation: none; }
+  .sk-sqm.new .sk-in, .sk-sqm .sk-halo, .sk-mk.new .sk-aura, .sk-mk.new .sk-bd, .sk-aura-zen .zen-o, .sk-aura-zen .zen-i { animation: none; }
   .fw-burst, .token .tname, .pl.turn, .pl.turn .ava, .pl.turn .pl-top::before, .pl.turn .pl-top::after { animation: none; }
   .pl.turn { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 0 24px color-mix(in srgb, var(--c) 60%, transparent), 0 6px 18px rgba(0,0,0,.35); }
 }
@@ -5766,7 +5771,7 @@ const SKI = (() => {
 // hiệu ứng ngắn của từng kỹ năng (tooltip và bảng chọn)
 const SKILL_TXT = {
   hoancot: 'Khoản nợ đầu tiên không trả nổi: bán đất cho ngân hàng được giá 100% vốn đã xây thay vì 50%.',
-  bequan: 'Không tung xúc xắc, đứng yên, kết thúc lượt; tới đầu lượt sau không bị mất tiền vì kỹ năng đối thủ, nhân vật, thẻ Cơ Hội.',
+  bequan: 'Đi như thường nhưng tàng hình trong lượt đi này: không dính bẫy, phí đường, thuế, tiền thuê; không bốc thẻ Cơ Hội, không mua lại đất người khác.',
   kimdan: 'Mỗi lần phải trả khoản lớn (tiền thuê, thuế...), ngân hàng hoàn lại 30%.',
   nguctrung: 'Mỗi lần xúc xắc ra đôi: chọn đi thêm 0 tới 1 ô.',
   nhatban: 'Gom đủ một nhóm màu, hoặc thiếu một ô, thì ngân hàng thưởng một phần giá gốc của nhóm.',
@@ -6472,6 +6477,7 @@ function skRenderTokenMarks(V, puff) {
   for (let s = 0; s < NS; s++) {
     const g = tokenEls[s], ms = V.marks.filter(m => m.s === s), key = ms.map(m => m.id + (m.n || '')).join(',');
     let box = g.querySelector(':scope > .sk-tm');
+    g.classList.toggle('sk-ghost', ms.some(m => m.id === 'zen'));
     if (!ms.length) { if (box) { if (puff && g.style.display !== 'none') { const r = skTokenPt(s); if (r) skPuffClient(r, '#ffffff'); } box.remove(); } continue; }
     if (box && box.dataset.key === key) continue;
     const had = new Set(box ? [...box.querySelectorAll('[data-mark]')].map(e => e.dataset.mark) : []);
@@ -6484,7 +6490,11 @@ function skRenderTokenMarks(V, puff) {
       if (m.id === 'freeze') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(190,230,255,.5)', stroke: '#e8f7ff', 'stroke-width': 2.5 }, aura); el('path', { d: 'M-9 -40 L-3 -46 M5 -34 L11 -40 M-10 -14 L-4 -20', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, aura); }
       else if (m.id === 'lock') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(255,183,3,.14)', stroke: '#ffb703', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, aura); }
       else if (m.id === 'seal') { el('circle', { cx: 0, cy: -24, r: 26, fill: 'rgba(204,121,167,.12)', stroke: c, 'stroke-width': 3 }, aura); el('line', { x1: -18, y1: -42, x2: 18, y2: -6, stroke: c, 'stroke-width': 3 }, aura); }
-      else if (m.id === 'zen' || m.id === 'shield' || m.id === 'mirror') { el('ellipse', { cx: 0, cy: -24, rx: 25, ry: 31, fill: 'rgba(255,255,255,.14)', stroke: c, 'stroke-width': 3, 'stroke-dasharray': m.id === 'mirror' ? '3 3' : '' }, aura); }
+      else if (m.id === 'zen') { // Tàng Hình: hai vòng chấm mờ lấp lánh (công khai, không liền nét như vòng lượt)
+        el('ellipse', { cx: 0, cy: -24, rx: 27, ry: 33, class: 'zen-o', fill: 'rgba(210,235,255,.10)', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '1.5 5', 'stroke-linecap': 'round' }, aura);
+        el('ellipse', { cx: 0, cy: -24, rx: 20, ry: 26, class: 'zen-i', fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, 'stroke-dasharray': '1 4', 'stroke-linecap': 'round' }, aura);
+      }
+      else if (m.id === 'shield' || m.id === 'mirror') { el('ellipse', { cx: 0, cy: -24, rx: 25, ry: 31, fill: 'rgba(255,255,255,.14)', stroke: c, 'stroke-width': 3, 'stroke-dasharray': m.id === 'mirror' ? '3 3' : '' }, aura); }
       const by = -34 - k * 21, bd = el('g', { class: 'sk-bd', transform: `translate(24 ${by})` }, mk);
       el('title', {}, bd).textContent = SKA.markTip(m, G.skills, s);
       const tag = info.glyph + (m.n > 1 ? '×' + m.n : '') + ' ' + info.text;
@@ -6563,6 +6573,22 @@ async function skPlayStep(st, tok, ms) {
     skHistAdd(P);
     if (mine) { try { skToast(P, c, hold); skLiveSay(P.toast); skGlow(skBarBtn(P.id, P.actor), c); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
     skCommit(st);
+    await sleep(skT(hold)); return;
+  }
+  if (P.invis) { // Tàng Hình (UI-TH): mỗi thứ được miễn có dấu MIỄN trên ô / quân; các thứ miễn của cùng một sự kiện gom thành MỘT dòng toast + MỘT âm (bước đầu), các bước sau chỉ đóng dấu. Không băng rôn
+    const isInv = x => x.k === 'skill' && x.id === 'bequan' && x.what === 'invisible', grp = skEv ? skEv.steps.filter(isInv) : [st], first = grp.indexOf(st) <= 0;
+    const hold2 = Math.min(ms, reduced ? 500 : 650), hold = first ? Math.min(ms, reduced ? 700 : 1000) : hold2, toastMs = hold + (first ? (grp.length - 1) * hold2 : 0);
+    try {
+      if (first) { const line = SKA.waiveLine(grp, skNames) || P.toast, Q = Object.assign({}, P, { toast: line }); skHistAdd(Q); skLiveSay(line); skToast(Q, c, toastMs); skSound(P); }
+      const pt = P.square !== null ? skSquarePt(P.square) : skSeatPt(P.actor, 'token');
+      if (P.square !== null) flashSquare(P.square, c, hold * .6);
+      skRing(P, skSeatPt(P.actor, 'token'), c, hold * .6);
+      const x = P.stamps[0], n = skNode('stamp ok', [Math.max(70, Math.min(innerWidth - 70, pt[0])), pt[1] - 18], P, c, '', x.text), t = document.createElement('small');
+      n.dataset.void = x.code; t.textContent = x.what; n.appendChild(t);
+      if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) rotate(-10deg) scale(2)', opacity: 0 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 0 }], { duration: skT(hold), easing: 'ease-out', fill: 'forwards' });
+      skKill(n, hold);
+    } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ }
+    skCommit(st); TycoonAnim.plays++;
     await sleep(skT(hold)); return;
   }
   if (P.soft) { // Sốt Đất nguội (đổi ô, đổi chủ, thế chấp, phá sản): một dòng nhỏ, không băng rôn, không âm; sau khi có khách dừng thì im hẳn (bước hiệu ứng vừa nói rồi). Ô tan đi qua skCommit
