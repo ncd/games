@@ -564,7 +564,7 @@ a.set-btn { text-decoration: none; }
 .sk-hist li small { flex: 0 0 auto; opacity: .65; font-weight: 700; }
 .sk-hist .empty { padding: 12px 14px; opacity: .7; font: 600 13px system-ui, sans-serif; }
 @media (orientation: landscape) and (max-height: 500px) { .sk-hist { top: auto; right: 0; left: 0; bottom: 0; width: auto; max-height: 62vh; border-radius: 14px 14px 0 0; } }
-.skfx.link { height: 2px; border-radius: 2px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, var(--c) 0 8px, transparent 8px 13px); }
+.skfx.sk-link { height: 2px; border-radius: 2px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, var(--c) 0 8px, transparent 8px 13px); }
 .skfx.lbl { padding: 3px 10px; border-radius: 999px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 800 14px 'Baloo 2', system-ui, sans-serif; white-space: nowrap; }
 .skfx.chip { min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 900 16px 'Baloo 2', system-ui, sans-serif; }
 .skfx.bubble { width: 64px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 4px solid var(--c); background: rgba(255,255,255,.2); color: #fff; font-size: 28px; }
@@ -6261,7 +6261,7 @@ function skFly(P, from, to, c, ms, size = 38) {
 // U2-g (Hội Quân): a thin line from one seat to the other, drawn out then faded; removed with the other effects
 function skLink(P, a, b, c, ms) {
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 4) return null;
-  const n = skNode('link', a, P, c); n.style.width = len + 'px'; n.style.transform = `translate(0, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
+  const n = skNode('sk-link', a, P, c); n.style.width = len + 'px'; n.style.transform = `translate(0, -50%) rotate(${Math.atan2(dy, dx)}rad)`;
   if (skReduced()) n.style.opacity = '.7';
   else n.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: .6, clipPath: 'inset(0 0 0 0)', offset: .3 }, { opacity: .6, clipPath: 'inset(0 0 0 0)', offset: .7 }, { opacity: 0, clipPath: 'inset(0 0 0 0)' }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
   skKill(n, ms); return n;
