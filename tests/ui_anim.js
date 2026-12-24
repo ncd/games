@@ -34,7 +34,8 @@ async function start(b, pg, w, h, mobile, picks, { skills = true, reduced = fals
     $('setupSheet').hidden = true; newLocalGame();
   })()`);
   await wait(p, 1500);
-  await p.evaluate(`(() => { ctl.stop(); G.turn = 0; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[0].jail = 0; G.pl[0].pos = 3; animating = false; paint(); })()`);
+  // the page refuses a hidden skill (HIDDEN_SKILLS: Đóng Băng) as a lobby pick and draws two others; these checks still need it, so the seat's picks are set in the state itself
+  await p.evaluate(`(() => { ctl.stop(); ${skills ? `if (G.skills && G.skills.pl[0]) G.skills.pl[0].ids = ${JSON.stringify(picks)};` : ''} G.turn = 0; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[0].jail = 0; G.pl[0].pos = 3; animating = false; paint(); })()`);
   await wait(p, 2200); // the start-of-game money pills of the page itself are gone
   return { ctx, p };
 }
@@ -100,7 +101,7 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
     await p.evaluate(HELPERS);
     // ── the table covers the registry; the page and the module agree ──
     const cov = await p.evaluate(`({ ids: SKREG.list.map(d => d.id), table: Object.keys(SKA.TABLE), icons: TycoonSkillIcons.ids(), names: Object.fromEntries(SKREG.list.map(d => [d.id, d.nameVi])), kinds: SKREG.list.map(d => SKA.TABLE[d.id].kind) })`);
-    ok(cov.ids.length === 25 && JSON.stringify([...cov.ids].sort()) === JSON.stringify([...cov.table].sort()), `${tag}: anim.js table covers the 25 registry ids`);
+    ok(cov.ids.length === 26 && JSON.stringify([...cov.ids].sort()) === JSON.stringify([...cov.table].sort()), `${tag}: anim.js table covers the 26 registry ids`);
     ok(cov.kinds.every(k => k && k !== 'generic'), `${tag}: every skill has a real animation kind (${[...new Set(cov.kinds)].join(', ')})`);
 
     // ── every skill x outcome through the real step player (speed x12: functional) ──
