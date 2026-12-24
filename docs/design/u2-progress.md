@@ -33,7 +33,7 @@ DONE at the merge (Fable, on main with P1 / P1b / FB1)
 - Sandbox flake `cuucung/ward` (also `cuucung/no-ticket`, `diavong/fires`): the seats between me and the aimed foe are skipped (`endToFoe`); 0 failures in 8,100 targeted runs (12 before).
 - The one-off "view 2900 engine 3200" of `tests/ui_anim.js` was the test's own snapshot (taken before the salary of a move past Start reaches the mirror when that move is the last step of an event), not a display bug: the probe now also snapshots in `passGoFx`.
 
-P5 UI sync (agent uic, uncommitted, worktree games-wt-uic)
+P5 UI sync (merged, commit 6dd590e)
 - P5-a: `SKILL_TXT` fallback hints of Cướp Đường / Sưu Tầm Sinh Lời / Lộc Trời in tycoon-hex/index.html now tell the new rules (the tooltip, picker and rules hub already read the summary / when / limits from texts.js; nothing else in the page named the old trigger or "Vượt Ngục").
 - P5-b: tycoon-skills/anim.js: nhatban `what` group / again / partial and thienhang `what: 'start'` have their own label, toast and the good money fx (money-in chime); `o.group(n)` (optional) names the colour group, else "nhóm màu".
 - P5-c: tycoon-skills/sandbox.js: the three header lines come from texts.js `summary` (fallback text if the module is not loaded); nguctrung: no-double, extra-roll (double on the extra roll), third-double (nothing to add) replace the old second-move / bonus-roll; nhatban: lose-rebuy (group, then again after a takeover), partial, partial-then-full; the old `regain` scenario is gone (it only passed because the silent `own` did not lower the level); thienhang: salary (start bonus only, no card), salary-each-lap.
@@ -55,14 +55,32 @@ NOT DONE (pointer = where to do it)
 - The other aimed-foe sandbox scenarios (`phongtoa/watch`, `tauhoa/watch`, `tietlo/watch`, `dinhthan/watch`) still let the seats before the foe play; none failed in the runs of this merge, `endToFoe` is the fix if one does.
 - `tests/ui_sqpick.js` "tapping pawn of seat 1" failed in 2 of 7 runs while the machine was busy (the same code passes in a probe and in the other runs): timing of the test, see the roadmap line.
 
-## UI-B (wip/uib, uncommitted)
+## UI-B (merged, commits 901b444 + 5c7923b)
 - U2-k DONE: the Chẵn / Lẻ card on the player card is now a bottom-row `.hold` chip ("🎲N", shown only when held, tooltip "Chẵn/Lẻ") like the other Cơ Hội cards; the purple top-row pill and its CSS (`.pl .par`) are removed; `.par-btn` / `.par-cnt` untouched. Where the bottom row is hidden by the existing phone CSS (`.pl-props` display none) the count stays on the dice-side button, as for every other card. Checked at 1280x800, 768x1024, 844x390: no overlap.
 - U2-l / U2-j DONE: sandbox.js hints of the recharge skills no longer say "một lần mỗi ván" (now "dùng xong, vài vòng sau mới dùng lại được" and, in scenario titles, "chưa hồi lại"); index.html `SKILL_TXT.thoikhong` fixed and `SKILL_LIMIT` got a `recharge` entry (used by `skTip`). Group / lap / none skills keep their own wording.
 - Sandbox speed -> `TycoonAnim.speed`: NOT DONE on purpose. The sandbox speed already scales setTimeout and Element.animate; also setting `TycoonAnim.speed` would scale the skill animations twice (`skT`). Needs a decision: drop the wrappers for skill timers, or leave as is.
 
-## UI follow-ups (wip/uia, uncommitted)
+## UI-A: UI follow-ups (merged, commit ade8ab8)
 
 - U2-a DONE (UI part): every mark a skill leaves on a player shows on that player's card as icon + glyph + remaining time ("2 lượt" for Đóng Băng / Phong Tỏa / Ẩn Thân, "N vòng" for Khóa Kỹ Năng; none for marks that end by an event); tooltip adds the rule that ends it (`MARKS[x].until`, `SKA.markLeft` / `markShort` / `markTip` in tycoon-skills/anim.js, `skMarkBadges` in index.html). Missing: `jailExit` (Vượt Ngục window) has no engine step, so no badge.
 - U2-b DONE (existing steps): "applied" line states the length (Đóng Băng / Phong Tỏa "N lượt", Khóa Kỹ Năng "tối đa N vòng"); each skipped turn says "(còn N)" and the last one "(lượt cuối, hết đóng băng)" (the engine emits no `end` step for a freeze, so the last frozen turn carries the end line); `end` steps of seal / lock / zen / ... get an end line (`END_LINE`). The page supplies `skNames.left`.
 - U2-c DONE (icons): a seat's skill icons on its card get a lock overlay while Khóa Kỹ Năng is on it, tooltip "bị khóa kỹ năng: không dùng được / không kích hoạt (còn N vòng)". Missing engine step: a locked-skill step ("không kích hoạt vì bị khóa" at the moment a sealed passive would have fired); only the persistent overlay exists.
 - U2-d DONE (existing steps): Phản Đòn is 3 beats: hit ("Trúng đòn: <skill>" on the target card), reflect (Cẩn Khôn banner + "Phản lại!"), result on the attacker ("Dính chính đòn: <mark>" or "Đòn bị vô hiệu"); the mark appears at the result beat. No engine step missing.
+
+## Approval of UI-B / UI-A / UI-C (2026-12-24)
+
+Approved by Fable 5.2 for the owner and merged locally into `feat/balance-lab`. No independent reviewer ran (owner asked for speed): the approver read the three diffs, looked at screenshots and ran the tests below.
+
+- Merge: per-file 3-way merges on top of P5. Conflicts: this file (both sections kept) and the `nguctrung` header line of tycoon-skills/sandbox.js (UI-C's texts.js summary kept; UI-B's rewording of that line described the pre-P5 rule).
+- Changed by the approver (5c7923b): every player starts with three Chẵn / Lẻ cards, so the bottom-row chip of UI-B made every card one row taller and `tests/ui_skills.js` failed (hex, 10 players, 1280x800, skills on: 7.2 px card x card overlap). The held-card chips now sit at the right end of the skill row when the bottom row has nothing else; phones in landscape hide them as before.
+- Seen in screenshots: the chip at 1280x800 / 768x1024 (hidden at 844x390, count on the dice-side button) with no overlap with dice, Chẵn / Lẻ, action or skill buttons; the Khóa Kỹ Năng badge "⛔ 3 vòng" and the lock on both skill icons of the sealed seat; the three Phản Đòn beats at 0.5x ("Trúng đòn: ...", "Phản lại!", "Dính chính đòn: KHÓA", mark "🔒 1 lượt" at the last beat); the two-dice Cướp Đường glyph at 16 to 64 px next to its group.
+- Tests on the merged tree: tycoon-skills/test sandbox 2674, texts 5170, icons 2073, anim 4561, skills 1165; chk_scripts 9 / 10 / 9 scripts, 0 bad; build idempotent; tests/ui_anim.js 156 ok; ui_skills.js 231 ok (230 + 1 FAIL before 5c7923b); ui_overlap.js 75 ok (run twice); ui_sandbox.js 1249 ok on the final tree. An earlier ui_sandbox run, started before 5c7923b and overlapping its edits and other browser work, had 1 FAIL ("Chạy lượt tiếp theo": the computer played its turn); it did not recur.
+
+Open
+- A mark badge only shows on a card that has a skill row (`skMarkBadges` fills `.pl-sk`): a sandbox foe without skills shows the mark on its token only (e.g. `dinhthan/use`). Not new.
+- Phản Đòn labels are drawn over the card's name / money rows and "Trúng đòn: <long skill name>" reaches past the card edge at 1280x800; at 1x each beat lasts about a quarter of a second. Readable at 0.5x; the owner should judge it at 1x.
+- The Cướp Đường dots merge at 16 px (phone landscape icon size); the two-square silhouette still reads.
+- `o.group(n)` is not supplied by the page, so Sưu Tầm Sinh Lời lines say "nhóm màu" without the colour name.
+- Sandbox speed -> `TycoonAnim.speed`: owner decision pending (see UI-B).
+- The "Chạy lượt tiếp theo" sandbox check failed once in two runs: watch it.
+- Missing engine steps listed under UI-A (jailExit is gone with P5; locked-passive step) stay open.
