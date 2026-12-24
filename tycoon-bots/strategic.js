@@ -48,6 +48,7 @@
     // optional skills (V5a). Money values: a skill is used when its expected gain (one step lookahead, no game copy) beats the cost of the spent charge.
     skills: true,        // use the active skills of the seat by expected value (false: the seat never uses one; the engine does not give a decided seat the built-in skill rules)
     skillPicks: 'thoikhong,mailo', // the 2 skills a Hard seat picks in the lobby (pickSkills; '' = leave it to the engine's random picks). Lab ranking of docs/design/b2/data: Đổi Vận and Thu Phí Qua Đường lead in both modes
+    skillPicksTeam: 'thoikhong,mailo', // the same in Team Mode ('' = use skillPicks). V5b measured 6 pairs (hex Team 4, 1500 paired games vs the built-in computer, teammate built-in): Đổi Vận + Thu Phí Qua Đường +16.3 pp [+13.0, +19.6]; with a team skill: Đổi Vận + Khiên Đồng Đội +10.7, + Hội Quân +9.7, + Viện Trợ +8.2, + Chia Lộc +8.0, Thu Phí Qua Đường + Viện Trợ +5.3: the personal pair stays; its two skills are complementary (a dice engine that steers the token + toll income on the squares it passes)
     skReroll: 80,        // Đổi Vận (reroll): charge cost (it comes back after 6 rounds, 3 late)
     skShift: 50,         // Thần Xúc Xắc (±1): charge cost
     skExtra: 30,         // Cướp Đường (+1 square on a double): charge cost
@@ -61,13 +62,28 @@
     skSwap: 120,         // Hoán Đổi: the landing on the foe's square must beat the normal roll by this much
     skTrap: 80,          // Thiên La Địa Võng: the expected rent of the trap must reach this much
     skLowCash: 0.4,      // Hóa Vàng: use before a roll when the cash is below this share of the starting capital (in a debt it is always used first)
+    // V5b: the remaining stable active skills, the ticket pick turns and the team pick. v5b:false = the V5a bot exactly (the A/B baseline of the Lab)
+    v5b: true,
+    skFoeUse: 0.7,       // Phản Đòn / Khiên Đồng Đội: chance that a foe's ready attack skill is really used before my mark is consumed
+    skReflect: 0.5,      // Phản Đòn: an attack turned back also hurts the attacker (this share of what it would have cost me)
+    skMirror: 40,        // Phản Đòn: the expected loss it prevents must reach this much (it is a standing mark; the charge comes back after the usual recharge)
+    skShield: 40,        // Khiên Đồng Đội: the same, summed over me and my teammate (a side that already carries a shield is not counted)
+    skHot: 40,           // Sốt Đất: the extra rent expected from the first foe stop (over the horizon) must reach this much
+    skHotMove: 1.6,      // Sốt Đất: an existing mark moves only to a square worth this factor more (and skHot more)
+    skHop: 60,           // Đi Đường Tắt: the best of the 1..4 squares must beat a normal roll (its doubles chance included) by this much
+    skMuster: 120,       // Hội Quân: the teammate's square must beat a normal roll by this much
+    skSwapRel: 1,        // Hoán Đổi: weight of the change of the rent the swapped foe will pay my side from its new place (my square)
   });
 
   // the 2 skills a Hard seat picks in the lobby (an array of ids valid for the mode), or null = leave it to the engine's random picks. The lobby of a
-  // game with Khó seats (and the Balance Lab) puts the result in seats[s].skills; weights: skillPicks ('' = random)
+  // game with Khó seats (and the Balance Lab) puts the result in seats[s].skills; weights: skillPicks (Solo) / skillPicksTeam (Team Mode); '' = random.
+  // A pair that is invalid for the mode, or holds a hidden skill (`isHidden` of tycoon-skills/skills.js, HIDDEN_SKILLS), is never returned: null
   function pickSkills(mode, weights) {
-    const ids = String(Object.assign({}, WEIGHTS, weights).skillPicks).split(',').map(x => x.trim()).filter(Boolean), SKM = skillModule();
-    return ids.length && SKM && SKM.validatePicks(SKM.REGISTRY, ids, { mode: mode === 'team' ? 'team' : 'solo' }).ok ? ids : null;
+    const W = Object.assign({}, WEIGHTS, weights), team = mode === 'team', SKM = skillModule();
+    const ids = String(team && W.skillPicksTeam ? W.skillPicksTeam : W.skillPicks).split(',').map(x => x.trim()).filter(Boolean);
+    if (!ids.length || !SKM) return null;
+    if (ids.some(id => SKM.isHidden(id))) return null;
+    return SKM.validatePicks(SKM.REGISTRY, ids, { mode: team ? 'team' : 'solo' }).ok ? ids : null;
   }
 
   function make(T, opts = {}) {
@@ -329,17 +345,117 @@
     // chance the foe passes Start with its next roll (it needs at least dist squares)
     const reachP = dist => { let p = 0; for (let k = Math.max(2, dist); k <= 12; k++) p += P2(k); return p; };
     const CARD_VALUE = { free: 220, half: 130, shield: 130, jail: 90, parity: 30 }; // what a stolen card is worth (money)
+    // ── V5b: Phản Đòn, Khiên Đồng Đội, Sốt Đất, Đi Đường Tắt, Hội Quân, the trap by passing foes and the ticket pick. Public information only (marks, skills of the foes and their recharge) ──
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const avgRoll = (G, s, ctx) => { let a = 0; for (let k = 2; k <= 12; k++) a += P2(k) * valAt(G, s, ctx, k); return a; }; // a normal roll, no salary credit for doubles
+    const leadOf = (G, w) => { const act = T.active(G); return clamp((T.netWorth(G, w) - act.reduce((t, v) => t + T.netWorth(G, v), 0) / act.length) / G.skills.v0, -0.5, 1); };
+    // chance (0..1) that the skill id of seat v is ready now (1) or within 2 rounds (0.5): the recharge state is public
+    const readyP = (G, v, id) => { if (SKM.usesLeft(G.skills, REGS, v, id) > 0) return 1; const due = SKM.nextCharge(G.skills, v, id); return due !== null && due - G.round <= 2 ? 0.5 : 0; };
+    const hostile = (G, a, b) => (T.isFoe ? T.isFoe(G, a, b) : a !== b);
+    // rent seat w expects to pay over its next turns
+    const rentOwed = (G, w, turns) => {
+      const f = M.fromPos(posOf(G, w), turns); let r = 0;
+      for (const i of T.PROPS) { const o = G.props[i].owner; if (o >= 0 && o !== w && !G.props[i].mort && !G.pl[o].out && hostile(G, w, o)) r += f[i] * T.rentFor(G, i, w); }
+      return r;
+    };
+    // what the attack skill id costs seat w when it hits (the same figures the attacker's EV uses in rollSkill, seen from the victim)
+    function attackDmg(G, w, id) {
+      const V0 = G.skills.v0, ld = leadOf(G, w), P = G.pl[w];
+      switch (id) {
+        case 'dinhthan': return W.skFreeze * (1 + ld) + (T.goalsOf(G, w).some(x => x.max - x.n <= 1 && x.n > 0) ? W.skStop : 0);
+        case 'phongtoa': return W.skLock * Math.min(P.cash, V0) * (1 + ld);
+        case 'tietlo': { const dist = N - P.pos, p1 = reachP(dist); return T.SALARY * (p1 + (dist <= 24 ? 0.4 * (1 - p1) : 0)) * skp('tietlo').cutRate; }
+        case 'tauhoa': return (skp('tauhoa').rentMult - 1) * rentOwed(G, w, 2);
+        case 'phongan': { let n = 0; for (const x of G.skills.pl[w].ids) if (REGS.byId[x].kind === 'active' ? SKM.usesLeft(G.skills, REGS, w, x) > 0 : x === 'mailo') n++; return W.skSeal * n; }
+        case 'dieuthu': return Math.max(0, ...Object.keys(CARD_VALUE).filter(c => P.hold[c] > 0).map(c => CARD_VALUE[c]));
+        default: return 0; // Hoán Đổi (a swap turned back is the same swap) and the rest
+      }
+    }
+    // expected loss of seat w from the foes' skills that carry one of the tags (ready attacks, public skills of the foes); a leader is hit more often
+    function threatOn(G, w, tags) {
+      let tot = 0;
+      const ld = leadOf(G, w), act = T.active(G);
+      for (const v of act) {
+        if (v === w || !hostile(G, w, v) || !G.skills.pl[v] || fx(G, v, 'seal')) continue;
+        const nT = act.filter(u => u !== v && hostile(G, v, u)).length || 1;
+        for (const id of G.skills.pl[v].ids) {
+          const d = REGS.byId[id];
+          if (d.kind !== 'active' || !d.tags.some(t => tags.includes(t))) continue;
+          const r = readyP(G, v, id);
+          if (r) tot += r * Math.min(1, (1 + Math.max(0, ld)) / nT) * W.skFoeUse * attackDmg(G, w, id);
+        }
+      }
+      return tot;
+    }
+    // Sốt Đất: the extra rent of the first foe stop on square i (the mark waits for it, no time limit; the horizon bounds what I count)
+    const hotEv = (G, i, land) => skp('cuucung').rentUp * T.rentBase(G, i) * (1 - Math.exp(-land[i]));
+    // Thiên La Địa Võng: a trap cuts the move of any foe whose path crosses the square (chance each time), so it makes the foe stop there and pay. Foes who would stop there anyway pay
+    // already: only the passing ones count. Lifetime: until the owner passes Start (laps).
+    function trapEv(G, s, i, live) {
+      const tp = skp('diavong'), mu = M.rollsPerTurn * 7, L = clamp(((N - G.pl[s].pos) + (tp.laps - 1) * N) / mu, 1, W.horizon);
+      let e = 0;
+      for (const v of live) {
+        const d = ((i - posOf(G, v)) % N + N) % N || N, pass = clamp((L * mu - d) / mu + 0.5, 0, 1), stop = Math.min(1, M.fromPos(posOf(G, v), Math.ceil(L))[i]);
+        e += T.rentFor(G, i, v) * tp.chance * Math.max(0, pass - stop);
+      }
+      return e;
+    }
+    // the V5b rules of the roll window (before the roll, also before a ticket pick: the legal list then only holds skills that leave the move alone)
+    function v5bRoll(G, s, legal, add, repl) {
+      const P = G.pl[s];
+      // Phản Đòn: a standing mark that turns the next attack back; worth what the foes' ready attacks would cost me (and a share of it for them)
+      for (const a of skillOf(legal, 'cankhon')) add(a, threatOn(G, s, ['attack.single']) * (1 + W.skReflect), W.skMirror);
+      // Khiên Đồng Đội: a shield for me and for my teammate (one that already carries a shield is not counted)
+      for (const a of skillOf(legal, 'songlong')) {
+        const m = T.mateOf ? T.mateOf(G, s) : null; let ev = 0;
+        for (const w of m === null ? [s] : [s, m]) if (!fx(G, w, 'shield')) ev += threatOn(G, w, ['attack.single', 'debuff.rent']);
+        add(a, ev, W.skShield);
+      }
+      // Sốt Đất: the own square the foes will most probably stop on (times its rent); an old mark moves only when the new square is clearly better
+      const hots = skillOf(legal, 'cuucung');
+      if (hots.length) {
+        const land = foeLandings(G, s), S = G.skills;
+        const old = Object.keys(S.wards).map(Number).filter(i => S.wards[i].owner === s && T.squareEffectOf(G, 'ward', i));
+        const cur = old.length ? Math.max(...old.map(i => hotEv(G, i, land))) : 0;
+        for (const a of hots) {
+          if (old.includes(a.i)) continue;
+          const ev = hotEv(G, a.i, land);
+          if (!old.length || (ev >= cur * W.skHotMove && ev - cur >= W.skHot)) add(a, ev, W.skHot);
+        }
+      }
+      // Đi Đường Tắt / Hội Quân replace the roll: a 1..4 hop or the teammate's square against what a normal roll is worth (a double included)
+      const hops = skillOf(legal, 'sucdia'), musters = skillOf(legal, 'tamhuu').filter(a => !G.pl[a.target].bus);
+      if ((hops.length || musters.length) && !P.bus) {
+        const ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') }, normal = avgRoll(G, s, ctx) + W.skDouble / 6;
+        for (const a of hops) add(a, valAt(G, s, ctx, a.opt) - normal, W.skHop, repl);
+        for (const a of musters) add(a, landValue(G, s, G.pl[a.target].pos, false, ctx) - normal, W.skMuster, repl);
+      }
+    }
+    // the ticket pick (bus / flight ticket, or a card that flies anywhere): the destination by value, like a landing: its own completion square, rent to avoid, the salary of Start
+    function ticketAct(G, s, legal) {
+      const kind = G.pick.kind, opts = legal.filter(a => a.t === 'pick');
+      if (!opts.length || !['bus', 'fly', 'flyAny'].includes(kind)) return null;
+      const P = G.pl[s], ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') }, fee = kind === 'bus' ? T.busFeeOf(G, s) : 0;
+      let best = null;
+      for (const a of opts) {
+        const v = landValue(G, s, a.i, kind === 'bus' && a.i < P.pos, ctx) - fee; // a bus ride passes Start when it wraps; a flight never pays the salary
+        if (!best || v > best.v) best = { a, v };
+      }
+      const skip = (kind === 'bus' || kind === 'fly') && legalOf(legal, 'pickSkip');
+      if (skip && avgRoll(G, s, ctx) + W.skDouble / 6 > best.v) return skip; // the ticket is lost either way: a normal roll is better than every square
+      return best.a;
+    }
     // the roll window (before the roll): Hóa Vàng, the attack skills with the best target, the trap; the best expected gain wins when it reaches its threshold
     function rollSkill(G, s, legal) {
-      const P = G.pl[s], V0 = G.skills.v0, mine = T.netWorth(G, s), cand = [];
-      const add = (a, ev, min) => { if (ev >= min) cand.push({ a, ev }); };
+      const P = G.pl[s], V0 = G.skills.v0, mine = T.netWorth(G, s), cand = [], repl = []; // repl: skills that replace the roll (the turn is spent), used only when no other skill is worth its charge
+      const add = (a, ev, min, to) => { if (ev >= min) (to || cand).push({ a, ev }); };
       // Hóa Vàng: free money, kept for a debt unless the cash is short (or the game is about to end)
       for (const a of skillOf(legal, 'hoathach')) add(a, 0, P.cash < W.skLowCash * V0 || (G.maxRound && G.maxRound - G.round <= 1) ? 0 : Infinity);
       const hit = v => !fx(G, v, 'mirror') && !fx(G, v, 'shield'); // a mirror turns the attack back, a shield eats it: the charge would be wasted
       const lead = v => Math.max(-0.5, Math.min(1, (T.netWorth(G, v) - mine) / V0));
       const nearWinFoe = v => T.goalsOf(G, v).some(x => x.max - x.n <= 1 && x.n > 0);
-      const rentFromV = (v, turns) => { // rent my side expects from foe v over its next turns
-        const f = M.fromPos(posOf(G, v), turns); let r = 0;
+      const rentFromV = (v, turns, from) => { // rent my side expects from foe v over its next turns (from: a square instead of where it is, Hoán Đổi)
+        const f = M.fromPos(from === undefined ? posOf(G, v) : from, turns); let r = 0;
         for (const i of T.PROPS) { const o = G.props[i].owner; if (o >= 0 && o !== v && !G.props[i].mort && !(T.isFoe ? T.isFoe(G, s, o) : o !== s)) r += f[i] * T.rentFor(G, i, v); }
         return r;
       };
@@ -358,37 +474,47 @@
         add(a, W.skSeal * n, W.skAtk);
       }
       for (const a of skillOf(legal, 'dieuthu')) if (hit(a.target)) add(a, (CARD_VALUE[a.opt] || 0) * Math.min(skp('dieuthu').takeCount, G.pl[a.target].hold[a.opt]), W.skAtk);
-      // Hoán Đổi replaces the roll: worth the foe's square against what a normal roll is worth on average (no salary, nothing resolved on the way)
+      // Hoán Đổi replaces the roll: worth the foe's square against what a normal roll is worth on average (no salary, nothing resolved on the way). V5b: the foe is moved
+      // to my square, so the rent it will pay my side from there instead of from where it was counts too
       const swaps = skillOf(legal, 'dihinh').filter(a => hit(a.target) && !G.pl[a.target].bus);
       if (swaps.length && !P.bus) {
         const ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') };
-        let avg = 0; for (let k = 2; k <= 12; k++) avg += P2(k) * valAt(G, s, ctx, k);
-        for (const a of swaps) add(a, landValue(G, s, G.pl[a.target].pos, false, ctx) - avg, W.skSwap);
+        const avg = avgRoll(G, s, ctx);
+        for (const a of swaps) {
+          const rel = W.v5b && !G.pl[a.target].jail ? W.skSwapRel * (rentFromV(a.target, 2, P.pos) - rentFromV(a.target, 2)) : 0;
+          add(a, landValue(G, s, G.pl[a.target].pos, false, ctx) - avg + rel, W.skSwap, W.v5b ? repl : cand);
+        }
       }
-      // the trap: my property that costs the foes most (chance × rent × laps)
+      if (W.v5b) v5bRoll(G, s, legal, add, repl);
+      // the trap: my property that costs the foes most (chance × rent × laps). V5b: foes that PASS the square count (a trap cuts any move that crosses it), not only the stops
       const traps = skillOf(legal, 'diavong');
       if (traps.length) {
         const tp = skp('diavong'), live = foes(G, s).filter(v => !G.pl[v].jail && !G.pl[v].bus);
-        for (const a of traps) { let e = 0; for (const v of live) e += T.rentFor(G, a.i, v); add(a, e * tp.chance * tp.laps * (1 - M.landing[a.i]), W.skTrap); }
+        for (const a of traps) {
+          if (W.v5b) { add(a, trapEv(G, s, a.i, live), W.skTrap); continue; }
+          let e = 0; for (const v of live) e += T.rentFor(G, a.i, v); add(a, e * tp.chance * tp.laps * (1 - M.landing[a.i]), W.skTrap);
+        }
       }
-      return cand.length ? cand.reduce((x, y) => (y.ev > x.ev ? y : x)).a : null;
+      const best = xs => xs.reduce((x, y) => (y.ev > x.ev ? y : x));
+      return cand.length ? best(cand).a : repl.length ? best(repl).a : null;
     }
-    // skills the Hard bot has no expected-value rule for (shield, ward, Ẩn Thân, Đi Đường Tắt, Hội Quân): the built-in rules of the engine decide those
-    const FALLBACK = ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu'];
+    // skills the Hard bot has no expected-value rule for: the built-in rules of the engine decide those (V5a also left the ones V5b now rates)
+    const FALLBACK = W.v5b ? ['bequan', 'hoanno'] : ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu'];
+    const ticketWindow = G => G.step === 'pick' && !!G.pick && !G.again && G.doubles === 0 && ((G.pick.kind === 'bus' && !!G.pl[G.turn].bus) || (G.pick.kind === 'fly' && !!G.pl[G.turn].fly));
     function skillAct(G, s, legal) {
       if (!G.skills.pl[s] || !legal.some(a => a.t === 'skill')) return null;
       if (G.step === 'dice') return G.roll ? diceSkill(G, s, legal) : null;
       if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || skillOf(legal, 'hoanno')[0] || null; // before anything is sold (Hoãn Nợ: the Hard seat would otherwise sell land, mortgage or go bankrupt)
-      if (G.step !== 'roll') return null;
+      if (G.step !== 'roll' && !(W.v5b && ticketWindow(G))) return null;
       const a = rollSkill(G, s, legal);
       if (a) return a;
-      if (G.pl[s].bus || !T.botSkillPick) return null; // a ticket turn has no dice to replace
+      if (G.step === 'roll' && G.pl[s].bus || !T.botSkillPick) return null; // a ticket turn has no dice to replace
       const b = T.botSkillPick(G, s);
       return b && FALLBACK.includes(b.id) ? b : null;
     }
 
     function decide(G, s, legal) {
-      if (W.skills && G.skills && (G.step === 'dice' || G.step === 'debt' || G.step === 'roll')) { const a = skillAct(G, s, legal); if (a) return a; }
+      if (W.skills && G.skills && (G.step === 'dice' || G.step === 'debt' || G.step === 'roll' || (W.v5b && G.step === 'pick'))) { const a = skillAct(G, s, legal); if (a) return a; }
       if (W.jail && G.step === 'jail') return jail(G, s, legal);
       if (W.debt && G.step === 'debt' && G.debt) return debt(G, s, legal);
       if (W.repay && (G.step === 'roll' || G.step === 'end')) {
@@ -398,6 +524,7 @@
         return null;
       }
       if (G.step === 'visit' && G.visit) return visit(G, s, legal);
+      if (W.v5b && W.skills && G.skills && G.step === 'pick' && G.pick) { const a = ticketAct(G, s, legal); if (a) return a; }
       if (W.picks && G.step === 'pick' && G.pick) return pick(G, s, legal);
       return null; // the built-in computer plays every other decision
     }
