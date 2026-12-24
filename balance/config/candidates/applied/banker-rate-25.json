@@ -3,5 +3,6 @@
   "kind": "value",
   "reason": "Same as banker-rate-35 (banker +18.4 pp hex Solo, +12.6 pp square Solo, +16.4 pp hex Team): a second, larger step to see the dose response. B2 preliminary baseline (base computers only, V5 not done), seeds 24122601 (skills off) and 24122602 (skills on), runs b2-off-* and b2-on-*",
   "expected": "Banker excess falls by about half (hex Solo +18 pp to about +8 pp); still above the fair share on hex Solo; others unchanged",
+  "status": "applied (temporary) 2026-12-24 as the default of BALANCE (task Q1, docs/design/b2/q1-report.md); moved to candidates/applied/ because the override now equals the default (balance:validate would call it a no-op); to replay the comparison use an engine before that commit",
   "overrides": { "BANKER_RATE": 0.025 }
 }

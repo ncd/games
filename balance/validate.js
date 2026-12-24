@@ -3,6 +3,7 @@
 //
 //   node balance/validate.js [<candidate.json | dir> ...]          default dir balance/config/candidates
 //   npm run balance:validate -- balance/config/candidates/rob-rate-12.json
+//   (a directory is not scanned recursively: candidates/applied/ keeps the files that became the default, they would be no-ops)
 //
 // A candidate file is what the AI reviewer writes (balance/REVIEW.md) and what balance:simulate / balance:compare play
 // (`--balance <candidate.json>` reads its `overrides`; a plain overrides file without the wrapper still works):

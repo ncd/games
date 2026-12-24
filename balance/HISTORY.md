@@ -2,7 +2,7 @@
 
 One entry per candidate the owner decided on, newest first. The reviewer reads this before proposing anything
 (`balance/REVIEW.md`). Accepting a candidate means editing `BALANCE` (abilities) or the skill registry
-(`tycoon-skills/skills.js`) in a normal commit; the candidate file stays in `balance/config/candidates/` as the record.
+(`tycoon-skills/skills.js`) in a normal commit; the candidate file moves to `balance/config/candidates/applied/` as the record (it equals the default from then on, so it is no longer a valid candidate; `balance:validate` does not scan that folder).
 
 Entry format:
 
@@ -15,6 +15,12 @@ Entry format:
 ```
 
 ## Entries
+
+### 2026-12-24 banker-rate-25 - accepted (temporary)
+- Kind: value. Change: `BANKER_RATE` 0.05 -> 0.025 (`tycoon-hex/engine.js` BALANCE, generated `tycoon2/engine.js`; task Q1).
+- Reason: B2 preliminary baseline: banker +18.4 / +12.6 / +16.4 / +6.9 pp over the fair share (hex Solo / square Solo / Team), reproduced on hold-out seeds (`docs/design/b2/decisions.md` §2).
+- Measured (precondition of Q1, skills off, strategic bot on every seat, seed 24122810, 4,000 games per side, paired): banker hex Solo 41.6% -> 26.0% (fair 24.9%, B - A -15.7 pp, 99% CI [-20.4, -10.9]); square Solo 37.2% -> 30.1% (fair 33.3%, -7.1 pp [-12.6, -1.5]); repeat on square, seed 24122811, 8,000 games: 43.7% -> 35.7% (fair 33.6%, -8.0 pp [-11.8, -4.2]). After the change the banker is not significantly below fair in any cell (99%); builtin and mixed tables too. Full tables, commands and hashes: `docs/design/b2/q1-report.md`.
+- Decision (approver, 2026-12-24, `docs/design/b2/decisions.md` §3 Q1): interim step, re-measured in B3 after V5 with more bot types; banker-rate-15 stays a possible second step only if the banker is still above fair by more than 4 pp in at least 2 cells then. Golden trace unchanged (no golden game has a banker). Approver check on a third seed (24122820, 1,500 games per side, strategic seats): banker hex Solo 44.0% -> 32.4% [24.7, 41.2] (fair 25.4%, B - A -11.6 pp [-18.4, -4.6]); square Solo 48.3% -> 35.6% [26.3, 46.1] (fair 34.0%): not below fair in either cell. Candidate file: `balance/config/candidates/applied/banker-rate-25.json`.
 
 ### 2026-12-24 b2-preliminary-batch - proposed
 - Kind: value (10 candidates in `balance/config/candidates/`: banker-rate-35 / -25 / -15, phoenix-mult-15, avenger-back-70, wizard-chance-70, police-chance-30, lawyer-fine-450, mailo-toll-6, sucdia-max-6).

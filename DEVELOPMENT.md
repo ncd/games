@@ -254,7 +254,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   values, or another effect through a variant the registry declares, with `nameVi` / `tooltip` in `texts`). It rejects unknown keys,
   out-of-range values, a `kind` that does not match the content and an `id` that differs from the file name, then builds the three
   engines with the overrides. Exit 0 = valid, 1 = invalid, 2 = usage. `--balance` of simulate / compare accepts a candidate file.
-  `balance/REVIEW.md` is the brief for the AI reviewer; `balance/HISTORY.md` records the decisions (template only for now).
+  `balance/REVIEW.md` is the brief for the AI reviewer; `balance/HISTORY.md` records the decisions (first applied entry: banker-rate-25, `BANKER_RATE` 0.025 since 2026-12-24; its candidate file moved to `balance/config/candidates/applied/`, which `balance:validate` does not scan: an applied candidate equals the default and would be a no-op).
 - Balance numbers: `BALANCE` in `tycoon-hex/engine.js` (defaults); `T.withBalance(overrides)` /
   `Tycoon2Engine.forMap(key, overrides)` give an engine with other values. The overrides may also carry one reserved key `skills`
   (`{ "<skill id>": { "params": {…}, "variant": … } }`, validated by `withSkillParams`; unknown balance keys are still rejected);

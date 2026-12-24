@@ -124,7 +124,7 @@ const lenHint = k => { const L = LENS.find(x => x.key === k) || LENS[1]; return 
 // values with withBalance({ ROB_RATE: 0.12, ... }) (Tycoon 2: forMap(key, overrides)); unknown keys are rejected.
 const BALANCE = Object.freeze({
   // Chủ Ngân Hàng (BANKER_CAP: null = no cap)
-  BANKER_RATE: 0.05, BANKER_CAP: null,
+  BANKER_RATE: 0.025, BANKER_CAP: null,
   // tỉ lệ / số tiền của các kỹ năng cũ (bàn 6 người: chỉnh riêng cho cân bằng, khác bản 4 người)
   ROB_RATE: 0.15, ROBIN_RATE: 0.1, CHARM_CHANCE: 0.15, GAMBLER_CHANCE: 0.12, AVENGER_CHANCE: 1, PARTIER_CHANCE: 0.5, WIZARD_CHANCE: 1,
   INSURE_PREMIUM: 50, INVESTOR_TOP: 3, NEWS_PAY: 100, WIZARD_HITS: 2, FAIRY_OFF: 0.25, CHEF_BONUS: 0.4, RACER_ROLLS: 7, PHOENIX_RANK: 2,
@@ -158,7 +158,7 @@ const BANKER_RATE = BAL.BANKER_RATE, BANKER_CAP = BAL.BANKER_CAP ?? Infinity;
 const ROB_RATE = BAL.ROB_RATE, ROBIN_RATE = BAL.ROBIN_RATE, CHARM_CHANCE = BAL.CHARM_CHANCE, GAMBLER_CHANCE = BAL.GAMBLER_CHANCE, AVENGER_CHANCE = BAL.AVENGER_CHANCE, PARTIER_CHANCE = BAL.PARTIER_CHANCE, WIZARD_CHANCE = BAL.WIZARD_CHANCE;
 const INSURE_PREMIUM = BAL.INSURE_PREMIUM, INVESTOR_TOP = BAL.INVESTOR_TOP, NEWS_PAY = BAL.NEWS_PAY, WIZARD_HITS = BAL.WIZARD_HITS, FAIRY_OFF = BAL.FAIRY_OFF, CHEF_BONUS = BAL.CHEF_BONUS, RACER_ROLLS = BAL.RACER_ROLLS, PHOENIX_RANK = BAL.PHOENIX_RANK;
 const MC_MULT = BAL.MC_MULT, BOSS_OFF = BAL.BOSS_OFF, RICH_BONUS = BAL.RICH_BONUS, DIVA_MULT = BAL.DIVA_MULT, TOURIST_OFF = BAL.TOURIST_OFF, MONKEY_DBL = BAL.MONKEY_DBL, MONKEY_PAY = BAL.MONKEY_PAY, DANCER_CHANCE = BAL.DANCER_CHANCE, LANDLORD_CHANCE = BAL.LANDLORD_CHANCE, HACK_CHANCE = BAL.HACK_CHANCE, PILOT_LAPS = BAL.PILOT_LAPS, PHOENIX_MULT = BAL.PHOENIX_MULT, AVENGER_BACK = BAL.AVENGER_BACK;
-const pct = x => Math.round(x * 100), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
+const pct = x => Math.round(x * 100), pct1 = x => String(Math.round(x * 1000) / 10).replace('.', ','), xTimes = m => (m === 2 ? 'gấp đôi' : '×' + String(m).replace('.', ','));
 const INVESTOR_RATE = BAL.INVESTOR_RATE, CASHIER_CUT = BAL.CASHIER_CUT, COLLECTOR_OFF = BAL.COLLECTOR_OFF, COLLECTOR_BONUS = BAL.COLLECTOR_BONUS, LAWYER_FINE = BAL.LAWYER_FINE, INSURE_CASH = BAL.INSURE_CASH, POLICE_CHANCE = BAL.POLICE_CHANCE, SCOOP_PAY = BAL.SCOOP_PAY, MAGNET_RANGE = BAL.MAGNET_RANGE;
 const CHARS = [
   { id: 'mc', name: 'Siêu MC', skill: `Lương qua Bắt Đầu ${xTimes(MC_MULT)}`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#2b2118', style: 'quiff', acc: 'mic', outfit: '#1e6fd8', bg: '#dbeafe' },
@@ -181,7 +181,7 @@ const CHARS = [
   { id: 'avenger', name: 'Kẻ Báo Thù', skill: `Trả phí tham quan xong: ${AVENGER_CHANCE >= 1 ? 'luôn' : pct(AVENGER_CHANCE) + '%'} đập một cấp nhà và đòi lại ${AVENGER_BACK >= 1 ? 'toàn bộ' : AVENGER_BACK === 0.5 ? 'nửa' : pct(AVENGER_BACK) + '%'} phí`, group: 'phá đối thủ', skin: '#eec39a', hair: '#7f1d1d', style: 'bandana', acc: 'hammer', outfit: '#111827', bg: '#fee2e2' },
   { id: 'robin', name: 'Hiệp Đạo', skill: `Qua Bắt Đầu: lấy ${pct(ROBIN_RATE)}% tiền mặt của đối thủ giàu nhất (nếu họ giàu hơn mình)`, group: 'phá đối thủ', skin: '#f6d1b0', hair: '#92400e', style: 'feather', acc: 'bow', outfit: '#15803d', bg: '#ecfccb' },
   { id: 'spy', name: 'Gián Điệp', skill: 'Rút thẻ Cơ Hội được xem 2 thẻ và chọn 1', group: 'may mắn', skin: '#f1c7a0', hair: '#1f1a17', style: 'spy', acc: 'shades', outfit: '#1f2937', bg: '#e2e8f0' },
-  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${pct(BANKER_RATE)}% tiền mặt đang có${BANKER_CAP === Infinity ? ', không giới hạn' : ` (tối đa $${BANKER_CAP})`}; sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
+  { id: 'banker', name: 'Chủ Ngân Hàng', skill: `Đầu mỗi lượt nhận lãi ${pct1(BANKER_RATE)}% tiền mặt đang có${BANKER_CAP === Infinity ? ', không giới hạn' : ` (tối đa $${BANKER_CAP})`}; sự kiện Ngân Hàng Chia Lãi nhận gấp đôi`, group: 'tăng tiền', skin: '#f6d6bd', hair: '#6b7280', style: 'banker', acc: 'coin', outfit: '#1e3a8a', bg: '#dbeafe' },
   { id: 'chef', name: 'Vua Bếp', skill: `Bắt đầu ván với thêm ${pct(CHEF_BONUS)}% tiền khởi đầu`, group: 'tăng tiền', skin: '#ffd9b3', hair: '#4b3621', style: 'toque', acc: 'spoon', outfit: '#ffffff', bg: '#fff1f2' },
   { id: 'investor', name: 'Nhà Đầu Tư', skill: `Mua lại thành phố đối thủ chỉ trả ${pct(INVESTOR_RATE)}% giá, mua xong được lên ngay 1 cấp miễn phí (tối đa ${LEVELS[INVESTOR_TOP].name})`, group: 'giảm tiền', skin: '#f6d1b0', hair: '#2b2118', style: 'investor', acc: 'chart', outfit: '#334155', bg: '#e0f2fe' },
   { id: 'cashier', name: 'Thu Ngân', skill: `Đối thủ nộp thuế: nhận ngay ${pct(CASHIER_CUT)}% số thuế đó (phần còn lại vào Quỹ Thuế)`, group: 'tăng tiền', skin: '#ffe0c7', hair: '#7c2d12', style: 'cashier', acc: 'register', outfit: '#dc2626', bg: '#fee2e2' },

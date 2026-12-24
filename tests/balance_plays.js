@@ -13,13 +13,14 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 
-// per-game hashes (tycoon2:hex, 4 players, seed 4, 6 games) recorded with the code before plays(G, s) was set per seat
+// per-game hashes (tycoon2:hex, 4 players, seed 4, 6 games) recorded with the code before plays(G, s) was set per seat.
+// Q1 (BANKER_RATE 0.05 -> 0.025): game 4 of every set has a banker seat, so only its hash (5th entry) was re-recorded; the other five games are unchanged.
 const BEFORE = {
-  offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,22ca78df7a02d904,d69c850f2245f313',
-  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,c078eec69551cad6,34efad2c6fb07001',
-  onAllBuiltin: '5b326f74866da5ac,f87f0a62926d83f1,d5635fd186eaaa0d,16d35339f81b2351,74d254eafc7f2c07,8eeefa4cb28f7d0a',
+  offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,775714e9295abef2,d69c850f2245f313',
+  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,5670f28b1d0f47b5,34efad2c6fb07001',
+  onAllBuiltin: '5b326f74866da5ac,f87f0a62926d83f1,d5635fd186eaaa0d,16d35339f81b2351,a5538a3d22601445,8eeefa4cb28f7d0a',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: '13c74021904fe499,a4207c6a3bba7df0,ce393005db70e37f,fd34a26e7978adf0,d3498bcf0505320b,544f9beb65e8b427',
+  onAllDecided: '13c74021904fe499,a4207c6a3bba7df0,ce393005db70e37f,fd34a26e7978adf0,25054120465de7a2,544f9beb65e8b427',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)
