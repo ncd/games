@@ -298,10 +298,13 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
 - `node tycoon-bots/bench.js [--games 40] [--timeout 100] [--slow 1,4,6]` (V9, Node proxy): decision latency p50 / p95 / p99 (worker_thread round trip),
   main-thread cost, CPU and heap per game, timeouts, fallback share and the paired lift against unthrottled Hard. Quick reference data only; the
   slowdown k is a model (latency x k). The real measurement is `PLAYWRIGHT_CORE=<path>/playwright-core node tycoon-bots/bench-chrome.js [--games 1000]
-  [--boards hex4,square4,hex6] [--loads normal,contention] [--busy 6]`: whole games through the page controller with `decideAsync` and a real Web
+  [--boards hex4,square4,hex6] [--loads normal,contention] [--busy 6] [--skills] [--worker file.js]`: whole games through the page controller with `decideAsync` and a real Web
   Worker in Chrome, paired with the synchronous Hard bot on the same seeds; contention = N CPU-bound node loops while Chrome runs under
   `taskpolicy -c utility` (so main thread AND Worker are slowed), with a calibration of a fixed workload in both. Results and method:
-  `docs/design/v9-benchmark-report.md`, raw data `docs/design/v9-data/`.
+  `docs/design/v9-benchmark-report.md`, raw data `docs/design/v9-data/`. `--skills` plays skills-ON games (random picks, even seats Hard, odd seats the
+  built-in computer through the controller's `plays`) and adds uses / triggers / per-skill coverage and the differing seeds to each result row; a healthy
+  run has identical = games and `stats.errors` = `fallbacks` = 0. `--worker <file>` serves another file as the page's Worker (a control, e.g. a copy without
+  the skills.js load kept outside the repo: it must show errors / fallbacks).
 
 ## Skills (S1: logic and tests only, no UI)
 

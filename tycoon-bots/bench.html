@@ -9,6 +9,7 @@
 <script src="board-model.js"></script>
 <script src="strategic.js"></script>
 <script src="async.js"></script>
+<script src="../tycoon-skills/skills.js"></script> <!-- before the engines: they look TycoonSkills up when they load (only a skills-ON game uses it) -->
 <script src="../tycoon-hex/engine.js"></script>
 <script src="../tycoon2/maps.js"></script>
 <script src="../tycoon2/engine.js"></script>
@@ -19,12 +20,12 @@ const tickMC = () => new Promise(r => { const c = new MessageChannel(); c.port1.
 const OPTS = { mortOn: true, aucOn: true, loanOn: true };
 let CFG = null; // { board, T, strat, worker proxy, asyncBot, rec }
 
-function init({ board, timeoutMs }) {
+function init({ board, timeoutMs, skills, worker }) {
   if (CFG && CFG.w) CFG.w.terminate();
   const T = board === 'square' ? Tycoon2Engine.forMap('square') : TycoonHexEngine;
   const strat = TycoonStrategicBot.make(T);
   const rec = { lat: [], block: [], syncBlock: [], inflight: 0 };
-  const raw = new Worker('worker.js'), sent = new Map();
+  const raw = new Worker(worker || 'worker.js'), sent = new Map();
   const proxy = {
     postMessage(m) { if (m.id) sent.set(m.id, now()); raw.postMessage(m); },
     terminate() { raw.terminate(); },
@@ -32,7 +33,7 @@ function init({ board, timeoutMs }) {
     set onerror(f) { raw.onerror = f; },
   };
   const bot = TycoonAsyncBot.make({ worker: proxy, sync: strat, timeoutMs, map: board === 'square' ? 'square' : null });
-  CFG = { board, T, strat, bot, rec, w: raw, timeoutMs };
+  CFG = { board, T, strat, bot, rec, w: raw, timeoutMs, skills: !!skills };
   return true;
 }
 
@@ -45,6 +46,7 @@ async function game(seed, n, mode) {
   T.setRng(makeRng(seed));
   let G, ctl, waiters = [];
   const hooks = { setTimeout: sT, clearTimeout: cT, now: () => t, onReject: () => rejected++, onCommit: ev => fnv(JSON.stringify(ev.steps || [])) };
+  if (CFG.skills) hooks.plays = (g, s) => s % 2 === 0; // skills ON: a mixed table as in the page (`plays`): even seats = Hard, odd seats = built-in computer with the built-in skill rules (a seat the hook serves never uses skills)
   if (mode === 'sync') hooks.decide = (g, s, legal) => { const a0 = now(); const a = strat(g, s, legal); rec.syncBlock.push(now() - a0); return a; };
   else hooks.decideAsync = (g, s, legal) => {
     const seq0 = g.seq, g0 = G;
@@ -57,10 +59,12 @@ async function game(seed, n, mode) {
     });
     return p;
   };
+  const tel = {}; // skills ON: telemetry of this game, id -> { use, trigger, blocked, wasted }
+  if (CFG.skills) T.setTelemetry(e => { const o = tel[e.id] || (tel[e.id] = { use: 0, trigger: 0, blocked: 0, wasted: 0 }); o[e.kind]++; });
   try {
     ctl = T.createController(hooks);
     const seats = Array.from({ length: T.NS }, (_, k) => (k < n ? { type: 'bot', name: 'B' + k, char: null } : null));
-    G = T.freshGame(seats, 25, 'luck', OPTS);
+    G = T.freshGame(seats, 25, 'luck', CFG.skills ? Object.assign({ skills: true }, OPTS) : OPTS); // skills: true = random picks (stream 'skillpick')
     ctl.setG(G); ctl.commit({ type: 'start', steps: T.startSteps(G) });
     let guard = 0;
     while (G.phase === 'play' && guard++ < 200000) {
@@ -73,8 +77,10 @@ async function game(seed, n, mode) {
     }
     ctl.stop();
     fnv(JSON.stringify(G.pl));
-    return { winner: G.winner === undefined ? -1 : G.winner, round: G.round, over: G.phase === 'over', hash: h, rejected, stale };
-  } finally { T.setRng(null); }
+    const r = { winner: G.winner === undefined ? -1 : G.winner, round: G.round, over: G.phase === 'over', hash: h, rejected, stale };
+    if (CFG.skills) { r.picks = G.skills.pl.map(p => p.ids.slice()); r.tel = tel; }
+    return r;
+  } finally { T.setRng(null); if (CFG.skills) T.setTelemetry(null); }
 }
 
 // games from..to-1 in `mode`; returns per-game results and the measurement deltas of this chunk

@@ -1,0 +1,8 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+unloaded calibration {"mainMs":101.20000000298023,"workerMs":100.79999999701977}
+normal calibration {"mainMs":100.79999999701977,"workerMs":100.89999999850988}
+  normal square4 sync: 50/100 games, 3 s, load 10.6/7.4/5.9
+  normal square4 sync: 100/100 games, 6 s, load 10.3/7.4/6.0
+  normal square4 async: 50/100 games, 10 s, load 10.9/7.6/6.0
+  normal square4 async: 100/100 games, 13 s, load 10.9/7.6/6.0
+normal square4: 13 s | block p50/95/99 0.00/0.10/0.20 ms | worker 0.10/2.40/3.50 ms | timeouts 0 errors 0 fallbacks 0 late 0 | refused 0 | identical 100/100 | skills: uses 338 in 100 games, ids used 16/21 picked

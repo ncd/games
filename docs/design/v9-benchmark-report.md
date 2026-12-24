@@ -1,8 +1,8 @@
 # V9 report: Hard bot in a Web Worker (implementation + real-Chrome benchmark)
 
-Date: 2026-12-23. Approver: Fable 5.2 (acting for the owner), verdict **APPROVE WITH CONDITIONS** (C1 merge group A + wire `plays`; C2 commit the benchmark tooling and raw data; C3 correct this report and the roadmap line).
+Date: 2026-12-23. Approver: Fable 5.2 (acting for the owner), verdict **APPROVE WITH CONDITIONS** (C1 merge group A + wire `plays`; C2 commit the benchmark tooling and raw data; C3 correct this report and the roadmap line). **2026-12-24: C1, C2 and C3 are met (C1 by the skills-ON check of §7, re-run by the approver: 30 hex4 games, 3,318 decisions, 30/30 identical, 0 errors, 0 fallbacks; control without skills.js 42 errors / 42 fallbacks); V9 is complete.** The only item left is the hex6 contention debt of §6.4.
 
-**Verdict: normal load PASS; CPU contention PARTIAL** (200 games on hex4 and square4, hex6 not measured; the owner waived the rest to save time). **Scope of the evidence: skills OFF games only.** Skill games need the group A fix (see §6).
+**Verdict: normal load PASS; CPU contention PARTIAL** (200 games on hex4 and square4, hex6 not measured; the owner waived the rest to save time). **Scope of the evidence: skills OFF (1,000 / 200 games) plus the skills-ON check of §7 (100 games per board, normal load).**
 
 ## 1. What V9 is
 
@@ -71,15 +71,33 @@ Honest reading of the contention rows: the Worker answer is slower than the sync
 - **Contention sample**: 200 games on hex4 and square4. **hex6 under contention has no async data**: a 100-game rerun finished its synchronous half (100/100 in 199 s) and was stopped before the async half when the owner declared V9 done (`v9-data/stopped-busy6-hex6-100games.log`).
 - **Contention level is not controlled**: the same `--busy 6` gave a 2.2x calibration in the reported run, 1.5x in the hex6 rerun and 24x (worker 36x, 3,633 ms) in a 1,000-game attempt that was stopped because it was far too slow (`v9-data/stopped-busy6-1000games.log`, hex4 sync alone was at 900/1000 after 15 minutes). Other machine load is part of this, so the contention rows describe "about 2x slower" on this machine at that time, not a defined load. Heavier contention was not measured.
 - Outliers exist: main blocking max 167 / 249 ms and Worker response max 359 / 542 ms under contention; rare (p99 <= 5.9 ms main, <= 57.3 ms Worker) but a Worker answer above the 400 ms timeout does happen (square4: 2 in 36,371 decisions).
-- **Skills OFF only.** With skills ON the Worker needs `tycoon-skills/skills.js`; without it a Worker whose `G.skills` is set throws, the Worker turns the error into `null`, and the Hard seat silently plays like the normal computer (found by the cross-review). Group A fixes this (error contract + skills.js); the benchmark does not cover skill games until C1 is done.
+- **Skills OFF in §4.** (The skills-ON evidence is §7; contention was not run with skills ON.) With skills ON the Worker needs `tycoon-skills/skills.js`; without it a Worker whose `G.skills` is set throws, the Worker turns the error into `null`, and the Hard seat silently plays like the normal computer (found by the cross-review). Group A fixes this (error contract + skills.js); §7 now covers skill games.
 - Machine: one Apple M3 Pro; phones were not measured. Heap numbers (11-31 MB) are `heapUsed` differences, indicative only.
 - Failed / stopped attempts kept for the record in `docs/design/v9-data/`: 9 busy loops (page load `TimeoutError`), two browser launch failures, the stopped 1,000-game contention run, the stopped hex6 rerun.
 
 ## 6. Conditions of the approval and open items
 
-1. **C1**: merge group A (Worker loads skills.js, error contract, `.catch`, `plays`), wire `plays: g => !!(hardBot && g.botHard)` in the page (group E), tests green, plus evidence for skill games: about 100 hex4 skills-ON games in Chrome with the Worker identical to sync. Until then V9 is not marked done.
+1. **C1**: merge group A (Worker loads skills.js, error contract, `.catch`, `plays`), wire `plays: g => !!(hardBot && g.botHard)` in the page (group E), tests green, plus evidence for skill games: about 100 hex4 skills-ON games in Chrome with the Worker identical to sync. Done: group A is merged (01c39a8), `plays` is wired (79a268b) and the skills-ON evidence is §7.
 2. **C2**: commit the benchmark tooling (`bench.js` without its `--chrome` mode, which overwrote and deleted `bench.html`; `bench-chrome.js`; `bench.html`) and the raw data (`v9-data/`). Done in the commit that adds this report.
 3. **C3**: this report corrected as listed by the approver, and the roadmap line for V9 must read: "PASS normal; contention PARTIAL (200 games hex4/square4, hex6 not measured, owner-waived); scope: skills OFF + C1 evidence".
 4. Debt: measure hex6 under contention (>= 200 games) at the next Hard change (V3b / V4 / V5), at the latest before V8 is closed.
 
 Raw data: `docs/design/v9-data/normal.json`, `normal.log`, `busy6.json`, `busy6.log` and the failed / stopped logs next to them.
+
+## 7. Skills-ON check (closes C1)
+
+Command: `PLAYWRIGHT_CORE=<path> node tycoon-bots/bench-chrome.js --games 100 --boards hex4 --loads normal --skills` (same for square4, hex6). `--skills` = `freshGame` with `skills: true` (2 random picks per seat, stream `skillpick`; the Worker needs no flag: it always loads `tycoon-skills/skills.js`). The table is mixed through the controller's `plays` as in the page: even seats are Hard (sync `decide` or Worker `decideAsync`), odd seats are the built-in computer, which uses skills by its simple rules. Hard uses no skill itself, but it decides on states that contain the marks / traps / wards the built-in seats placed. Games, seeds and pairing as in §3; skills-OFF output is unchanged.
+
+| board | games | finished (sync / async) | Hard decisions via Worker | identical to sync | worker errors | fallbacks / timeouts / late | refused | stale seen | skill uses (active) / triggers (passive) |
+|---|---|---|---|---|---|---|---|---|---|
+| hex4 (required) | 100 | 100 / 100 | 10,899 | **100/100** | 0 | 0 / 0 / 0 | 0 | 0 | 322 / 747, in 100 games |
+| square4 | 100 | 100 / 100 | 9,725 | **100/100** | 0 | 0 / 0 / 0 | 0 | 0 | 338 / 633, in 100 games |
+| hex6 | 100 | 100 / 100 | 15,287 | **100/100** | 0 | 0 / 0 / 0 | 0 | 0 | 479 / 1,261, in 100 games |
+
+Latency (normal load): main blocking p95 0.1-0.2 ms; Worker response p95 6.4 ms (hex4), 2.4 ms (square4), 10.4 ms (hex6), max 26-34 ms; no timeout. Sync and async had the same skill-use count in every board (322 / 338 / 479), as identical games imply.
+
+**Coverage.** All 21 skills of the Solo pool were picked in every board and all 21 acted on every board in the hex4 run: 16 active skills were used (`use` events), the 5 passive ones (hoancot, kimdan, mailo, nhatban, thienhang) triggered. Full per-skill table: `v9-data/skills-on-coverage.md`. In hex4 the rarest picks were nhatban (26) and hoancot (31).
+
+**Control (the test would have caught the old bug).** The same 100 hex4 games with a copy of `worker.js` without the `skills.js` load (kept in `/tmp`, served through `--worker`): **132 worker errors and 132 fallbacks** to the synchronous bot (`stats.errors` 132, `calls` 10,899, `ok` 10,767). The games were still 100/100 identical, because the fallback is the sync bot: the guard is `errors == 0 && fallbacks == 0`, not the identical count alone. Before 01c39a8 these errors would have been silent `null`s and the Hard seat would have played as the normal computer.
+
+**Limits.** Normal load only (no contention with skills ON). Hard has no skill logic yet (V5), so the Worker is not tested on skill decisions of Hard, only on states that contain skill effects; the built-in computer's skill use is the same in both modes by construction (it runs on the main thread). 100 games per board, one machine (Apple M3 Pro, Chrome 159). The hex4 run and its control ran at the same time, as did square4 and hex6 (load average 8-10 in the logs), so the latency figures are "normal Chrome priority on a busy machine", not an idle one. The tool prints the numbers and does not fail on its own: whoever reads a run checks `errors == 0 && fallbacks == 0`. Raw data: `v9-data/skills-on-hex4.json|log`, `skills-on-square4.*`, `skills-on-hex6.*`, `skills-on-control-no-skills-js.*`, `skills-on-coverage.md`.
