@@ -36,7 +36,7 @@ function mk(T, o = {}) {
 const bind = h => { h.T.setRng(h.rng); h.T.setTelemetry(ev => h.metrics.push(ev)); };
 const use = (h, s, a) => { bind(h); const seq = h.G.seq; h.ctl.apply(s, a); return h.G.seq !== seq; };
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked with the `lk` helper below
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
 function throwAt(h, s, d, pos) {

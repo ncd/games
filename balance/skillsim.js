@@ -53,7 +53,7 @@ const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
 // passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
 const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
 
-const SKSHARE = require('../tycoon-skills/skills.js').share;
+const SKSHARE = require('../tycoon-skills/skills.js').share, SKS = require('../tycoon-skills/skills.js');
 const loadEngine = board => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return mod.forMap ? mod.forMap(map) : mod; };
 const ENGINES = new Map();
 const engineOf = board => { if (!ENGINES.has(board)) ENGINES.set(board, loadEngine(board)); return ENGINES.get(board); };
@@ -190,6 +190,9 @@ function playGame(cfg, index, hooks = {}) {
       const sealNow = S.pl[st.s] && S.pl[st.s].fx.some(f => f.id === 'seal'), endsHere = steps.some(x => x.k === 'skill' && x.id === 'phongan' && x.outcome === 'end');
       if (st.what !== 'locked' || !isInt(st.by) || !G.pl[st.by] || st.money || (!sealNow && !endsHere)) bad('semantic', `blocked step is not a locked passive of a sealed seat: ${JSON.stringify(st)}, seq ${G.seq}`);
       if (!REG.byId[st.id] || REG.byId[st.id].kind !== 'passive') bad('semantic', `blocked / locked step of a skill that is not passive: ${JSON.stringify(st)}, seq ${G.seq}`);
+      // §3.5: a used-up skill says nothing, and one skill tells it once per commit (per colour group for Sưu Tầm; Mãi Lộ also keeps to maxPerMove)
+      if (REG.byId[st.id] && SKS.why(S, REG, st.s, st.id, { ignoreSeal: true, group: st.g }) === 'limit') bad('semantic', `locked step of a used-up skill: ${JSON.stringify(st)}, seq ${G.seq}`);
+      if (steps.filter(x => x.k === 'skill' && x.outcome === 'blocked' && x.id === st.id && x.s === st.s && x.g === st.g).length > 1) bad('semantic', `more than one locked step of ${st.id} for seat ${st.s} in one commit, seq ${G.seq}`);
       return;
     }
     if (st.outcome !== 'effect') return;

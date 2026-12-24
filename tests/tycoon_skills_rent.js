@@ -39,7 +39,7 @@ function mk(T, o = {}) {
 const bind = h => { h.T.setRng(h.rng); h.T.setTelemetry(ev => h.metrics.push(ev)); };
 const use = (h, s, a) => { bind(h); const seq = h.G.seq; h.ctl.apply(s, a); return h.G.seq !== seq; };
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked with the `lk` helper below
 const lk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome === 'blocked' && (!id || x.id === id)); // the `blocked` / what 'locked' steps (U2: a passive that did not fire because its holder is sealed)
 const eqj = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
@@ -229,6 +229,11 @@ for (const board of BOARDS) {
     h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pot = 1000; st = cardAt(h, 0, POT);
     ok(sk(st).length === 0 && !h.S.pl[0].used.thienhang, `${W} a sealed seat gets no bonus`);
     eq(lk(st), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'blocked', what: 'locked', by: 1 }], `${W} a sealed seat: one locked step for the card bonus`);
+    // sealed AND used up (second Quỹ Thuế card of the lap): used up says nothing, no locked step
+    h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); h.G.pot = 1000; st = cardAt(h, 0, POT);
+    eq(sk(st, 'thienhang').length, 1, `${W} (precondition: the first card pays the bonus)`);
+    mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); h.G.pot = 1000; st = cardAt(h, 0, POT);
+    eq([sk(st).length, lk(st).length], [0, 0], `${W} sealed and used up for the lap: no locked step`);
     // base / bonus / src of the Quỹ Thuế bonus
     h = mk(low, { picks: [['thienhang', 'bequan'], null, null], chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); h.G.pot = 1000; st = cardAt(h, 0, POT);
     eq(sk(st, 'thienhang'), [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', src: 'card', from: 'pot', base: 1000, bonus: 500, money: [[0, 500]] }], `${W} Thiên Hàng on the pot: src card, from pot, base 1000, bonus 500`);

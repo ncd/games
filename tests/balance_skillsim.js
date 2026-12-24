@@ -134,6 +134,10 @@ const t0 = Date.now();
   money('semantic', [{ k: 'skill', id: 'cuucung', s: 0, outcome: 'effect', what: 'ward', on: 1, i: 1 }]); // ward without void / gain
   money('semantic', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of a seat that is not sealed
   money('semantic', [{ k: 'skill', id: 'bequan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of an active skill
+  // locked steps of a sealed seat (seal pushed in the first fault call): twice in one commit, and for a skill that is used up (§3.5: one per commit, used up says nothing)
+  const LK = { k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 };
+  inject('semantic', (ev, G, n) => { const S = G.skills; if (n === 1) { S.pl[0].fx.push({ id: 'seal', by: 1, untilRound: S.round + 3 }); S.pl[0].ids = ['kimdan', 'bequan']; } else ev.steps = (ev.steps || []).concat([LK, LK]); });
+  inject('semantic', (ev, G, n) => { const S = G.skills; if (n === 1) { S.pl[0].fx.push({ id: 'seal', by: 1, untilRound: S.round + 3 }); S.pl[0].ids = ['thienhang', 'bequan']; S.pl[0].lapUsed.thienhang = { lap: S.pl[0].laps, n: 1 }; S.pl[0].used.thienhang = 1; } else ev.steps = (ev.steps || []).concat([Object.assign({}, LK, { id: 'thienhang' })]); });
   money('limit', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }, { k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }]); // a partial reward paid twice
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'again', n: 0, money: [[0, 40]] }]); // a first completion paid as a later one
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'group', n: 0, money: [[0, 10]] }]); // a completion paid with the wrong amount

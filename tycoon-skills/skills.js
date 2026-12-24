@@ -345,7 +345,7 @@
     return !!P && P.fx.some(f => f.id === pl.mark);
   }
   // why(S, reg, seat, id[, ctx]) → null when the seat may use / trigger the skill now, else the first reason:
-  // 'unknown' | 'not-picked' | 'team-only' | 'sealed' | 'window' | 'turn' | 'limit' | 'marked'.  ctx = { window, group, target, square }
+  // 'unknown' | 'not-picked' | 'team-only' | 'sealed' | 'window' | 'turn' | 'limit' | 'marked'.  ctx = { window, group, target, square, ignoreSeal }
   // 'marked' (last, Q3): the effect is already there, on the user (bequan, cankhon), on ctx.target (13, 15, 16, 18, 19) or on ctx.square (17, 21).
   function why(S, reg, seat, id, ctx) {
     ctx = ctx || {};
@@ -353,7 +353,7 @@
     if (!d) return 'unknown';
     if (!P || !P.ids.includes(id)) return 'not-picked';
     if (d.teamOnly && S.mode !== 'team') return 'team-only';
-    if (isSealed(S, seat)) return 'sealed';
+    if (!ctx.ignoreSeal && isSealed(S, seat)) return 'sealed';
     if (ctx.window !== undefined && !d.window.includes(ctx.window)) return 'window';
     if (d.tags.includes('replaces-roll') && P.rollSkill) return 'turn';
     if (usesLeft(S, reg, seat, id, ctx) <= 0) return 'limit';

@@ -50,7 +50,7 @@ function accepts(h, s, a, m) { ok(listed(h, s, a), `${m}: not listed by legalAct
 const stepsFrom = (h, n) => h.log.slice(n).flatMap(e => e.steps);
 const fxOf = (h, s, id) => h.S.pl[s].fx.filter(f => !id || f.id === id);
 const moveOf = steps => steps.find(x => x.k === 'move');
-const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked in tycoon_skills_steps.js
+const sk = (steps, id) => steps.filter(x => x.k === 'skill' && x.outcome !== 'blocked' && (!id || x.id === id)); // blocked / locked steps (a sealed passive that did not fire) are checked with the `lk` helper below
 // the 'dice' stream for faces d (u8 = face - 1; a Ngộ Không throw that is not a double also draws one float)
 const faces = (h, d) => { h.rng.queue.dice = [d[0] - 1, d[1] - 1]; };
 // seat s (first roll, not in jail) at square `pos` throws the faces d; returns the steps of that commit
@@ -258,6 +258,17 @@ for (const board of BOARDS) {
         const stt = sk(throwAt(tie, 0, D, F), 'mailo');
         ok(stt.length === 1 && stt[0].i === A, `${W} a tie: the earliest Landmark on the path ${JSON.stringify(stt)}`);
       } catch (e) { fail(`${W} tie test: ${e.message}`); } finally { sB.base = ob; sB.g = og; }
+    }
+    // a sealed owner of several Landmarks on the path: ONE locked step per move (maxPerMove = 1), the highest rentBase first (Mãi Lộ has no use limit)
+    {
+      const s = mkM(); landmark(s, A, 1); landmark(s, B, 1); landmark(s, C, 1); K.addMark(s.S, 1, { id: 'seal', by: 0, untilRound: 99 });
+      eq(lk(throwAt(s, 0, D, F), 'mailo').length, 1, `${W} a sealed Mãi Lộ owner of three Landmarks: one locked step per move`);
+    }
+    // the seal of one owner never changes who else is paid: the sealed owner of the dearest Landmark is told, the unsealed owner of the other one still collects
+    {
+      const z = mkM(); landmark(z, A, 1); landmark(z, B, 2); z.G.gold = [B]; K.addMark(z.S, 2, { id: 'seal', by: 0, untilRound: 99 });
+      const sz = throwAt(z, 0, D, F), tz = sk(sz, 'mailo'), lz = lk(sz, 'mailo');
+      ok(lz.length === 1 && lz[0].s === 2 && lz[0].i === B && tz.length === 1 && tz[0].by === 1 && tz[0].i === A, `${W} a sealed owner takes no toll place: ${JSON.stringify([lz, tz])}`);
     }
     // params: maxPerMove 2 gives two tolls, highest first; tollRate
     {

@@ -670,11 +670,19 @@ function skillStep(id, s, outcome, more) {
 // what: 'locked', by (the seat that sealed it), ...more } per would-be trigger (the callers check that the trigger would pay / act first). Returns true when sealed (the caller skips
 // the skill). Only the sealed reason counts: a skill the seat did not pick, a used-up limit or a wrong window say nothing. No telemetry, no state, no draw
 function lockedNote(G, id, s, steps, more) {
-  const S = sk(G);
-  if (!S || SK.why(S, REG, s, id) !== 'sealed') return false;
-  const f = S.pl[s].fx.find(x => x.id === 'seal');
+  const w = sealedFires(G, id, s, more);
+  if (w === null) return false;
+  if (!w || steps.some(x => x.k === 'skill' && x.outcome === 'blocked' && x.what === 'locked' && x.id === id && x.s === s && x.g === (more && more.g))) return true; // used up / not worth a step, or already told in this commit
+  const f = sk(G).pl[s].fx.find(x => x.id === 'seal');
   steps.push(skillStep(id, s, 'blocked', Object.assign({ what: 'locked', by: f && Number.isInteger(f.by) ? f.by : s }, more)));
   return true;
+}
+// null when seat s is not sealed for skill id (or does not hold it); else whether the skill would otherwise really fire (picked, right window, not used up: SK.why with
+// ignoreSeal answers null). A used-up skill says nothing (§3.5), but the caller still skips it. `more.g` = the colour group of a group-limited skill (nhatban)
+function sealedFires(G, id, s, more) {
+  const S = sk(G), ctx = more && more.g !== undefined ? { group: more.g } : {};
+  if (!S || SK.why(S, REG, s, id, ctx) !== 'sealed') return null;
+  return SK.why(S, REG, s, id, Object.assign({ ignoreSeal: true }, ctx)) === null;
 }
 // telemetry: an optional sink (the Balance Lab installs one with setTelemetry) called with { id, seat, kind, value } (tycoon-skills metricEvent: kind =
 // 'use' | 'trigger' | 'blocked' | 'wasted', value = money or squares gained by the user and lost by foes). Nothing is stored in G (G.skills.events / stats stay
@@ -1072,15 +1080,20 @@ function pathScan(s, from, n, steps) {
 // rentBase first (a tie: the earliest on the path), at most params.maxPerMove tolls per move; the toll is share(rentBase, tollRate, 10) (an amount that rounds to 0 is no
 // toll). The mover pays what it has (never debt), the owner is paid; skill money: no Tâm Linh, no other money hook (afterToll is the seam of S2-F)
 function tollsOf(s, passed, steps) {
-  const S = sk(G), p = REG.byId.mailo.params, P = G.pl[s], cand = [];
+  const S = sk(G), p = REG.byId.mailo.params, P = G.pl[s], cand = [], locked = [];
   for (const q of passed) {
     const pr = G.props[q], o = pr ? pr.owner : -1;
     if (!pr || pr.lv !== 5 || o < 0 || !isFoe(G, o, s) || G.pl[o].out) continue;
     const base = rentBase(G, q), toll = SK.share(base, p.tollRate, 10);
-    if (toll > 0 && Math.max(P.cash, 0) > 0 && lockedNote(G, 'mailo', o, steps, { i: q, on: s })) continue; // the sealed owner would have been paid
+    if (toll > 0 && Math.max(P.cash, 0) > 0) { // a sealed owner would have been paid: it is told once per move (below) and takes no place from the unsealed owners
+      const w = sealedFires(G, 'mailo', o);
+      if (w !== null) { if (w) locked.push({ q, o, base }); continue; }
+    }
     if (!SK.canUse(S, REG, o, 'mailo')) continue;
     if (toll > 0) cand.push({ q, o, base, toll });
   }
+  locked.sort((a, b) => b.base - a.base);
+  for (const c of locked) lockedNote(G, 'mailo', c.o, steps, { i: c.q, on: s }); // one step per sealed owner (lockedNote keeps the first: its highest rentBase); a seal never changes who else is paid
   cand.sort((a, b) => b.base - a.base);
   for (const c of cand.slice(0, p.maxPerMove)) {
     const amt = Math.min(Math.max(P.cash, 0), c.toll);
