@@ -406,6 +406,20 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   landing whose rent is a fifth of my cash or more), then Thiên Cơ / Ngục Trung (only when a landing is clearly better); at the debt step Hóa Thạch, always, before borrowing or selling. The
   rules of Hóa Thạch, Diệu Thủ, Di Hình and Tâm Hữu are provisional (S5 / S7 / S6 / S9 blocks of `botSkillPick`). Smarter use is V5. Tests: `tests/tycoon_skills_bot.js`,
   `tests/tycoon_skills_room.js`.
+- **Skill UI (U0 + U1, decision D17; source `tycoon-hex/index.html`, generated pages by `tycoon2/build.js`, nothing to patch there: `../tycoon-skills/icons.js` resolves like `../tycoon-bots/async.js`).**
+  Icons come from `window.TycoonSkillIcons` (colour + silhouette = skill group); the page adapter `SKI` falls back to a round numbered badge when the module is missing.
+  *U0:* "Kỹ năng" on/off switch in Ván mới (`skillsMode`, store `typhu6.skills`) and in the online lobby (`{t:'cfg', skillsOn}`, also in `lobbyCfg()`); a picker sheet (`#skillSheet`: 6-group legend,
+  25 icon buttons, name + effect in the info line and in the tooltip) opened from a chip on each human seat in Ván mới (`setupPicks`, store `typhu6.picks`) or on "Kỹ năng của bạn" in the lobby
+  (`{t:'picks', ids}`; the other seats' picks show as small icons on their lobby row). Only skills in `SKILLS_WIRED` can be selected; the rest and the Team skills outside Team Mode are shown disabled.
+  Empty = random: offline the page picks 2 random selectable (wired, valid for the mode) skills for each human; computers get the engine's random picks; online the server's random pick (whole pool) applies.
+  *U1:* `#skillBar` sits inside `#quick`, so `placeQuick()` keeps it clear of the cards; one icon-only `.sk-btn` per pick (title + aria-label = name, effect, status), classes `ready` / `idle` (not usable now) /
+  `used` / `blocked` (sealed, "sắp có") / `target` (waiting for a target) / `passive`. What is usable comes from `legalActions(G, me)` (`t: 'skill'`), never from the page's own rules. A tap uses a targetless skill
+  (`act('skill', a)`: `controller.doSkill` offline, `{t:'skill', ...a, seq: G.seq}` online); a targeted one sets `skSel` and shows the picker: foe cards (`.sk-tgt`, `data-s` on the phone `.tm-c` cards too),
+  the squares through `paintPicks`, or option buttons in `#actions` (Súc Địa steps, Thiên Cơ +1 / -1, Ngục Trung +0..+3). Esc, the Huỷ button or a tap elsewhere cancels; `skSel` is dropped when `G.seq` moves.
+  At `G.step === 'dice'` `#actions` shows a hint and "Đi tiếp" (`act('go')`, `{t:'go', seq}` online). Other seats' skill use is not animated yet (U2). Test: `node tests/ui_skills.js` (browser, see the header).
+  Later in the same unit: the picker shows the full description from `tycoon-skills/texts.js` (`TycoonSkillTexts`, optional: without it the registry effect line is shown) and only the plain name `nameVi`; every seat card shows its 2 skills with their state (`skillMini`, also on the phone cards);
+  board marks: gold land = tile tint (`GOLD_FILL`, no ⭐), owner = border colour with a thin dark rim (`.own-rim` / `.own-edge`), Team Mode = team letter badge (`.team-mark`) plus a dashed inner border on my team's land (`.team-edge`); one away toggle (`#bAway`) replaces the "Tôi quay lại rồi" button;
+  the controller gets `plays: g => !!(hardBot && g.botHard)` so a Thường computer keeps the built-in skill rules and only Khó is a decided seat. `tests/ui_skills.js` also fails when the generated pages are stale and sweeps the four pages for Hán-Việt names.
 - Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_s5.js`, `node tests/tycoon_skills_s6.js`, `node tests/tycoon_skills_s7.js`, `node tests/tycoon_skills_s8.js`, `node tests/tycoon_skills_s9.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
 
 ## Development plan (decided 2026-12-23)

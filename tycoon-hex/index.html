@@ -57,6 +57,7 @@ button:disabled { opacity: .4; cursor: default; }
 /* ⚙️ Cài đặt: một bảng gom ván mới / chơi online / mic / âm thanh. 🎤 xanh khi mic đang mở, vàng nhấp nháy khi trình duyệt chặn tự phát tiếng (bấm để nghe) */
 .set-list { display: grid; gap: 8px; }
 .set-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: #eef2f7; color: var(--ink); font-weight: 800; font-size: 16px; border: 1px solid var(--line); }
+a.set-btn { text-decoration: none; }
 .set-btn.primary { background: linear-gradient(180deg, #ffe08a, #ffd23f); color: #5a3a00; border-color: #fff3b0; }
 .set-btn.off { opacity: .55; }
 .set-btn.live { background: #2e9d4f; border-color: #a8f0bb; color: #fff; }
@@ -64,12 +65,62 @@ button:disabled { opacity: .4; cursor: default; }
 .set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .set-row:has(> [hidden]) { grid-template-columns: 1fr; }
 /* hàng nút nhanh ngay trên khu thẻ người chơi: 😊 cảm xúc · 💤 máy đánh thay · 🏦 vay tiền (biểu tượng + chữ) */
-.settings-btn { position: absolute; z-index: 8; top: calc(env(safe-area-inset-top, 0px) + 6px); right: 10px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.22); font-size: 19px; box-shadow: 0 3px 10px rgba(0,0,0,.3); transition: transform .1s; }
+.settings-btn { position: relative; z-index: 8; flex: 0 0 auto; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.22); font-size: 19px; box-shadow: 0 3px 10px rgba(0,0,0,.3); transition: transform .1s; }
 .settings-btn:active { transform: scale(.95); }
 .quick { position: absolute; z-index: 6; right: 10px; bottom: 120px; display: flex; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; padding: 0; } /* placeQuick() puts it right above the card of my own seat */
 .quick:not(:has(> :not([hidden]))) { display: none; }
+.quick.wrap2 { flex-wrap: wrap; max-width: 130px; }
+.quick.col { flex-direction: column; align-items: flex-end; } .quick.col .skillbar { flex-direction: row; }
 .qbtn { display: inline-flex; align-items: center; gap: 6px; min-width: 38px; min-height: 38px; justify-content: center; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 14px; white-space: nowrap; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
 .qbtn:active { transform: scale(.95); }
+/* thanh kỹ năng (U1): nằm trong hàng nút nhanh nên placeQuick() giữ nó khỏi đè thẻ người chơi; chỉ có biểu tượng, tên và hiệu ứng nằm ở tooltip */
+.skillbar { display: flex; gap: 6px; align-items: center; }
+.skillbar[hidden] { display: none; }
+.sk-btn { position: relative; width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.45); border: 2px solid var(--sc, #fff); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.sk-btn svg { width: 28px; height: 28px; display: block; pointer-events: none; }
+.sk-btn:active { transform: scale(.94); }
+.sk-btn.ready { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 55%, transparent), 0 3px 10px rgba(0,0,0,.3); }
+.sk-btn.idle, .sk-btn.passive { opacity: .72; cursor: default; }
+.sk-btn.used { opacity: .4; filter: grayscale(.7); cursor: default; }
+.sk-btn.blocked { opacity: .5; border-style: dashed; cursor: not-allowed; }
+.sk-btn.target { outline: 3px solid #ffd23f; outline-offset: 1px; animation: pingbtn 1s ease-in-out infinite; }
+/* chọn mục tiêu của kỹ năng: thẻ đối thủ hợp lệ sáng viền vàng */
+.pl.sk-tgt, .tm-c.sk-tgt { outline: 3px solid #ffd23f; outline-offset: 1px; cursor: crosshair; }
+.sk-hint { font-weight: 800; font-size: 14px; }
+.sk-opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+/* bảng chọn kỹ năng (U0) */
+.panel.sk-panel { max-width: 780px; }
+.sk-body { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .sk-body { grid-template-columns: minmax(250px, 5fr) 6fr; align-items: start; } .sk-detail { max-height: calc(100vh - 190px); overflow-y: auto; } }
+@media (max-height: 460px) { .panel.sk-panel { padding: 10px 14px 6px; } .panel.sk-panel > .row { bottom: -6px; } .sk-detail .sd-pick { padding: 5px; } .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; } .sk-grid button svg { width: 32px; height: 32px; } .sk-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } .sk-detail { max-height: calc(100vh - 112px); } .sk-legend { margin: 2px 0; } }
+.sk-rules { display: inline-block; font-weight: 800; font-size: 13px; color: var(--ink, #23324a); }
+.panel.sk-panel > .row { position: sticky; bottom: -12px; padding: 6px 0 4px; background: var(--card); z-index: 2; }
+.sk-detail { background: #f5f8fc; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; }
+.sk-detail .sd-head { display: flex; gap: 10px; align-items: center; }
+.sk-detail .sd-head svg { width: 52px; height: 52px; flex: 0 0 auto; }
+.sk-detail b.sd-name { display: block; font-size: 16px; } .sk-detail .sd-sub { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+.sk-detail .badge { display: inline-block; margin: 4px 4px 0 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #fff; border: 2px solid var(--sc, #ccd); }
+.sk-detail .sd-sum { font-weight: 800; margin: 6px 0 2px; }
+.sk-detail h4 { margin: 8px 0 1px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.sk-detail ul { margin: 0; padding-left: 18px; }
+.sk-detail .sd-pick { margin: 8px 0 2px; width: 100%; }
+.sk-detail .sd-pick:not(.go) { background: #fff; border: 2px solid var(--sc, #ccd); border-radius: 12px; padding: 8px; font-weight: 800; }
+.sk-st { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #eef2f7; color: var(--muted); white-space: nowrap; }
+.sk-st.done { background: #eafaf0; color: #1e7a3c; } .sk-st.wait { background: #fff4d6; color: #8a5a00; } .sk-st.bot { background: #eef2f7; }
+.sk-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; font-size: 12.5px; font-weight: 800; }
+.sk-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sk-legend svg { width: 20px; height: 20px; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin-top: 6px; }
+.sk-grid button { position: relative; padding: 4px; border-radius: 12px; background: #f5f8fc; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; }
+.sk-grid button svg { width: 38px; height: 38px; display: block; }
+.sk-grid button.on { border-color: var(--sc); background: #fff; box-shadow: 0 3px 10px rgba(35,50,74,.2); }
+.sk-grid button.off { opacity: .35; cursor: not-allowed; }
+.sk-grid button .ord { position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink, #23324a); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.sk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: #f5f8fc; border: 2px solid #dbe3ee; min-height: 34px; }
+.sk-chip svg { width: 24px; height: 24px; display: block; }
+.sk-chip .rnd { font-size: 13px; font-weight: 800; color: var(--muted); }
+.seat .sk-mini { display: inline-flex; gap: 2px; } .seat .sk-mini svg { width: 20px; height: 20px; }
+.qbtn.on { background: #ffd23f; color: #5a3a00; border-color: #fff; box-shadow: 0 0 0 3px rgba(255,210,63,.55), 0 3px 10px rgba(0,0,0,.3); }
 .qbtn.loan { background: #fff6d6; color: #5a3a00; border-color: #ffd23f; }
 /* thông báo ngắn */
 .toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 45; max-width: 92vw; padding: 8px 16px; border-radius: 999px; background: rgba(4,24,18,.92); color: #fff; font-weight: 700; font-size: 14px; line-height: 1.3; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.18); animation: fade .2s ease-out; pointer-events: none; }
@@ -445,6 +496,7 @@ button:disabled { opacity: .4; cursor: default; }
      thẻ của mình là thẻ cuối (dưới cùng bên phải). renderPlayers() gắn .L / .R, --q (hàng thứ mấy) và --n (số hàng mỗi cột) */
   .pl { top: calc((var(--q, 0) + .5) / var(--n, 3) * (100% - 16px) + 8px); transform: translateY(-50%); }
   .pl.L { left: 10px; } .pl.R { right: 10px; }
+  /* the ⚙️ button lives in the header band (top centre, next to the round tag), so it never covers a card */
   .dock { position: absolute; left: 50%; bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%); z-index: 6; padding: 0 0 6px; flex-wrap: nowrap; }
   .dock button { padding: 5px 12px; min-height: 34px; font-size: 13.5px; white-space: nowrap; }
 }
@@ -467,6 +519,13 @@ button:disabled { opacity: .4; cursor: default; }
   #players .pl-goal .t { display: none; } #players .pl-goal .gi { display: inline; font-size: 11px; line-height: 1; }
 }
 /* màn ngang thấp (điện thoại): mọi thứ gọn lại */
+/* kỹ năng của từng người trên thẻ (hàng riêng; thẻ nhỏ ở màn thấp thì đặt ở góc trên bên phải, hàng tên, không làm thẻ cao thêm) */
+.pl-sk { display: flex; gap: 3px; align-items: center; margin-top: 1px; }
+.pl-sk .ski { width: 20px; height: 20px; display: inline-flex; }
+.pl-sk .ski svg { width: 100%; height: 100%; display: block; }
+.pl-sk .ski.used { opacity: .4; filter: grayscale(.7); } .pl-sk .ski.blocked { opacity: .5; }
+@media (orientation: portrait) and (max-width: 699px) { .pl-sk { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) { #players .pl .pl-sk { position: absolute; top: 4px; right: 7px; margin: 0; } .pl-sk .ski { width: 16px; height: 16px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .back, .mute { width: 32px; height: 32px; font-size: 20px; } .mute { font-size: 15px; }
   .board-wrap { top: 30px; bottom: 38px; }
@@ -494,7 +553,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 @keyframes fade { from { opacity: 0; } }
 /* bảng chọn nhân vật mở từ phòng chờ online (nằm sau trong DOM) nên phải nổi lên trên */
-#charSheet { z-index: 21; }
+#charSheet, #skillSheet { z-index: 21; } /* opened on top of the new-game sheet and of the online lobby (which comes later in the DOM) */
 .panel {
   background: var(--card); border-radius: 22px; padding: 22px 22px 20px; width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto;
   box-shadow: 0 20px 60px rgba(35,50,74,.3); animation: pop .25s cubic-bezier(.2,1.4,.5,1);
@@ -631,6 +690,8 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 .auc-box .note { margin-top: 6px; font-size: 12.5px; opacity: .85; }
 .auc-box .sec { margin-top: 8px; font-size: 13px; }
 .auc-box .bar { height: 4px; background: #ffd23f; border-radius: 2px; margin-top: 4px; transform-origin: left; }
+.team-ltr { text-anchor: middle; dominant-baseline: central; pointer-events: none; font: 900 11px 'Baloo 2', system-ui, sans-serif; fill: #fff; }
+.team-mark { pointer-events: none; }
 .gold-ico { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-size: 12px; }
 /* ── đủ nhóm màu: quầng thở và vệt sáng chạy quanh viền ── */
 .mono { pointer-events: none; }
@@ -714,6 +775,8 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <script src="../tycoon-bots/strategic.js"></script>
 <script src="../tycoon-bots/async.js"></script>
 <script src="../tycoon-skills/skills.js"></script>
+<script src="../tycoon-skills/icons.js"></script>
+<script src="../tycoon-skills/texts.js"></script>
 <script src="engine.js"></script>
 </head>
 <body>
@@ -747,12 +810,12 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 
 
 <div class="stage" id="stage">
-<button class="settings-btn" id="bSettings" aria-haspopup="dialog" title="Cài đặt" aria-label="Cài đặt"><span aria-hidden="true">⚙️</span></button>
 <header class="top">
   <span class="round-tag" id="roundTag" hidden></span>
   <button class="ev-tag" id="evTag" hidden></button>
   <span class="room-tag" id="roomTag" hidden></span>
   <button class="mute" id="bFull" aria-label="Toàn màn hình" hidden></button>
+  <button class="settings-btn" id="bSettings" aria-haspopup="dialog" title="Cài đặt" aria-label="Cài đặt"><span aria-hidden="true">⚙️</span></button>
 </header>
 <div class="emo-pop" id="emoPop" hidden></div>
 
@@ -761,8 +824,9 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <!-- thẻ người chơi: màn ngang nằm bốn góc, màn dọc xếp hàng trên bàn -->
 <!-- hàng nút nhanh ngay trên khu thẻ người chơi: mỗi chức năng một nút (biểu tượng + chữ) -->
 <div class="quick" id="quick">
+  <div class="skillbar" id="skillBar" role="group" aria-label="Kỹ năng của bạn" hidden></div>
   <button class="qbtn" id="bEmo" title="Cảm xúc" aria-label="Cảm xúc" hidden><span aria-hidden="true">😊</span></button>
-  <button class="qbtn" id="bAway" hidden title="Máy đánh thay: cho máy đánh mọi lượt của mình tới khi bấm ✋ Tôi quay lại rồi" aria-label="Máy đánh thay"><span aria-hidden="true">💤</span></button>
+  <button class="qbtn" id="bAway" hidden aria-pressed="false" title="Máy đánh thay: bấm để máy đánh mọi lượt của bạn, bấm lần nữa để tự chơi lại" aria-label="Máy đánh thay: tắt"><span aria-hidden="true">💤</span></button>
   <button class="qbtn loan" id="bLoan" hidden title="Vay tiền" aria-label="Vay tiền"><span aria-hidden="true">🏦</span></button>
 </div>
 
@@ -813,25 +877,26 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <div class="auc-box" id="aucBox" hidden></div>
 
 <nav class="dock">
-  <button id="bBack" class="primary" hidden>✋ Tôi quay lại rồi</button>
 </nav>
 </div>
 
 <!-- cài đặt: tạo ván, chơi online, mic, âm thanh -->
 <div class="overlay" id="settingsSheet" hidden>
-  <div class="panel">
-    <h2>⚙️ Cài đặt</h2>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+    <h2 id="settingsTitle">⚙️ Cài đặt</h2>
     <div class="set-list">
       <button class="set-btn primary" id="bNew">＋ Ván mới</button>
       <button class="set-btn" id="bOnline">🌐 Chơi online</button>
       <button class="set-btn" id="bInvite" hidden>🔗 Phòng chơi</button>
       <button class="set-btn" id="bLeave" hidden>✕ Thoát online</button>
-      <button class="set-btn" id="bVoice" aria-label="Trò chuyện bằng giọng nói" hidden>🎤 Bật mic</button>
+      <button class="set-btn" id="bVoice" aria-label="Bật mic" aria-pressed="false" hidden>🎤 Bật mic</button>
       <div class="set-row">
-        <button class="set-btn" id="bMute" aria-label="Bật/tắt âm thanh">🔊 Âm thanh</button>
-        <button class="set-btn" id="bMusic" aria-label="Bật/tắt nhạc nền">🎵 Nhạc nền</button>
+        <button class="set-btn" id="bMute" aria-label="Âm thanh" aria-pressed="true">🔊 Âm thanh</button>
+        <button class="set-btn" id="bMusic" aria-label="Nhạc nền" aria-pressed="false">🎵 Nhạc nền</button>
       </div>
+      <a class="set-btn" id="bRules" href="../#luat" target="_blank" rel="noopener">📖 Luật</a>
     </div>
+    <label class="check"><input type="checkbox" id="stRent"> Hiện phí tham quan trên bàn</label>
     <button class="go" id="bSettingsOk">Đóng</button>
   </div>
 </div>
@@ -845,6 +910,9 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
     <div class="label">Chế độ chơi</div>
     <div class="seg" id="suTeam"></div>
     <p class="rule" id="suTeamHint"></p>
+    <div class="label" id="suSkillsLbl">Kỹ năng</div>
+    <div class="seg" id="suSkills"></div>
+    <p class="rule" id="suSkillsHint"></p>
     <div class="label">Máy chơi</div>
     <div class="seg" id="suBot"></div>
     <p class="rule" id="suBotHint"></p>
@@ -882,6 +950,23 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
   </div>
 </div>
 
+<!-- chọn kỹ năng (U0): lưới biểu tượng + bảng chi tiết của kỹ năng đang xem -->
+<div class="overlay" id="skillSheet" hidden>
+  <div class="panel sk-panel" role="dialog" aria-modal="true" aria-labelledby="skTitle" tabindex="-1">
+    <h2 id="skTitle">Chọn 2 kỹ năng</h2>
+    <div class="sk-body">
+      <div class="sk-left">
+        <div class="sk-legend" id="skLegend"></div>
+        <div class="sk-grid" id="skGrid"></div>
+        <p class="rule" id="skNote"></p>
+        <a class="sk-rules" id="skRules" href="../#luat-kynang" target="_blank" rel="noopener">📖 Xem luật chi tiết</a>
+      </div>
+      <div class="sk-detail" id="skInfo" aria-live="polite"></div>
+    </div>
+    <div class="row"><button id="skRandom">🎲 Ngẫu nhiên</button><button id="skCancel">Đóng</button><button class="go" id="skOk">Xong</button></div>
+  </div>
+</div>
+
 <!-- phòng chờ online -->
 <div class="overlay" id="lobbySheet" hidden>
   <div class="panel">
@@ -900,11 +985,15 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
     <div class="label">Nhân vật của bạn</div>
     <div class="char-info" id="lbChar" style="cursor:pointer"></div>
     <label class="check"><input type="checkbox" id="lbRent"> Hiện phí tham quan trên bàn</label>
+    <div id="lbSkillBox" hidden><div class="label">Kỹ năng của bạn</div><div id="lbSkillPick"></div></div>
     <div id="lbColorBox"><div class="label">Màu của bạn</div><div class="colors" id="lbColor"></div></div>
     <div id="lbHostCtl">
       <div class="label">Chế độ chơi</div>
       <div class="seg" id="lbTeam"></div>
       <p class="rule" id="lbTeamHint"></p>
+      <div class="label">Kỹ năng</div>
+      <div class="seg" id="lbSkills"></div>
+      <p class="rule" id="lbSkillsHint"></p>
       <div class="label">Máy chơi</div>
       <div class="seg" id="lbBot"></div>
       <p class="rule" id="lbBotHint"></p>
@@ -1159,6 +1248,13 @@ const BOT_MODES = [{ key: 'normal', label: 'Thường', hint: 'Máy chơi như t
 // Team Mode: một mình / theo đội 2 người (G.mode); setupTeams[k] = đội chọn tay cho ghế k ở Ván mới (null = tự chia)
 let teamMode = store.get('typhu6.team', 'off');
 let setupTeams = toNS(store.get('typhu6.teams', null), null, null);
+// kỹ năng tuỳ chọn (U0): bật / tắt khi tạo ván (G.skillsOn); mỗi ghế người chọn 2 kỹ năng (G.seats[s].skills), để trống = chọn ngẫu nhiên
+const SKE = TycoonHexEngine, SKREG = SKE.SKILLS || null, SK_WIRED = SKE.SKILLS_WIRED || [], SK_ON = !!SKREG && !!SKE.skillPicksOk && typeof TycoonSkills !== 'undefined';
+let skillsMode = SK_ON ? store.get('typhu6.skills', 'off') : 'off';
+let setupPicks = toNS(store.get('typhu6.picks', null), null, null);
+let skSel = null; // kỹ năng đang chờ chọn mục tiêu: { id, seq, kind: 'foe' | 'square' | 'opt', acts }
+const SKILLS_MODES = [{ key: 'off', label: 'Tắt', hint: 'Chơi như thường, không có kỹ năng chọn thêm.' },
+  { key: 'on', label: '✨ Bật', hint: 'Mỗi người chọn 2 trong các kỹ năng (kỹ năng Đồng Đội chỉ khi chơi theo đội); không chọn thì chia ngẫu nhiên. Máy cũng được chia ngẫu nhiên. Kỹ năng ghi "sắp có" chưa dùng được.' }];
 const teamSizesText = () => TEAM_SIZES.join(', ').replace(/, (\d+)$/, ' hoặc $1');
 const TEAM_MODES = [{ key: 'off', label: 'Một mình', hint: 'Mỗi người tự chơi cho mình.' },
   { key: 'on', label: '🤝 Theo đội', hint: `Chia đội 2 người (${teamSizesText()} người chơi). Vào đất đồng đội không mất phí, không mua lại của nhau; thẻ và kỹ năng tấn công chỉ nhắm đối thủ. Đội còn người cuối cùng thắng; độc quyền tính theo từng người; hết vòng thì đội có tổng tài sản cao nhất thắng. Bấm nhãn đội để đổi đội.` }];
@@ -1173,7 +1269,7 @@ function teamChip(t, onClick) {
 const nameOf = k => (k === 0 ? (store.get('typhu6.name', '') || '').trim() || 'Bạn' : (localNames[k] || '').trim() || 'Người ' + COLORS[k].name);
 const roundsOf = key => (LENS.find(x => x.key === key) || LENS[1]).rounds;
 
-const freshGame = (seats, maxRound, cash = 'luck') => Object.assign(TycoonHexEngine.freshGame(seats, maxRound, cash, { noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', mode: teamMode === 'on' ? 'team' : 'solo' }), { botHard: botMode === 'hard' });
+const freshGame = (seats, maxRound, cash = 'luck') => Object.assign(TycoonHexEngine.freshGame(seats, maxRound, cash, { noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', mode: teamMode === 'on' ? 'team' : 'solo', skills: skillsMode === 'on' && SK_ON ? { picks: 'random' } : undefined }), { botHard: botMode === 'hard' });
 function seatsFromSetup() {
   const seats = setupSeatsRaw();
   if (teamMode === 'on') seats.forEach((x, k) => { if (x && Number.isInteger(setupTeams[k])) x.team = setupTeams[k]; });
@@ -1223,8 +1319,9 @@ function hardDecide(g, s, legal) {
   return hardAsync(g, s, legal);
 }
 const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) store.set('typhu6.game', G.phase === 'play' ? G : null); safeShow(G, ev); },
-  decideAsync: hardDecide });
-const { commit, drive, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay } = ctl;
+  decideAsync: hardDecide,
+  plays: g => !!(hardBot && g.botHard) }); // only Khó is a 'decided' seat: Thường keeps the built-in computer and its built-in skill rules
+const { commit, drive, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo } = ctl;
 function safeShow(ng, ev) {
   try { show(ng, ev); }
   catch (e) { console.error(e); animating = false; G = ng; try { paint(); } catch (e2) {} }
@@ -1232,6 +1329,9 @@ function safeShow(ng, ev) {
 
 // chạy lượt máy (và đánh thay người rớt mạng / vắng mặt)
 // ghế của mình có thể bấm 💤 cho máy đánh thay
+// the 💤 toggle belongs to the local seat (online: my seat; shared device: the human whose turn it is, else the device owner): it never un-aways another player
+const awayOn = () => { const s = localMe(); return s >= 0 && !!G && G.phase === 'play' && !!G.seats[s] && G.seats[s].type === 'human' && !!G.seats[s].afk; };
+let awayPending = false; // online: one message per click until the room answers (the next state)
 function myAwaySeat() {
   const s = localMe();
   return s >= 0 && G.phase === 'play' && G.seats[s].type === 'human' && !G.seats[s].afk && !G.pl[s].out ? s : -1;
@@ -1263,7 +1363,7 @@ function act(kind, data) {
   const s = G.turn;
   if (!canControl(s)) return;
   ctl.stop();
-  if (net.on) { sendIntent(Object.assign({ t: kind }, data || {})); return; }
+  if (net.on) { sendIntent(Object.assign({ t: kind }, kind === 'skill' || kind === 'go' ? { seq: G.seq } : null, data || {})); return; }
   switch (kind) {
     case 'roll': return doRoll(s, data && data.par, data && data.power);
     case 'buy': return doBuy(s, data.lv);
@@ -1285,6 +1385,8 @@ function act(kind, data) {
     case 'redeem': return doRedeem(s, data.i);
     case 'borrow': return doBorrow(s, data.amt);
     case 'repay': return doRepay(s);
+    case 'skill': return doSkill(s, data);
+    case 'go': return doGo(s);
   }
 }
 // trả giá (ghế v trên máy này, không cần tới lượt)
@@ -1884,38 +1986,59 @@ function renderCenter() {
   et.hidden = !e;
   if (e) { et.style.setProperty('--c', e.col); const left = evLeft(VE); et.innerHTML = `${e.icon} <span>${e.name}</span><em class="ev-left">${left}</em>`; et.title = `${e.text} (${left > 1 ? `còn ${left} vòng` : 'vòng cuối'})`; }
 }
-// dải chủ đất, viền màu chủ, sao đất vàng, lễ hội, dịch bệnh / mất điện
+// dải chủ đất, viền màu chủ, nền vàng của đất vàng, nhãn đội (Team Mode), lễ hội, dịch bệnh / mất điện
+const GOLD_FILL = '#f6d867', OWN_RIM = '#1e293b';
+// đội của người đang xem (Team Mode): chung máy thì người đang tới lượt; người xem không ngồi ghế nào thì -1
+function viewerTeam() {
+  if (!G || G.mode !== 'team') return -1;
+  const me = localMe(), x = me >= 0 ? G.seats[me] : null;
+  return x && Number.isInteger(x.team) ? x.team : -1;
+}
+// Team Mode: mọi ô có chủ mang nhãn đội (chữ cái đội trong ô tròn màu đội, đặt ở góc phía ngoài ô); ô của đội mình (đồng đội) còn có viền đứt màu đội
+// bên trong viền chủ và nhãn hai vòng, nên phân biệt được bằng hình, không chỉ bằng màu
+function drawTeamMark(tg, gb, i, owner, vt) {
+  const t = G.seats[owner] && G.seats[owner].team;
+  if (!Number.isInteger(t)) return;
+  const r = rectOf(i), tc = TEAM_COLS[t] || '#475569', ally = t === vt;
+  if (ally) el('rect', { x: r.x + TI + 8, y: r.y + TI + 8, width: r.w - 2 * TI - 16, height: r.h - 2 * TI - 16, rx: 3, fill: 'none', stroke: tc, 'stroke-width': 2.5, 'stroke-dasharray': '7 5', class: 'team-edge' }, tg);
+  const [X, Y] = proj(...toB(i, r.x + r.w - 12, r.y + r.h - 12), G.lift === i ? -LIFT_H : 0), m = el('g', { class: 'team-mark' + (ally ? ' ally' : ''), transform: `translate(${X.toFixed(1)} ${Y.toFixed(1)})` }, gb);
+  if (ally) el('circle', { r: 11.5, fill: 'none', stroke: tc, 'stroke-width': 2 }, m);
+  el('circle', { r: 8.5, fill: tc, stroke: '#fff', 'stroke-width': 2 }, m);
+  txt(0, .5, 'team-ltr', teamName(t).slice(-1), m);
+  el('title', {}, m).textContent = teamName(t) + (ally ? ' (đội bạn)' : '');
+}
 // chỉ vẽ lại khi trạng thái đất thật sự đổi (paint() gọi rất thường xuyên)
 function drawOwnership() {
   const G = viewG(); // đang hoạt hoạ: vẽ theo trạng thái đang hiển thị
   const g = $('gOwn'), gb = $('gOwnB'), gm = $('gMort'); // gMort: biển thế chấp, nằm trên toà nhà
-  const key = G ? JSON.stringify([showRent, G.pl.map(p => p.char), SEATS.map(colIdx), G.gold, G.lift, G.ev && G.ev.id, PROPS.map(i => { const p = shownProp(i); return [p.owner, p.lv, p.fest, p.visits, effectOn(G, i, 'plague') && effectLeft(G, i, 'plague'), effectOn(G, i, 'blackout') && effectLeft(G, i, 'blackout'), p.mort ? p.mort.due - G.round : null]; })]) : '';
+  const key = G ? JSON.stringify([showRent, G.pl.map(p => p.char), SEATS.map(colIdx), G.gold, G.lift, G.mode === 'team' ? ['t', viewerTeam(), G.seats.map(x => x && x.team)] : 0, G.ev && G.ev.id, PROPS.map(i => { const p = shownProp(i); return [p.owner, p.lv, p.fest, p.visits, effectOn(G, i, 'plague') && effectLeft(G, i, 'plague'), effectOn(G, i, 'blackout') && effectLeft(G, i, 'blackout'), p.mort ? p.mort.due - G.round : null]; })]) : '';
   if (key === ownKey) return;
   ownKey = key;
   g.innerHTML = ''; gb.innerHTML = ''; gm.innerHTML = '';
   if (!G) { for (const i of PROPS) sqEls[i].querySelector('.bg').style.fill = ''; drawLift(-1); return; }
+  const vTeam = viewerTeam();
   drawLift(G.lift >= 0 ? G.lift : -1);
   for (const i of PROPS) {
     const p = shownProp(i), r = rectOf(i), q = SQ[i], bg = sqEls[i].querySelector('.bg'), tg = tileG(g, i);
     tg.dataset.i = i;
     if (G.lift === i) tg.setAttribute('transform', `translate(0 ${(-LIFT_H / KY()).toFixed(2)}) ${TF(i)}`);
     if (p.owner >= 0) {
-      // nền ô tô màu nhạt của chủ, viền dày màu chủ và dải màu mép ngoài
+      // chủ đất chỉ được đánh dấu bằng viền dày màu chủ và dải màu mép ngoài; nền ô giữ nguyên (trắng, hoặc vàng nếu là đất vàng)
       const C = col(p.owner), st = ownerStrip(i);
       const mono = q.t === 'city' && ownsGroup(G, p.owner, q.g);
-      bg.style.fill = p.fest ? '#fff1b8' : mono ? `url(#monoGrad${colIdx(p.owner)})` : C.soft;
       el('rect', { x: st.x, y: st.y, width: st.w, height: st.h, fill: C.main }, tg);
-      el('rect', { x: r.x + TI + 2, y: r.y + TI + 2, width: r.w - 2 * TI - 4, height: r.h - 2 * TI - 4, fill: 'none', stroke: C.main, 'stroke-width': 4 }, tg);
+      // a thin dark rim on both sides of the coloured border keeps every seat colour readable on the white and on the gold area (contrast >= 3:1, tests/ui_skills.js)
+      el('rect', { x: r.x + TI + 2, y: r.y + TI + 2, width: r.w - 2 * TI - 4, height: r.h - 2 * TI - 4, fill: 'none', stroke: OWN_RIM, 'stroke-width': 7.5, class: 'own-rim' }, tg);
+      el('rect', { x: r.x + TI + 2, y: r.y + TI + 2, width: r.w - 2 * TI - 4, height: r.h - 2 * TI - 4, fill: 'none', stroke: C.main, 'stroke-width': 4, class: 'own-edge' }, tg);
       if (mono) drawMonopoly(tg, i, p.owner);
       if (q.t === 'tour') drawTourOwned(tg, i, p.owner);
       if (q.t === 'tour' || p.lv > 0) drawRentOut(i, p.owner); // phí tham quan: viên tiền ngay ngoài mép ngoài ô
-    } else bg.style.fill = '';
+      if (G.mode === 'team') drawTeamMark(tg, gb, i, p.owner, vTeam);
+    }
+    // nền ô: đất vàng tô vàng nhạt (chữ và giá vẫn đọc được), lễ hội vàng kem, còn lại trắng như thiết kế
+    bg.style.fill = q.t === 'city' && G.gold.includes(i) ? GOLD_FILL : p.owner >= 0 && p.fest ? '#fff1b8' : '';
     // đang thế chấp: phủ đỏ nhạt + viền đỏ nét đứt chạy quanh ô
     if (p.mort) el('rect', { class: 'mort-edge', x: r.x + TI + 7, y: r.y + TI + 7, width: r.w - 2 * TI - 14, height: r.h - 2 * TI - 14, rx: 4, fill: 'rgba(232,50,60,.16)', stroke: '#e8323c', 'stroke-width': 3.5, 'stroke-dasharray': '9 6' }, tg);
-    if (q.t === 'city' && G.gold.includes(i)) {
-      // góc phía ngoài ô (không trùng tên, quân, dải nhà)
-      bill(...toB(i, r.x + r.w - 12, r.y + r.h - 12), 'gold-ico', '⭐', gb, {}, G.lift === i ? -LIFT_H : 0);
-    }
     if (p.fest) drawFestival(tg, i);
     const fx = [...FX.filter(f => effectOn(G, i, f.key)), ...(G.lift === i ? [LIFT_FX] : [])];
     fx.forEach(f => { if (!f.pinOnly) drawEffect(tg, i, f); });
@@ -2734,16 +2857,21 @@ function voiceStep(st, tok) {
   if (v[2]) setTimeout(() => { if (tok === animTok) sayVoice(v[0], v[1]); }, v[2]);
   else sayVoice(v[0], v[1]);
 }
-function syncMute() { $('bMute').textContent = muted ? '🔇 Âm thanh: tắt' : '🔊 Âm thanh: bật'; $('bMute').classList.toggle('off', muted); $('bMusic').textContent = musicOn && !muted ? '🎵 Nhạc: bật' : '🎵 Nhạc: tắt'; $('bMusic').classList.toggle('off', !musicOn || muted); }
+// aria-label = the visible text without its emoji (label in name), aria-pressed = the toggle is on
+function setToggleA11y(b, on) { b.setAttribute('aria-label', b.textContent.replace(/^[^\p{L}\p{N}]+/u, '')); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function syncMute() {
+  $('bMute').textContent = muted ? '🔇 Âm thanh: tắt' : '🔊 Âm thanh: bật'; $('bMute').classList.toggle('off', muted); setToggleA11y($('bMute'), !muted);
+  const mu = musicOn && !muted; $('bMusic').textContent = mu ? '🎵 Nhạc: bật' : '🎵 Nhạc: tắt'; $('bMusic').classList.toggle('off', !musicOn || muted); setToggleA11y($('bMusic'), mu);
+}
 $('bMusic').onclick = () => {
   musicOn = !musicOn; store.set('typhu6.music', musicOn);
   if (musicOn && muted) { muted = false; store.set('typhu6.mute', false); }
   syncMute(); if (musicOn) audio();
 };
 $('bMute').onclick = () => { muted = !muted; store.set('typhu6.mute', muted); syncMute(); if (!muted) audio(); };
-// ẩn / hiện phí tham quan trên bàn: ô chọn ở màn Ván mới và phòng chơi
-function syncRentBtn() { for (const id of ['suRent', 'lbRent']) $(id).checked = showRent; }
-for (const id of ['suRent', 'lbRent']) $(id).onchange = e => { showRent = e.target.checked; store.set('typhu6.rent', showRent); syncRentBtn(); if (G) drawOwnership(); };
+// ẩn / hiện phí tham quan trên bàn: ô chọn ở màn Ván mới, phòng chơi và ⚙️ Cài đặt (đổi được giữa ván)
+function syncRentBtn() { for (const id of ['suRent', 'lbRent', 'stRent']) $(id).checked = showRent; }
+for (const id of ['suRent', 'lbRent', 'stRent']) $(id).onchange = e => { showRent = e.target.checked; store.set('typhu6.rent', showRent); syncRentBtn(); if (G) drawOwnership(); };
 syncRentBtn();
 syncMute();
 
@@ -3825,7 +3953,7 @@ function paint(skipTokens) {
     if (!skipTokens) placeToken(s, G.pl[s].pos, G.pl[s].jail > 0);
   }
   paintPicks(); renderSpy(); renderAuc();
-  renderPlayers(); renderDice(); renderStatus(); renderActions(); renderButtons(); renderCenter();
+  renderPlayers(); renderDice(); renderStatus(); if (typeof renderSkillBar === 'function') renderSkillBar(); renderActions(); renderButtons(); renderCenter(); placeQuick(); // after the action buttons: the row keeps clear of the parity buttons and the dice
   if (!$('propSheet').hidden) renderProp();
   if (!$('plSheet').hidden) renderPlayerSheet();
 }
@@ -3907,7 +4035,7 @@ function paintPicks() {
   paintSteps();
   // đang chọn ô (bến xe, lễ hội, thẻ bài) hoặc đang nợ phải chọn đất của mình để bán
   const me = G.phase === 'play' && canAct(G.turn) && !busy() && !pending;
-  const opts = !me ? null : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn && !G.props[i].mort) : null;
+  const opts = !me ? null : skSel && skSel.kind === 'square' ? skSel.acts.map(a => a.i) : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn && !G.props[i].mort) : null;
   for (let i = 0; i < N; i++) sqEls[i].classList.toggle('pick', !!opts && opts.includes(i));
   if (!opts || !opts.length) return;
   // làm mờ mọi thứ trừ các ô được chọn (đường evenodd khoét lỗ), viền vàng thở quanh từng ô
@@ -4039,6 +4167,7 @@ function renderPlayers() {
     if (hold.children.length) props.appendChild(hold);
     // danh sách ô đất xem trong bảng người chơi (chạm vào thẻ), không liệt kê ở đây cho gọn
     if (props.children.length) d.appendChild(props);
+    if (!out && typeof skillMini === 'function') { const sm = skillMini(s, G); if (sm) d.appendChild(sm); }
     d.title = `${x.name} · ${ch.name}: ${ch.skill} · tài sản ${fmt(netWorth(G, s))}`;
     d.onclick = () => openPlayer(s);
     pl.appendChild(d);
@@ -4130,6 +4259,7 @@ function renderStatus() {
     }
     else if (G.step === 'pick') main = pickText(t);
     else if (G.step === 'casino') main = `Đặt ${fmt(CASINO_BET)}: Chẵn hay Lẻ (×${casinoX(2)}), hay Đôi (×${casinoX(6)})?`;
+    else if (G.step === 'dice') main = `🎲 ${cap(nm)} đã tung — dùng kỹ năng hoặc bấm Đi tiếp`;
     else if (G.step === 'spy') main = `🕵️ ${cap(nm)} lật được 2 thẻ Cơ Hội — chạm vào thẻ muốn dùng`;
     else if (G.step === 'debt') main = `${cap(nm)} cần ${fmt(G.debt.amt)} — chạm vào thành phố của mình để bán, hoặc chọn phá sản`;
   } else if (net.on && net.seat < 0) main = `Bạn đang xem · lượt của ${whoH(t)}`;
@@ -4160,6 +4290,7 @@ function renderActions() {
   if (G.phase !== 'play' || busy() || pending) return;
   const t = G.turn, P = G.pl[t];
   if (!canAct(t)) return;
+  if (skSel) { renderSkillPicker(box); return; }
   if (G.step === 'visit') {
     const v = G.visit, i = v.i, p = G.props[i];
     if (v.mode === 'buy' || v.mode === 'upgrade') {
@@ -4190,6 +4321,9 @@ function renderActions() {
       box.appendChild(btn(jailFee(t) ? `💵 Nộp ${fmt(jailFee(t))} rời đảo` : '🛶 Rời đảo miễn phí', '', () => act('jailpay'), P.cash < jailFee(t)));
       if (P.hold.jail) box.appendChild(btn('🔓 Dùng thẻ ra tù', '', () => act('jailcard')));
     }
+  } else if (G.step === 'dice' && G.skillsOn) {
+    const h = document.createElement('div'); h.className = 'act-hint'; h.textContent = '🎲 Xúc xắc đã ra — dùng kỹ năng (nếu có) rồi đi tiếp'; box.appendChild(h);
+    box.appendChild(btn('▶ Đi tiếp', 'primary', () => act('go')));
   } else if (G.step === 'pick') {
     const h = document.createElement('div'); h.className = 'act-hint'; h.textContent = pickText(t); box.appendChild(h);
     if (G.pick.optional) box.appendChild(btn(G.pick.kind === 'bus' ? '🎲 Không đi xe, tung xúc xắc' : G.pick.kind === 'fly' ? '🎲 Không bay, tung xúc xắc' : G.pick.kind === 'swapMine' || G.pick.kind === 'swapTheirs' ? '✖ Không đổi' : G.pick.kind === 'flyAny' ? '✖ Không bay' : 'Bỏ qua', '', () => act('pickSkip')));
@@ -4262,13 +4396,18 @@ function renderActions() {
   }
 }
 function renderButtons() {
+  awayPending = false; // a new state arrived: the answer to the last 💤 click
   const host = net.on && net.owner;
   $('bNew').hidden = net.on && !net.owner;
   $('bOnline').hidden = net.on; $('bInvite').hidden = !net.on; $('bLeave').hidden = !net.on;
   $('roomTag').hidden = !net.on;
   $('bEmo').hidden = !(G.phase === 'play' && localMe() >= 0);
-  $('bBack').hidden = myAfkSeat() < 0;
-  $('bAway').hidden = myAwaySeat() < 0;
+  // 💤 là một nút bật / tắt: bật = máy đánh thay (ghế vắng mặt), bấm lại = quay lại tự chơi, kể cả khi chưa tới lượt mình
+  const away = awayOn();
+  $('bAway').hidden = !away && myAwaySeat() < 0;
+  $('bAway').classList.toggle('on', away); $('bAway').setAttribute('aria-pressed', String(away));
+  $('bAway').setAttribute('aria-label', 'Máy đánh thay: ' + (away ? 'bật' : 'tắt'));
+  $('bAway').title = away ? 'Máy đang đánh thay bạn — bấm để quay lại tự chơi' : 'Máy đánh thay: bấm để máy đánh mọi lượt của bạn, bấm lần nữa để tự chơi lại';
   if (G.phase !== 'play') $('bLoan').hidden = true;
   if ($('bEmo').hidden) $('emoPop').hidden = true;
   $('roomTag').textContent = net.on ? (host ? 'Chủ phòng' : net.seat < 0 ? 'Đang xem' : 'Online') : '';
@@ -4355,7 +4494,7 @@ function renderProp() {
   if (p.fest) flags.insertAdjacentHTML('beforeend', `<span>🎉 lễ hội ×${p.fest} · phí ×${festMult(G, i)}</span>`);
   if (G.lift === i) flags.insertAdjacentHTML('beforeend', `<span>🏗️ đang được nhắc lên · phí ×${LIFT_MULT}</span>`);
   if (q.t === 'city') {
-    if (G.gold.includes(i)) flags.insertAdjacentHTML('beforeend', '<span>⭐ đất vàng · phí ×2</span>');
+    if (G.gold.includes(i)) flags.insertAdjacentHTML('beforeend', '<span>🟡 đất vàng (nền vàng) · phí ×2</span>');
     if (p.owner >= 0 && ownsGroup(G, p.owner, q.g)) flags.insertAdjacentHTML('beforeend', '<span>🎨 đủ nhóm màu · phí ×2</span>');
     if (effectOn(G, i, 'plague')) flags.insertAdjacentHTML('beforeend', `<span class="bad">☣️ dịch bệnh · không thu phí · còn ${effectLeft(G, i, 'plague')} vòng</span>`);
     if (effectOn(G, i, 'blackout')) flags.insertAdjacentHTML('beforeend', `<span class="bad">🔌 mất điện · phí còn nửa · còn ${effectLeft(G, i, 'blackout')} vòng</span>`);
@@ -4666,19 +4805,72 @@ function fit() {
   $('boardBox').style.width = bw + 'px'; $('boardBox').style.height = Math.round(bw * VH / VW) + 'px';
   stage.style.setProperty('--s', Math.round(Math.max(30, Math.min(54, bw * 0.046))) + 'px');
 }
-// the quick-button row (emoticon / computer plays for me / loan) sits right above the card of my own seat, right-aligned with it, in every layout
+// Floating controls reserve space instead of covering the player cards (2..10 players, every layout):
+//  · ⚙️ sits in the header band (top centre), not over the card columns
+//  · the quick-button row (emoticon / computer plays for me / loan) sits right above the card of my own seat, right-aligned with it; if that spot would
+//    touch another card (or ⚙️), it goes beside my card on the board side (left of it, vertically centred on it) instead
 function placeQuick() {
-  const q = $('quick'), stage = $('stage');
-  // my card: the phone-portrait rows of mobile.js (.tm-c.me) or the game's own cards (#players .pl.me), whichever is on screen
-  const mine = [...document.querySelectorAll('.tm-c.me, #players .pl.me')].filter(e => e.getBoundingClientRect().width > 0), card = mine[mine.length - 1];
+  if (typeof markSkillTargets === 'function') markSkillTargets(); // defined in the online script below, which may not have run yet
+  const q = $('quick'), stage = $('stage'), btn = $('bSettings'), pl = $('players');
+  const GAP = 6, shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const cards = [...document.querySelectorAll('.tm-c, #players .pl')].filter(shown);
+  // quick row: my card = the phone-portrait rows of mobile.js (.tm-c.me) or the game's own cards (#players .pl.me), whichever is on screen
+  const mine = cards.filter(e => e.matches('.tm-c.me, #players .pl.me')), card = mine[mine.length - 1];
   if (!card) return;
-  const sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect();
-  q.style.bottom = Math.max(0, sr.bottom - cr.top + 6) + 'px';
-  q.style.right = Math.max(0, sr.right - cr.right) + 'px';
+  if (!shown(q)) return;
+  const sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  // everything the row must stay clear of: the other cards, the ⚙️ / header buttons / round tag, the parity buttons and the dice
+  const others = [...cards, ...document.querySelectorAll('#bSettings, #bFull, #roundTag, #evTag, #roomTag, .par-btn, .par-cnt, #dice')].filter(shown).map(e => e.getBoundingClientRect());
+  q.style.right = 'auto'; q.style.bottom = 'auto';
+  const tryAt = (x, y, w, h) => {
+    if (x < 0 || y < 0 || x + w > vw || y + h > vh || x < sr.left || x + w > sr.right || y < sr.top || y + h > sr.bottom) return false;
+    const r = { left: x, right: x + w, top: y, bottom: y + h };
+    return !others.some(o => hit(r, o));
+  };
+  const spots = (w, h) => [
+    [cr.right - w, cr.top - GAP - h],                                                    // above my card, right-aligned with it
+    [cr.left > (sr.left + sr.right) / 2 ? cr.left - GAP - w : cr.right + GAP, (cr.top + cr.bottom) / 2 - h / 2], // beside it, on the board side
+    [cr.right - w, cr.bottom + GAP],                                                     // below it
+    [cr.left, cr.top - GAP - h], [cr.left, cr.bottom + GAP],                             // same, left-aligned
+  ];
+  let pos = null;
+  for (const mode of ['', 'wrap2', 'col']) {   // later passes: the row folded in two lines, then a column (narrow gaps on small phones)
+    q.classList.toggle('wrap2', mode === 'wrap2'); q.classList.toggle('col', mode === 'col');
+    const w = q.offsetWidth, h = q.offsetHeight;
+    pos = spots(w, h).find(([x, y]) => tryAt(x, y, w, h));
+    if (pos) break;
+  }
+  if (!pos) {                                   // no named spot is free: the free spot nearest to my card (scan of the stage)
+    for (const mode of ['', 'wrap2', 'col']) {
+      q.classList.toggle('wrap2', mode === 'wrap2'); q.classList.toggle('col', mode === 'col');
+      const w = q.offsetWidth, h = q.offsetHeight, cx = (cr.left + cr.right) / 2, cy = (cr.top + cr.bottom) / 2;
+      let best = null, bd = 1e9;
+      for (let y = sr.top; y + h <= sr.bottom; y += 8) for (let x = sr.left; x + w <= sr.right; x += 8) {
+        const d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+        if (d < bd && tryAt(x, y, w, h)) { bd = d; best = [x, y]; }
+      }
+      if (best) { pos = best; break; }
+    }
+  }
+  if (!pos) { q.classList.remove('col', 'wrap2'); const w = q.offsetWidth, h = q.offsetHeight; pos = [Math.min(Math.max(sr.left, cr.right - w), sr.right - w), Math.min(Math.max(sr.top, cr.top - GAP - h), sr.bottom - h)]; }
+  q.style.left = Math.round(pos[0] - sr.left) + 'px'; q.style.top = Math.round(pos[1] - sr.top) + 'px';
 }
 window.addEventListener('resize', fit);
 window.addEventListener('resize', placeQuick);
-setInterval(placeQuick, 400); // mobile.js rebuilds its rows on its own schedule
+// no polling: placeQuick runs at the end of renderPlayers, on resize / scroll, and when the cards or the quick buttons change under an observer
+// (mobile.js rebuilds its .tm-row player rows on its own schedule: watch the rows it adds to the stage and what is inside them)
+{
+  let raf = 0; const queue = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; placeQuick(); }); };
+  const seen = new WeakSet(), rowsMo = new MutationObserver(queue);
+  const watchRows = () => { for (const r of document.querySelectorAll('.tm-row')) if (!seen.has(r)) { seen.add(r); rowsMo.observe(r, { childList: true, subtree: true }); queue(); } };
+  new MutationObserver(watchRows).observe($('stage'), { childList: true });
+  watchRows();
+  rowsMo.observe($('players'), { childList: true });
+  rowsMo.observe($('quick'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  rowsMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); // tm-rows / tm-on / tm-side switch the layout
+  document.addEventListener('scroll', queue, { capture: true, passive: true });
+}
 // the square board's size depends on where the cards sit (fit() clears the diamond from them): refit when a card moves or grows
 let cardSig = '';
 setInterval(() => { const sig = [...$('players').querySelectorAll('.pl')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height) + ',' + Math.round(r.width); }).join(';'); if (sig !== cardSig) { cardSig = sig; fit(); } }, 400);
@@ -4815,7 +5007,7 @@ function leaveOnline() {
 
 // ── chủ phòng: chỉ gửi lệnh, máy chủ kiểm tra quyền và làm ──
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
-const lobbyCfg = () => ({ charRand: charMode === 'rand', noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', teamMode: teamMode === 'on', botHard: botMode === 'hard' });
+const lobbyCfg = () => ({ charRand: charMode === 'rand', noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', teamMode: teamMode === 'on', skillsOn: SK_ON && skillsMode === 'on', botHard: botMode === 'hard' });
 const hostKick = s => { if (net.on && net.owner) netSend({ t: 'kick', s }); };
 function hostStart() { if (net.on && net.owner) netSend({ t: 'start', fill: $('lbFill').checked, len: gameLen, cash: cashMode }); }
 function hostRestart() { if (net.on && net.owner) netSend({ t: 'restart', len: gameLen, cash: cashMode }); }
@@ -5019,7 +5211,7 @@ function openLobby() {
     $('lbCodeTxt').textContent = showCode(net.code);
     $('lbNote').hidden = location.protocol !== 'file:';
     $('lbShare').hidden = !navigator.share;
-    renderTeamSeg($('lbTeam')); renderBotSeg($('lbBot')); renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderMortSeg($('lbMort')); renderAucSeg($('lbAuc')); renderLoanSeg($('lbLoan')); renderCharModeSeg($('lbCharMode'));
+    renderTeamSeg($('lbTeam')); if (SK_ON) renderSkillsSeg($('lbSkills')); renderBotSeg($('lbBot')); renderLenSeg($('lbLen')); renderCashSeg($('lbCash')); renderEvSeg($('lbEv')); renderMortSeg($('lbMort')); renderAucSeg($('lbAuc')); renderLoanSeg($('lbLoan')); renderCharModeSeg($('lbCharMode'));
   }
   $('lbName').value = myName();
   $('lbName').placeholder = net.owner ? 'Chủ phòng' : 'Người chơi';
@@ -5054,6 +5246,11 @@ function syncLobby(force) {
       const lobbyGuest = G.phase === 'lobby' && x.remote && x.online !== false;
       const tag = x.type === 'bot' ? 'máy' : k === 0 ? 'chủ phòng' : x.online === false ? 'mất kết nối' : lobbyGuest ? (x.ready ? '✅ sẵn sàng' : 'chưa sẵn sàng') : '';
       if (tag) { const t = document.createElement('span'); t.className = 'tag' + (lobbyGuest ? (x.ready ? ' ok' : ' wait') : ''); t.textContent = tag; row.appendChild(t); }
+      if (SK_ON && G.skillsOn && G.phase === 'lobby') {
+        const own = x.skills && x.skills.length, bot = x.type === 'bot', rd = !!x.ready;
+        row.appendChild(skTag(bot ? 'bot' : rd ? (own ? 'ready' : 'rand') : own ? 'done' : 'wait'));
+      }
+      if (SK_ON && G.skillsOn && x.skills && x.skills.length) { const sm = document.createElement('span'); sm.className = 'sk-mini'; sm.innerHTML = x.skills.filter(id => SKREG.byId[id]).map(id => SKI.svg(id, { size: 20 })).join(''); sm.title = x.skills.filter(id => SKREG.byId[id]).map(skName).join(' · '); row.appendChild(sm); }
       if (showChar) { const pc = document.createElement('span'); pc.className = 'pick-char'; pc.appendChild(chibiSvg(x.char)); row.appendChild(pc); }
       if (net.owner && k !== net.seat && x.type === 'human' && x.remote) row.appendChild(kickBtn(k));
     } else { nm.textContent = G.phase === 'lobby' ? (preview[k] && net.owner ? 'Máy sẽ chơi' : 'Đang chờ…') : 'Trống'; nm.classList.add('empty'); }
@@ -5068,6 +5265,7 @@ function syncLobby(force) {
   charLbl.hidden = !(G.phase === 'lobby' && net.seat >= 0);
   charLbl.textContent = G.charRand ? 'Nhân vật: 🎲 chia ngẫu nhiên — vào ván mới biết' : 'Nhân vật của bạn';
   $('lbChar').hidden = charLbl.hidden || !!G.charRand;
+  lobbySkillPick();
   $('lbColorBox').hidden = !(G.phase === 'lobby' && net.seat >= 0);
   if (!$('lbColorBox').hidden) {
     const taken = G.seats.map((x, k) => (x && k !== net.seat ? colIdx(k) : null));
@@ -5081,11 +5279,12 @@ function syncLobby(force) {
     const guests = G.seats.filter((x, k) => x && x.remote && k !== net.seat), readyN = guests.filter(x => x.ready).length, allReady = readyN === guests.length;
     $('lbStart').hidden = G.phase !== 'lobby';
     $('lbFill').parentElement.hidden = G.phase !== 'lobby';
-    for (const id of ['lbTeam', 'lbBot', 'lbLen', 'lbCash', 'lbCharMode']) { $(id).hidden = G.phase !== 'lobby'; $(id).previousElementSibling.hidden = G.phase !== 'lobby'; }
+    for (const id of ['lbTeam', 'lbSkills', 'lbBot', 'lbLen', 'lbCash', 'lbCharMode']) { const off = G.phase !== 'lobby' || (id === 'lbSkills' && !SK_ON); $(id).hidden = off; $(id).previousElementSibling.hidden = off; if (id === 'lbSkills') $('lbSkillsHint').hidden = off; }
     const offN = guests.filter(x => x.online === false).length;
     $('lbStart').disabled = humans < 2 || !allReady || offN > 0 || !teamOk;
     $('lbHint').textContent = G.phase !== 'lobby' ? 'Ván đang chơi. Người vào sau sẽ ngồi vào ghế máy (nếu còn), không thì xem.'
       : humans < 2 ? 'Cần ít nhất 2 người để bắt đầu.' : !teamOk ? `Chơi theo đội cần ${teamSizesText()} người${fill ? '' : ' (hoặc bật cho máy chơi ghế trống)'}.` : offN ? `Chờ ${offN} người đang nối lại…` : !allReady ? `Chờ ${guests.length - readyN} người bấm Sẵn sàng (${readyN}/${guests.length}).` : `${humans} người đã sẵn sàng.`;
+    if (G.phase === 'lobby' && G.skillsOn && SK_ON) { const np = G.seats.filter(x => x && x.type === 'human' && !(x.skills && x.skills.length)).length; if (np) $('lbHint').textContent += ` ${np} người chưa chọn kỹ năng (không chọn thì được chia ngẫu nhiên).`; }
     $('lbCancel').textContent = G.phase === 'lobby' ? 'Huỷ phòng' : 'Đóng';
   } else if (G.phase === 'lobby') {
     const me = net.seat >= 0 ? G.seats[net.seat] : null, rd = !!(me && me.ready);
@@ -5303,6 +5502,7 @@ function syncVoiceUi() {
   b.classList.toggle('off', VC.joined && !VC.mic && !VC.blocked);
   b.classList.toggle('blocked', VC.blocked);
   b.textContent = VC.blocked ? '🔊 Bấm để nghe mọi người' : !VC.joined ? '🎤 Bật mic' : VC.mic ? '🎤 Mic: đang mở' : '🎤 Mic: đang tắt';
+  setToggleA11y(b, VC.joined && VC.mic && !VC.blocked);
   b.title = VC.blocked ? 'Bấm để nghe mọi người' : !VC.joined ? 'Bật mic trò chuyện với cả phòng' : VC.mic ? 'Mic đang mở · bấm để tắt' : 'Mic đang tắt · bấm để mở';
 }
 $('bVoice').onclick = voiceToggle;
@@ -5343,6 +5543,7 @@ function renderSetup() {
       const seg = document.createElement('div'); seg.className = 'seg';
       for (const [v, label] of SEAT_OPTS) seg.appendChild(btn(label, t === v ? 'on' : '', () => { setup[k] = v; renderSetup(); }));
       row.appendChild(seg);
+      if (SK_ON && skillsMode === 'on' && t === 'bot') row.appendChild(skTag('bot'));
     }
     if (teamMode === 'on' && teamOk && preview[k]) row.appendChild(teamChip(preview[k].team, () => {
       const cur = preview[k].team, next = (cur + 1) % (nPlay / 2), other = preview.findIndex((y, j) => y && j !== k && y.team === next && !Number.isInteger(setupTeams[j]) ? true : false);
@@ -5369,6 +5570,11 @@ function renderSetup() {
         });
       };
       sub.appendChild(pc);
+      if (SK_ON && skillsMode === 'on') {
+        const pm = teamMode === 'on' ? 'team' : 'solo', cur2 = Array.isArray(setupPicks[k]) && SKE.skillPicksOk(setupPicks[k], pm) ? setupPicks[k] : [];
+        sub.appendChild(skTag(cur2.length ? 'done' : 'wait'));
+        sub.appendChild(skillChip(cur2, 'Kỹ năng của ' + (k === 0 ? 'bạn' : nameOf(k)) + ': bấm để chọn', () => openSkillSheet(cur2, pm, k === 0 ? 'Kỹ năng của bạn' : 'Kỹ năng của ' + nameOf(k), v => { setupPicks[k] = v.length ? v : null; store.set('typhu6.picks', setupPicks); renderSetup(); })));
+      }
       box.appendChild(sub);
       const cs = document.createElement('div'); cs.className = 'seat sub';
       const pick = document.createElement('div'); pick.className = 'colors';
@@ -5378,6 +5584,7 @@ function renderSetup() {
       cs.appendChild(pick); box.appendChild(cs);
     }
   });
+  $('suSkills').hidden = $('suSkillsLbl').hidden = $('suSkillsHint').hidden = !SK_ON; if (SK_ON) renderSkillsSeg($('suSkills'));
   renderTeamSeg($('suTeam')); renderBotSeg($('suBot'));
   if (teamMode === 'on') $('suTeamHint').textContent = teamOk ? (TEAM_MODES[1].hint) : `Chơi theo đội cần ${teamSizesText()} người (đang có ${nPlay}).`;
   renderLenSeg($('suLen')); $('suLenHint').textContent = lenHint(gameLen);
@@ -5403,6 +5610,7 @@ function newLocalGame() {
   // hai người chung máy chọn trùng màu thì người sau đổi sang màu khác (assignColors lo)
   const used = new Set();
   seats.forEach((x, k) => { if (!x || x.type !== 'human') return; if (!x.char || used.has(x.char)) x.char = CHARS.map(c => c.id).find(id => !used.has(id)); used.add(x.char); });
+  if (skillsMode === 'on' && SK_ON) seats.forEach((x, k) => { if (x && x.type === 'human') x.skills = localPicks(k, teamMode === 'on' ? 'team' : 'solo'); }); // người chọn (hoặc ngẫu nhiên); máy để engine chia
   G = freshGame(seats, roundsOf(gameLen), cashMode);
   ctl.setG(G);
   statusEv = '';
@@ -5414,6 +5622,277 @@ function resumeLocal() {
   if (saved && validState(dropFence(saved)) && saved.phase === 'play') { G = saved; delete G.offer; for (const x of G.seats) if (x) x.afk = false; statusEv = ''; show(G, null); drive(null); }
   else newLocalGame();
 }
+
+// ═══ kỹ năng tuỳ chọn: bảng chọn (U0) và thanh kỹ năng (U1) ═══
+// Biểu tượng: tycoon-skills/icons.js (TycoonSkillIcons, màu = nhóm kỹ năng); thiếu module thì dùng huy hiệu tròn ghi số để trang vẫn chạy
+const SKI = (() => {
+  const W = typeof window !== 'undefined' && window.TycoonSkillIcons && window.TycoonSkillIcons.svg ? window.TycoonSkillIcons : null;
+  const FB = { 1: '#0072B2', 2: '#008F68', 3: '#F0E442', 4: '#D55E00', 5: '#CC79A7', 6: '#56B4E9' };
+  const gname = g => (typeof TycoonSkills !== 'undefined' && TycoonSkills.GROUPS[g - 1]) || 'Nhóm ' + g;
+  const group = id => (W && W.has(id) ? W.groupOf(id) : (SKREG.byId[id] || {}).group || 1);
+  const color = id => (W && W.has(id) ? W.groupColor(id) : FB[group(id)]);
+  function svg(id, o) {
+    o = Object.assign({ size: 28, state: 'ready' }, o);
+    if (W && W.has(id)) return W.svg(id, { size: o.size, title: false, state: o.state });
+    const fill = o.state === 'used' ? '#94a3b8' : FB[group(id)];
+    return `<svg viewBox="0 0 32 32" width="${o.size}" height="${o.size}" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="${fill}" stroke="${o.state === 'target' ? '#ffd23f' : '#fff'}" stroke-width="2"/><text x="16" y="21" text-anchor="middle" font-size="14" font-weight="800" fill="#1b1b1b">${(SKREG.byId[id] || {}).num || '?'}</text></svg>`;
+  }
+  const groups = () => [1, 2, 3, 4, 5, 6].map(g => (W && W.GROUPS && W.GROUPS[g] ? { g, color: W.GROUPS[g].color, name: W.GROUPS[g].nameVi || W.GROUPS[g].name, meaning: W.GROUPS[g].meaning || '' } : { g, color: FB[g], name: gname(g), meaning: '' }));
+  return { svg, color, group, groups };
+})();
+// hiệu ứng ngắn của từng kỹ năng (tooltip và bảng chọn)
+const SKILL_TXT = {
+  hoancot: 'Khoản nợ đầu tiên không trả nổi: bán đất cho ngân hàng được giá 100% vốn đã xây thay vì 50%.',
+  bequan: 'Không tung xúc xắc, đứng yên, kết thúc lượt; tới đầu lượt sau không bị mất tiền vì kỹ năng đối thủ, nhân vật, thẻ Cơ Hội.',
+  kimdan: 'Mỗi lần phải trả khoản lớn (tiền thuê, thuế...), ngân hàng hoàn lại 30%.',
+  nguctrung: 'Lần đi đầu tiên sau khi rời Côn Đảo: chọn đi thêm +0 tới +3 ô.',
+  nhatban: 'Khi gom đủ một nhóm màu, ngân hàng thưởng 20% tổng giá gốc của nhóm (mỗi nhóm một lần).',
+  mailo: 'Đối thủ đi ngang (không dừng) qua Biểu tượng cấp 5 của bạn phải trả 10% phí thuê.',
+  thienhang: 'Nhận tiền từ thẻ Cơ Hội thì ngân hàng thêm 50% (mỗi vòng bàn một lần).',
+  hoathach: 'Trước khi tung hoặc khi đang nợ: ngân hàng trả bạn 5% vốn khởi đầu.',
+  sucdia: 'Thay vì tung xúc xắc, đi thẳng 1–4 ô về phía trước.',
+  thoikhong: 'Sau khi tung: tung lại cả hai xúc xắc một lần, phải dùng kết quả mới (mỗi vòng bàn một lần).',
+  thienco: 'Sau khi tung: cộng hoặc trừ 1 vào tổng xúc xắc.',
+  dihinh: 'Thay vì tung: đổi chỗ với một đối thủ rồi xử lý ô mới.',
+  phongtoa: 'Lượt tới của đối thủ: không được mua, xây, nâng cấp hay mua lại đất.',
+  dieuthu: 'Lấy một thẻ của đối thủ đang giữ thẻ.',
+  tauhoa: 'Lần trả phí thuê kế tiếp của đối thủ bị tăng ×1,2.',
+  tietlo: 'Lương Xuất phát kế tiếp của đối thủ bị chia đôi, nửa kia về túi bạn.',
+  diavong: 'Đặt bẫy lên đất của bạn một vòng: đối thủ đi ngang có 35% bị chặn lại tại đó.',
+  dinhthan: 'Lượt tới của đối thủ: không được tung xúc xắc và không di chuyển.',
+  phongan: 'Khóa kỹ năng đã chọn của đối thủ tới khi họ qua Xuất phát hoặc 3 vòng bàn.',
+  cankhon: 'Dựng sẵn gương: đòn tấn công đơn kế tiếp nhắm vào bạn bị bật ngược lại người đánh.',
+  cuucung: 'Chọn một ô đất của bạn một vòng: đối thủ dừng ở đó trả đủ phí, không dùng được vé và giảm giá.',
+  tamlinh: 'Khi bạn thu phí thuê, ngân hàng thưởng đồng đội 5% số đó.',
+  songlong: 'Bạn và đồng đội mỗi người có một khiên chặn đòn tấn công đơn hoặc tăng phí thuê kế tiếp.',
+  dongsinh: 'Đồng đội không trả nổi khoản bắt buộc: bạn tự chuyển giúp (tối đa 10% vốn khởi đầu).',
+  tamhuu: 'Thay vì tung: nhảy tới ô của đồng đội rồi xử lý ô đó (không tính tiền thuê của đồng đội).',
+};
+// mô tả chi tiết: tycoon-skills/texts.js (TycoonSkillTexts.get, số liệu lấy từ registry); thiếu module thì dùng mô tả ngắn có sẵn
+const SKT = id => {
+  const W = typeof window !== 'undefined' && window.TycoonSkillTexts && window.TycoonSkillTexts.get ? window.TycoonSkillTexts : null;
+  if (W) { try { const v0 = G && SKE.startCapital ? SKE.startCapital(G) : undefined, t = W.get(id, v0 ? { v0 } : {}); if (t) return t; } catch (e) {} }
+  return { summary: SKILL_TXT[id] || '', when: '', effect: '(mô tả đang cập nhật)', numbers: [], limits: [], targets: null, notes: [] };
+};
+const SKILL_LIMIT = { match: 'một lần mỗi ván', lap: 'một lần mỗi vòng bàn', group: 'mỗi nhóm màu một lần', none: 'không giới hạn' };
+const skName = id => SKREG.byId[id].nameVi; // plain-Vietnamese name only (owner: the Han-Viet names are hidden for now; d.name is still in the data)
+const skTip = (id, why) => { const d = SKREG.byId[id]; return `${skName(id)} — ${SKT(id).summary || SKILL_TXT[id] || ''} [${d.kind === 'passive' ? 'bị động' : 'chủ động'}, ${SKILL_LIMIT[d.limit.per] || ''}]` + (why ? ' · ' + why : ''); };
+const skPoolMode = () => (net.on && G ? (G.teamMode ? 'team' : 'solo') : teamMode === 'on' ? 'team' : 'solo');
+const skSelectable = (id, mode) => SK_WIRED.includes(id) && (mode === 'team' || !SKREG.byId[id].teamOnly);
+// 2 kỹ năng đã chọn của ghế k lúc tạo ván (chung máy): hợp lệ với chế độ thì dùng, không thì chia ngẫu nhiên trong số kỹ năng đã dùng được
+function localPicks(k, mode) {
+  const ids = setupPicks[k];
+  if (Array.isArray(ids) && ids.length === 2 && SKE.skillPicksOk(ids, mode) && ids.every(id => SK_WIRED.includes(id))) return ids.slice();
+  const pool = SKREG.list.filter(d => skSelectable(d.id, mode)).map(d => d.id);
+  const i = Math.floor(Math.random() * pool.length); let j = Math.floor(Math.random() * (pool.length - 1)); if (j >= i) j++;
+  return [pool[i], pool[j]];
+}
+// nút nhỏ hiện 2 kỹ năng đã chọn (hoặc 🎲 ngẫu nhiên), bấm để mở bảng chọn
+function skillChip(ids, label, onClick) {
+  const c = document.createElement(onClick ? 'button' : 'span');
+  c.className = 'sk-chip'; c.title = label; c.setAttribute('aria-label', label);
+  if (ids && ids.length) c.innerHTML = ids.filter(id => SKREG.byId[id]).map(id => SKI.svg(id, { size: 24 })).join('');
+  else c.innerHTML = '<span class="rnd">🎲 ngẫu nhiên</span>';
+  if (onClick) { c.type = 'button'; c.onclick = e => { e.stopPropagation(); onClick(); }; }
+  return c;
+}
+// trạng thái chọn kỹ năng của một ghế: 'wait' đang chọn · 'done' đã chọn · 'ready' sẵn sàng · 'rand' (đã sẵn sàng, không chọn: ngẫu nhiên) · 'bot' máy chọn ngẫu nhiên
+const SK_ST = { wait: ['đang chọn', 'wait'], done: ['đã chọn', 'done'], ready: ['sẵn sàng', 'done'], rand: ['sẵn sàng · ngẫu nhiên', 'done'], bot: ['máy chọn ngẫu nhiên', 'bot'] };
+function skTag(kind) { const t = document.createElement('span'); t.className = 'sk-st ' + SK_ST[kind][1]; t.dataset.st = kind; t.textContent = SK_ST[kind][0]; return t; }
+function renderSkillsSeg(box) {
+  box.innerHTML = '';
+  const cur = net.on && G && G.phase === 'lobby' ? (G.skillsOn ? 'on' : 'off') : skillsMode;
+  for (const M of SKILLS_MODES) box.appendChild(btn(M.label, cur === M.key ? 'on' : '', () => {
+    skillsMode = M.key; store.set('typhu6.skills', skillsMode);
+    if (net.on && net.owner && G && G.phase === 'lobby') netSend({ t: 'cfg', skillsOn: M.key === 'on' });
+    if (box.id === 'suSkills') renderSetup(); else renderSkillsSeg(box);
+  }));
+  segHint(box, (SKILLS_MODES.find(M => M.key === cur) || SKILLS_MODES[0]).hint);
+}
+// bảng chọn 2 kỹ năng (dùng cho Ván mới và phòng chờ): lưới biểu tượng; chạm một ô mở bảng chi tiết, nút Chọn / Bỏ chọn ở đó. onOk(ids): [] = ngẫu nhiên
+let skPick = null;
+function openSkillSheet(cur, mode, title, onOk) {
+  skPick = { ids: (cur || []).filter(id => skSelectable(id, mode)).slice(0, 2), mode, onOk, info: null, opener: document.activeElement };
+  $('skTitle').textContent = title || 'Chọn 2 kỹ năng';
+  renderSkillSheet();
+  $('skillSheet').hidden = false;
+  $('skillSheet').querySelector('.panel').focus({ preventScroll: true });
+}
+const skWhyNot = (id, mode) => (!SK_WIRED.includes(id) ? 'sắp có' : SKREG.byId[id].teamOnly && mode !== 'team' ? 'chỉ khi chơi theo đội' : '');
+// bảng chi tiết: chỉ dùng textContent (văn bản mô tả là dữ liệu, không phải HTML)
+function renderSkillDetail(id, P) {
+  const box = $('skInfo'); box.innerHTML = '';
+  if (!id) { box.textContent = 'Chạm vào một biểu tượng để đọc kỹ năng đó.'; return; }
+  const d = SKREG.byId[id], t = SKT(id), why = skWhyNot(id, P.mode), grp = SKI.groups().find(g => g.g === SKI.group(id));
+  box.style.setProperty('--sc', SKI.color(id));
+  const head = document.createElement('div'); head.className = 'sd-head'; head.innerHTML = SKI.svg(id, { size: 52, state: why ? 'blocked' : 'ready' });
+  const hn = document.createElement('div'), nm = document.createElement('b'), sub = document.createElement('span');
+  nm.className = 'sd-name'; nm.textContent = d.nameVi; sub.className = 'sd-sub'; sub.textContent = 'Kỹ năng số ' + d.num;
+  hn.append(nm, sub); head.appendChild(hn); box.appendChild(head);
+  const badges = [d.kind === 'passive' ? 'Bị động' : 'Chủ động', grp ? grp.name : '', d.teamOnly ? 'Chỉ Team Mode' : '', why === 'sắp có' ? 'Sắp có' : ''].filter(Boolean);
+  for (const x of badges) { const s2 = document.createElement('span'); s2.className = 'badge'; s2.textContent = x; box.appendChild(s2); }
+  const para = (cls, txt) => { if (!txt) return; const p = document.createElement('div'); p.className = cls; p.textContent = txt; box.appendChild(p); };
+  const sect = (title2, v) => {
+    const arr = (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean);
+    if (!arr.length) return;
+    const h = document.createElement('h4'); h.textContent = title2; box.appendChild(h);
+    if (arr.length === 1 && !Array.isArray(v)) { const p = document.createElement('div'); p.textContent = arr[0]; box.appendChild(p); return; }
+    const ul = document.createElement('ul'); for (const x of arr) { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); } box.appendChild(ul);
+  };
+  const on = P.ids.includes(id), b = document.createElement('button');
+  b.className = 'sd-pick ' + (on ? '' : 'go'); b.type = 'button'; b.disabled = !!why;
+  b.textContent = why ? (why === 'sắp có' ? 'Sắp có' : 'Chỉ khi chơi theo đội') : on ? 'Bỏ chọn' : 'Chọn';
+  b.onclick = () => { if (on) P.ids.splice(P.ids.indexOf(id), 1); else { P.ids.push(id); if (P.ids.length > 2) P.ids.shift(); } playTap(); renderSkillSheet(); };
+  box.appendChild(b);
+  para('sd-sum', t.summary);
+  sect('Khi nào', t.when); sect('Hiệu ứng', t.effect); sect('Con số', t.numbers); sect('Giới hạn', t.limits); sect('Mục tiêu', t.targets); sect('Lưu ý', t.notes);
+}
+function renderSkillSheet() {
+  $('skLegend').innerHTML = '';
+  for (const g of SKI.groups()) {
+    const s = document.createElement('span'), first = SKREG.list.find(d => SKI.group(d.id) === g.g);
+    s.innerHTML = first ? SKI.svg(first.id, { size: 20 }) : ''; s.appendChild(document.createTextNode(g.name));
+    if (g.meaning) s.title = g.meaning;
+    $('skLegend').appendChild(s);
+  }
+  const grid = $('skGrid'), P = skPick;
+  grid.innerHTML = '';
+  for (const d of SKREG.list) {
+    const id = d.id, ok = skSelectable(id, P.mode), k = P.ids.indexOf(id), why = skWhyNot(id, P.mode);
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = (k >= 0 ? 'on' : '') + (ok ? '' : ' off'); b.style.setProperty('--sc', SKI.color(id));
+    b.title = skTip(id, why); b.setAttribute('aria-label', skName(id) + (why ? ' — ' + why : '') + (k >= 0 ? ' — đã chọn' : '')); b.setAttribute('aria-pressed', String(k >= 0));
+    if (P.info === id) b.style.outline = '3px solid var(--sc)';
+    b.innerHTML = SKI.svg(id, { size: 38, state: ok ? 'ready' : 'blocked' }) + (k >= 0 ? `<span class="ord">${k + 1}</span>` : '');
+    b.onclick = () => { P.info = id; playTap(); renderSkillSheet(); };
+    grid.appendChild(b);
+  }
+  renderSkillDetail(P.info || P.ids[P.ids.length - 1] || null, P);
+  $('skNote').textContent = P.ids.length === 1 ? 'Chọn đủ 2 kỹ năng, hoặc bấm 🎲 để chia ngẫu nhiên.' : P.ids.length === 0 ? 'Không chọn thì được chia ngẫu nhiên.' : 'Đã chọn 2 kỹ năng — bấm Xong.';
+  $('skOk').disabled = P.ids.length === 1;
+}
+// closing hands the focus back to the button that opened the sheet (when it is still on the page; the setup sheet re-renders its chips, so fall back to the first chip)
+function closeSkillSheet() {
+  $('skillSheet').hidden = true;
+  const o = skPick && skPick.opener; skPick = skPick && Object.assign(skPick, { opener: null });
+  setTimeout(() => { const t = o && o.isConnected ? o : document.querySelector('#setupSheet:not([hidden]) .sk-chip, #lbSkillPick .sk-chip'); if (t) t.focus({ preventScroll: true }); }, 0);
+}
+$('skOk').onclick = () => { const P = skPick; closeSkillSheet(); if (P && P.onOk) P.onOk(P.ids.slice()); };
+$('skRandom').onclick = () => { const P = skPick; closeSkillSheet(); if (P && P.onOk) P.onOk([]); };
+$('skCancel').onclick = closeSkillSheet;
+$('skillSheet').onclick = e => { if (e.target === $('skillSheet')) closeSkillSheet(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('skillSheet').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeSkillSheet(); } }, true);
+function lobbySkillPick() {
+  const box = $('lbSkillBox'), on = SK_ON && !!G && G.phase === 'lobby' && !!G.skillsOn && net.seat >= 0 && !!G.seats[net.seat];
+  box.hidden = !on;
+  if (!on) return;
+  const ids = G.seats[net.seat].skills || [];
+  const pk = $('lbSkillPick'); pk.innerHTML = '';
+  pk.appendChild(skillChip(ids, 'Kỹ năng của bạn: bấm để chọn', () => openSkillSheet(ids, skPoolMode(), 'Kỹ năng của bạn', v => netSend({ t: 'picks', ids: v.length ? v : [] }))));
+}
+// 2 kỹ năng của một ghế bất kỳ trên thẻ người chơi (cả máy): biểu tượng nhỏ màu nhóm, tooltip = tên + hiệu ứng + trạng thái.
+// Dữ liệu đã có trên máy khách: G.seats[s].skills / G.skills.pl[s].ids (lựa chọn công khai), usesLeft (G.skills.pl[s].used / lapUsed) và isSealed (G.skills.pl[s].fx)
+function skOtherStatus(g, s, id) {
+  const d = SKREG.byId[id], S = g.skills;
+  if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
+  if (TycoonSkills.isSealed(S, s)) return { st: 'blocked', why: 'đang bị phong ấn' };
+  if (d.kind === 'passive' && !d.window.length) return { st: 'ready', why: 'bị động, tự kích hoạt' };
+  let left = 1; try { left = TycoonSkills.usesLeft(S, SKREG, s, id); } catch (e) { /* giới hạn theo nhóm màu: không đếm được lượt */ }
+  return left > 0 ? { st: 'ready', why: 'còn dùng được' } : { st: 'used', why: 'đã dùng hết' };
+}
+function skillMini(s, g) {
+  g = g || G;
+  if (!SK_ON || !g || !g.skillsOn || !g.skills || !g.skills.pl[s] || g.phase === 'lobby') return null;
+  const ids = g.skills.pl[s].ids.filter(id => SKREG.byId[id]);
+  if (!ids.length) return null;
+  const box = document.createElement('span'); box.className = 'pl-sk'; box.dataset.s = s;
+  for (const id of ids) {
+    const r = skOtherStatus(g, s, id), i = document.createElement('span');
+    i.className = 'ski ' + r.st; i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
+    i.innerHTML = SKI.svg(id, { size: 20, state: r.st });
+    box.appendChild(i);
+  }
+  return box;
+}
+// ── thanh kỹ năng ──
+const skLegal = me => (G && G.phase === 'play' && G.skillsOn && G.skills && me >= 0 && G.turn === me && canAct(me) && !busy() && !pending
+  ? SKE.legalActions(G, me).filter(a => a.t === 'skill') : []);
+function skCancel() { if (!skSel) return; skSel = null; skRefresh(); }
+function skRefresh() { renderSkillBar(); renderActions(); paintPicks(); markSkillTargets(); }
+function skSync() { if (skSel && (!G || G.seq !== skSel.seq || !canAct(G.turn) || busy() || pending)) skSel = null; }
+function skStatus(me, id, legalIds) {
+  const d = SKREG.byId[id], S = G.skills;
+  if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
+  if (TycoonSkills.isSealed(S, me)) return { st: 'blocked', why: 'đang bị phong ấn' };
+  if (legalIds.has(id)) return { st: skSel && skSel.id === id ? 'target' : 'ready', use: true, why: skSel && skSel.id === id ? 'đang chọn mục tiêu — chạm lần nữa để huỷ' : 'chạm để dùng' };
+  if (d.kind === 'passive' && !d.window.length) return { st: 'ready', cls: 'passive', why: 'tự kích hoạt' };
+  if (TycoonSkills.usesLeft(S, SKREG, me, id) <= 0) return { st: 'used', why: 'đã dùng hết' };
+  return { st: 'ready', cls: 'idle', why: G.turn === me ? 'chưa dùng được lúc này' : 'chờ tới lượt bạn' };
+}
+let skBarKey = '';
+function renderSkillBar() {
+  const bar = $('skillBar'), me = SK_ON && G && G.phase === 'play' && G.skillsOn && G.skills ? localMe() : -1, P = me >= 0 && G.skills.pl[me];
+  skSync();
+  if (!P || !P.ids.length || G.pl[me].out) { if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ''; skBarKey = ''; } skSel = null; return; }
+  const legal = skLegal(me), lids = new Set(legal.map(a => a.id));
+  const rows = P.ids.map(id => [id, skStatus(me, id, lids)]);
+  const key = me + '|' + rows.map(([id, r]) => id + r.st + (r.cls || '') + (r.use ? 'u' : '')).join(',');
+  if (key === skBarKey && !bar.hidden) return;
+  skBarKey = key; bar.hidden = false; bar.innerHTML = '';
+  for (const [id, r] of rows) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'sk-btn ' + (r.cls || r.st); b.dataset.skill = id; b.style.setProperty('--sc', SKI.color(id));
+    b.title = skTip(id, r.why); b.setAttribute('aria-label', skName(id) + ' — ' + r.why);
+    if (!r.use) b.setAttribute('aria-disabled', 'true');
+    b.innerHTML = SKI.svg(id, { size: 28, state: r.st });
+    b.onclick = () => skillTap(id);
+    bar.appendChild(b);
+  }
+}
+function skillTap(id) {
+  const me = localMe(), acts = skLegal(me).filter(a => a.id === id);
+  if (skSel && skSel.id === id) { skCancel(); return; }
+  if (!acts.length) { skCancel(); return; }
+  const a0 = acts[0];
+  if (acts.length === 1 && a0.target === undefined && a0.i === undefined && a0.opt === undefined) { skSel = null; act('skill', a0); return; }
+  skSel = { id, seq: G.seq, acts, kind: a0.target !== undefined ? 'foe' : a0.i !== undefined ? 'square' : 'opt' };
+  playTap(); skRefresh();
+}
+function skillUse(a) { skSel = null; act('skill', a); }
+function markSkillTargets() {
+  for (const e of document.querySelectorAll('.pl[data-s], .tm-c[data-s]')) e.classList.toggle('sk-tgt', !!skSel && skSel.kind === 'foe' && skSel.acts.some(a => a.target === +e.dataset.s));
+}
+// bước chọn mục tiêu trong khung nút: gợi ý + (với kỹ năng chọn số) các nút số + Huỷ
+function renderSkillPicker(box) {
+  const d = SKREG.byId[skSel.id], h = document.createElement('div'); h.className = 'act-hint sk-hint';
+  h.textContent = `${d.nameVi}: ` + (skSel.kind === 'foe' ? 'chạm vào thẻ đối thủ muốn nhắm' : skSel.kind === 'square' ? 'chạm vào ô đất đang sáng' : 'chọn mức');
+  box.appendChild(h);
+  if (skSel.kind === 'opt') {
+    const row = document.createElement('div'); row.className = 'sk-opts';
+    for (const a of skSel.acts) {
+      const t = skSel.id === 'thienco' ? (a.opt > 0 ? '+1' : '−1') : skSel.id === 'sucdia' ? `${a.opt} ô` : a.opt ? `+${a.opt}` : '+0';
+      row.appendChild(btn(t, 'primary', () => skillUse(a)));
+    }
+    box.appendChild(row);
+  }
+  box.appendChild(btn('Huỷ', '', skCancel));
+}
+// chạm vào thẻ / ô để chọn mục tiêu; chạm chỗ khác thì huỷ
+document.addEventListener('click', e => {
+  if (!skSel) return;
+  const t = e.target;
+  if (t.closest('#skillBar, #actions, .overlay')) return;
+  if (skSel.kind === 'foe') {
+    const c = t.closest('.pl[data-s], .tm-c[data-s]'), a = c && skSel.acts.find(x => x.target === +c.dataset.s);
+    if (a) { e.stopPropagation(); e.preventDefault(); skillUse(a); return; }
+  } else if (skSel.kind === 'square' && t.closest('#board')) {
+    const i = sqAt(e), a = skSel.acts.find(x => x.i === i);
+    if (a) { e.stopPropagation(); e.preventDefault(); skillUse(a); return; }
+  }
+  if (t.closest('#board, .pl, .tm-c')) { e.stopPropagation(); e.preventDefault(); }
+  skCancel();
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && skSel) { e.preventDefault(); skCancel(); } });
 
 let newArmed = 0;
 $('bNew').onclick = () => {
@@ -5433,18 +5912,25 @@ $('bOnline').onclick = () => onlineMenu();
 $('bInvite').onclick = () => openLobby();
 $('bLeave').onclick = () => leaveOnline();
 // ⚙️ Cài đặt: ván mới, chơi online, mic, âm thanh. Luật chơi nằm ở trang chủ (index.html ở gốc), không còn trong ván.
-$('bSettings').onclick = () => { $('settingsSheet').hidden = false; playTap(); };
-$('bSettingsOk').onclick = () => { $('settingsSheet').hidden = true; };
+$('bSettings').onclick = () => { $('settingsSheet').hidden = false; playTap(); $('settingsSheet').querySelector('.panel').focus({ preventScroll: true }); };
+function closeSettings(back) { $('settingsSheet').hidden = true; if (back) $('bSettings').focus({ preventScroll: true }); }
+$('bSettingsOk').onclick = () => closeSettings(true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsSheet').hidden) { e.preventDefault(); closeSettings(true); } });
 $('settingsSheet').onclick = e => {
-  if (e.target === $('settingsSheet')) { $('settingsSheet').hidden = true; return; }
+  if (e.target === $('settingsSheet')) { closeSettings(true); return; }
   // mở một bảng khác (ván mới, phòng chơi...) hoặc rời online thì đóng bảng cài đặt; bấm lần một của "Bấm lần nữa để chơi lại" thì giữ lại
   const b = e.target.closest('#bNew, #bOnline, #bInvite, #bLeave');
   if (b && !(b.id === 'bNew' && newArmed)) $('settingsSheet').hidden = true;
 };
 $('bLoan').onclick = () => { if (G && G.phase === 'play' && canBorrow(G, G.turn)) openLoan(); };
 $('evTag').onclick = peekEvent;
-$('bBack').onclick = () => { comeBack(); playTap(); };
-$('bAway').onclick = () => { goAway(); playTap(); };
+$('bAway').onclick = () => {
+  if (awayPending) return;
+  const s = localMe(); if (s < 0) return;
+  if (net.on) { awayPending = true; setTimeout(() => { awayPending = false; }, 1500); netSend({ t: awayOn() ? 'back' : 'away' }); }
+  else if (awayOn()) doBack(s); else goAway();
+  playTap();
+};
 // ⛶ toàn màn hình (trình duyệt không hỗ trợ, như Safari trên iPhone, thì ẩn nút)
 (function fullscreen() {
   const d = document, root = d.documentElement, b = $('bFull');

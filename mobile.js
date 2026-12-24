@@ -354,6 +354,7 @@ html.tm-rows .tm-row { display: flex; }
     if (P.out) r2.append(el('span', '', 'phá sản')); else r2.append(el('span', 'cash', fmt(P.cash)), el('span', 'worth', '🏠 ' + fmt(worthOf(s))));
     c.append(r1, r2);
     const tb = teamBadge(s, false); if (tb) c.append(tb);
+    const sk = typeof skillMini === 'function' ? skillMini(s, G) : null; if (sk) c.append(sk);
     if (!P.out) {
       const gs = el('div', 'tm-goals');
       for (const g of goalsOf(G, s)) { const x = el('span', g.n >= g.max ? 'won' : g.max - g.n === 1 ? 'near' : '', `${g.ico}${g.n}/${g.max}`); x.title = g.name; gs.appendChild(x); }
@@ -371,6 +372,7 @@ html.tm-rows .tm-row { display: flex; }
     c.append(ava(s, !!st), el('span', 'tm-nm', nameOfSeat(s)), el('span', 'cash', P.out ? 'phá sản' : fmt(P.cash)));
     if (rank) c.append(el('span', 'tm-rk r' + rank, rank));
     const tb = teamBadge(s, false); if (tb) c.append(tb);
+    const sk = typeof skillMini === 'function' ? skillMini(s, G) : null; if (sk) c.append(sk);
     const near = !P.out && goalsOf(G, s).find(g => g.max - g.n === 1);
     if (st) c.append(el('span', 'tm-auto', st === 'off' ? '📴 máy chơi thay' : '⏳ máy chơi thay'));
     else if (near) c.append(el('span', 'tm-near', `${near.ico} 1 bước nữa`));
@@ -391,7 +393,7 @@ html.tm-rows .tm-row { display: flex; }
     const card = s => {
       const rank = G.pl[s].out ? 0 : live.indexOf(s) + 1, cls = (s === turn ? ' turn' : '') + (s === me ? ' me' : '') + (G.pl[s].out ? ' out' : '');
       const c = (s === turn || s === me ? bigCard : smallCard)(s, rank, cls);
-      c.style.setProperty('--c', col(s).main); c.onclick = () => openPlayer(s);
+      c.style.setProperty('--c', col(s).main); c.dataset.s = s; c.onclick = () => openPlayer(s);
       return c;
     };
     let turnEl = null;
