@@ -700,11 +700,18 @@ const tele = (id, seat, kind, value) => { if (TELEMETRY) TELEMETRY(SK.metricEven
 // across the rolls); Ngục Trung keeps the first-roll rule (OPEN POINT: not decided for the extra roll; its mark is consumed by the first dice move anyway). It is
 // open in Côn Đảo too (a jail roll with doubles is a move; the per-skill rules of diceWhy decide).
 const changesDice = d => d.tags.includes('replaces-roll'); // (the dice-window skills 10 and 11 are not in this group: they have their own window, 'dice')
+// The ticket pick: a turn that starts from a held bus / flight ticket opens in step `pick` (nextTurn) instead of `roll`; the pick replaces the roll and the move, but the turn is still
+// "before the roll", so the 'roll' window is also open there (ENG-2) for every skill that does NOT replace the roll or the move. Only the FIRST pick of the turn counts: the ticket is
+// still held (doPick spends it), no double is pending (a bus stop after doubles, busStop now, has G.again) and it is not a flyAny card (that one is a mid-turn pick, no ticket).
+// No marker is written into G.pick (the state shape stays as it was: golden hashes).
+const ticketPick = G => G.step === 'pick' && !!G.pick && !G.again && G.doubles === 0 && ((G.pick.kind === 'bus' && !!G.pl[G.turn].bus) || (G.pick.kind === 'fly' && !!G.pl[G.turn].fly))
 function windowOpen(G, s, w, id) {
   if (!G || G.phase !== 'play' || G.turn !== s || G.auc || !G.seats[s] || G.pl[s].out) return false;
   if (w === 'roll') {
-    if (G.step !== 'roll' || G.pl[s].jail) return false;
+    if (G.pl[s].jail) return false;
     const d = id === undefined ? null : REG.byId[id];
+    if (ticketPick(G)) return !!(d && !changesDice(d)); // before the ticket pick: only the skills that leave the roll / the move alone (never Súc Địa, Hoán Đổi, Ẩn Thân, Hội Quân)
+    if (G.step !== 'roll') return false;
     return !!(d && !changesDice(d)) || (!G.again && G.doubles === 0);
   }
   if (w === 'debt') return G.step === 'debt' && !!G.debt;
@@ -868,7 +875,7 @@ function botSkillPick(G, s) {
   }
   // ── S5 block (Hóa Thạch, skill 8): in a debt, use it before selling anything; PROVISIONAL ──
   if (G.step === 'debt') { const h = has('hoathach'); return h.length ? h[0] : null; }
-  if (G.step !== 'roll') return null;
+  if (G.step !== 'roll' && !ticketPick(G)) return null;
   const richest = list => list.sort((a, b) => G.pl[b.target].cash - G.pl[a.target].cash || a.target - b.target)[0];
   // Càn Khôn Kính / Song Long Hợp Bích: raised in advance, only while a foe still has an attack (or a rent curse) left to use
   const threat = foes.some(v => S.pl[v] && S.pl[v].ids.some(id => BOT_ATTACKS.includes(id) && SK.usesLeft(S, REG, v, id) > 0));
@@ -2429,6 +2436,7 @@ function botAct(s) {
       const r = botRedeemPick(G, s); return r >= 0 ? doRedeem(s, r) : doRoll(s, botParity(G, s));
     }
     case 'pick': {
+      if (sk(G) && !decided(s) && ticketPick(G)) { const a = botSkillPick(G, s); if (a) return doSkill(s, a); } // ENG-2: the skill rules before the ticket pick, as before a roll
       const pk = G.pick, t = botPickTarget(G, s, pk.kind, pk.opts);
       if (t >= 0) return doPick(s, t);
       if (pk.optional) return doPickSkip(s);

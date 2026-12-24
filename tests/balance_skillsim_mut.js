@@ -34,6 +34,8 @@ const M = [
   ['dongsinh-extra', E, "G.pl[m].cash -= pay; P.cash += recv;", "G.pl[m].cash -= pay; P.cash += recv + 10;", true],
   ['dongsinh-lossless', E, "G.pl[m].cash -= pay; P.cash += recv;", "G.pl[m].cash -= recv; P.cash += recv;", true],
   ['tamlinh-extra', E, "G.pl[mate].cash += part; tele('tamlinh'", "G.pl[mate].cash += part + 10; tele('tamlinh'", true],
+  // ENG-2: the 'roll' window at the ticket pick must leave out the skills that replace the roll / the move (the audit reports a 'window' violation)
+  ['ticket-pick-opens-replacers', E, "return !!(d && !changesDice(d)); // before the ticket pick", "return true; // before the ticket pick", true, 600],
   ['hoathach-extra', E, "G.pl[s].cash += amt;\n  tele('hoathach'", "G.pl[s].cash += amt + 10;\n  tele('hoathach'", true],
   ['dihinh-target-not-moved', E, "V.pos = to;\n    steps.push({ k: 'move'", "steps.push({ k: 'move'", true],
   ['dieuthu-card-dup', E, "G.pl[a.target].hold[a.opt] -= n; G.pl[s].hold[a.opt] += n;", "G.pl[s].hold[a.opt] += n;", true],

@@ -310,7 +310,9 @@ function playGame(cfg, index, hooks = {}) {
         if (st.k === 'skill' && st.id === 'hoancot') { if (st.outcome === 'effect') fs[st.s] = true; else if (st.outcome === 'end') fs[st.s] = false; }
         if (st.k === 'skill' && st.outcome === 'use' && REG.byId[st.id]) {
           const d = REG.byId[st.id], sn = snap;
-          if (sn.turn !== st.s || !d.window.some(w => w === sn.step)) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
+          const ticket = sn.step === 'pick' && sn.ticket; // ENG-2: the turn-start bus / flight ticket pick counts as the 'roll' window for the skills that leave the roll and the move alone
+          if (ticket && d.tags.includes('replaces-roll')) bad('window', `${st.id} (replaces the roll) used at the ticket pick, seq ${G.seq}`);
+          else if (sn.turn !== st.s || !(ticket ? d.window.includes('roll') : d.window.some(w => w === sn.step))) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
           if (d.tags.includes('replaces-roll') && (sn.again || sn.doubles !== 0)) bad('window', `${st.id} (replaces the roll) used with a double pending, seq ${G.seq}`);
           if (st.id === 'nguctrung' && !(sn.roll && sn.roll.d[0] === sn.roll.d[1])) bad('window', `nguctrung used by seat ${st.s} on a roll that is not a double, seq ${G.seq}`); // P5: any double
           if (d.target === 'foe' && st.on !== undefined && !T.isFoe(G, st.s, st.on)) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is not a foe, seq ${G.seq}`);
@@ -340,7 +342,7 @@ function playGame(cfg, index, hooks = {}) {
       }
     }
     ledger.length = 0;
-    snap = { turn: G.turn, step: G.step, again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
+    snap = { turn: G.turn, step: G.step, ticket: !!(G.step === 'pick' && G.pick && !G.again && G.doubles === 0 && (G.pick.kind === 'bus' || G.pick.kind === 'fly')), again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
       props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))) };
     // traps and wards
     for (const [table, kind, id] of [['traps', 'trap', 'diavong'], ['wards', 'ward', 'cuucung']]) {
