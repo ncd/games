@@ -74,6 +74,10 @@ a.set-btn { text-decoration: none; }
 .quick.col { flex-direction: column; align-items: flex-end; } .quick.col .skillbar { flex-direction: row; }
 .qbtn { display: inline-flex; align-items: center; gap: 6px; min-width: 38px; min-height: 38px; justify-content: center; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 14px; white-space: nowrap; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
 .qbtn:active { transform: scale(.95); }
+/* the emoticon button: the face fills the whole circle (no ring around a small glyph) */
+.qbtn { --qs: 38px; }
+#bEmo { padding: 0; width: var(--qs); height: var(--qs); overflow: hidden; background: transparent; border: 0; box-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); } /* the shadow hugs the face (a box-shadow would draw a second, off-centre circle) */
+#bEmo > span { display: flex; align-items: center; justify-content: center; width: var(--qs); height: var(--qs); font-size: calc(var(--qs) * 1.2); line-height: 1; transform: translateY(calc(var(--qs) * 0.09)); }
 /* thanh kỹ năng (U1): nằm trong hàng nút nhanh nên placeQuick() giữ nó khỏi đè thẻ người chơi; chỉ có biểu tượng, tên và hiệu ứng nằm ở tooltip */
 .skillbar { display: flex; gap: 6px; align-items: center; }
 .skillbar[hidden] { display: none; }
@@ -490,7 +494,7 @@ a.set-btn { text-decoration: none; }
   /* khung bàn lệch tâm 5px (trên 36 / dưới 46); nút hành động nằm ngay dưới nút ĐỔ (cụm cao ≈ 3.55 × --s) */
   .actions { position: absolute; z-index: 5; left: 50%; top: calc(50% - 5px + var(--s) * 1.78 + 14px); transform: translateX(-50%); width: max-content; max-width: min(60vw, 480px); min-height: 0; padding: 0; }
   .hud { position: absolute; inset: 0; z-index: 5; display: block; padding: 0; pointer-events: none; }
-  .qbtn { min-width: 34px; min-height: 34px; padding: 2px 6px; font-size: 12.5px; }
+  .qbtn { --qs: 34px; min-width: 34px; min-height: 34px; padding: 2px 6px; font-size: 12.5px; }
   .pl { position: absolute; width: clamp(160px, 17vw, 224px); pointer-events: auto; padding: 6px 9px 6px 11px; gap: 3px; }
   .pl .ava { width: 36px; height: 36px; } .pl-row { min-height: 20px; }
   /* thẻ chia hai cột: nửa đầu bên trái, nửa sau bên phải, mỗi cột từ trên xuống theo đúng thứ tự chơi (trái trên → trái dưới → phải trên → phải dưới);
@@ -898,6 +902,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
         <button class="set-btn" id="bMusic" aria-label="Nhạc nền" aria-pressed="false">🎵 Nhạc nền</button>
       </div>
       <a class="set-btn" id="bRules" href="../#luat" target="_blank" rel="noopener">📖 Luật</a>
+      <button class="set-btn" id="bSandbox" type="button">🧪 Thử kỹ năng (sandbox)</button>
     </div>
     <label class="check"><input type="checkbox" id="stRent"> Hiện phí tham quan trên bàn</label>
     <button class="go" id="bSettingsOk">Đóng</button>
@@ -5931,6 +5936,14 @@ $('bLeave').onclick = () => leaveOnline();
 $('bSettings').onclick = () => { $('settingsSheet').hidden = false; playTap(); $('settingsSheet').querySelector('.panel').focus({ preventScroll: true }); };
 function closeSettings(back) { $('settingsSheet').hidden = true; if (back) $('bSettings').focus({ preventScroll: true }); }
 $('bSettingsOk').onclick = () => closeSettings(true);
+// Skill sandbox (tycoon-skills/sandbox.js): offline test bench for the 25 skills; the script is loaded only from here or from ?sandbox=1
+let sandboxLoading = null;
+function sandboxOpen(skill) {
+  if (window.TycoonSandbox) return window.TycoonSandbox.open({ skill });
+  if (!sandboxLoading) sandboxLoading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '../tycoon-skills/sandbox.js'; sc.onload = ok; sc.onerror = () => { sandboxLoading = null; no(new Error('sandbox.js')); }; document.head.appendChild(sc); });
+  return sandboxLoading.then(() => window.TycoonSandbox.open({ skill }), e => { console.error(e); toast('Không tải được sandbox', 3000); });
+}
+$('bSandbox').onclick = () => { closeSettings(false); sandboxOpen(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsSheet').hidden) { e.preventDefault(); closeSettings(true); } });
 $('settingsSheet').onclick = e => {
   if (e.target === $('settingsSheet')) { closeSettings(true); return; }
@@ -5984,10 +5997,13 @@ fitSquareNames(); fitNames();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitSquareNames(); fitNames(); });
 const roomInHash = () => { const m = /^#room=([a-z0-9]{4,16})$/i.exec(location.hash); return m ? m[1].toLowerCase() : null; };
 window.addEventListener('hashchange', () => { const c = roomInHash(); if (c && c !== net.code) joinOnline(c); });
+if (/[?&]sandbox=1(&|$)/.test(location.search)) sandboxOpen(); // offline skill sandbox: no saved game, no room, nothing written
+else {
 try { if (localStorage.getItem((T2.KP + 'game')) && !validState(dropFence(JSON.parse(localStorage.getItem((T2.KP + 'game')))))) localStorage.removeItem((T2.KP + 'game')); } catch (e) {} // ván lưu của bản luật cũ
 if (roomInHash()) joinOnline(roomInHash());
 else if (!store.get((T2.KP + 'setup'), null)) { G = freshGame(seatsFromSetup(), roundsOf(gameLen), cashMode); show(G, null); {renderSetup();$('setupSheet').hidden=false;} }
 else resumeLocal();
+}
 requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.remove('init')));
 </script>
 <script src="t2-ui.js"></script>

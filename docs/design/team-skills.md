@@ -734,6 +734,15 @@ S4 (lobby skill picker) is a UI task and moved to phase U as U0 (D16); the numbe
 | U2 | Animations for new steps, trap / ward markers on squares, shield / mirror / seal on tokens and cards, team colours | L | S5–S9; before B1–B3 (D17) |
 | U3 | Phone layout (`mobile.js`) for the skill bar and team rows | M | U1; before B1–B3 (D17) |
 
+**U2 prep: skill sandbox (2026-12-24, owner request: "a simulator part so I can use ALL skills to test the animation").** `?sandbox=1` on any of the three pages, or ⚙️ -> "🧪 Thử kỹ năng (sandbox)", opens an
+offline bench (`tycoon-skills/sandbox.js`, how it works and how to add a scenario: DEVELOPMENT.md, "Skill sandbox") with one prepared scenario per skill, the real skill bar / target picking / `controller.doSkill`
+path, "Kích hoạt tình huống" for passives and marks, speed 0.5x / 1x / 2x, replay of the last steps and a step log. It is the harness U2 is built and reviewed with. Input for U2 (state on 2026-12-24): `animateStep`
+has no `case 'skill'` and `stepText` has none either, so a `{ k: 'skill' }` step shows nothing by itself and the `money` it carries is not floated. All 25 skills therefore need an activation animation; the ones whose
+use is today only visible through other steps (a token walking / flying) are Đi Đường Tắt (`move`), Hoán Đổi (two flying `move` steps) and Hội Quân (flying `move`); every other skill, and every trigger / effect step
+(`effect` and `end` outcomes: hoancot, bequan zen, kimdan, nhatban, mailo, thienhang, phongtoa lock, tauhoa, tietlo, diavong trap, dinhthan frozen, phongan seal end, cuucung ward, tamlinh, dongsinh), has no visible
+feedback at all. The three attack / passive / trap models of the owner's mockup (icon flies to the target card + ring + shake + label; icon pops on my card + money floats; icon flies to the square and leaves a
+pulsing marker) are the target of U2. Since 2026-12-24 the sandbox has 3 to 8 scenarios per skill (use, blocked / reflected, edge cases, dimmed button with its reason, interactions, and for the durable effects the full "apply, then watch the following turns until it ends" sequence with a "Chạy lượt tiếp theo" button); they are the manual test bed for the status badges of U2.
+
 ### Phase B – Skill simulation and balance (stages 2 and 4)
 
 | # | Task | Size | Depends on |

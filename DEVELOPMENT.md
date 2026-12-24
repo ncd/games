@@ -95,6 +95,8 @@ node tests/tycoon_skills_s8.js             # S8: formula tables and edge cases o
 node tests/tycoon_skills_s9.js             # S9: Team skills 22-25 (Tâm Hữu 25: listing, jump, no rent / salary, limits, seal, computer rule; formula tables and edge cases of Tâm Linh, Song Long, Đồng Sinh at 4 / 6 / 8 players, Team vs Solo), seeded Team games (S9_GAMES=n, default 18 per board)
 node tests/tycoon_skills_s5.js             # S5: Hóa Thạch (8, roll and debt windows, amount, limits, seal, computer rule), formula table of skills 3 / 5 / 6 / 7 / 8 / 1 / 4, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
+node tycoon-skills/test/sandbox.js         # skill sandbox scenarios (no browser): every scenario of the 25 skills x 3 boards x 3 target foes runs through the real engine and meets its expectation
+PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_sandbox.js   # skill sandbox in Chrome: every scenario of the 25 skills through the real UI path on the hex page (5 pages in parallel), a subset on the other pages, 768x1024 / 834x1194 layout, production page without the sandbox, nothing stored, no WebSocket
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/status_xss.js  # player names in the status line are text, never HTML (needs Chrome)
@@ -428,6 +430,54 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   board marks: gold land = tile tint (`GOLD_FILL`, no ⭐), owner = border colour with a thin dark rim (`.own-rim` / `.own-edge`), Team Mode = team letter badge (`.team-mark`) plus a dashed inner border on my team's land (`.team-edge`); one away toggle (`#bAway`) replaces the "Tôi quay lại rồi" button;
   the controller gets `plays: g => !!(hardBot && g.botHard)` so a Thường computer keeps the built-in skill rules and only Khó is a decided seat. `tests/ui_skills.js` also fails when the generated pages are stale and sweeps the four pages for Hán-Việt names.
 - Tests: `node tycoon-skills/test/skills.js`, `node tests/tycoon_skills_hooks.js`, `node tests/tycoon_skills_dice.js`, `node tests/tycoon_skills_move.js`, `node tests/tycoon_skills_rent.js`, `node tests/tycoon_skills_debt.js`, `node tests/tycoon_skills_s5.js`, `node tests/tycoon_skills_s6.js`, `node tests/tycoon_skills_s7.js`, `node tests/tycoon_skills_s8.js`, `node tests/tycoon_skills_s9.js`, `node tests/tycoon_skills_bot.js`, `node tests/tycoon_skills_room.js`.
+
+## Skill sandbox (U2 prep)
+
+An offline test bench to watch the activation animation of any of the 25 skills without playing a match (owner request 2026-12-24). Code: `tycoon-skills/sandbox.js`
+(UMD: pure scenarios + a browser part), loaded **lazily**: the pages only carry a settings button (`#bSandbox`), the functions `sandboxOpen()` / `let sandboxLoading` (a dynamic
+`<script>` injection) and one regex test of `location.search` at boot. Without `?sandbox=1` and without the menu entry the script is never loaded, there is no `TycoonSandbox`
+global, no panel and the timers / `Element.prototype.animate` are the native ones (tested). The three pages share it (`tycoon-hex/`, `tycoon2/`, `tycoon/`).
+
+- **Open:** `/tycoon-hex/?sandbox=1` (also `/tycoon/?sandbox=1`, `/tycoon2/?sandbox=1`, `/tycoon2/?map=hex&sandbox=1`, `/tycoon2/?map=square&sandbox=1`; `tycoon2/t2.js` keeps the flag when it rewrites the
+  URL to `?map=`), or ⚙️ Cài đặt -> "🧪 Thử kỹ năng (sandbox)" (refused with a toast while an online room is open). With `?sandbox=1` the page does not look at the saved game, the setup sheet or `#room=`.
+  "Thoát" (in the list and on the bar) reloads the page without the flag; there is no way to close the sandbox without a reload.
+- **Isolation (`isolate()`):** `store.set` is a no-op (no saved game, settings, names), `WebSocket`, `gtag`, `onlineMenu` / `joinOnline` / `openLobby` / `hostRestart`, `resumeLocal` and the AFK takeover are disabled, the
+  online buttons are hidden, `newLocalGame` rebuilds the scenario. The game is a private offline `G` (me + 3 computers; `mode: 'team'` for the Team scenarios); the page's saved game stays as it was (tested byte for
+  byte). Not covered: the analytics `<script>` and the web fonts in the page head load as always (a sandbox session is a page view), and the two keys the pages write themselves at load (`typhu6.cid` in sessionStorage, `typhu2.map`).
+- **Panel:** the list of the 25 skills (icon colour = group, Vietnamese name, kind, number of scenarios), legend of the 6 groups (click = filter), a search box (skill name or scenario title). **Under each skill a sub-list of
+  3 to 8 scenarios** (short title + one line "what you should see", a tag: dùng / xúc xắc / tình huống / nút mờ / Team); choosing a skill keeps the list open, choosing a scenario rebuilds it and closes the list. The bar
+  (bottom of the page; collapsed by default on phones / portrait, and hidden while it would sit on the option buttons of `#actions`) has: **Kích hoạt tình huống** (mode `run` / `dice`: the phases of the scenario),
+  **Dùng lại** / **Đặt lại** (rebuild), **Chạy lượt tiếp theo** (the computer whose turn it is plays its whole turn through the real `ctl.botAct`), **Phát lại bước vừa rồi** (the last step list through the page's own
+  `show()` again, state unchanged), speed **Chậm 0.5x / 1x / Nhanh 2x**, **Mục tiêu** (which foe the scenario aims at), **Tự dựng lại** (after a use that leaves the skill unusable the scenario is rebuilt after 1.2 s),
+  **Nhật ký** (last 14 steps: kind, skill id, outcome / what, seat, `on`, blocked / reflected, money) and **Thoát**. Unlimited uses: after every commit the use counters (`used`, `lapUsed`, `groups`, `rollSkill`) of all
+  seats are reset, except in a scenario with `keepUses` (the "hết lượt dùng" cases).
+- **The real path:** skill bar tap -> `skSel` target picking (foe card / square / option buttons) -> `act('skill', a)` -> `ctl.doSkill` -> steps -> `show()` -> `animateSteps`. The sandbox calls `ctl.doSkill` itself only to let a
+  computer attack in a scenario (`h.foeUse`). Computer turns are `ctl.botAct`, one commit at a time, each one awaited (animation) before the next.
+- **Speed:** the page animates with `sleep()` timers and Web Animations; while the speed is not 1x, `window.setTimeout` (delays >= 20 ms, so toasts and the controller's own timers too) and `Element.prototype.animate`
+  (duration, delay) are wrapped by `1 / v`; back at 1x the originals are put back. Loops with fixed constants in `requestAnimationFrame` (plane, bus) and CSS transitions are not scaled. `TycoonSandbox.setSpeed(4)` exists for tests.
+- **Scenarios** (`SCENARIOS[id] = { hint, list: [ { key, title, see, mode, team?, setup(h), run, pick, expect, expectNot, check, why, keepUses, fragile } ] }`, `build(env, id, { key, primary })`):
+  `mode` = `use` (the owner taps the skill; `pick = { opt | target | i }` for the Node test, the UI test picks the first target / square), `dice` (`run` rolls until the dice step is open, then the owner taps the skill),
+  `run` (the button runs the phases `run`), `limit` (nothing fires: the skill must be dimmed with the reason `why`, a text of the skill bar: "phong ấn", "đã dùng hết", "chưa dùng được", "tới lượt").
+  `setup(h)` only builds **preconditions** (positions, cash, owners / levels, hold cards, the top card of the deck, marks and effects through `TycoonSkills`, skill ids of a computer, the sealed / mirrored state of a seat);
+  no scenario writes an outcome into `G`: what happens is the engine's. `run` = a function or a list of phases: a function of `h` (silent, or ONE real commit through `h.use / h.throw / h.roll / h.rollTo / h.go / h.foeUse /
+  h.sell / h.pay / h.endTurn(seat, k)` or `ctl.doX`) or a loop object `{ passed: 'P' | 'me', before(h) }` (computers play until the turn of that seat is over; `before` aims the foe: position + scripted dice for ITS turn only,
+  `aim(square, a, b, more)`). `expect` / `expectNot` = step patterns `{ k?, id?, outcome?, what?, on?, blocked?, reflected?, s?, times? }` (`s: 'P'` = the aimed foe, `times` = exactly that many); `check(h, steps, phaseSteps)`
+  is a free-form condition (Node only). Durable effects follow the pattern "apply, then watch the consequence over the following turns until it ends": the scenario uses the skill, ends my turn (`endMe`), lets the aimed
+  foe play through the real engine and the log shows the `effect` and then the `end` step (Phong Tỏa, Đóng Băng, Khóa Kỹ Năng, Ẩn Thân, Chặn Lương, Tăng Giá Thuê, Địa Võng, Miễn Trả Giá).
+- **Helpers worth knowing** (`makeHelpers`): `h.mg / fg / ug / og / hg / pool` are groups / squares valid on all three boards (never a fixed square number), `h.fitDebt(kind, cash, minR)` finds levels so a rent is
+  between 50 % and 100 % of what I can raise by selling (`between`), below 50 % (`under`) or beyond (`beyond`), `h.setRent(i, owner, payer, limit, above)` finds the rent just above / below a limit (Hoàn Tiền threshold),
+  `h.land(s, i)` is a silent landing (`ctl.jumpTo`), computers have their even / odd cards removed (they would re-throw and eat the scripted faces).
+- **Add a scenario:** (1) `a('<key>', 'title', 'one line: what you should see', mode, { ... })` inside the block of the skill in `tycoon-skills/sandbox.js`; a new skill gets `skill('<id>', hint)` and its own block;
+  (2) run `node tycoon-skills/test/sandbox.js` (every scenario x 3 boards x the 3 foes as target, no browser; it fails when the expectation does not hold, when a list has fewer than 3 or more than 12 scenarios, or when a
+  scenario has no expectation / reason), then `tests/ui_sandbox.js` (it iterates `SCENARIOS`, nothing to register); (3) a case that cannot be built without an engine change gets `needsEngine: 'what is missing'` and is
+  skipped by the UI test (none today).
+- **Fragile scenarios:** every scenario that rolls scripts the engine's dice stream (`rng.queue.dice`, faces = value % 6 + 1 for `u8('dice')`), the ones with a trap (`diavong/fires`, `stop-on`, `own`, `mailo/trap-cut`,
+  `sucdia/trap-cut`) also script the `skill` stream (`queue('skill', [0])`: the 35 % chance). If the engine adds or reorders draws in those streams the scenario breaks, loudly: its `expect` fails in the Node test.
+  The computers in the watch scenarios (`phongtoa/watch`, `tauhoa/watch`, `tietlo/watch`, `dinhthan/watch`, `cuucung/ward`, `diavong/fires`) play other seats with the real random choices: the aimed foe's position,
+  dice and the squares involved are restored before its turn, everything else is whatever the computers do.
+- **Today no skill step has an animation of its own:** `animateStep` has no `case 'skill'` (the default only sleeps `stepMs`), `stepText` returns null for it (no status line, no log line), `moneyDelta` has no
+  `skill` case (a `money` change is not floated, the cards just show the new number). What the owner sees is the surrounding steps (dice, move, pay, debt, card) and the skill bar / card icon states. The U2 list of
+  skills with nothing at all to see is in `docs/design/team-skills.md` (item "U2 prep: sandbox").
 
 ## Development plan (decided 2026-12-23)
 

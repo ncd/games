@@ -14,7 +14,7 @@ const T2 = (() => {
     if (!key) try { key = localStorage.getItem(LAST); } catch (e) {}
     if (!M.MAPS[key]) key = M.DEFAULT_MAP;
     try { localStorage.setItem(LAST, key); } catch (e) {}
-    if (q !== key) history.replaceState(null, '', pageUrl(key) + location.hash); // reload / bookmark keeps the board
+    if (q !== key) history.replaceState(null, '', pageUrl(key) + (!FIXED && /[?&]sandbox=1(&|$)/.test(location.search) ? '&sandbox=1' : '') + location.hash); // the skill sandbox flag survives the ?map= rewrite // reload / bookmark keeps the board
   }
   // board switch = page reload; hide it behind a felt-green cover that fades in before leaving and is already up
   // when the new page starts (t2-ui.js fades it out once the board is drawn), so there is no white flash
