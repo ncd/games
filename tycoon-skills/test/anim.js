@@ -281,5 +281,45 @@ console.log('real step kinds seen: ' + Object.keys(seen).sort().join(', '));
   ok(A.viewFromState(S1).marks.some(m => m.id === 'zen' && m.s === 0) && A.markShort({ id: 'zen' }, S1, 0) === '1 lượt', 'aura: resync from the state shows it, 1 turn left');
   ok(A.viewFromState({ round: 3, pl: [{ fx: [], turns: 3 }, { fx: [] }], traps: {}, wards: {} }).marks.length === 0, 'aura: a state without the mark has none (new game / bankruptcy)');
 }
+// UI-HN: Hoãn Nợ, one plan per step shape (use in both windows, defer, interest, paid auto / manual, due, expired, resume, clear), the card chips, no Han-Viet name
+{
+  const H = (o) => Object.assign({ k: 'skill', id: 'hoanno', s: 0 }, o), nm = { who: s => (s === 0 ? 'Bạn' : 'Yến'), sq: i => 'Ô ' + i, name: id => I.info(id).nameVi };
+  const pl = o => A.plan(H(o), nm);
+  let P = pl({ outcome: 'use', window: 'debt' });
+  ok(P.soft === true && P.fx === 'self' && P.tone === 'good' && /Hoãn Nợ/.test(P.toast), 'hoanno use (debt window): a toast only, the defer step has the banner (' + JSON.stringify([P.soft, P.fx, P.toast]) + ')');
+  P = pl({ outcome: 'use', window: 'turn' });
+  ok(!P.soft && P.fx === 'self' && P.tone === 'good', 'hoanno use (turn window): banner, good');
+  P = pl({ outcome: 'effect', what: 'defer', amt: 300, due: 6, left: 2, creditor: 1 });
+  ok(!P.soft && P.fx === 'self' && P.tone === 'good' && P.label === 'Hoãn nợ $300 (2 lượt)' && /hoãn khoản nợ \$300 với Yến, còn 2 lượt/.test(P.toast), 'hoanno defer: banner, good, label + toast (' + P.label + ' | ' + P.toast + ')');
+  P = pl({ outcome: 'effect', what: 'defer', amt: 300, left: 2, creditor: -1 });
+  ok(/với ngân hàng/.test(P.toast), 'hoanno defer: the bank as creditor');
+  P = pl({ outcome: 'effect', what: 'interest', due: 6, left: 2, loan: true, owed: 520, mort: 1 });
+  ok(P.soft === true && !P.coin && /tạm ngừng/.test(P.toast) && /2 lượt/.test(P.label), 'hoanno interest: a quiet toast (' + P.toast + ')');
+  for (const how of ['auto', 'manual']) {
+    P = pl({ outcome: 'effect', what: 'paid', amt: 300, creditor: 1, how });
+    ok(P.soft === true && P.coin === true && P.money.length === 0 && /trả xong khoản nợ đã hoãn \$300 cho Yến/.test(P.toast), 'hoanno paid ' + how + ': quiet line + coin chime, no double money (' + P.toast + ')');
+  }
+  P = pl({ outcome: 'effect', what: 'due', amt: 300, creditor: 1 });
+  ok(!P.soft && P.fx === 'self' && P.tone === 'bad' && P.stamps && P.stamps[0].text === 'TỚI HẠN' && /tới hạn, phải trả ngay/.test(P.toast), 'hoanno due: banner, bad, red stamp (' + P.toast + ')');
+  for (const what of ['expired', 'resume', 'clear']) {
+    P = pl({ outcome: 'effect', what, amt: 300, creditor: 1, why: 'repaid' });
+    ok(P.soft === true && !P.coin && P.tone === 'info' && P.toast && !/undefined|NaN/.test(P.toast + P.label), 'hoanno ' + what + ': quiet info line (' + P.toast + ')');
+  }
+  for (const what of ['defer', 'interest', 'paid', 'due', 'expired', 'resume', 'clear', 'weird']) {
+    const t = pl({ outcome: 'effect', what, amt: 120, left: 1, creditor: 0 });
+    ok(t.toast && t.label && !/Chi Thuật|undefined|NaN|\[object/.test(t.toast + t.label), 'hoanno ' + what + ': text is plain Vietnamese');
+  }
+  // the chips: from the engine's own `deferred` mark. left = own turns still to come before the due turn
+  const fake = (turns, mark) => ({ pl: [{ turns, fx: mark ? [mark] : [] }, { turns: 0, fx: [] }], round: 3 });
+  const m = { id: 'deferred', to: 1, amt: 300, why: 'rent', i: 5, turn: 6 };
+  let c = A.deferChip(fake(3, m), 0, nm);
+  ok(c && c.text === 'Nợ hoãn $300 · còn 2 vòng' && c.left === 2 && /Yến/.test(c.tip), 'deferChip: just deferred (turns 3, due 6): còn 2 vòng (' + (c && c.text) + ')');
+  ok(A.deferChip(fake(4, m), 0, nm).text === 'Nợ hoãn $300 · còn 1 vòng', 'deferChip: next turn còn 1 vòng');
+  ok(A.deferChip(fake(5, m), 0, nm).text === 'Nợ hoãn $300 · tới hạn lượt sau', 'deferChip: last grace turn says it falls due next turn');
+  ok(A.deferChip(fake(3, Object.assign({}, m, { amt: 0 })), 0, nm) === null && A.deferChip(fake(3, null), 0, nm) === null && A.deferChip(null, 0, nm) === null, 'deferChip: nothing pending / no mark / no state: no chip');
+  ok(A.deferChip(fake(3, Object.assign({}, m, { to: -1 })), 0, nm).tip.includes('ngân hàng'), 'deferChip: bank creditor in the tooltip');
+  ok(A.pauseChip(fake(3, Object.assign({}, m, { amt: 0 })), 0).text === 'lãi tạm ngừng · còn 2' && A.pauseChip(fake(5, Object.assign({}, m, { amt: 0 })), 0).text === 'lãi tạm ngừng · hết lượt sau' && A.pauseChip(fake(3, null), 0).text === 'lãi tạm ngừng', 'pauseChip: "lãi tạm ngừng · còn N", then "hết lượt sau", no mark: no number');
+  ok(A.deferState(fake(3, m), 0).left === 2 && A.deferState(fake(9, m), 0).left === 0, 'deferState: left never negative');
+}
 console.log(bad ? `FAILED ${bad} of ${checks} checks` : `OK ${checks} checks (${plans} plans, ${skillSteps} real skill steps in ${events} events)`);
 process.exit(bad ? 1 : 0);

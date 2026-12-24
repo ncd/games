@@ -35,7 +35,7 @@
   // use / effect / end: the short label of that outcome (string or fn(step, o)); a missing one falls back to the skill name. kind: see the header.
   const E = (kind, labels) => Object.freeze(Object.assign({ kind }, labels));
   const RAW = {
-    hoanno:    E('debt',          { use: 'Hoãn nợ', effect: st => HOANNO_WHAT(st) }), // ENG-5 / ENG-5c Hoãn Nợ (26): minimal entry (banner + text); the debt / interest chips and the button are UI follow-ups
+    hoanno:    E('debt',          { use: 'Hoãn nợ', effect: st => HOANNO_WHAT(st) }), // ENG-5 / ENG-5c Hoãn Nợ (26): labels per `what`; plan() calls hoannoPlan for the look; deferChip / pauseChip give the card chips (UI-HN)
     hoancot:   E('debt',          { effect: 'Bán đúng giá: 100% vốn', end: 'Hết bán đúng giá' }),
     bequan:    E('self-buff',     { use: 'Tàng Hình', effect: st => (st.what === 'invisible' ? WAIVE_TEXT(st) : 'Không bị mất tiền'), end: 'Hết tàng hình' }), // ENG-3: the holder moves as usual; the `effect` steps (what: 'invisible') say what was waived
     kimdan:    E('passive-money', { effect: st => 'Nhận lại ' + money(gain(st)) }),
@@ -180,6 +180,7 @@
       else P.fx = 'note';
       P.target = P.actor;
     }
+    if (id === 'hoanno') hoannoPlan(P, st);
     P.label = known ? TABLE[id].label(st, o) : generic(st, o);
     if (out === 'effect' && id === 'cuucung' && what === 'hot') { // ENG-4 Sốt Đất: the stopper pays more. Good news for the owner (sound), the payer gets a red "+x% THUÊ" stamp, plus one stamp per ticket / discount that only worked in part (`eased`)
       P.tone = 'good'; P.gain = st.gain > 0 ? st.gain : 0; P.hot = HOT_PCT(st);
@@ -219,6 +220,43 @@
     if (st.what === 'resume') return 'Lãi chạy lại';
     if (st.what === 'clear') return 'Hết hoãn nợ';
     return 'Hoãn nợ';
+  }
+  // UI-HN: the look of each Hoãn Nợ step. use: a toast in the debt window (the `defer` step that follows has the banner), a banner in the turn window (no `defer` follows); defer: banner, good news for the holder;
+  // interest / resume / expired / clear: one quiet toast line (no banner, no sound); paid: quiet toast + a coin chime (`coin`); due: banner + a red "TỚI HẠN" stamp, bad news (`tone: 'bad'`)
+  function hoannoPlan(P, st) {
+    P.target = null; P.tone = 'info';
+    if (P.outcome === 'use') { P.fx = 'self'; P.tone = 'good'; P.soft = st.window !== 'turn'; return; }
+    if (P.outcome !== 'effect') return;
+    switch (st.what) {
+      case 'defer': P.fx = 'self'; P.tone = 'good'; break;
+      case 'interest': P.tone = 'good'; P.soft = true; break;
+      case 'paid': P.tone = 'good'; P.soft = true; P.coin = true; break;
+      case 'due': P.fx = 'self'; P.tone = 'bad'; P.stamps = [{ code: 'due', text: 'TỚI HẠN', what: 'nợ hoãn' + (Number.isFinite(st.amt) ? ' ' + money(st.amt) : '') }]; break;
+      default: P.soft = true; // expired, resume, clear
+    }
+  }
+  // the public deferral state of a seat (the `deferred` mark of the skill state): { amt (0 = nothing pending), to, why, left, turn }; left = the holder's own turns still to come before the one it falls due on (0 = it falls due at the start of the next one)
+  function deferState(S, seat) {
+    try {
+      const P = S && S.pl && S.pl[seat], f = P && P.fx && P.fx.find(x => x.id === 'deferred');
+      if (!f) return null;
+      return { amt: f.amt > 0 ? f.amt : 0, to: Number.isInteger(f.to) ? f.to : -1, why: f.why || '', left: Math.max(0, f.turn - P.turns - 1), turn: f.turn };
+    } catch (e) { return null; }
+  }
+  const leftTxt = k => (k > 0 ? 'còn ' + k + ' vòng' : 'tới hạn lượt sau');
+  // chip of the player card while a fixed debt is pending: { text, tip } or null
+  function deferChip(S, seat, o) {
+    const d = deferState(S, seat);
+    if (!d || !(d.amt > 0)) return null;
+    const to = d.to >= 0 ? obj(o, d.to) || 'chủ nợ' : 'ngân hàng';
+    return { text: 'Nợ hoãn ' + money(d.amt) + ' · ' + leftTxt(d.left), left: d.left,
+      tip: 'Hoãn Nợ: khoản nợ ' + money(d.amt) + ' với ' + to + ' chưa bị trừ tiền, không tính lãi, không phải bán đất. Tự trả ở đầu lượt của người này khi đủ tiền, trả sớm được bất cứ lúc nào; ' + (d.left > 0 ? 'còn ' + d.left + ' lượt của họ rồi tới hạn.' : 'tới hạn ở đầu lượt kế tiếp của họ.') };
+  }
+  // chip on the loan / mortgage display while its interest is paused: { text, tip } (left = the grace left, same count as the debt chip)
+  function pauseChip(S, seat) {
+    const d = deferState(S, seat), left = d ? d.left : null;
+    return { text: 'lãi tạm ngừng' + (left === null ? '' : ' · ' + (left > 0 ? 'còn ' + left : 'hết lượt sau')), left,
+      tip: 'Hoãn Nợ: lãi khoản vay / thế chấp tạm ngừng' + (left === null ? '' : left > 0 ? ', còn ' + left + ' lượt của người vay' : ', hết ở đầu lượt kế tiếp của họ') + '; tiền gốc vẫn đến hạn như cũ, sau đó lãi chạy lại từ chỗ đã dừng.' };
   }
   const generic = (st, o) => (st && st.id ? nameOf(st.id, o) : 'Kỹ năng') + (st && st.outcome === 'end' ? ': kết thúc' : '');
   function toastOf(P, st, o) {
@@ -475,5 +513,5 @@
     return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : `ô nóng: đối thủ đầu tiên dừng ở đây trả thêm ${Math.round(par('cuucung', 'rentUp', 0.5) * 100)}% phí thuê (vé và giảm giá chỉ còn một nửa tác dụng), rồi ô nguội`}${left}`;
   }
 
-  return { KINDS, TABLE: Object.freeze(TABLE), recent, waiveLine, WAIVE_TEXT, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
+  return { KINDS, TABLE: Object.freeze(TABLE), recent, waiveLine, WAIVE_TEXT, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, deferState, deferChip, pauseChip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
 });

@@ -168,7 +168,7 @@
       expect: [{ id: 'dongsinh', outcome: 'effect' }, { id: 'hoancot', outcome: 'effect' }] });
   }
   {
-    // ENG-5 / ENG-5c (minimal scenarios: the engine path only; the debt / interest chips, the button in the debt popup and the countdown scenarios are a UI follow-up)
+    // ENG-5 / ENG-5c + UI-HN: the debt popup button (defer), the turn window (loan), payDefer (pay-early), the turn-start auto payment, the due turn and the creditor leaving
     const a = skill('hoanno', 'Chủ động: hoãn mọi khoản nợ vài lượt của bạn (không trả ngay, vay và thế chấp ngừng tính lãi); khi đang nợ, hoặc sau khi vừa vay.');
     a('defer', 'Hoãn khoản nợ', 'Đang nợ phí mà bán đất mới đủ trả: bấm hoãn thì chưa phải bán đất, chủ nợ chưa nhận tiền, không tính lãi.', 'use', {
       setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); }, expect: [{ id: 'hoanno', outcome: 'use' }, { id: 'hoanno', outcome: 'effect', what: 'defer' }],
@@ -177,6 +177,32 @@
       setup: h => { h.fitDebt('beyond', 20); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ k: 'bankrupt' }], expectNot: { id: 'hoanno' } });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút, vào bước nợ như thường.', 'run', {
       setup: h => { h.fitDebt('under', 20); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ k: 'debt' }], expectNot: { id: 'hoanno', outcome: 'effect' }, check: h => h.G.step === 'debt' && !h.usable('hoanno') });
+    // UI-HN: the life of a deferral, one scenario per way it ends. No computer plays (nothing could pay me by accident): `next` hands the turn to me (the seat before me ends its turn on a Landmark of its own),
+    // `quiet` ends my turn on a level-1 Landmark of mine
+    const hasMark = h => h.G.skills.pl[h.me].fx.some(f => f.id === 'deferred');
+    const pending = h => { const f = h.G.skills.pl[h.me].fx.find(x => x.id === 'deferred'); return f ? f.amt : null; };
+    const quiet = h => { h.own(h.pool[1], h.me, 1); h.rollTo(h.me, h.pool[1], 2, 3); };
+    const next = h => h.passTurnTo(h.me);
+    a('loan', 'Hoãn sau khi vay', 'Bạn vừa vay ngân hàng, chưa có nợ phải trả ngay: bấm hoãn để lãi khoản vay tạm ngừng vài lượt (thẻ của bạn hiện "lãi tạm ngừng").', 'run', {
+      setup: h => { h.G.loanOn = true; }, run: ph(h => h.ctl.doBorrow(h.me, 500), h => h.use('hoanno')),
+      expect: [{ id: 'hoanno', outcome: 'use' }, { id: 'hoanno', outcome: 'effect', what: 'interest' }], expectNot: { id: 'hoanno', what: 'defer' },
+      check: h => !!h.G.pl[h.me].loan.pause && hasMark(h) && pending(h) === 0 && !h.usable('hoanno') });
+    a('pay-early', 'Trả sớm', 'Hoãn xong, bạn có tiền: bấm "Trả nợ hoãn" để trả khoản nợ ngay (chủ nợ nhận tiền, hết hoãn).', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); },
+      run: ph(h => h.use('hoanno'), h => { h.cash(h.me, 3000); h.turnOf(h.me); }, h => h.ctl.apply(h.me, { t: 'payDefer' })),
+      expect: [{ id: 'hoanno', outcome: 'effect', what: 'defer' }, { id: 'hoanno', outcome: 'effect', what: 'paid' }, { k: 'pay' }], check: h => !hasMark(h) && h.G.step === 'roll' });
+    a('auto-pay', 'Tự trả đầu lượt', 'Hoãn xong, sang lượt sau bạn đã có đủ tiền: khoản nợ tự được trả ngay đầu lượt, không phải bán đất.', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); },
+      run: ph(h => h.use('hoanno'), h => h.cash(h.me, 3000), next),
+      expect: [{ id: 'hoanno', outcome: 'effect', what: 'defer' }, { id: 'hoanno', outcome: 'effect', what: 'paid' }], check: h => !hasMark(h) && h.G.step !== 'debt' });
+    a('due', 'Tới hạn mà vẫn thiếu tiền', 'Hết thời gian hoãn mà bạn vẫn không đủ tiền: khoản nợ tới hạn, bạn vào bước nợ như thường và không được hoãn lần nữa.', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); },
+      run: ph(h => h.use('hoanno'), next, quiet, next, quiet, next),
+      expect: [{ id: 'hoanno', outcome: 'effect', what: 'defer' }, { id: 'hoanno', outcome: 'effect', what: 'due' }, { k: 'debt' }], expectNot: { id: 'hoanno', what: 'paid' }, check: h => h.G.step === 'debt' && !h.usable('hoanno') });
+    a('expired', 'Chủ nợ bị loại', 'Chủ nợ phá sản trong lúc bạn đang được hoãn: khoản nợ chờ trả được xóa, không ai nhận tiền.', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); },
+      run: ph(h => h.use('hoanno'), h => { h.turnOf(h.P); h.cash(h.P, 0); h.G.step = 'debt'; h.G.debt = { amt: 99999, to: -1, why: 'tax' }; h.ctl.doBankrupt(h.P); }, next),
+      expect: [{ id: 'hoanno', outcome: 'effect', what: 'defer' }, { k: 'bankrupt' }, { id: 'hoanno', outcome: 'effect', what: 'expired' }], check: h => pending(h) === null || pending(h) === 0 });
   }
   {
     const a = skill('bequan', 'Chủ động, đi như thường: trong lượt đi đó không dính bẫy, phí, tiền thuê, thuế, Côn Đảo, thẻ phạt; không mua lại được đất đã có chủ.');

@@ -421,11 +421,11 @@
     }),
 
     hoanno: (p, h) => ({
-      summary: `Bấm để hoãn mọi khoản nợ của bạn ${turns(p.rounds)}: không trả ngay, không tính lãi.`,
+      summary: `Bấm để hoãn mọi khoản nợ của bạn trong ${turns(p.rounds)}: không trả ngay, không tính lãi.`,
       when: `Bạn tự bấm trong lượt của mình, khi bị nợ (trước khi bán đất hay phá sản), hoặc khi đang có khoản vay ngân hàng hay đất thế chấp (ví dụ ngay sau khi vừa vay).`,
       effect: `Mọi khoản nợ hiện có của bạn được hoãn cùng lúc, trong ${turns(p.rounds)} của bạn. Nợ phải trả (phí thuê, thuế, tiền phạt): chưa bị trừ tiền, không bán đất, không tính lãi, chủ nợ chưa nhận đồng nào; khoản này tự được trả ở đầu lượt của bạn khi đủ tiền, hoặc bạn trả sớm bất cứ lúc nào. Khoản vay ngân hàng và đất thế chấp: tạm ngừng tính lãi, tiền gốc vẫn đến hạn như cũ. Hết ${turns(p.rounds)}, đến đầu lượt thứ ${p.rounds + 1}, khoản nợ phải trả đến hạn (vẫn thiếu tiền thì phải bán đất hay phá sản như thường) và lãi chạy lại từ chỗ đã dừng.`,
       numbers: [`Thời gian hoãn: ${turns(p.rounds)} của bạn (đến hạn ở đầu lượt thứ ${p.rounds + 1})`],
-      limits: ['Chỉ dùng được khi bạn chưa đang được hoãn: trả hết mọi khoản đã hoãn thì mới có thể dùng lại (và kỹ năng phải hồi xong).'],
+      limits: ['Chỉ dùng được khi không đang được hoãn: trả hết mọi khoản đã hoãn thì mới có thể dùng lại (và kỹ năng phải hồi xong).'],
       targets: null,
       notes: [
         'Không dùng được khi bán hết đất và vay tối đa vẫn không đủ trả: khi đó bạn phá sản ngay như thường.',
