@@ -186,7 +186,7 @@
       when: 'Sau khi xúc xắc đã rơi, trước khi đi. Dùng được ở bất kỳ lần tung nào trong lượt, kể cả lần tung thêm sau khi ra đôi. Không dùng được khi đang ở Côn Đảo.',
       effect: 'Tung lại cả hai viên xúc xắc một lần. Kết quả mới là kết quả bắt buộc phải dùng.',
       numbers: [],
-      limits: [`Tối đa ${times(p.uses)} mỗi vòng (vòng tính từ lần bạn đi qua ô Bắt Đầu này đến lần kế tiếp). Giới hạn tính chung cho mọi lần tung trong lượt.`],
+      limits: ['Giới hạn tính chung cho mọi lần tung trong lượt.'],
       targets: null,
       notes: [
         'Mọi hệ quả của xúc xắc (ra đôi, ba đôi liền bị vào Côn Đảo, thưởng của Ngộ Không, đếm lượt của Tay Đua) chỉ tính trên kết quả CUỐI CÙNG.',

@@ -125,7 +125,7 @@ G.seats[s].team = 0..3                           // Team Mode only
 G.pl[s].sk = {
   ids: ['kimdan', 'sucdia'],                     // the 2 selected skills
   used: { sucdia: 1 },                           // uses this match
-  lapUsed: { thoikhong: 3 },                     // lap (P.laps) of the last use, for "once per lap"
+  lapUsed: { thienhang: 3 },                     // lap (P.laps) of the last use, for "once per lap" (thienhang only since P1b)
   fx: [ /* active effects on this player */ ]    // e.g. { id: 'mirror' }, { id: 'shield' }, { id: 'rentUp', x: 1.2 },
                                                  // { id: 'freeze', until }, { id: 'seal', until }, { id: 'zen', until }, ...
 }
@@ -179,7 +179,7 @@ order; ★ = new skill (replaces an overlapping one).
 
 **Limit wording since P1 (2026-12-24):** every limit written `N/match` below is now `N` stored charges that RECHARGE: a spent charge returns `rechargeRounds` table rounds after
 the round of the use (8; control skills 10), or after `rechargeLate` rounds (4; control 5) when the use was in round `lateRound` (20) or later (decision of the approver, `docs/design/pacing/decisions.md`
-§2b; rule, table and files in `docs/design/skills-engine-integration.md` §9.12). Hoán Cốt "the first debt" reads "one charge per debt". Not changed: thoikhong and thienhang (per lap),
+§2b; rule, table and files in `docs/design/skills-engine-integration.md` §9.12). Hoán Cốt "the first debt" reads "one charge per debt". Đổi Vận (`thoikhong`) moved to the same kind in P1b (2026-12-24): 6 rounds, 3 from round 20, one charge (`docs/design/skills-engine-integration.md` §9.12, pacing decisions §R2.4). Not changed: thienhang (per lap),
 nhatban (per colour group), mailo and tamlinh (no limit).
 
 ### Group 1 – Sinh tồn & phòng thủ
@@ -253,7 +253,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Effect: instead of rolling, move 1–4 squares forward (normal move: salary, tolls, traps).
 - Counts as a non-double move. Character dice effects (Tay Đua, Vũ Công, Ngộ Không) do not apply.
 
-**10 Thời Không Nghịch Chuyển** (`thoikhong`, active, once per lap, window `dice`)
+**10 Thời Không Nghịch Chuyển** (`thoikhong`, active, 1 charge that recharges after 6 rounds, 3 from round 20 (P1b; was once per lap), window `dice`)
 - Effect: reroll both dice once. The new result must be used.
 - Not in jail.
 - Every dice-based consequence (doubles, triple doubles to Côn Đảo, Ngộ Không bonus, Tay Đua

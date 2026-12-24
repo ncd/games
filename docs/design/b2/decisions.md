@@ -59,7 +59,7 @@ cuucung) are **not** judged balanced: they are unmeasured until V5.
    is played as the first step of Q4; until then compare runs must take both sides from the current engine, not from stored B2 run dirs. `balance/HISTORY.md`: entry `banker-rate-25 - accepted` with the measured numbers.
 6. Not in Q1: any other `BALANCE` key.
 
-**Q2. Đổi Vận variant (design in §4)**: registry + engine support for a non-default variant, candidate file, measurement. The default game does not change in Q2.
+**Q2. Đổi Vận variant (design in §4)** — **RESOLVED 2026-12-24 (approver, `docs/design/pacing/decisions.md` §R2.4): the `match` variant is dropped; Đổi Vận moves to the `recharge` limit kind, 6 rounds / 3 from round 20, 1 charge, as the default rule (task P1b: registry, generated text, tests, skillsim; measured lift hex Solo +11.6 -> +7.0 pp, square Solo +12.5 -> +9.4 pp; `docs/design/skills-engine-integration.md` §9.12 P1b note).** Original scope: registry + engine support for a non-default variant, candidate file, measurement.
 
 **Q3. Apply mailo-toll-6** (after its preconditions): `tycoon-skills/skills.js` (`tollRate` default 0.1 -> 0.06, keep the range), `tycoon-skills/texts.js` (arrives with the text unit, not in the repo at this commit),
 the rules hub, the skill picker / tooltip (`docs/design/team-skills.md` §8 checklist, skill-text sync), `tycoon-skills/test/skills.js`, `tycoon-skills/test/texts.js` (same unit),

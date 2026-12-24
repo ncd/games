@@ -129,7 +129,7 @@ for (const board of BOARDS) {
       const r = runGame(T3, { seed, seats: botSeats(T3, 4), maxRound: 40, opts: { skills: true, mortOn: true, aucOn: true, loanOn: true }, onReject: () => fail(`${W} seed ${seed}: refused action`),
         onCommit: (ev, G) => { for (const x of ev.steps || []) if (x.k === 'skill') {
           const k = x.id + '|' + x.s;
-          if (x.outcome === 'use') { uses++; if (last[k] !== undefined && G.round - last[k] < 4 && K.REGISTRY.byId[x.id].limit.per === 'recharge' && K.REGISTRY.byId[x.id].limit.n === 1) fail(`${W} seed ${seed}: ${k} used twice within ${G.round - last[k]} rounds`); }
+          if (x.outcome === 'use') { uses++; if (last[k] !== undefined && G.round - last[k] < K.REGISTRY.byId[x.id].limit.late && K.REGISTRY.byId[x.id].limit.per === 'recharge' && K.REGISTRY.byId[x.id].limit.n === 1) fail(`${W} seed ${seed}: ${k} used twice within ${G.round - last[k]} rounds`); }
           if (x.outcome === 'use' || (x.outcome === 'effect' && x.what !== 'recharge' && K.REGISTRY.byId[x.id].kind === 'passive')) last[k] = G.round; // a use, or the effect step of a passive that spent a charge
           if (x.what === 'recharge') { rc++; ok(x.n >= 1 && x.n <= K.REGISTRY.byId[x.id].limit.n && x.outcome === 'effect', `${W} seed ${seed}: recharge step shape ${JSON.stringify(x)}`); if (last[k] === undefined) fail(`${W} seed ${seed}: recharge of ${k} before any use`); else again++; }
         } } });

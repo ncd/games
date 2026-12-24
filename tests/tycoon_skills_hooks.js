@@ -865,11 +865,11 @@ for (const board of BOARDS) {
     refused(p, 0, { t: 'skill', id: 'phongtoa', target: 3 }, `${W} uses = 2: third refused`);
     // an unknown intent shape never throws
     for (const bad of [null, undefined, 5, 'skill', [], { t: 'skill', id: {} }]) { const before = snap(h.G); h.ctl.apply(0, bad); ok(snap(h.G) === before, `${W} apply(${JSON.stringify(bad)}) changed G`); }
-    // the per-lap counter resets at the lap hook: spend a per-lap skill (S1) and pass Start
-    const l = mk(T, { n: 2, picks: [['thoikhong', 'dinhthan'], null] });
-    ok(K.spend(l.S, REG, 0, 'thoikhong', { window: 'dice' }) && K.usesLeft(l.S, REG, 0, 'thoikhong') === 0, `${W} per-lap use spent`);
+    // the per-lap counter resets at the lap hook: spend a per-lap skill (S1, thienhang since P1b) and pass Start
+    const l = mk(T, { n: 2, picks: [['thienhang', 'dinhthan'], null] });
+    ok(K.spend(l.S, REG, 0, 'thienhang') && K.usesLeft(l.S, REG, 0, 'thienhang') === 0, `${W} per-lap use spent`);
     rollTo(l, 0, 0);
-    ok(K.usesLeft(l.S, REG, 0, 'thoikhong') === 1 && l.S.pl[0].laps === 1, `${W} the lap hook resets per-lap counters`);
+    ok(K.usesLeft(l.S, REG, 0, 'thienhang') === 1 && l.S.pl[0].laps === 1, `${W} the lap hook resets per-lap counters`);
   }
   {
     // every invalid same-kind target (Q3): freeze, lock, seal, rentUp, salaryCut, trap, ward, mirror

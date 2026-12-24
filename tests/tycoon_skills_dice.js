@@ -131,7 +131,7 @@ for (const board of BOARDS) {
     eq(bad.G.roll && bad.G.roll.power, null, `${W} an out-of-range power is stored as null`);
   }
 
-  // ═══ 2. Thời Không: reroll, same power, no parity card, P.rolls once, once per lap ═══
+  // ═══ 2. Thời Không: reroll, same power, no parity card, P.rolls once, recharges 6 / 3 rounds (P1b) ═══
   {
     const h = mk(T, { picks: [['thoikhong', 'bequan']] }), P = h.G.pl[0], c0 = P.cash;
     throwAt(h, 0, [1, 3], { par: 'even' });
@@ -147,12 +147,14 @@ for (const board of BOARDS) {
     ok(h.S.pl[0].used.thoikhong === 1 && h.metrics.filter(e => e.id === 'thoikhong' && e.kind === 'use').length === 1, `${W} one use, one telemetry event`);
     ok(T.stepMs({ k: 'skill', outcome: 'use', d: [2, 3] }) === T.stepMs({ k: 'dice' }), `${W} a reroll lasts as long as a throw`);
     void c0;
-    // once per lap: the next roll of the same lap opens nothing; after passing Start it opens again
+    // recharge: the next roll in the same round opens nothing; 6 rounds after the use (round < 20) it opens again
     throwAt(h, 0, [1, 2]);
-    ok(h.G.step !== 'dice', `${W} once per lap: no second reroll in the same lap`);
-    P.laps++; K.tickLap(h.S, 0, P.laps);
+    ok(h.G.step !== 'dice', `${W} spent: no second reroll before the charge is back`);
+    h.G.round += 5; h.S.round = h.G.round; K.tickRound(h.S, h.G.round); throwAt(h, 0, [1, 2]);
+    ok(h.G.step !== 'dice', `${W} still spent 5 rounds after the use (6 are needed)`);
+    h.G.round += 1; h.S.round = h.G.round; K.tickRound(h.S, h.G.round);
     throwAt(h, 0, [1, 2]);
-    ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'thoikhong' }), `${W} once per lap: usable again after passing Start`);
+    ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'thoikhong' }), `${W} usable again 6 rounds after the use`);
     // not in Côn Đảo: a jail double does not open it
     const j = mk(T, { picks: [['thoikhong', 'bequan']] });
     throwAt(j, 0, [2, 2], { jail: 1 });
@@ -532,15 +534,15 @@ for (const board of BOARDS) {
 // ═══ 10c. use limits, also across the extra rolls of one turn (decided 2026-12-23) ═══
 for (const board of BOARDS) {
   const T = load(board), W = `[${board}]`;
-  // Thời Không once per lap, across the extra rolls
+  // Thời Không: one charge, across the extra rolls
   let h = mk(T, { picks: [['thoikhong', 'bequan']] });
   throwAt(h, 0, [3, 3]); h.rng.queue.dice = [0, 0]; accepts(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} reroll on the first roll`);
   ok(h.G.again === true && h.G.doubles === 1 && h.G.step !== 'dice', `${W} the rerolled double gives an extra roll`);
   const doubles = h.G.doubles; throwAt(h, 0, [2, 2], { again: true, doubles });
   ok(h.G.step !== 'dice' && h.S.pl[0].used.thoikhong === 1, `${W} Thời Không: no second use on the extra roll of the same lap`);
-  h.S.pl[0].laps++; h.G.pl[0].laps++; K.tickLap(h.S, 0, h.G.pl[0].laps);
+  h.G.round += 6; h.S.round = h.G.round; K.tickRound(h.S, h.G.round);
   throwAt(h, 0, [2, 2], { again: true, doubles: 1 });
-  ok(h.G.step === 'dice', `${W} Thời Không: usable on an extra roll once the lap changed`);
+  ok(h.G.step === 'dice', `${W} Thời Không: usable on an extra roll once the charge is back`);
   // used on the second roll, refused on the third
   h = mk(T, { picks: [['thoikhong', 'bequan']] }); throwAt(h, 0, [3, 4], { again: true, doubles: 1 }); h.rng.queue.dice = [1, 1]; accepts(h, 0, { t: 'skill', id: 'thoikhong' }, `${W} reroll on the second roll`);
   throwAt(h, 0, [4, 4], { again: true, doubles: 2 }); ok(h.G.step !== 'dice' && h.G.pl[0].jail === 1, `${W} the third double after a used Thời Không is the island`);
@@ -555,7 +557,7 @@ for (const board of BOARDS) {
   for (let o = 0; o <= 3; o++) refused(h, 0, { t: 'skill', id: 'nguctrung', opt: o }, `${W} Ngục Trung used up, opt ${o}`);
   exactDice(h, 0, `${W} Ngục Trung used up`);
   // refused intents leave no trace: wrong stage / operands / limits (a snapshot of G and of the log)
-  h = mk(T, { picks: [['thoikhong', 'thienco']] }); throwAt(h, 0, [1, 2]); exhaust(h.S, 0, 'thienco'); h.S.pl[0].lapUsed.thoikhong = { lap: 0, n: 1 };
+  h = mk(T, { picks: [['thoikhong', 'thienco']] }); throwAt(h, 0, [1, 2]); exhaust(h.S, 0, 'thienco'); exhaust(h.S, 0, 'thoikhong');
   ok(h.G.step === 'dice', `${W} (forced open)`);
   for (const a of [{ t: 'skill', id: 'thoikhong' }, { t: 'skill', id: 'thienco', opt: 1 }, { t: 'skill', id: 'thienco', opt: -1 }]) refused(h, 0, a, `${W} limit reached: ${key(a)}`);
   eq(h.T.legalActions(h.G, 0), [{ t: 'go' }], `${W} limits reached: only go`);

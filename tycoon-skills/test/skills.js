@@ -36,7 +36,7 @@ eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
 const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 2], nhatban: ['group', 1], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
-  sucdia: ['recharge', 1], thoikhong: ['lap', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
+  sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
   diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1] };
 const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
@@ -65,7 +65,7 @@ const PARAMS = {
 };
 // recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
 for (const id of R.ids) {
-  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
+  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : id === 'thoikhong' ? { rechargeRounds: 6, rechargeLate: 3, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
   eq(R.byId[id].params, Object.assign({}, PARAMS[id], rc), `${id} params`);
   if (rc.lateRound) eq(R.byId[id].limit, { per: 'recharge', n: PARAMS[id].uses, every: rc.rechargeRounds, late: rc.rechargeLate, from: 20 }, `${id}: limit carries the recharge numbers`);
 }
@@ -143,14 +143,15 @@ const clone = x => JSON.parse(JSON.stringify(x));
   S = K.newState(R3, { mode: 'solo', v0: 1500, picks: [['bequan', 'dinhthan']] }); at(S, 10); K.spend(S, R3, 0, 'bequan', { window: 'roll' }); eq(K.nextCharge(S, 0, 'bequan'), 12, 'candidate: used at 10 -> 12');
   for (const [k, v] of [['rechargeRounds', 0], ['rechargeRounds', 41], ['rechargeRounds', 2.5], ['rechargeLate', 0], ['lateRound', 100], ['lateRound', 0]]) throws(() => K.withSkillParams({ bequan: { params: { [k]: v } } }), `${k} = ${v} refused`, /outside|integer/);
   throws(() => K.withSkillParams({ mailo: { params: { rechargeRounds: 5 } } }), 'a skill that does not recharge has no recharge params', /unknown param/);
-  throws(() => K.withSkillParams({ thoikhong: { params: { lateRound: 5 } } }), 'thoikhong (per lap) has no recharge params', /unknown param/);
+  throws(() => K.withSkillParams({ thienhang: { params: { lateRound: 5 } } }), 'thienhang (per lap) has no recharge params', /unknown param/);
+  ok(K.withSkillParams({ thoikhong: { params: { lateRound: 5 } } }).byId.thoikhong.params.lateRound === 5, 'thoikhong (Đổi Vận, P1b) takes the recharge params');
   // state stays JSON-clean, and untouched until a recharging skill is used
   S = mk([['bequan', 'dinhthan']]); ok(!('rc' in S.pl[0]), 'no rc key before the first use (state of a game without a use is unchanged)');
   K.spend(S, R, 0, 'bequan', { window: 'roll' }); eq(JSON.parse(JSON.stringify(S)), S, 'JSON round trip with rc');
   // the used counter keeps counting total uses (statistics) while charges come back
   S = mk([['bequan', 'dinhthan']]); at(S, 1); K.spend(S, R, 0, 'bequan', { window: 'roll' }); at(S, 9); S.pl[0].rollSkill = false; K.spend(S, R, 0, 'bequan', { window: 'roll' }); eq(S.pl[0].used.bequan, 2, 'two uses counted over the match');
   // a seat without state / a skill without recharge: nextCharge is null
-  eq([K.nextCharge(S, 9, 'bequan'), K.nextCharge(S, 0, 'mailo'), K.nextCharge(S, 0, 'thoikhong')], [null, null, null], 'nextCharge null when there is nothing to wait for');
+  eq([K.nextCharge(S, 9, 'bequan'), K.nextCharge(S, 0, 'mailo'), K.nextCharge(S, 0, 'thienhang')], [null, null, null], 'nextCharge null when there is nothing to wait for');
 }
 {
   const S = mk([['kimdan', 'sucdia'], ['thoikhong', 'nhatban'], ['mailo', 'thienhang'], null]);
@@ -173,13 +174,18 @@ const clone = x => JSON.parse(JSON.stringify(x));
   // recharge: kimdan (2 charges, 8 rounds, round 0 here)
   eq([K.usesLeft(S, R, 0, 'kimdan'), K.nextCharge(S, 0, 'kimdan')], [0, 8], 'kimdan spent at round 0 is due at round 8');
   // per lap
-  ok(K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'thoikhong in the dice window');
-  ok(K.spend(S, R, 1, 'thoikhong', { window: 'dice' }) && !K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'once in lap 0');
-  K.tickLap(S, 1, 1); ok(K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'available again in lap 1');
-  eq(S.pl[1].lapUsed, {}, 'stale lap counters are dropped');
-  ok(K.spend(S, R, 1, 'thoikhong', { window: 'dice' }) && !K.spend(S, R, 1, 'thoikhong', { window: 'dice' }), 'once in lap 1');
-  eq(S.pl[1].used.thoikhong, 2, 'total uses are still counted');
-  throws(() => K.tickLap(S, 1, 0), 'laps cannot go back');
+  // (thienhang is the only skill left on the per-lap kind since P1b moved thoikhong to recharge)
+  const SL = mk([['thienhang', 'nhatban'], null, null, null]);
+  ok(K.canUse(SL, R, 0, 'thienhang'), 'thienhang is usable');
+  ok(K.spend(SL, R, 0, 'thienhang') && !K.canUse(SL, R, 0, 'thienhang'), 'once in lap 0');
+  K.tickLap(SL, 0, 1); ok(K.canUse(SL, R, 0, 'thienhang'), 'available again in lap 1');
+  eq(SL.pl[0].lapUsed, {}, 'stale lap counters are dropped');
+  ok(K.spend(SL, R, 0, 'thienhang') && !K.spend(SL, R, 0, 'thienhang'), 'once in lap 1');
+  eq(SL.pl[0].used.thienhang, 2, 'total uses are still counted');
+  // thoikhong (Đổi Vận) recharges 6 / 3 from round 20 (decision 2026-12-24 §R2.4)
+  ok(K.spend(S, R, 1, 'thoikhong', { window: 'dice' }) && !K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'thoikhong spent');
+  eq(K.nextCharge(S, 1, 'thoikhong'), 6, 'thoikhong used in round 0 is back in round 6');
+  throws(() => K.tickLap(SL, 0, 0), 'laps cannot go back');
   // once per colour group
   throws(() => K.canUse(S, R, 1, 'nhatban'), 'group limit needs a group');
   ok(K.spend(S, R, 1, 'nhatban', { group: 3 }), 'group 3 pays once');

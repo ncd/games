@@ -64,7 +64,8 @@ rejects(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 0 } 
 rejects(with_({ overrides: { skills: { thienco: { params: { rechargeLate: 41 } } } } }), /outside/, 'rechargeLate above its range');
 rejects(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 2.5 } } } } }), /integer/, 'rechargeRounds must be a whole number');
 rejects(with_({ overrides: { skills: { mailo: { params: { rechargeRounds: 5 } } } } }), /unknown param/, 'mailo does not recharge');
-rejects(with_({ overrides: { skills: { thoikhong: { params: { lateRound: 5 } } } } }), /unknown param/, 'thoikhong (per lap) does not recharge');
+rejects(with_({ overrides: { skills: { thienhang: { params: { lateRound: 5 } } } } }), /unknown param/, 'thienhang (per lap) does not recharge');
+ok(with_({ overrides: { skills: { thoikhong: { params: { rechargeRounds: 5, rechargeLate: 2 } } } } }).ok, 'thoikhong (Đổi Vận, P1b) recharges: its params are accepted');
 // no skill declares a variant yet, so an accepted effect candidate cannot be written; the rules around it are checked here
 rejects(with_({ kind: 'effect' }), /needs at least one skill whose variant changes/, 'effect candidate without a variant');
 

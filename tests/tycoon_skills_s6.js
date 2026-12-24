@@ -200,7 +200,7 @@ for (const board of BOARDS) {
     const sd = P('sucdia'), tk = P('thoikhong'), tc = P('thienco');
     eq([sd.uses, sd.minSteps, sd.maxSteps, tk.uses, tc.uses, tc.delta, tc.minMove], [1, 1, 4, 1, 1, 1, 1], `${W} registry numbers of skills 9 / 10 / 11`);
     const R = T.SKILLS.byId;
-    eq([R.sucdia.limit.per, R.thoikhong.limit.per, R.thienco.limit.per, R.dihinh.limit.per], ['recharge', 'lap', 'recharge', 'recharge'], `${W} limits: 9 / 11 / 12 recharge (8 / 4 rounds), 10 once per lap`);
+    eq([R.sucdia.limit.per, R.thoikhong.limit.per, R.thienco.limit.per, R.dihinh.limit.per], ['recharge', 'recharge', 'recharge', 'recharge'], `${W} limits: 9 / 11 / 12 recharge (8 / 4 rounds), 10 recharge (6 / 3 rounds, P1b)`);
     eq([R.sucdia.window, R.thoikhong.window, R.thienco.window, R.dihinh.window], [['roll'], ['dice'], ['dice'], ['roll']], `${W} windows`);
     // Súc Địa: every opt moves exactly opt squares, with salary at Start and no dice
     for (let k = sd.minSteps; k <= sd.maxSteps; k++) {

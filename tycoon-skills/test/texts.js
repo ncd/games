@@ -128,8 +128,9 @@ for (const id of T.ids()) {
   ok(lim('dinhthan').includes('Hồi lại sau 10 vòng kể từ vòng dùng; nếu dùng từ vòng 20 trở đi thì sau 5 vòng.'), 'dinhthan (control class): 10 / 5');
   const c = T.get('kimdan', { params: { rechargeRounds: 6, rechargeLate: 3, lateRound: 25 } }).limits.join(' ');
   ok(c.includes('Hồi lại sau 6 vòng kể từ vòng dùng; nếu dùng từ vòng 25 trở đi thì sau 3 vòng.') && c.includes('giữ được tối đa 2 lượt cùng lúc'), 'kimdan (2 charges): numbers follow the params, each charge has its own clock');
+  ok(lim('thoikhong').includes('Hồi lại sau 6 vòng kể từ vòng dùng; nếu dùng từ vòng 20 trở đi thì sau 3 vòng.') && !/mỗi vòng/.test(lim('thoikhong')), 'thoikhong (Đổi Vận): recharge sentence 6 / 3 / 20, no per-lap wording');
   ok(!/một/.test(lim('bequan') + c), 'no word number next to the digits');
-  for (const id of ['mailo', 'thoikhong', 'thienhang', 'nhatban', 'tamlinh']) ok(!/Hồi lại sau/.test(lim(id)), id + ': no recharge sentence (not a recharging skill)');
+  for (const id of ['mailo', 'thienhang', 'nhatban', 'tamlinh']) ok(!/Hồi lại sau/.test(lim(id)), id + ': no recharge sentence (not a recharging skill)');
   for (const id of T.ids()) { const rc = R.byId[id].limit.per === 'recharge'; ok(rc === /Hồi lại sau/.test(lim(id)), id + ': recharge sentence exactly for recharging skills'); }
 }
 // no "stack" / "only once" claim next to a limit of 1: scan every skill at default and at uses = 2 for contradictions

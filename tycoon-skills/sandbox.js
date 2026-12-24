@@ -285,10 +285,10 @@
     a('used', 'Hết lượt dùng', 'Dùng một lần mỗi ván: lần hai nút mờ.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me)), expect: { id: 'sucdia', outcome: 'use', times: 1 }, check: h => !h.usable('sucdia') });
   }
   {
-    const a = skill('thoikhong', 'Chủ động: sau khi tung xúc xắc, tung lại cả hai viên (một lần mỗi vòng quanh bàn, không dùng được trong Côn Đảo).');
+    const a = skill('thoikhong', 'Chủ động: sau khi tung xúc xắc, tung lại cả hai viên (hồi lại sau 6 vòng, từ vòng 20 sau 3 vòng; không dùng được trong Côn Đảo).');
     const R = h => h.throw(h.me, 1, 3);
     a('reroll', 'Tung lại', 'Xúc xắc đã ra, chạm kỹ năng để tung lại cả hai viên.', 'dice', { run: R, expect: { id: 'thoikhong', outcome: 'use' } });
-    a('once-lap', 'Một lần mỗi vòng', 'Dùng rồi, lần tung kế trong cùng vòng không còn: không mở bước xúc xắc.', 'run', { keepUses: true, why: MS.used, run: ph(R, h => h.use('thoikhong'), h => h.turnOf(h.me), R), expect: { id: 'thoikhong', outcome: 'use', times: 1 }, check: h => h.G.step !== 'dice' });
+    a('once-lap', 'Chưa hồi lại', 'Dùng rồi, lần tung kế (chưa đủ 6 vòng) chưa hồi lại: không mở bước xúc xắc.', 'run', { keepUses: true, why: MS.used, run: ph(R, h => h.use('thoikhong'), h => h.turnOf(h.me), R), expect: { id: 'thoikhong', outcome: 'use', times: 1 }, check: h => h.G.step !== 'dice' });
     a('jail', 'Trong Côn Đảo', 'Đang ở Côn Đảo, tung ra đôi: không dùng được Đổi Vận, nên không mở bước xúc xắc.', 'run', { setup: h => h.jail(h.me), run: h => h.throw(h.me, 3, 3), expectNot: { id: 'thoikhong' }, check: h => h.G.step !== 'dice' });
     a('then-thienco', 'Kết hợp Thần Xúc Xắc', 'Có cả Đổi Vận và Thần Xúc Xắc: tung lại rồi chỉnh ±1.', 'run', { setup: h => h.skills(h.me, ['thoikhong', 'thienco']), run: ph(R, h => h.use('thoikhong'), h => h.use('thienco', { opt: 1 })), expect: [{ id: 'thoikhong', outcome: 'use' }, { id: 'thienco', outcome: 'use' }] });
   }
