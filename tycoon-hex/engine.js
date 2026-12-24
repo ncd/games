@@ -400,7 +400,12 @@ function netWorth(G, s) {
   if (G.pl[s].out) return 0;
   let v = G.pl[s].cash;
   for (const i of PROPS) if (G.props[i].owner === s) v += invested(G, i);
-  return v + mortNet(G, s) - loanNet(G, s);
+  return v + mortNet(G, s) - loanNet(G, s) - pendingDebt(G, s);
+}
+// ENG-5 Hoãn Nợ: the amount a seat still owes on its deferred debt (a liability for the net worth: the tax base, the ranking at the time limit)
+function pendingDebt(G, s) {
+  const S = G.skills, P = S && S.pl && S.pl[s], m = P && P.fx.find(f => f.id === 'deferred');
+  return m ? m.amt : 0;
 }
 // thế chấp: người vay còn nợ ngân hàng khoản vay
 function mortNet(G, s) {
@@ -662,6 +667,11 @@ function mateOf(G, s) {
   if (t < 0) return null;
   for (const o of SEATS) if (o !== s && G.seats[o] && !G.pl[o].out && teamOf(G, o) === t) return o;
   return null;
+}
+// ENG-5 Hoãn Nợ: the pending (deferred) debt of seat s, the `deferred` mark { to, amt, why, i, turn }, or null. The money is not moved until it is paid: the creditor receives nothing before
+function deferOf(G, s) {
+  const S = sk(G), P = S && S.pl[s];
+  return (P && P.fx.find(f => f.id === 'deferred')) || null;
 }
 // Tàng Hình (2, ENG-3): seat s is invisible NOW = it is s's own turn and the turn is one of the move turns of its zen mark. A foe's turn never sees the aura at work. Skills off: false
 const invisNow = (G, s) => { const S = sk(G); return !!S && G.phase === 'play' && G.turn === s && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s); };
@@ -1031,6 +1041,7 @@ function legalActions(G, s) {
   if (at('roll', 'end')) for (const i of PROPS) { const m = G.props[i].mort; if (m && G.props[i].owner === s && P.cash >= mortBack(m, G.round)) out.push({ t: 'redeem', i }); }
   if (at('roll', 'jail', 'end', 'debt') && canBorrow(G, s)) for (const amt of LOAN_PKGS) out.push({ t: 'borrow', amt });
   if (at('roll', 'jail', 'end') && P.loan && P.cash >= loanOwed(P.loan, G.round)) out.push({ t: 'repay' });
+  if (sk(G) && at('roll', 'end')) { const m = deferOf(G, s); if (m && P.cash >= m.amt && (m.to < 0 || (G.seats[m.to] && !G.pl[m.to].out))) out.push({ t: 'payDefer' }); } // ENG-5: pay the pending Hoãn Nợ debt early
   if (sk(G)) out.push(...legalSkills(G, s)); // optional skills (S2-C)
   return out;
 }
@@ -1675,11 +1686,23 @@ function payRent(s, i, steps) {
 // (SK.hookOrder), each skill at most once per debt: 1 Đồng Sinh Cộng Tử: the teammate (still in the game, unsealed, use left) pays up to capV0 x V0 (r10) and the seat receives passRate of it (lossy, SK.aidAmounts: at most the
 // shortfall, the helper pays the least that gives it, within its own cash); a transfer of 0 spends nothing; if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
 // use is spent on this debt even if nothing is sold afterwards (O11) and s carries the fullSale mark until clearFullSale. Skill money fires no payment hook (anti-loop)
-function debtAid(s, amt, steps) {
+function debtAid(s, amt, steps, defer) {
   const S = sk(G), P = G.pl[s];
-  if (!S || P.out) return;
+  if (!S || P.out) return false;
   for (const id of SK.hookOrder(REG, 'debt')) {
-    if (P.cash >= amt) return;
+    if (P.cash >= amt) return false;
+    if (id === 'hoanno') {
+      // ENG-5 Hoãn Nợ: first of the hook (prio 125). Only a forced payment (charge() passes `defer`, a loan due does not), only one pending debt per seat, and only a debt that can still be
+      // settled by selling / borrowing (an unpayable one goes bankrupt now, as before). A sealed holder is only told (lockedNote) once everything else says the skill would fire
+      if (!defer || deferOf(G, s) || liquid(G, s) + (canBorrow(G, s) ? LOAN_PKGS[LOAN_PKGS.length - 1] : 0) < amt) continue;
+      if (lockedNote(G, 'hoanno', s, steps)) continue;
+      if (!SK.canUse(S, REG, s, 'hoanno') || !SK.spend(S, REG, s, 'hoanno')) continue;
+      const x = REG.byId.hoanno.params.rounds, turn = S.pl[s].turns + x + 1;
+      SK.addMark(S, s, { id: 'deferred', to: defer.to, amt, why: defer.why, i: defer.i === undefined ? -1 : defer.i, turn });
+      tele('hoanno', s, 'trigger', amt);
+      steps.push(skillStep('hoanno', s, 'effect', { what: 'defer', amt, due: turn, left: x, creditor: defer.to, why: defer.why, i: defer.i === undefined ? -1 : defer.i }));
+      return true;
+    }
     if (id === 'dongsinh') {
       const m = mateOf(G, s);
       if (m === null) continue;
@@ -1695,6 +1718,14 @@ function debtAid(s, amt, steps) {
       steps.push(skillStep('hoancot', s, 'effect', { what: 'fullSale' }));
     }
   }
+  return false;
+}
+// the pending debt ended without being paid (the holder went bankrupt, or the creditor left the game): the mark goes, one `expired` step
+function dropDeferred(s, why, steps) {
+  const m = deferOf(G, s);
+  if (!m) return;
+  SK.removeMarks(sk(G), s, 'deferred');
+  steps.push(skillStep('hoanno', s, 'effect', { what: 'expired', why, amt: m.amt, creditor: m.to }));
 }
 // a property of s was sold to the bank for `v` (manual sale, automatic sale, rescue sale): add the extra Hoán Cốt paid over the 50 % to the mark (metric value)
 function noteSale(s, i, v) {
@@ -1711,9 +1742,9 @@ function clearFullSale(s, why, steps) {
   if (steps) steps.push(skillStep('hoancot', s, 'end', { what: 'fullSale', why }));
 }
 // s trả amt cho to (-1 ngân hàng); thiếu thì vào bước nợ
-function charge(s, to, amt, why, steps, i) {
+function charge(s, to, amt, why, steps, i, due) {
   const P = G.pl[s];
-  if (P.cash < amt && sk(G)) debtAid(s, amt, steps); // H17: Đồng Sinh, then Hoán Cốt (only while still short), both before the debt step
+  if (P.cash < amt && sk(G) && debtAid(s, amt, steps, due ? undefined : { to, why, i })) return; // H17: Hoãn Nợ (the debt is deferred: nothing is paid or owed now), Đồng Sinh, then Hoán Cốt (only while still short), all before the debt step
   if (P.cash >= amt) {
     P.cash -= amt;
     const cut = to < 0 && why === 'tax' ? taxIn(s, amt) : null;
@@ -1733,6 +1764,7 @@ function liquidate(s, to, steps, amt, why, i) {
   const P = G.pl[s];
   if (hasSkill(G, s, 'insurer') && !P.insured && amt > 0) { insure(s, to, steps, amt, why, i); return; }
   dropSeatEffects(G, s, steps); // Q4: a bankrupt seat's traps and wards go before its properties are reset (why 'bankrupt', not 'owner')
+  if (sk(G)) dropDeferred(s, 'bankrupt', steps); // ENG-5: its pending Hoãn Nợ debt is gone with it (the creditor of that debt gets nothing)
   mortSettle(s, steps);
   P.loan = null; // phá sản thì ngân hàng mất khoản cho vay
   let sold = 0, n = 0;
@@ -1896,6 +1928,10 @@ function checkMonopoly(steps) {
 // không còn gì để làm thì tung tiếp (nếu vừa ra đôi) hoặc chuyển lượt luôn
 function settle(steps) {
   if (G.phase !== 'play' || ['visit', 'pick', 'casino', 'debt', 'spy', 'dice'].includes(G.step)) return;
+  if (G.resume !== undefined) { // ENG-5: the debt of a due Hoãn Nợ debt was settled at the start of the turn: the turn goes on where it was
+    const t = G.resume; delete G.resume;
+    if (t === G.turn && !G.pl[t].out) { enterTurn(t, steps); return; }
+  }
   if (G.again) G.step = 'roll';
   else nextTurn(steps);
 }
@@ -2080,6 +2116,17 @@ function doPayDebt(s) {
   clearFullSale(s, 'paid', steps);
   finish(s, steps);
 }
+// ENG-5 Hoãn Nợ: the holder pays its pending debt before it falls due (any time in its own roll / end step with the cash for it). The step stays; the normal payment with its hooks, then one `paid` step
+function doPayDefer(s) {
+  if (!okTurn(s, ['roll', 'end']) || !sk(G)) return;
+  const m = deferOf(G, s), P = G.pl[s];
+  if (!m || P.cash < m.amt || (m.to >= 0 && (!G.seats[m.to] || G.pl[m.to].out))) return;
+  const steps = [];
+  SK.removeMarks(sk(G), s, 'deferred');
+  charge(s, m.to, m.amt, m.why, steps, m.i, true);
+  steps.push(skillStep('hoanno', s, 'effect', { what: 'paid', amt: m.amt, creditor: m.to, how: 'manual' }));
+  commit({ type: 'turn', s, steps });
+}
 function doSell(s, i) {
   if (!okTurn(s, ['debt']) || !PROPS.includes(i) || G.props[i].owner !== s || G.props[i].mort) return;
   const amt = sellValue(G, i);
@@ -2209,6 +2256,7 @@ function doEnd(s) {
 }
 function nextTurn(steps) {
   G.doubles = 0; G.again = false; G.visit = null; G.pick = null; G.debt = null; G.party = null; G.partyGo = false; G.turnNo++;
+  delete G.resume;
   const prev = G.turn;
   if (sk(G) && SK.endTurn(sk(G), prev)) steps.push(skillStep('bequan', prev, 'end', { what: 'zen', why: 'turn' })); // Tàng Hình: its last move turn is over
   let t = prev;
@@ -2246,6 +2294,13 @@ function nextTurn(steps) {
   if (evOn(G, 'bank')) { const amt = r10(P.cash * EV_INTEREST * (hasSkill(G, t, 'banker') ? 2 : 1)); if (amt > 0) { P.cash += amt; steps.push({ k: 'interest', s: t, amt, ev: true }); } }
   // optional skills: marks that end with this turn start, and Định Thân (skip the roll and the move; the turn passes on)
   if (sk(G) && skillTurnStart(t, steps)) { if (G.phase === 'play') nextTurn(steps); return; }
+  // ENG-5 Hoãn Nợ: the pending debt of the holder is paid (cash suffices) or falls due (its grace turns are over); a due debt the holder cannot pay at once opens the debt step here
+  if (sk(G) && deferredStart(t, steps)) { if (G.phase === 'play' && G.pl[t].out) nextTurn(steps); return; }
+  enterTurn(t, steps);
+}
+// the rest of the start of seat t's turn: Côn Đảo, bus / flight ticket, else the roll (also where a turn resumes after the debt step of a due Hoãn Nợ debt: settle)
+function enterTurn(t, steps) {
+  const P = G.pl[t];
   if (P.jail) { if (P.jail > 3) { leftJail(t); G.step = 'roll'; steps.push({ k: 'released', s: t }); } else G.step = 'jail'; }
   else if (P.bus) {
     if (P.cash < busFee(t)) { P.bus = false; G.step = 'roll'; steps.push({ k: 'busNoCash', s: t }); }
@@ -2253,6 +2308,27 @@ function nextTurn(steps) {
   }
   else if (P.fly && !G.pl[t].jail) { const opts = pickOpts(t, 'fly'); if (opts.length) setPick(t, 'fly', opts, true); else { P.fly = false; G.step = 'roll'; } }
   else G.step = 'roll';
+}
+// ENG-5 Hoãn Nợ, turn start of seat t (after the frozen check, so a frozen turn only postpones it). Returns true when the turn does NOT go on now: the debt fell due, the holder cannot pay it
+// and the debt step is open (G.resume = t, the turn resumes in settle() once the debt is over), or the holder is out / the game is over. The creditor is paid only here (or by payDefer)
+function deferredStart(t, steps) {
+  const m = deferOf(G, t), S = sk(G), P = G.pl[t];
+  if (!m) return false;
+  if (m.to >= 0 && (!G.seats[m.to] || G.pl[m.to].out)) { dropDeferred(t, 'creditor', steps); return false; } // the creditor left the game: nobody to pay
+  if (P.cash >= m.amt) { // paid in the grace period (or on the due turn itself): the normal payment, with its hooks
+    SK.removeMarks(S, t, 'deferred');
+    charge(t, m.to, m.amt, m.why, steps, m.i, true);
+    steps.push(skillStep('hoanno', t, 'effect', { what: 'paid', amt: m.amt, creditor: m.to, how: 'auto' }));
+    return false;
+  }
+  if (S.pl[t].turns < m.turn) return false; // still in the grace period
+  SK.removeMarks(S, t, 'deferred');
+  tele('hoanno', t, 'wasted', m.amt);
+  steps.push(skillStep('hoanno', t, 'effect', { what: 'due', amt: m.amt, creditor: m.to }));
+  charge(t, m.to, m.amt, m.why, steps, m.i, true); // the normal flow (Viện Trợ, Hoán Cốt, the debt step, or bankruptcy at once); never deferred again
+  if (G.phase !== 'play' || P.out) return true;
+  if (G.step === 'debt') { G.resume = t; return true; }
+  return false;
 }
 // đầu vòng mới: sự kiện đã đủ EV_ROUNDS vòng thì kết thúc (chưa đủ thì giữ nguyên); vòng 5, 10, 15... thì có thể xảy ra sự kiện mới cho cả phòng
 function roundEvent(steps) {
@@ -2482,7 +2558,7 @@ function apply(s, a) {
   switch (a.t) {
     case 'roll': return doRoll(s, a.par, a.power); case 'buy': return doBuy(s, a.lv); case 'buyTour': return doBuyTour(s); case 'takeover': return doTakeover(s);
     case 'skip': return doSkip(s); case 'pick': return doPick(s, i); case 'pickSkip': return doPickSkip(s); case 'casino': return doCasino(s, a.choice); case 'spy': return doSpy(s, a.k);
-    case 'end': return doEnd(s); case 'pay': return doPayDebt(s); case 'sell': return doSell(s, i); case 'bankrupt': return doBankrupt(s);
+    case 'end': return doEnd(s); case 'pay': return doPayDebt(s); case 'payDefer': return doPayDefer(s); case 'sell': return doSell(s, i); case 'bankrupt': return doBankrupt(s);
     case 'jailpay': return doJailPay(s); case 'jailcard': return doJailCard(s);
     case 'mortgage': return doMortgage(s, i); case 'redeem': return doRedeem(s, i); case 'auction': return doAuction(s, i);
     case 'borrow': return doBorrow(s, a.amt); case 'repay': return doRepay(s);
@@ -2565,7 +2641,7 @@ function botAct(s) {
 
   const stop = () => { autoTok++; clearTimeout(driveT); clearTimeout(afkT); clearTimeout(aucT); aucBotT.forEach(clearTimeout); aucBotT = []; aucFor = 0; aucKey = ''; };
   return { setG: g => { G = g; }, getG: () => G, stop, commit, drive, botAct, apply,
-    doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt,
+    doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doPayDefer, doSell, doBankrupt,
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo, jumpTo };
 }
 

@@ -11,6 +11,7 @@
 //   --games n            games to play (indices 0..n-1; the plan of game i is a pure function of seed and i)         default 120
 //   --boards / --modes   boards and modes cycled over the games (Team Mode needs 4 / 6 / 8 players: the board's TEAM_SIZES)    default all three boards, solo,team
 //   --policies a,b,..    seat policies (balance/policies.js specs); game k plays one policy on every seat or, one game in len + 1, a mix of them
+//   --flavors a,b        pick flavors cycled over the games: all, dense, engine, mirror, dice, debt (ENG-5: Hoãn Nợ with a debt-flow skill on every seat)   default all,dense,engine,all,mirror,dice
 //   --max-players n      largest Solo table                                                                       default 6
 //   --workers n          worker threads (0 / 1 = in this thread); the games and their hashes do not depend on it   default 1 (the V9 benchmark shares the CPUs)
 //   --legal-samples k    states per game where the engine's accepted actions are compared with legalActions (exact set equality, skills on)   default 1
@@ -31,6 +32,8 @@
 // another number of squares than asked, Di Hình did not swap the squares, Diệu Thủ did not move exactly its cards, a sale paid another price than 50 % / the fullSale rate).
 // invisible (Tàng Hình, ENG-3: a seat that is invisible on its own turn is touched by a rent, tax, toll, trap, ward, lock, salary cut, rent mark, takeover, Côn Đảo or card fine; an invisible step on another seat's turn; a zen mark past its move turns).
 // limit is also counted from the step log alone (use / effect steps per seat, skill, match / lap / group), not only from the counters the engine writes.
+// defer (Hoãn Nợ, ENG-5: the pending-debt life cycle read from the steps: a deferral without a pay / debt / sale of the same debt, the creditor paid at the grant or twice, a paid / due / expired step without a pending debt,
+// a debt that falls due before its turn or is still pending after it (frozen turns excepted), a pending mark that differs from what the steps say, a sealed seat that deferred, a pending debt of a seat that is out),
 // legal (legalActions differs from what the rules accept), nondeterministic (same seed, other hash).
 'use strict';
 const path = require('path');
@@ -49,7 +52,7 @@ const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 
 // redirect = a cut of a bank payment that goes to another player (one positive entry; the salary step shows the net)
 const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'lossy', tietlo: 'redirect' };
 // the passives the engine runs through hooks (they are not in T.SKILLS_WIRED, which lists the skills with an activation)
-const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh'];
+const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh', 'hoanno'];
 const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
 // passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
 const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
@@ -84,7 +87,7 @@ function normalizeCfg(o = {}) {
   for (const m of cfg.modes) if (m !== 'solo' && m !== 'team') throw new Error(`unknown mode ${m}`);
   for (const p of cfg.policies) Policies.parseSpec(p);
   for (const k of ['seed', 'games', 'maxPlayers', 'maxRound', 'legalSamples', 'maxCommits', 'maxMs']) if (!Number.isInteger(cfg[k]) || cfg[k] < 0) throw new Error(`${k} must be an integer >= 0`);
-  for (const f of cfg.flavors) if (!['all', 'dense', 'engine', 'mirror', 'dice'].includes(f)) throw new Error(`unknown pick flavor ${f}`);
+  for (const f of cfg.flavors) if (!['all', 'dense', 'engine', 'mirror', 'dice', 'debt'].includes(f)) throw new Error(`unknown pick flavor ${f}`);
   if (cfg.maxPlayers < 2) throw new Error('maxPlayers must be >= 2');
   return cfg;
 }
@@ -96,7 +99,7 @@ function planGame(cfg, index) {
   const sizes = mode === 'team' ? T.TEAM_SIZES.filter(n => n <= Math.max(cfg.maxPlayers, 4)) : Array.from({ length: Math.min(T.NS, cfg.maxPlayers) - 1 }, (_, j) => j + 2);
   const j = k % (P + 1), n = sizes[Math.floor(k / (P + 1)) % sizes.length];
   const specs = Array.from({ length: n }, (_, s) => (j < P ? cfg.policies[j] : cfg.policies[(k + s) % P]));
-  // all: every skill of the mode in turn; dense: attack and defence; engine: the engine draws the picks; dice: the dice-window skills (Ngục Trung, Thời Không, Thiên Cơ); mirror: every seat holds one mark-placing attack and the
+  // all: every skill of the mode in turn; dense: attack and defence; engine: the engine draws the picks; dice: the dice-window skills (Ngục Trung, Thời Không, Thiên Cơ); debt: Hoãn Nợ with a debt-flow skill on every seat; mirror: every seat holds one mark-placing attack and the
   // mirror, so a reflected mark can land on an attacker that carries it already (the "wasted" case, rare by chance)
   const flavor = cfg.flavors[(index + Math.floor(index / 7)) % cfg.flavors.length];
   const seed = hash32(cfg.seed + '/skillsim/' + index);
@@ -105,6 +108,10 @@ function planGame(cfg, index) {
   else if (flavor === 'mirror') { // one attack that places a mark on all seats and the mirror; in Team Mode half of these tables hold the team shield instead
     const att = [...WASTEABLE, 'tauhoa'], m = att[(index + k) % att.length], def = mode === 'team' && (index + k) % 2 ? 'songlong' : 'cankhon';
     picks = Array.from({ length: n }, () => [m, def]);
+  }
+  else if (flavor === 'debt') { // ENG-5: every seat holds Hoãn Nợ with a skill of the debt flow (Hoán Cốt / Hoàn Tiền, Viện Trợ in Team Mode), so deferrals, due debts and their hooks are common
+    const mate = mode === 'team' ? ['dongsinh', 'hoancot'] : ['hoancot', 'kimdan'];
+    picks = Array.from({ length: n }, (_, s) => ['hoanno', mate[(index + s) % mate.length]]);
   }
   else if (flavor !== 'engine') {
     const pool = T.SKILLS.ids.filter(id => (mode === 'team' || !T.SKILLS.byId[id].teamOnly) && (flavor === 'all' || DENSE.includes(id) || (mode === 'team' && T.SKILLS.byId[id].teamOnly)));
@@ -117,7 +124,7 @@ function planGame(cfg, index) {
 // the actions any seat could try, for the legalActions check (a superset of what can be legal; same idea as tests/tycoon_legal.js)
 function universe(T) {
   const a = [{ t: 'roll' }, { t: 'roll', par: 'even' }, { t: 'roll', par: 'odd' }, { t: 'jailpay' }, { t: 'jailcard' }, { t: 'buyTour' }, { t: 'takeover' }, { t: 'skip' },
-    { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }, { t: 'go' }];
+    { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }, { t: 'payDefer' }, { t: 'go' }];
   for (let lv = 1; lv <= 5; lv++) a.push({ t: 'buy', lv });
   for (const choice of ['even', 'odd', 'double']) a.push({ t: 'casino', choice });
   a.push({ t: 'spy', k: 0 }, { t: 'spy', k: 1 });
@@ -157,6 +164,7 @@ function playGame(cfg, index, hooks = {}) {
   const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
   let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [], prevInv = [];
   const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {}, partialPaid = {}, doneGroup = {};
+  const dpend = {}; let prevPot = 0; // ENG-5: the pending Hoãn Nợ debt of each seat as the STEP LOG says it ({ amt, to, why, due, turns0 }), independent of the `deferred` marks; the pot before the commit
   // recharge cadence (P1, §9.12): steps and telemetry events of recharges per 'id|seat', the state of every recharging skill after the previous commit, and the round it ended in
   const rcSteps = {}, teleRc = {}, rcSnap = {}; let rcPrevRound = null, rcPrevOut = [];
   // usage derived from the step log alone (never from the counters the engine writes): { 'id|seat': n } per match, '|laps' per lap, '|group' per group
@@ -259,6 +267,47 @@ function playGame(cfg, index, hooks = {}) {
       if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id) && !(st.id === 'thienhang' && st.what === 'start') && !(st.id === 'nhatban' && st.what === 'partial')) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }
     }
     for (const k of Object.keys(stepVal)) { const t = (evTele[k] || {}).createVal || 0; if (t !== stepVal[k]) bad('money-tele', `${k}: step money ${stepVal[k]} vs telemetry ${t}, seq ${G.seq}`); }
+    // ENG-5 Hoãn Nợ: the life cycle of the pending debt from the step log (code 'defer')
+    {
+      const dsteps = steps.filter(x => x.k === 'skill' && x.id === 'hoanno' && x.outcome === 'effect' && ['defer', 'due', 'paid', 'expired'].includes(x.what)), xr = REG.byId.hoanno.params.rounds;
+      for (const st of dsteps) {
+        const s = st.s, P = S.pl[s], pend = dpend[s];
+        const sameDebt = x => x.s === s && x.amt === st.amt && x.to === st.creditor;
+        if (!Number.isInteger(st.amt) || !(st.amt > 0) || !(st.creditor === -1 || (Number.isInteger(st.creditor) && st.creditor !== s && G.pl[st.creditor]))) bad('defer', `${st.what} step with a bad amount / creditor: ${JSON.stringify(st)}, seq ${G.seq}`);
+        if (st.what === 'defer') {
+          if (pend) bad('defer', `seat ${s} deferred a second debt while one is pending, seq ${G.seq}`);
+          if (st.left !== xr || st.due !== P.turns + xr + 1 || !['rent', 'tax'].includes(st.why)) bad('defer', `defer step with the wrong due / left / why (turns ${P.turns}, rounds ${xr}): ${JSON.stringify(st)}, seq ${G.seq}`);
+          if (steps.some(x => x.k === 'debt' && x.s === s) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === st.why) || steps.some(x => x.k === 'sell' && x.s === s) || steps.some(x => x.k === 'bankrupt' && x.s === s)) bad('defer', `a deferred debt of seat ${s} also has a debt / pay / sell / bankrupt step in the commit, seq ${G.seq}`);
+          if (st.creditor >= 0 && ledger.some(e => e && e[0] === st.creditor && e[1] === st.amt)) bad('defer', `the creditor ${st.creditor} was paid ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
+          if (st.creditor === -1 && st.why === 'tax' && (G.pot || 0) - prevPot >= st.amt) bad('defer', `the tax pot received ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
+          if (prevSealed[s] || SKS.isSealed(S, s)) bad('sealed-use', `seat ${s} deferred a debt while sealed, seq ${G.seq}`);
+          dpend[s] = { amt: st.amt, to: st.creditor, why: st.why, due: st.due, turns0: P.turns };
+        } else {
+          if (!pend || pend.amt !== st.amt || pend.to !== st.creditor) { bad('defer', `${st.what} step without a matching pending debt (${JSON.stringify(pend || null)}): ${JSON.stringify(st)}, seq ${G.seq}`); dpend[s] = null; continue; }
+          if (st.what === 'paid') {
+            const pays = steps.filter(x => x.k === 'pay' && sameDebt(x) && x.why === pend.why);
+            if (pays.length !== 1) bad('defer', `paid step of seat ${s} with ${pays.length} matching pay steps, seq ${G.seq}`);
+            if (st.how === 'auto' && !(P.turns > pend.turns0)) bad('defer', `auto payment in the turn of the deferral, seq ${G.seq}`);
+            if (pend.to >= 0 && ledger.filter(e => e && e[0] === pend.to && e[1] === pend.amt).length !== 1) bad('defer', `creditor ${pend.to} was credited ${ledger.filter(e => e && e[0] === pend.to && e[1] === pend.amt).length} times ${pend.amt} when the deferred debt was paid, seq ${G.seq}`);
+            if (pend.to === -1 && pend.why === 'tax' && (G.pot || 0) - prevPot < pend.amt - (steps.find(x => x.k === 'taxCut') ? 1e9 : 0)) bad('defer', `the tax pot did not receive the deferred ${pend.amt}, seq ${G.seq}`);
+          } else if (st.what === 'due') {
+            if (!(P.turns >= pend.due)) bad('defer', `debt of seat ${s} fell due at turn ${P.turns}, before its due turn ${pend.due}, seq ${G.seq}`);
+            if (!steps.some(x => x.k === 'debt' && x.s === s) && !steps.some(x => x.k === 'pay' && sameDebt(x)) && !steps.some(x => x.k === 'bankrupt' && x.s === s) && !steps.some(x => x.k === 'insure' && x.s === s)) bad('defer', `a debt that fell due led to no pay / debt / bankrupt / insure step, seq ${G.seq}`);
+          } else if (!['bankrupt', 'creditor'].includes(st.why) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === pend.why)) bad('defer', `expired step with why ${st.why} or a payment in the commit, seq ${G.seq}`);
+          dpend[s] = null;
+        }
+      }
+      const frz = REG.byId.dinhthan.params.turns; // a frozen turn start checks nothing: a debt may stay up to that many turns after its due turn
+      S.pl.forEach((P, s) => {
+        const m = P.fx.find(f => f.id === 'deferred'), pend = dpend[s];
+        if (!m !== !pend) bad('defer', `seat ${s}: the deferred mark ${m ? JSON.stringify(m) : 'is absent'} but the steps say ${pend ? JSON.stringify(pend) : 'nothing is pending'}, seq ${G.seq}`);
+        else if (m && (m.amt !== pend.amt || m.to !== pend.to || m.turn !== pend.due)) bad('defer', `seat ${s}: the deferred mark ${JSON.stringify(m)} differs from the steps ${JSON.stringify(pend)}, seq ${G.seq}`);
+        if (m && G.pl[s] && G.pl[s].out) bad('defer', `seat ${s} is out but still has a pending debt, seq ${G.seq}`);
+        if (m && P.turns >= m.turn + frz) bad('defer', `seat ${s}: the deferral never expired (turns ${P.turns}, due turn ${m.turn}), seq ${G.seq}`);
+        if (P.fx.filter(f => f.id === 'deferred').length > 1) bad('defer', `seat ${s} has two pending debts, seq ${G.seq}`);
+      });
+      prevPot = G.pot || 0;
+    }
     // every money amount the steps declare (skill money, sales) was really written to that player's cash in this commit, to the unit (a passive that pays
     // more than its step says, or twice, leaves a write nobody declared; a declared amount nobody wrote is just as wrong). Rent, salary, cards, purchases ... are not audited: their steps do not map to single cash writes (an insurer pays rent and cover in one write)
     const claim = (s, d, what) => { if (!d) return; const i = ledger.findIndex(e => e && e[0] === s && e[1] === d); if (i < 0) bad('money-ledger', `seq ${G.seq}: ${what} declares ${d} for seat ${s} but the cash writes of the commit are ${JSON.stringify(ledger.filter(Boolean))}`); else ledger[i] = null; };
@@ -308,7 +357,7 @@ function playGame(cfg, index, hooks = {}) {
     for (const st of steps) {
       if (st.k !== 'skill') continue;
       const d = REG.byId[st.id]; if (!d) continue;
-      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
+      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale') || (st.id === 'hoanno' && st.what === 'defer')));
       if (!owns) continue;
       if (d.limit.per === 'recharge') ownedNow[st.id + '|' + st.s] = (ownedNow[st.id + '|' + st.s] || 0) + 1;
       const L = d.limit, P = S.pl[st.s], lapNow = P ? P.laps - steps.slice(steps.indexOf(st) + 1).filter(x => x.k === 'move' && x.s === st.s && x.passGo).length : '?'; // the lap the use happened in: a move later in the same commit may have passed Start
@@ -444,7 +493,7 @@ function playGame(cfg, index, hooks = {}) {
     // legalActions universe on sampled states with skills in play
     if (budget > 0 && G.phase === 'play' && !G.auc && G.seats[G.turn] && !G.pl[G.turn].out && hash32(`legal/${plan.seed}/${G.seq}`) % 13 === 0) {
       const s = G.turn, lg = T.legalActions(G, s);
-      if (lg.some(a => a.t === 'skill') || G.step === 'dice') {
+      if (lg.some(a => a.t === 'skill' || a.t === 'payDefer') || G.step === 'dice') {
         budget--; legalStates++; legalActions += lg.length;
         const want = new Set(lg.map(key)), got = new Set();
         T.setRng(makeRng('skillsim-probe/' + plan.seed)); T.setTelemetry(null);
@@ -562,7 +611,7 @@ async function main(argv) {
   const a = parseArgs(argv);
   if (a.help) { console.log(require('fs').readFileSync(__filename, 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n')); return 0; }
   const list = v => (v === undefined ? undefined : String(v).split(',').filter(Boolean));
-  const cfg = normalizeCfg({ seed: a.seed, games: a.games, boards: list(a.boards), modes: list(a.modes), policies: list(a.policies), maxPlayers: a['max-players'], maxRound: a['max-round'], legalSamples: a['legal-samples'], maxCommits: a['max-commits'], maxMs: a['max-ms'] });
+  const cfg = normalizeCfg({ seed: a.seed, games: a.games, boards: list(a.boards), modes: list(a.modes), policies: list(a.policies), maxPlayers: a['max-players'], maxRound: a['max-round'], legalSamples: a['legal-samples'], maxCommits: a['max-commits'], maxMs: a['max-ms'], flavors: list(a.flavors) });
   if (a.game !== undefined) { // replay one game and print everything
     const r = playGame(cfg, Number(a.game));
     console.log(JSON.stringify({ plan: planGame(cfg, Number(a.game)), phase: r.phase, winner: r.winner, round: r.round, turns: r.turns, hash: r.hash, picks: r.picks, byId: r.byId }, null, 1));

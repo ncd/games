@@ -13,8 +13,8 @@ const ok = (c, m) => { checks++; if (!c) { bad++; if (bad <= 40) console.log('FA
 const R = K.REGISTRY, ids = R.ids;
 
 // 1. the table covers the registry exactly
-ok(JSON.stringify(Object.keys(A.TABLE).sort()) === JSON.stringify([...ids].sort()), 'TABLE keys equal the registry ids (25)');
-ok(Object.keys(A.TABLE).length === 25, '25 entries');
+ok(JSON.stringify(Object.keys(A.TABLE).sort()) === JSON.stringify([...ids].sort()), 'TABLE keys equal the registry ids (26)');
+ok(Object.keys(A.TABLE).length === 26, '26 entries (ENG-5: Hoãn Nợ)');
 for (const id of ids) {
   const e = A.TABLE[id];
   ok(e && A.KINDS.includes(e.kind) && e.kind !== 'generic', `${id}: kind ${e && e.kind} is a known kind`);

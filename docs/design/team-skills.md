@@ -172,7 +172,7 @@ G.wards = { [i]: { owner, until } }               // Cửu Cung Trận, one per 
 skill shield. Skill shields and the mirror only interact with skills: character abilities and Cơ Hội
 cards keep their own defences (city shield card, Luật Sư, Thám Tử).
 
-## 5. Skill catalogue (25)
+## 5. Skill catalogue (26)
 
 Format: **number · name** (`id`, kind, limit, tags) — effect. The numbers keep the original list
 order; ★ = new skill (replaces an overlapping one).
@@ -217,6 +217,11 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Trigger (P5, owner 2026-12-24): any roll that shows a double, the extra roll and a jail double included.
 - Effect: in the `dice` step the player chooses +0 to +1 extra squares (`maxExtra`).
 - Choosing +0 does not use a charge.
+
+**26 ★ Hoãn Nợ Chi Thuật** (`hoanno`, passive, 1 recharging charge, `self`; added 2026-12-24, ENG-5, number 26 so the other numbers stay)
+- Trigger: a forced payment (rent, tax) the holder cannot pay but could settle by selling or borrowing (`charge()` would open the `debt` step). Every time a charge is available. An unpayable debt, a loan due, a sealed holder and a second debt while one is pending are not deferred.
+- Effect: no debt step: the amount becomes a pending debt (the `deferred` mark, no interest, the creditor receives nothing yet) for `rounds` (default 2) of the holder's own turns. Paid automatically at the start of a turn when the cash suffices, or at any time with `payDefer`. At the start of turn `rounds` + 1 it falls due and the normal debt flow runs (Viện Trợ, Hoán Cốt, sell / mortgage / loan / bankruptcy), then the turn goes on.
+- Hook order (`debt`): Hoãn Nợ (prio 125), Viện Trợ (130), Hoán Cốt (140); the last two act only when the debt falls due. Details, steps, Lab numbers: `docs/design/skills-engine-integration.md` §9.16.
 
 ### Group 2 – Tài chính
 

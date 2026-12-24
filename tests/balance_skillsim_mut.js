@@ -73,6 +73,15 @@ const M = [
   ['invisible-lock-bites-buy', E, "return !!S && !invisNow(G, s) && SK.isLocked(S, s); };", "return !!S && SK.isLocked(S, s); };", false], // doBuy's guard only: lockBlocks still lets the offer through, nothing observable changes (like the two lock mutants above)
   ['invisible-aura-never-ends', K, "(f.last === undefined || P.turns >= f.last)", "(f.last === undefined)", true, 400],
   ['invisible-aura-on-foes-turns', E, "G.phase === 'play' && G.turn === s && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s)", "G.phase === 'play' && !!G.seats[s] && !G.pl[s].out && SK.isInvisible(S, s)", false], // equivalent at turns = 1 (the mark never outlives its own turn); tests/tycoon_skills_invis.js kills it with turns = 2
+  // ENG-5 Hoãn Nợ: the pending debt (deferral, payment, due turn, seal, one at a time); these play the `debt` pick flavor (every seat holds Hoãn Nợ and a debt-flow skill) so the skill fires often
+  ['hoanno-never-expires', E, "if (S.pl[t].turns < m.turn) return false; // still in the grace period", "return false; // still in the grace period", true, 300, undefined, ['--flavors', 'debt']],
+  ['hoanno-creditor-paid-twice', E, "steps.push(skillStep('hoanno', t, 'effect', { what: 'paid', amt: m.amt, creditor: m.to, how: 'auto' }));", "if (m.to >= 0) G.pl[m.to].cash += m.amt; steps.push(skillStep('hoanno', t, 'effect', { what: 'paid', amt: m.amt, creditor: m.to, how: 'auto' }));", true, 300, undefined, ['--flavors', 'debt']],
+  ['hoanno-creditor-paid-at-grant', E, "tele('hoanno', s, 'trigger', amt);", "if (defer.to >= 0) G.pl[defer.to].cash += amt; tele('hoanno', s, 'trigger', amt);", true, 300, undefined, ['--flavors', 'debt']],
+  ['hoanno-due-before-its-turn', E, "if (S.pl[t].turns < m.turn) return false; // still in the grace period", "if (S.pl[t].turns < m.turn - 1) return false; // still in the grace period", true, 300, undefined, ['--flavors', 'debt']],
+  ['hoanno-sealed-defers', E, "if (lockedNote(G, 'hoanno', s, steps)) continue;\n      if (!SK.canUse(S, REG, s, 'hoanno') || !SK.spend(S, REG, s, 'hoanno')) continue;", "if (!SK.canUse(S, REG, s, 'hoanno', { ignoreSeal: true }) || !SK.spend(S, REG, s, 'hoanno', { ignoreSeal: true })) continue;", false, 300, undefined, ['--flavors', 'debt']], // invisible: the `debt` flavor has no Khóa Kỹ Năng; caught by tests/tycoon_skills_hoanno.js (sealed holder: locked step, normal debt step), verified by hand
+  ['hoanno-defers-twice', E, "if (!defer || deferOf(G, s) || liquid", "if (!defer || liquid", false, 300, undefined, ['--flavors', 'debt']], // invisible: the single charge (recharge 8 / 4 rounds) already stops a second deferral in the 25-round games; caught by tests/tycoon_skills_hoanno.js (a pending debt, then a second debt), verified by hand
+  ['hoanno-mark-kept-when-paid', E, "    SK.removeMarks(S, t, 'deferred');\n    charge(t, m.to, m.amt, m.why, steps, m.i, true);\n    steps.push(skillStep('hoanno', t, 'effect', { what: 'paid'", "    charge(t, m.to, m.amt, m.why, steps, m.i, true);\n    steps.push(skillStep('hoanno', t, 'effect', { what: 'paid'", true, 300, undefined, ['--flavors', 'debt']],
+  ['hoanno-paid-without-cash-check', E, "if (P.cash >= m.amt) { // paid in the grace period", "if (P.cash >= m.amt - 10) { // paid in the grace period", true, 300, undefined, ['--flavors', 'debt']], // equivalent for most amounts: a payment 10 short is refused by charge() into the debt step, not a bug of the stream
   ['mirror-reflects-onto-self', E, "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });", "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i }); if (id === 'cankhon') SK.addMark(S, s, { id: 'mirror', by: s, turn: 0 });", false], // equivalent mutant: addMark refuses a second mirror, nothing changes
 ];
 const GAMES = process.env.SKILLSIM_MUT_GAMES || '200';
@@ -82,7 +91,7 @@ for (const d of ['balance', 'tycoon-hex', 'tycoon2', 'tycoon-skills', 'tycoon-bo
 fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(tmp, 'node_modules'));
 let bad = 0;
 const rows = [];
-for (const [name, file, from, to, expected, games, also] of M) {
+for (const [name, file, from, to, expected, games, also, extra] of M) {
   if (sel.length && !sel.includes(name)) continue;
   const p = path.join(tmp, file), orig = fs.readFileSync(p, 'utf8');
   if (!orig.includes(from)) { rows.push([name, 'ANCHOR', 'the mutation anchor is not in the source any more']); bad++; continue; }
@@ -92,7 +101,7 @@ for (const [name, file, from, to, expected, games, also] of M) {
   let out = '', code = 0;
   try {
     out = cp.execFileSync('node', ['balance/skillsim.js', '--boards', 'tycoon-hex', '--games', String(games || GAMES), '--seed', '1', '--legal-samples', '0', '--max-commits', '6000', '--max-ms', '5000',
-      '--policies', 'builtin,random,aggressive,tactical,team'], { cwd: tmp, encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
+      '--policies', 'builtin,random,aggressive,tactical,team', ...(extra || [])], { cwd: tmp, encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { code = e.status; out = (e.stdout || '') + (e.stderr || ''); }
   fs.writeFileSync(p, orig);
   for (const [f, t] of alsoOrig) fs.writeFileSync(path.join(tmp, f), t);

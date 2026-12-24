@@ -168,6 +168,17 @@
       expect: [{ id: 'dongsinh', outcome: 'effect' }, { id: 'hoancot', outcome: 'effect' }] });
   }
   {
+    // ENG-5 (minimal scenarios: the engine path only; the pending-debt chip, banner and the countdown scenarios are a UI follow-up)
+    const a = skill('hoanno', 'Bị động: không đủ tiền trả phí thuê / thuế thì được hoãn trả vài lượt của bạn, không tính lãi; hết hạn mới phải bán đất.');
+    a('defer', 'Nợ được hoãn', 'Bạn thiếu tiền nhưng bán đất vẫn đủ trả: khoản nợ được hoãn, chưa phải bán đất, chủ nợ chưa nhận tiền.', 'run', {
+      setup: h => { h.fitDebt('under', 20); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4),
+      expect: { id: 'hoanno', outcome: 'effect', what: 'defer' }, expectNot: { k: 'debt' }, check: h => h.G.step !== 'debt' && !h.G.pl[h.me].out && h.G.skills.pl[h.me].fx.some(f => f.id === 'deferred') });
+    a('hopeless', 'Hết đường xoay: phá sản ngay', 'Bán hết đất vẫn không đủ: không được hoãn, phá sản như thường.', 'run', {
+      setup: h => { h.fitDebt('beyond', 20); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ k: 'bankrupt' }], expectNot: { id: 'hoanno' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không được hoãn, vào bước nợ như thường.', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ id: 'hoanno', outcome: 'blocked', what: 'locked' }, { k: 'debt' }], expectNot: { id: 'hoanno', outcome: 'effect' } });
+  }
+  {
     const a = skill('bequan', 'Chủ động, đi như thường: trong lượt đi đó không dính bẫy, phí, tiền thuê, thuế, Côn Đảo, thẻ phạt; không mua lại được đất đã có chủ.');
     a('use', 'Tàng hình', 'Bạn đi như thường và tàng hình trong lượt đi này.', 'use', { setup: h => h.base(), expect: { id: 'bequan', outcome: 'use' } });
     a('no-rent', 'Không trả tiền thuê', 'Bạn tàng hình rồi dừng ở đất của đối thủ: không phải trả tiền thuê và không được mua lại ô đó.', 'run', {

@@ -1,4 +1,4 @@
-// Skill texts (tycoon-skills/texts.js): the 25 player-facing descriptions must exist, be clean plain text, and follow the registry numbers (a balance change of a param
+// Skill texts (tycoon-skills/texts.js): the 26 player-facing descriptions must exist, be clean plain text, and follow the registry numbers (a balance change of a param
 // must show up in the text; a param the text forgets to mention fails the test).
 //   node tycoon-skills/test/texts.js
 'use strict';
@@ -20,8 +20,8 @@ const flat = t => strings(t).join('\n');
 const BAD = [/\$\{/, /\bundefined\b/, /\bnull\b/, /\bNaN\b/, /\[object/, /\{\{|\}\}/, /%s|%d/, /<[^>]*>/, /&[a-z#0-9]+;/i, /[<>]/, /\bV0\b/]; // V0 is a developer's term: the player sees "tiền khởi đầu"
 
 // ── 1. coverage and shape ──
-eq(T.ids(), R.ids, '25 ids = the registry ids, in order');
-eq(T.ids().length, 25, 'id count');
+eq(T.ids(), R.ids, '26 ids = the registry ids, in order');
+eq(T.ids().length, 26, 'id count');
 const all = T.ids().map(id => T.get(id));
 for (const t of all) {
   const d = R.byId[t.id];
@@ -50,7 +50,7 @@ for (const t of all) {
   if (d.teamOnly) ok(/Chơi theo đội/.test(t.notes.join(' ')), `${t.id}: notes that it is Team only`);
   ok(d.target !== 'foe' || /không bao giờ nhắm vào đồng đội/.test(t.notes.join(' ')), `${t.id}: foe skills say they never target a teammate`);
 }
-ok(new Set(all.map(t => t.summary)).size === 25, 'summaries are unique');
+ok(new Set(all.map(t => t.summary)).size === 26, 'summaries are unique');
 
 // ── 2. every registry param is used by the text ──
 for (const t of all) {
@@ -79,7 +79,7 @@ for (const id of T.ids()) {
   }
   // all params at once: the old default numbers must be gone from where the numbers live (summary / when / effect / numbers / limits / targets)
   const over = {}; for (const k of Object.keys(d.params)) over[k] = alt(d, k);
-  const allNew = T.get(id, { params: over }), news = new Set(Object.values(over).concat(over.turns === undefined ? [] : [over.turns + 1]).flatMap(forms)) /* bequan: 'turn N + 1' is derived */, main = mainStrings(allNew).join('\n');
+  const allNew = T.get(id, { params: over }), news = new Set(Object.values(over).concat(over.turns === undefined ? [] : [over.turns + 1], over.rounds === undefined ? [] : [over.rounds + 1]).flatMap(forms)) /* bequan: 'turn N + 1' and hoanno: 'turn x + 1' are derived */, main = mainStrings(allNew).join('\n');
   for (const k of Object.keys(d.params)) {
     const dv = d.params[k];
     for (const f of forms(dv)) {
@@ -145,7 +145,7 @@ ok(Array.isArray(T.PROVISIONAL) && Object.isFrozen(T.PROVISIONAL), 'PROVISIONAL 
 ok(T.PROVISIONAL.every(id => R.ids.includes(id)) && new Set(T.PROVISIONAL).size === T.PROVISIONAL.length && T.PROVISIONAL.length > 0, 'PROVISIONAL lists known ids once');
 const gs = T.groups();
 eq(gs.map(g => g.group), [1, 2, 3, 4, 5, 6], 'six groups');
-eq(gs.flatMap(g => g.ids), R.list.slice().sort((x, y) => x.group - y.group || x.num - y.num).map(d => d.id), 'groups cover the 25 ids in order (by group, then number)');
+eq(gs.flatMap(g => g.ids), [...R.list].sort((a, b) => a.group - b.group || a.num - b.num).map(d => d.id), 'groups cover the 26 ids in order (registry order within a group: 26 sits in group 1)');
 ok(gs.every(g => g.nameVi && g.meaning), 'groups carry name and meaning');
 throws(() => T.get('nope'), 'unknown id');
 throws(() => T.get('constructor'), 'prototype key as id');

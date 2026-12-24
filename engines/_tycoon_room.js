@@ -21,6 +21,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
       ctl.doSkill(s, a);
     },
     go: (ctl, s, d, G) => { if (d.seq !== G.seq) return; ctl.doGo(s); },
+    payDefer: (ctl, s) => ctl.doPayDefer(s), // ENG-5 Hoãn Nợ: pay the pending debt early (doPayDefer checks the step, the cash and that skills are on)
   }, extraIntents);
   const INTENTS = ['roll', 'buy', 'buyTour', 'takeover', 'skip', 'pick', 'pickSkip', 'casino', 'spy', 'end', 'pay', 'sell', 'bankrupt', 'jailpay', 'jailcard', 'mortgage', 'redeem', 'auction'];
 

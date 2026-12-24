@@ -622,7 +622,7 @@ for (const board of BOARDS) {
         if (G.step === 'dice' !== !!G.roll) fail(`${board} fuzz: G.step ${G.step} but G.roll ${JSON.stringify(G.roll)}`);
         r2 = G;
         for (const x of st) if (x.k === 'skill') {
-          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(k => !ALLOWED.includes(k) && !(k === 'mode' && (x.id === 'phongtoa' || x.id === 'bequan')))) fail(`${board} fuzz: bad skill step ${JSON.stringify(x)}`);
+          if (!REG.byId[x.id] || !OUT.includes(x.outcome) || Object.keys(x).some(k => !ALLOWED.includes(k) && !(k === 'mode' && (x.id === 'phongtoa' || x.id === 'bequan')) && !(x.id === 'hoanno' && ['amt', 'due', 'creditor', 'how'].includes(k)))) fail(`${board} fuzz: bad skill step ${JSON.stringify(x)}`);
           if (x.outcome === 'use') stats.used[x.id] = (stats.used[x.id] || 0) + 1;
         }
         S.pl.forEach((P, s) => {

@@ -176,7 +176,7 @@ function verify(board) {
     // (a telemetry event) is a different game on purpose: it must only finish. A game where nothing fired is the skills-off game except for the 'skillpick' draws
     // (players x pool size values)
     {
-      const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 25 : 21) * c.players;
+      const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 26 : 22) * c.players; // ENG-5: the pool grew by Hoãn Nợ (26 in Team Mode, 22 in Solo)
       if (r.events) { nUsed++; if (r.phase !== 'over') fail(`${where} [skills on, random picks]: a game where skills fired did not finish`); }
       else for (const m of diff(want, r, true)) fail(`${where} [skills on, random picks]: ${m}`);
       if (!r.draws.skillpick || r.draws.skillpick[0] !== pool || r.draws.skillpick[1] !== c.players) fail(`${where} [random picks]: 'skillpick' draws ${brief(r.draws.skillpick)}, want [${pool}, ${c.players}]`);
@@ -262,7 +262,7 @@ async function scaffold() {
     const webcrypto = require('crypto').webcrypto, srcOf = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     const run = withSkills => { const sb = { crypto: webcrypto, console }; sb.self = sb; vm.createContext(sb); if (withSkills) vm.runInContext(srcOf('tycoon-skills/skills.js'), sb); vm.runInContext(srcOf('tycoon-hex/engine.js'), sb); return sb.TycoonHexEngine; };
     const P1 = run(true), P0 = run(false);
-    okB(P1.SKILLS && P1.SKILLS.ids.length === 25 && P1.freshGame(mkSeats(P1, 2), 25, 'luck', { skills: true }).skillsOn === true, 'page-style load with the TycoonSkills global: skills work');
+    okB(P1.SKILLS && P1.SKILLS.ids.length === 26 && P1.freshGame(mkSeats(P1, 2), 25, 'luck', { skills: true }).skillsOn === true, 'page-style load with the TycoonSkills global: skills work');
     okB(P0.SKILLS === null && Object.keys(P0.freshGame(mkSeats(P0, 2), 25, 'luck', {})).join() === KEYS_G.join(), 'page-style load without the skill module: skills-off games work');
     throwsRe(() => P0.freshGame(mkSeats(P0, 2), 25, 'luck', { skills: true }), /not loaded/, 'skills requested without the module');
     throwsRe(() => P0.withBalance({ skills: {} }), /not loaded/, 'skills overrides without the module');

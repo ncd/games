@@ -1,10 +1,10 @@
-// Skill icons (decision D17, docs/design/team-skills.md): one inline SVG per optional skill (25), a badge + a glyph on a 32x32 canvas.
+// Skill icons (decision D17, docs/design/team-skills.md): one inline SVG per optional skill (26), a badge + a glyph on a 32x32 canvas.
 // The COLOUR of the badge says the skill group (6 colour-blind-safe hues, Okabe-Ito based) and the SILHOUETTE of the badge says it too
 // (circle, rounded square, hexagon, diamond, octagon, pentagon), so a group is readable without colour. Pure data + string building:
 // no DOM, no fonts, no external assets, no script / style / event attributes, no references. Works in node and as a plain <script>.
 //   const I = TycoonSkillIcons            (window.TycoonSkillIcons in the browser)
 //   I.svg('sucdia', { size: 24, title: false, state: 'ready' | 'used' | 'blocked' | 'target' })  -> '<svg ...>...</svg>'
-//   I.groupOf(id) -> 1..6     I.groupColor(idOrGroup) -> '#rrggbb'     I.has(id)     I.ids() -> the 25 ids     I.GROUPS[1..6]
+//   I.groupOf(id) -> 1..6     I.groupColor(idOrGroup) -> '#rrggbb'     I.has(id)     I.ids() -> the 26 ids     I.GROUPS[1..6]
 //   I.info(id) -> { id, num, group, name, nameVi }
 // The string has no xmlns (it is meant to be put inline in HTML); add xmlns="http://www.w3.org/2000/svg" yourself for a standalone file / data URI.
 (function (root, factory) {
@@ -38,6 +38,7 @@
     ['cuucung', 2, 'Cửu Cung Trận', 'Sốt Đất'],
     ['tamlinh', 6, 'Tâm Linh Tương Thông', 'Chia Lộc'], ['songlong', 6, 'Song Long Hợp Bích', 'Khiên Đồng Đội'],
     ['dongsinh', 6, 'Đồng Sinh Cộng Tử', 'Viện Trợ Đồng Đội'], ['tamhuu', 6, 'Tâm Hữu Linh Tê', 'Hội Quân'],
+    ['hoanno', 1, 'Hoãn Nợ Chi Thuật', 'Hoãn Nợ'], // 26 (ENG-5): the table follows the registry numbers, so it comes last although it is a group 1 skill
   ];
   const INFO = {};
   TABLE.forEach((r, i) => { INFO[r[0]] = Object.freeze({ id: r[0], num: i + 1, group: r[1], name: r[2], nameVi: r[3] }); });
@@ -120,6 +121,8 @@
     // 24 Viện Trợ Đồng Đội: a heart (help the teammate in debt)
     dongsinh: c => P(c, 'M16 23C8 17 9 10 13.5 10C15 10 16 11 16 12.5C16 11 17 10 18.5 10C23 10 24 17 16 23Z'),
     // 25 Hội Quân: a jump arc from one dot to another (go to the teammate)
+    // 26 Hoãn Nợ: a small hourglass (time) next to a coin (the debt waits)
+    hoanno: c => P(c, 'M9 8.5H17M9 23.5H17M10 8.5C10 14 16 14 16 23.5M16 8.5C16 14 10 14 10 23.5') + C(c, 21.5, 19.5, 3) + D(c, 21.5, 19.5, 1),
     tamhuu: c => D(c, 9.5, 21.5, 2.2) + D(c, 22.5, 21.5, 2.2) + P(c, 'M10 18Q16 5 22 17.5M18.5 16.2L22 17.8L22.6 14'),
   };
 

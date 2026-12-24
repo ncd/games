@@ -66,6 +66,13 @@ rejects(with_({ overrides: { skills: { thienco: { params: { rechargeRounds: 2.5 
 rejects(with_({ overrides: { skills: { mailo: { params: { rechargeRounds: 5 } } } } }), /unknown param/, 'mailo does not recharge');
 rejects(with_({ overrides: { skills: { thienhang: { params: { lateRound: 5 } } } } }), /unknown param/, 'thienhang (per lap) does not recharge');
 ok(with_({ overrides: { skills: { thoikhong: { params: { rechargeRounds: 5, rechargeLate: 2 } } } } }).ok, 'thoikhong (Đổi Vận, P1b) recharges: its params are accepted');
+// ENG-5 Hoãn Nợ: `rounds` is a whole number of 1..4, the skill recharges like the others
+for (const r of [1, 3, 4]) ok(with_({ overrides: { skills: { hoanno: { params: { rounds: r } } } } }).ok, `hoanno rounds ${r} accepted`); // 2 is the default: a candidate that only says 2 is a no-op
+rejects(with_({ overrides: { skills: { hoanno: { params: { rounds: 2 } } } } }), /no-op/, 'hoanno rounds 2 is the default: a no-op candidate');
+rejects(with_({ overrides: { skills: { hoanno: { params: { rounds: 0 } } } } }), /outside/, 'hoanno rounds below 1');
+rejects(with_({ overrides: { skills: { hoanno: { params: { rounds: 5 } } } } }), /outside/, 'hoanno rounds above 4');
+rejects(with_({ overrides: { skills: { hoanno: { params: { rounds: 1.5 } } } } }), /integer/, 'hoanno rounds must be a whole number');
+ok(with_({ overrides: { skills: { hoanno: { params: { rechargeRounds: 6, rechargeLate: 3 } } } } }).ok, 'hoanno recharge params accepted');
 // no skill declares a variant yet, so an accepted effect candidate cannot be written; the rules around it are checked here
 rejects(with_({ kind: 'effect' }), /needs at least one skill whose variant changes/, 'effect candidate without a variant');
 

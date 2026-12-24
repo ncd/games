@@ -90,7 +90,8 @@ const t0 = Date.now();
 
   // ═══ 5. the checker on faults injected into the STATE and the steps it looks at (each violation code). This only shows that every check can fire; it says nothing about
   //        engine bugs: those are tried in tests/balance_skillsim_mut.js on mutated copies of the engine source ═══
-  const base = Sim.normalizeCfg({ seed: 3, games: 40, legalSamples: 0, policies: ['builtin'], flavors: ['all'] });
+  // seed 4 (was 3): the pick pool grew by Hoãn Nợ (ENG-5), which changes the picks of every seeded game, so seed 3 no longer reached every injected fault
+  const base = Sim.normalizeCfg({ seed: 4, games: 40, legalSamples: 0, policies: ['builtin'], flavors: ['all'] });
   const T = Sim.engineOf('tycoon-hex');
   const hexIdx = Array.from({ length: 40 }, (_, i) => i).find(i => { const p = Sim.planGame(base, i); return p.board === 'tycoon-hex' && p.mode === 'solo' && p.n >= 3; });
   // inject once, at the first commit from `at` on; fault(ev, G) edits the state the checker is about to look at
@@ -101,6 +102,17 @@ const t0 = Date.now();
     return r;
   };
   ok(Object.keys(Sim.playGame(base, hexIdx).viol).length === 0, 'the game of the fault tests is clean without a fault');
+  // ENG-5 Hoãn Nợ: the `debt` pick flavor (every seat holds the skill and a debt-flow skill) plays clean and defers debts; a pending-debt mark the steps never announced is a 'defer' violation
+  {
+    const dc = Sim.normalizeCfg({ seed: 5, games: 24, legalSamples: 0, policies: ['builtin'], flavors: ['debt'] });
+    let defers = 0, vio = 0;
+    for (let i = 0; i < 24; i++) {
+      const p = Sim.planGame(dc, i); ok(p.flavor === 'debt' && p.picks.every(x => x[0] === 'hoanno' && x[1] !== 'hoanno'), `debt flavor #${i}: Hoãn Nợ on every seat`);
+      const r = Sim.playGame(dc, i); vio += Object.keys(r.viol).length; defers += (r.byId.hoanno && r.byId.hoanno.trigger ? r.byId.hoanno.trigger.n : 0);
+    }
+    ok(vio === 0, 'the debt flavor plays without a violation'); ok(defers > 0, `the debt flavor defers debts (${defers})`);
+  }
+  inject('defer', (ev, G) => { G.skills.pl[0].fx.push({ id: 'deferred', to: 1, amt: 50, why: 'rent', i: 0, turn: 9 }); });
   inject('cash', (ev, G) => { G.pl[0].cash = -10; });
   inject('cash', (ev, G) => { G.pl[0].cash = 12.5; });
   inject('limit', (ev, G) => { const S = G.skills; const id = S.pl[0].ids.find(x => T.SKILLS.byId[x].limit.per === 'recharge'); S.pl[0].used[id] = 99; (S.pl[0].rc = S.pl[0].rc || {})[id] = { cap: 1, every: 8, late: 4, from: 20, q: [{ at: S.round, due: S.round + 5 }, { at: S.round, due: S.round + 5 }, { at: S.round, due: S.round + 5 }] }; }); // more charges spent than stored
@@ -179,7 +191,7 @@ const t0 = Date.now();
   inject('refused', () => {}, 30, { wrapDecide: d => (G, s, legal) => (G.seq > 30 && G.seq < 60 ? { t: 'skill', id: 'nope' } : d ? d(G, s, legal) : null) });
   inject('throw', () => {}, 30, { wrapDecide: d => (G, s, legal) => { if (G.seq > 40) throw new Error('boom'); return d ? d(G, s, legal) : null; } });
   { // legal: an action listed that the rules refuse, and one the rules accept that is not listed
-    const lc = Sim.normalizeCfg({ seed: 3, games: 40, legalSamples: 3, policies: ['builtin'], flavors: ['all'] }), orig = T.legalActions;
+    const lc = Sim.normalizeCfg({ seed: 4, games: 40, legalSamples: 3, policies: ['builtin'], flavors: ['all'] }), orig = T.legalActions;
     try {
       T.legalActions = (G, s) => orig(G, s).concat([{ t: 'skill', id: 'nope' }]);
       ok(Sim.playGame(lc, hexIdx).viol.legal > 0, 'a listed action the rules refuse is reported');

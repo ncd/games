@@ -1,4 +1,4 @@
-// Skill system core (roadmap S1): registry of the 25 skills (§5), picks, limits, marks, seals, traps, order of resolution of targeted
+// Skill system core (roadmap S1): registry of the 26 skills (§5), picks, limits, marks, seals, traps, order of resolution of targeted
 // skills (§6), param overrides, metric events; JSON round trip and determinism. No engine involved (hooks are S2).
 //   node tycoon-skills/test/skills.js
 'use strict';
@@ -15,34 +15,34 @@ const R = K.REGISTRY;
 const seq = list => { let i = 0; return () => { if (i >= list.length) throw new Error('rng exhausted'); return list[i++]; }; };
 
 // ── 1. registry ──
-eq(R.ids.length, 25, 'skill count');
-eq(R.list.map(d => d.num), Array.from({ length: 25 }, (_, i) => i + 1), 'numbers 1..25');
-ok(new Set(R.ids).size === 25, 'unique ids');
+eq(R.ids.length, 26, 'skill count');
+eq(R.list.map(d => d.num), Array.from({ length: 26 }, (_, i) => i + 1), 'numbers 1..26');
+ok(new Set(R.ids).size === 26, 'unique ids');
 ok(Object.isFrozen(R) && Object.isFrozen(R.list) && Object.isFrozen(R.byId.kimdan) && Object.isFrozen(R.byId.kimdan.params) && Object.isFrozen(R.byId.kimdan.limit) && Object.isFrozen(R.byId.kimdan.tags), 'registry is deeply frozen');
 throws(() => { R.byId.kimdan.params.refundRate = 1; }, 'frozen params cannot be assigned', /read only|frozen|Cannot assign/i);
 // approved display names (docs/design/skill-names-vi.md) and Hán-Việt names
 const namesDoc = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'design', 'skill-names-vi.md'), 'utf8');
 const rows = [...namesDoc.matchAll(/^\|\s*(\d+)\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/gm)];
-eq(rows.length, 25, 'rows in skill-names-vi.md');
+eq(rows.length, 26, 'rows in skill-names-vi.md');
 for (const [, num, id, name, nameVi] of rows) {
   const d = R.byId[id];
   ok(d && d.num === +num && d.name === name && d.nameVi === nameVi, `${id}: number / name / nameVi match skill-names-vi.md`);
 }
-ok(new Set(R.list.map(d => d.nameVi)).size === 25, 'display names are unique');
+ok(new Set(R.list.map(d => d.nameVi)).size === 26, 'display names are unique');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
-eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4], [5, 6, 7, 8, 21], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất moved from 5 Khống Chế to 2 Tài Chính)');
-eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
+eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4, 26], [5, 6, 7, 8, 21], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất moved from 5 Khống Chế to 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1)');
+eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24, 26], 'passive skills');
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
 const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 1], nhatban: ['group', 3], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
   sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
-  diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1] };
+  diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1], hoanno: ['recharge', 1] };
 const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
 const TAGS = { hoancot: ['self'], bequan: ['self'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
   thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
-  dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'] };
+  dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'], hoanno: ['self'] };
 for (const d of R.list) eq(d.tags, TAGS[d.id], `${d.id} tags`);
 // §4.5 windows
 const inWin = w => R.list.filter(d => d.window.includes(w)).map(d => d.num);
@@ -61,7 +61,7 @@ const PARAMS = {
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
   diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, rentUp: 0.5, ticketKeep: 0.5 },
-  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 },
+  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 }, hoanno: { uses: 1, rounds: 2 },
 };
 // recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
 for (const id of R.ids) {
@@ -83,12 +83,12 @@ eq(K.hookOrder(R, 'owner'), ['nhatban'], 'ownership change');
 eq([[300, .75, 100, 5000], [300, .75, 500, 5000], [300, .7, 140, 5000], [300, .75, 225, 100], [0, .75, 100, 100], [300, 1, 100, 5000], [300, .75, 5, 5000], [300, .75, 400, 15]].map(a => K.aidAmounts(...a, 10)),
   [{ pay: 140, recv: 100 }, { pay: 300, recv: 220 }, { pay: 200, recv: 140 }, { pay: 100, recv: 70 }, { pay: 0, recv: 0 }, { pay: 100, recv: 100 }, { pay: 0, recv: 0 }, { pay: 0, recv: 0 }], 'aidAmounts: pay > recv, recv <= shortfall, pay <= cap and cash');
 for (const [c, r, n, h] of [[300, .75, 100, 5000], [300, .5, 77, 90], [150, .8, 1000, 1000]]) { const a = K.aidAmounts(c, r, n, h, 10); ok(a.recv <= a.pay && a.recv <= n && a.pay <= c && a.pay <= h, 'aidAmounts bounds ' + JSON.stringify([c, r, n, h, a])); }
-eq(K.hookOrder(R, 'debt'), ['dongsinh', 'hoancot'], 'cannot pay: Đồng Sinh, then Hoán Cốt');
+eq(K.hookOrder(R, 'debt'), ['hoanno', 'dongsinh', 'hoancot'], 'cannot pay: Hoãn Nợ (defers, ENG-5), then Đồng Sinh, then Hoán Cốt');
 eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the player\'s picks');
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');
 
 // ── 4. picks ──
-eq(K.pool(R, 'solo').length, 21, 'solo pool'); eq(K.pool(R, 'team').length, 25, 'team pool');
+eq(K.pool(R, 'solo').length, 22, 'solo pool'); eq(K.pool(R, 'team').length, 26, 'team pool');
 ok(K.validatePicks(R, ['kimdan', 'sucdia'], { mode: 'solo' }).ok, 'two solo skills');
 ok(K.validatePicks(R, ['kimdan', 'tamlinh'], { mode: 'team' }).ok, 'team skill in team mode');
 ok(K.validatePicks(R, ['kimdan', 'sucdia']).ok, 'mode defaults to solo');
@@ -504,9 +504,12 @@ const clone = x => JSON.parse(JSON.stringify(x));
     [{ kimdan: { params: [] } }, 'params an array'], [null, 'null overrides'], [[], 'array overrides'], ['kimdan', 'string overrides'],
     [{ kimdan: { variant: 'gentle' } }, 'variant that does not exist'], [{ kimdan: { variant: 3 } }, 'variant not a string'], [{ kimdan: { variant: '__proto__' } }, 'variant __proto__'],
     [{ constructor: { params: {} } }, 'inherited property as id'],
+    [{ hoanno: { params: { rounds: 0 } } }, 'Hoãn Nợ rounds below 1'], [{ hoanno: { params: { rounds: 5 } } }, 'Hoãn Nợ rounds above 4'], [{ hoanno: { params: { rounds: 1.5 } } }, 'Hoãn Nợ rounds not an integer'],
   ];
   for (const [o, why] of bad) throws(() => K.withSkillParams(o), 'rejected: ' + why, /withSkillParams/);
   ok(K.withSkillParams({ kimdan: { variant: null } }).byId.kimdan.variant === null, 'variant null is accepted');
+  eq([1, 2, 3, 4].map(r => K.withSkillParams({ hoanno: { params: { rounds: r } } }).byId.hoanno.params.rounds), [1, 2, 3, 4], 'Hoãn Nợ rounds 1..4 accepted (ENG-5)');
+  eq([K.MARKS.deferred, K.REGISTRY.byId.hoanno.hooks, K.REGISTRY.byId.hoanno.prio], [{ max: 1 }, ['debt'], 125], 'Hoãn Nợ: one pending-debt mark, `debt` hook, first in its order (prio 125 < 130 < 140)');
   // variants: only the ones a skill declares (built from a copy of the raw definitions)
   const raw = JSON.parse(JSON.stringify(K.RAW_DEFS));
   raw.find(r => r.id === 'kimdan').variants = { gentle: { text: 'Refund 20% of every payment of 5% V0 or more' } };
@@ -588,7 +591,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
     throws(() => K.metricEvent(id, 0, 'use', 1), `metricEvent rejects ${id}`, /skill id/);
     ok(R.byId[id] === undefined, `registry lookup of ${id} is undefined`);
   }
-  ok(Object.getPrototypeOf(R.byId) === null && Object.keys(R.byId).length === 25, 'byId has no prototype and 25 own ids');
+  ok(Object.getPrototypeOf(R.byId) === null && Object.keys(R.byId).length === 26, 'byId has no prototype and 26 own ids');
   ok(({}).polluted === undefined && Object.keys(Object).length === 0, 'no global object was touched');
 }
 
@@ -729,7 +732,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 {
   const sb = {}; sb.self = sb;
   vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sb);
-  ok(sb.TycoonSkills && sb.TycoonSkills.REGISTRY.ids.length === 25 && typeof sb.TycoonSkills.resolveTargeted === 'function', 'TycoonSkills global in a browser-like context');
+  ok(sb.TycoonSkills && sb.TycoonSkills.REGISTRY.ids.length === 26 && typeof sb.TycoonSkills.resolveTargeted === 'function', 'TycoonSkills global in a browser-like context');
   ok(!/Math\.random|Date\.now|new Date|require\(/.test(fs.readFileSync(SRC, 'utf8').replace(/\/\/.*$/gm, '')), 'no randomness, clock or require in the module code');
 }
 

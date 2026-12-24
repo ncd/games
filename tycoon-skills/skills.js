@@ -1,4 +1,4 @@
-// Skill system core (roadmap S1, design: docs/design/team-skills.md §4-§6, §8): the registry of the 25 optional skills as data,
+// Skill system core (roadmap S1, design: docs/design/team-skills.md §4-§6, §8): the registry of the 26 optional skills as data,
 // the per-player skill state (a plain JSON object the caller keeps in G.skills), limits, marks and durations placed on others,
 // the order of resolution of a targeted skill, and the metric events. Pure: it never calls or changes the engine, never reads a
 // clock and never uses Math.random (chances take an `rng()` in [0, 1) from the caller: the engine's seeded RNG in S2). The engine
@@ -88,6 +88,10 @@
       p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), passRate: F(0.75, 0.1, 1), ...RC } },
     { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
       p: { uses: I(1, 1, 9), ...RC } },
+    // ENG-5 (owner spec 2026-12-24): Hoãn Nợ, appended as number 26 (the numbers of the 25 older skills stay). Group 1, passive, one use per recharge. `rounds` = the holder's own turns of grace (x).
+    // prio 125: the first skill of the `debt` hook (before Viện Trợ 130 and Hoán Cốt 140), so a deferred debt wastes none of their uses; they get their turn when the debt falls due.
+    { id: 'hoanno', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 125,
+      p: { uses: I(1, 1, 9), rounds: I(2, 1, 4), ...RC } },
   ];
   freezeDeep(RAW_DEFS);
   // optional per skill: variants: { name: { text } } = named alternative effects for the Lab (none yet); the selected one is def.variant.
@@ -107,6 +111,7 @@
     salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
     shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
     mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
+    deferred: { max: 1 },   // 26: the pending debt of Hoãn Nợ { to, amt, why, i, turn }: the holder's turn counter at which it falls due; paid or due at the start of the holder's own turns
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
     jailExit: { max: 1 },   // 4 (RETIRED by P5: Ngục Trung triggers on any double, the engine no longer places it; kept so older states and the registry tests still load)
   });

@@ -1,10 +1,10 @@
-// Player-facing descriptions of the 25 optional skills (the skill picker and the rules page read them; docs/design/team-skills.md §5, §9 of
+// Player-facing descriptions of the 26 optional skills (the skill picker and the rules page read them; docs/design/team-skills.md §5, §9 of
 // docs/design/skills-engine-integration.md). Plain Vietnamese, plain text (the caller escapes it), no HTML.
 // EVERY number in a text is interpolated from the skill registry (tycoon-skills/skills.js REGISTRY, or the `params` / `registry` option), never typed
 // into a string, so a balance change of a param flows into the texts by itself. The WORDING does not: when a skill's EFFECT changes, edit its entry
 // here (and the rules hub, and run `node tycoon-skills/test/texts.js`). See the maintenance checklist in DEVELOPMENT.md.
 //   const T = TycoonSkillTexts            (window.TycoonSkillTexts in the browser; needs window.TycoonSkills loaded before it)
-//   T.ids() -> the 25 ids (registry order)        T.groups() -> [{ group, name, nameVi, meaning, ids }]     T.PROVISIONAL -> ids whose wording depends on a PROVISIONAL engine choice
+//   T.ids() -> the 26 ids (registry order)        T.groups() -> [{ group, name, nameVi, meaning, ids }]     T.PROVISIONAL -> ids whose wording depends on a PROVISIONAL engine choice
 //   T.get(id, { params, registry, v0 }) -> {
 //     id, num, name (Han-Viet), nameVi, group (1..6), groupName, kind: 'active' | 'passive', teamOnly,
 //     summary (one line, <= 90 chars), when, effect, numbers: [..], limits: [..], targets: string | null, notes: [..],
@@ -32,7 +32,8 @@
   //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
   //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
   //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
-  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu']);
+  //  hoanno (ENG-5): the number of grace turns x (default 2) is a proposal for the owner, Lab-sized; the rules around it (no reserve, one pending debt, due at the start of turn x + 1) are the engine's first cut
+  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu', 'hoanno']);
 
   // ── number formatting (the test imports these to know what a value looks like in a text) ──
   const num = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
@@ -414,6 +415,25 @@
         'Khoản chuyển không tính là quà tặng nên không dính giới hạn tặng quà giữa đồng đội.',
         'Nếu đã giúp mà vẫn thiếu, đồng đội phải bán đất như thường.',
         'Số tiền làm tròn đến $10.',
+      ],
+    }),
+
+    hoanno: (p, h) => ({
+      summary: `Khi vỡ nợ một khoản bắt buộc, được hoãn trả ${turns(p.rounds)} của bạn, không tính lãi.`,
+      when: `Tự động, khi bạn không đủ tiền trả một khoản bắt buộc là phí thuê hoặc thuế mà vẫn còn cách xoay đủ (bán đất, vay). Mỗi khoản nợ dùng một lượt.`,
+      effect: `Khoản nợ không bắt bạn bán đất, thế chấp hay phá sản ngay: nó được ghi lại thành nợ chờ trả, đúng số tiền đó, không tính lãi, và chủ nợ (ngân hàng hoặc người chơi) chưa nhận được đồng nào. Bạn có ${turns(p.rounds)} của mình để xoay tiền. Đầu mỗi lượt của bạn, nếu bạn đã đủ tiền thì khoản nợ tự được trả. Bạn cũng có thể trả sớm bất cứ lúc nào trong lượt khi đủ tiền. Đến đầu lượt thứ ${p.rounds + 1} kể từ lúc được hoãn mà vẫn chưa trả, khoản nợ đến hạn và chạy như một khoản nợ bình thường (bán đất, thế chấp, vay, hoặc phá sản).`,
+      numbers: [`Thời gian hoãn: ${turns(p.rounds)} của bạn (đến hạn ở đầu lượt thứ ${p.rounds + 1})`],
+      limits: ['Chỉ có một khoản nợ chờ trả cùng lúc: nợ thứ hai trong lúc khoản đầu chưa xong thì xử lý như thường.'],
+      targets: null,
+      notes: [
+        'Chỉ áp dụng cho khoản bắt buộc là phí thuê và thuế. Khoản vay đến hạn không được hoãn.',
+        'Không dùng khi bạn hết đường xoay (bán hết đất và vay tối đa vẫn không đủ): khi đó bạn phá sản ngay như thường.',
+        'Tiền vẫn dùng được trong lúc hoãn (mua, xây...), không bị giữ lại. Hết hạn mà thiếu tiền thì bạn phải bán đất.',
+        `Khi hoãn, ${h.nm('dongsinh')} và ${h.nm('hoancot')} chưa được dùng: chúng chỉ chạy khi khoản nợ đến hạn.`,
+        'Các hiệu ứng của khoản thanh toán (hoàn tiền, chia lộc cho đồng đội của chủ nợ) chỉ xảy ra khi khoản nợ thực sự được trả.',
+        'Nếu bạn phá sản vì một khoản nợ khác thì khoản nợ chờ trả mất theo, chủ nợ của nó không nhận gì. Nếu chủ nợ bị loại khỏi ván thì khoản nợ được xóa.',
+        'Khoản nợ chờ trả được tính trừ vào tài sản ròng của bạn (tính thuế, xếp hạng khi hết giờ).',
+        'Lượt bị Đóng Băng không kiểm tra khoản nợ (không tự trả, không đến hạn): việc đó dời sang lượt kế tiếp của bạn.',
       ],
     }),
 

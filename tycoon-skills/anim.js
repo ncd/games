@@ -35,6 +35,7 @@
   // use / effect / end: the short label of that outcome (string or fn(step, o)); a missing one falls back to the skill name. kind: see the header.
   const E = (kind, labels) => Object.freeze(Object.assign({ kind }, labels));
   const RAW = {
+    hoanno:    E('debt',          { effect: st => HOANNO_WHAT(st) }), // ENG-5 Hoãn Nợ (26): minimal entry (banner + text); the pending-debt chip is a UI follow-up
     hoancot:   E('debt',          { effect: 'Bán đúng giá: 100% vốn', end: 'Hết bán đúng giá' }),
     bequan:    E('self-buff',     { use: 'Ẩn thân', effect: 'Không bị mất tiền', end: 'Hết ẩn thân' }),
     kimdan:    E('passive-money', { effect: st => 'Nhận lại ' + money(gain(st)) }),
@@ -177,6 +178,15 @@
   const VOID_NAME = { free: 'vé miễn phí', half: 'vé nửa giá', charm: 'bùa miễn phí của Lãng Tử', fairy: 'giảm giá của Cô Tiên', tourist: 'giảm giá của Du Khách' };
   const CARD_NAME = { pot: 'Quỹ Thuế', bday: 'Sinh nhật' };
   const splitText = P => P.split ? `gốc ${money(P.split.base)} + thưởng ${money(P.split.bonus)}` : '';
+  // Hoãn Nợ (ENG-5): `defer` (amt, left = own turns of grace), `paid` (how: 'auto' | 'manual'), `due` (the grace is over: the debt step follows), `expired` (the debt went with the seat)
+  function HOANNO_WHAT(st) {
+    const a = Number.isFinite(st.amt) ? ' ' + money(st.amt) : '';
+    if (st.what === 'defer') return 'Hoãn nợ' + a + (Number.isInteger(st.left) && st.left > 0 ? ' (' + st.left + ' lượt)' : '');
+    if (st.what === 'paid') return 'Trả nợ đã hoãn' + a;
+    if (st.what === 'due') return 'Nợ hoãn tới hạn' + a;
+    if (st.what === 'expired') return 'Nợ hoãn bị hủy';
+    return 'Hoãn nợ';
+  }
   const generic = (st, o) => (st && st.id ? nameOf(st.id, o) : 'Kỹ năng') + (st && st.outcome === 'end' ? ': kết thúc' : '');
   function toastOf(P, st, o) {
     const nm = nameOf(P.id, o);
@@ -218,6 +228,13 @@
         case 'thienhang':
           if (P.split) return P.split.src === 'card' ? `${nm}: ${subj(o, st.s)} nhận ${CARD_NAME[st.from] ? 'thẻ ' + CARD_NAME[st.from] : 'tiền thẻ'}, ${splitText(P)}` : `${nm}: ${subj(o, st.s)} qua Bắt Đầu, lương ${splitText(P)}`;
           if (st.what === 'start') return `${nm}: ${subj(o, st.s)} qua Bắt Đầu, ngân hàng thưởng thêm ${money(gain(st))} lương`; break;
+        case 'hoanno': {
+          const a = Number.isFinite(st.amt) ? ' ' + money(st.amt) : '', to = Number.isInteger(st.creditor) && st.creditor >= 0 ? obj(o, st.creditor) : 'ngân hàng';
+          if (st.what === 'defer') return `${nm}: ${subj(o, st.s)} được hoãn khoản nợ${a} với ${to}` + (Number.isInteger(st.left) && st.left > 0 ? `, còn ${st.left} lượt để trả` : '');
+          if (st.what === 'paid') return `${nm}: ${subj(o, st.s)} trả xong khoản nợ đã hoãn${a} cho ${to}`;
+          if (st.what === 'due') return `${nm}: khoản nợ đã hoãn${a} của ${subj(o, st.s)} tới hạn, phải trả ngay`;
+          if (st.what === 'expired') return `${nm}: khoản nợ đã hoãn${a} của ${subj(o, st.s)} bị hủy`;
+        } break;
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }

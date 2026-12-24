@@ -12,7 +12,7 @@ const load = game => { const [dir, map] = game.split(':'), mod = require('../' +
 // every action shape the rules know, for any seat state (superset of what can be legal)
 function universe(T, skills) {
   const a = [{ t: 'roll' }, { t: 'roll', par: 'even' }, { t: 'roll', par: 'odd' }, { t: 'jailpay' }, { t: 'jailcard' }, { t: 'buyTour' }, { t: 'takeover' }, { t: 'skip' },
-    { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }];
+    { t: 'pickSkip' }, { t: 'end' }, { t: 'pay' }, { t: 'bankrupt' }, { t: 'repay' }, { t: 'payDefer' }];
   for (let lv = 1; lv <= 5; lv++) a.push({ t: 'buy', lv });
   for (const choice of ['even', 'odd', 'double']) a.push({ t: 'casino', choice });
   a.push({ t: 'spy', k: 0 }, { t: 'spy', k: 1 });

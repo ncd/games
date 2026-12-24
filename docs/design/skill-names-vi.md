@@ -5,8 +5,8 @@
 - Plan: every skill in the registry (`tycoon-skills/skills.js`, S1) gets `name` (Hán-Việt, used in the design
   doc) and `nameVi` (the display name below). The `id` never changes. All player-facing text (skill picker,
   player info, tooltips, game messages, match history) shows `nameVi`; a UI setting for Hán-Việt can come later.
-- Scope: the 25 optional skills. Character abilities already have Vietnamese names (Kẻ Báo Thù, Thần Bài, …)
-  and are not part of this table. None of the 25 display names collides with a character or card name in the
+- Scope: the 26 optional skills (the 25 approved on 2026-12-23 plus Hoãn Nợ, number 26, added by the owner request of 2026-12-24). Character abilities already have Vietnamese names (Kẻ Báo Thù, Thần Bài, …)
+  and are not part of this table. None of the 26 display names collides with a character or card name in the
   engines (only "Sưu Tầm" appears, inside the character "Nhà Sưu Tầm", which is a different name).
 
 | # | id | Hán-Việt (`name`) | Display name (`nameVi`, approved) | What it does |
@@ -36,3 +36,4 @@
 | 23 | `songlong` | Song Long Hợp Bích | Khiên Đồng Đội | Team: both members get one shield |
 | 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |
 | 25 | `tamhuu` | Tâm Hữu Linh Tê | Hội Quân | Team: jump to your teammate's square instead of rolling |
+| 26 | `hoanno` | Hoãn Nợ Chi Thuật | Hoãn Nợ | Passive, first debt of a forced payment: the debt is deferred for 2 of your turns, no interest (1 charge, recharges) |
