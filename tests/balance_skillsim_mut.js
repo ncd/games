@@ -87,7 +87,9 @@ const M = [
   ['hoanno-state-survives-full-repayment', E, "if (m && !(m.amt > 0) && !interestDebts(G, v).some(x => x.pause)) {", "if (false) {", true, 300, undefined, ['--flavors', 'debt']],
   ['hoanno-resume-jumps', E, "x.skew = (x.skew || 0) + Math.max(0, G.round - x.pause.at);", "x.skew = (x.skew || 0);", true, 300, undefined, ['--flavors', 'debt']],
   ['hoanno-pause-never-ends', E, "if (over) endHold(t, 'time', steps);", "", true, 300, undefined, ['--flavors', 'debt']],
-  ['hoanno-defers-a-due-debt-again', E, " && !(id === 'hoanno' && G.debt.nd)", "", false, 300, undefined, ['--flavors', 'debt']], // rare: needs the charge back at the due debt step and a bot that wants it; caught by tests/tycoon_skills_hoanno.js (no second deferral), verified by hand
+  ['hoanno-defers-with-cash-in-hand', E, " || G.pl[s].cash >= G.debt.amt))", "))", true, 600, undefined, ['--flavors', 'debt']], // ENG-5c fix: the debt window is open only while cash < debt (borrow, then defer = free float of the rent)
+  ['hoanno-deferring-ignores-pause', E, "return !!m && (m.amt > 0 || interestDebts(G, s).some(x => x.pause));", "return !!m && m.amt > 0;", true, 300, undefined, ['--flavors', 'debt']], // reviewer's M6: the pause branch of deferring() (observable only by a new mortgage during a pause); caught by tests/tycoon_skills_hoanno.js too
+  ['hoanno-defers-a-due-debt-again', E, "(G.debt.nd || G.pl[s].cash >= G.debt.amt)", "(G.pl[s].cash >= G.debt.amt)", true, 300, undefined, ['--flavors', 'debt']], // rare: needs the charge back at the due debt step and a bot that wants it; also caught by tests/tycoon_skills_hoanno.js (no second deferral)
   ['mirror-reflects-onto-self', E, "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });", "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i }); if (id === 'cankhon') SK.addMark(S, s, { id: 'mirror', by: s, turn: 0 });", false], // equivalent mutant: addMark refuses a second mirror, nothing changes
 ];
 const GAMES = process.env.SKILLSIM_MUT_GAMES || '200';

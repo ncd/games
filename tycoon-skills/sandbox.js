@@ -612,7 +612,7 @@
     const origST = W.setTimeout, origAnim = Element.prototype.animate;
     const idle = fn => { const f = () => { if (typeof busy === 'function' && busy()) origST.call(W, f, 80); else fn(); }; f(); };
     const env = () => ({ T: SKE, K: TycoonSkills, ctl, rng: st.built ? st.built.h.rng : undefined });
-    const keep = ['k', 'id', 'outcome', 'what', 'on', 'blocked', 'reflected', 's', 'why', 'passGo', 'fly', 'n', 'amt'];
+    const keep = ['k', 'id', 'outcome', 'what', 'waived', 'on', 'blocked', 'reflected', 's', 'why', 'passGo', 'fly', 'n', 'amt'];
 
     // cut the game off from everything persistent or networked (see DEVELOPMENT.md, "Skill sandbox")
     function isolate() {
@@ -674,7 +674,8 @@
         if (!(st.sc && st.sc.keepUses)) resetUses(G);
         try { skBarKey = ''; paint(); } catch (e) {}
         if (!st.auto || !st.id || !st.sc || st.sc.mode !== 'use' && st.sc.mode !== 'dice') return; // run / limit scenarios keep their aftermath until "Dùng lại" / the next trigger
-        st.autoT = origST.call(W, () => idle(() => { if (!usable()) rebuild(true); }), 1200 / (st.speed || 1));
+        const my = st.seq; // a rebuild / another scenario in between cancels this one (the idle() retry loop below cannot be cleared by clearTimeout)
+        st.autoT = origST.call(W, () => idle(() => { if (my === st.seq && !usable()) rebuild(true); }), 1200 / (st.speed || 1));
       });
     }
     // can the owner use the skill again right now, as prepared?

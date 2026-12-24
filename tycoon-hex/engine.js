@@ -753,7 +753,7 @@ function windowOpen(G, s, w, id) {
     if (G.step !== 'roll') return false;
     return !!(d && !changesDice(d)) || (!G.again && G.doubles === 0);
   }
-  if (w === 'debt') return G.step === 'debt' && !!G.debt && !(id === 'hoanno' && G.debt.nd); // Hoãn Nợ is never offered on a debt that has just fallen due (no second deferral)
+  if (w === 'debt') return G.step === 'debt' && !!G.debt && !(id === 'hoanno' && (G.debt.nd || G.pl[s].cash >= G.debt.amt)); // Hoãn Nợ is never offered on a debt that has just fallen due (no second deferral), and only while the debt is still unpaid (cash < amount: after borrowing / selling enough to pay, the holder pays; the interest pause is the `turn` window)
   if (w === 'turn') return id === 'hoanno' && ['roll', 'jail', 'end'].includes(G.step) && interestDebts(G, s).some(x => !x.pause); // ENG-5c: own turn with an interest-bearing loan / mortgage, e.g. right after borrowing
   if (w === 'dice') return G.step === 'dice' && !!G.roll && (id === 'thoikhong' || id === 'thienco' || id === 'nguctrung' || (!G.again && G.doubles === 0));
   return false;

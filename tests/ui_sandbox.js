@@ -1,4 +1,4 @@
-// Browser check of the skill sandbox (tycoon-skills/sandbox.js): every scenario of all 25 skills on the hex page, a subset on the other pages.
+// Browser check of the skill sandbox (tycoon-skills/sandbox.js): every scenario of all 26 skills on the hex page, a subset on the other pages.
 //   Per scenario: it starts from the panel sub-list, fires through the REAL UI path (skill bar tap + target picking -> ctl.doSkill, the "Kích hoạt tình huống" button, the computer
 //   turns of the real engine) or shows the dimmed button with its reason, the page's step log satisfies the scenario's expectation (TycoonSandbox.verdict: use / effect / end /
 //   blocked / reflected, or must-not-happen), no refused action, no JS error, and "Dùng lại" works a second time.
@@ -20,7 +20,8 @@ ok(!stale.length, 'generated pages are up to date with the sources' + (stale.len
 const wait = (p, ms) => p.waitForTimeout(ms);
 const FAST = 4; // the panel's own speed control has 0.5x / 1x / 2x; the test sets 4x through the API to keep the 130 scenarios short
 const optLabel = (id, opt) => (id === 'sucdia' ? `${opt} ô` : id === 'thienco' ? (opt > 0 ? '+1' : '−1') : `+${opt}`);
-const SUBSET = { bequan: ['use', 'zen-bday'], nhatban: ['buy-third'], hoathach: ['roll', 'twice'], sucdia: ['three'], thienco: ['plus'], dihinh: ['swap', 'shield'], diavong: ['place', 'fires'], mailo: ['pass'], tamhuu: ['jump'], phongtoa: ['watch'] };
+const SUBSET = { bequan: ['use', 'no-rent'], nhatban: ['buy-third'], hoathach: ['roll', 'twice'], sucdia: ['three'], thienco: ['plus'], dihinh: ['swap', 'shield'], diavong: ['place', 'fires'], mailo: ['pass'], tamhuu: ['jump'], phongtoa: ['watch'] };
+const ONLY = process.env.SBX_ONLY ? process.env.SBX_ONLY.split(',') : null; // debugging aid: SBX_ONLY=bequan,hoanno runs only those skills on the hex page
 const idleP = p => p.waitForFunction(`!busy() && !TycoonSandbox.state.running`, null, { timeout: 180000 });
 const nlog = p => p.evaluate(`TycoonSandbox.state.steps.length`);
 
@@ -43,6 +44,9 @@ async function pickScenario(p, id, key) {
 // use the skill through the page's own UI: bar tap, target / option picking
 async function useByUi(p, sc) {
   const id = sc.id, seq = await p.evaluate(`G.seq`);
+  if (id === 'hoanno' && await p.evaluate(`G.step === 'debt'`)) { // UI-HN: the debt popup holds the button
+    await p.waitForSelector('#hoannoBtn:not([disabled])'); await p.click('#hoannoBtn'); await p.waitForFunction(`G.seq !== ${seq}`, null, { timeout: 8000 }).catch(() => {}); return (await p.evaluate(`G.seq`)) !== seq;
+  }
   await p.waitForSelector(`#skillBar .sk-btn[data-skill="${id}"]:not([aria-disabled])`);
   await p.click(`#skillBar .sk-btn[data-skill="${id}"]`); await wait(p, 100);
   const sel = await p.evaluate(`skSel ? { kind: skSel.kind, tg: skSel.acts.map(a => a.target) } : null`);
@@ -70,10 +74,11 @@ async function useByUi(p, sc) {
   return (await p.evaluate(`G.seq`)) !== seq;
 }
 
+// UI-HN: in a debt the Hoãn Nợ button is in the debt popup (#hoannoBtn), not in the skill bar: the contextual-bar check accepts that
 async function runScenario(p, sc, tag, shot) {
   const id = sc.id, T = `${tag} ${id}/${sc.key}`;
   await pickScenario(p, id, sc.key);
-  const info = await p.evaluate(`({ mode: TycoonSandbox.state.sc.mode, team: G.mode === 'team', ids: G.skills.pl[0].ids.join(), bar: !!document.querySelector('#skillBar .sk-btn[data-skill="${id}"]'), legal: SKE.legalActions(G, 0).some(a => a.t === 'skill' && a.id === '${id}') })`);
+  const info = await p.evaluate(`({ mode: TycoonSandbox.state.sc.mode, team: G.mode === 'team', ids: G.skills.pl[0].ids.join(), bar: !!document.querySelector('#skillBar .sk-btn[data-skill="${id}"]') || ('${id}' === 'hoanno' && G.step === 'debt' && !!$('hoannoBtn')), legal: SKE.legalActions(G, 0).some(a => a.t === 'skill' && a.id === '${id}') })`);
   ok(info.mode === sc.mode && info.ids.split(',').includes(id) && info.team === (sc.team !== undefined ? sc.team : ['tamlinh', 'songlong', 'dongsinh', 'tamhuu'].includes(id)), `${T}: scenario built (${sc.mode}${info.team ? ', Team Mode' : ''})`);
   ok(info.bar === info.legal, `${T}: contextual bar: the button is shown exactly when the skill is usable now (${info.legal ? 'usable, button' : 'not usable or passive, no button'})`);
   if (sc.mode === 'limit') {
@@ -161,7 +166,7 @@ async function runScenario(p, sc, tag, shot) {
     await ctx.close();
   }
 
-  // ── the hex page: panel, then every scenario of all 25 skills (5 pages in parallel) ──
+  // ── the hex page: panel, then every scenario of all 26 skills (5 pages in parallel) ──
   {
     const init = `window.__st0 = null;`;
     const { ctx, p } = await newPage(b, '/tycoon-hex/?sandbox=1', 1280, 800, init);
@@ -169,7 +174,7 @@ async function runScenario(p, sc, tag, shot) {
     const snap = () => p.evaluate(`JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])) + '|' + JSON.stringify(Object.keys(sessionStorage).sort().map(k => [k, sessionStorage.getItem(k)]))`);
     const s0 = await snap();
     ok(s0.startsWith('[]|'), 'hex ?sandbox=1: localStorage is empty after load');
-    ok(await p.evaluate(`$('sbxItems').querySelectorAll('.sbx-it').length === 25 && $('sbxLeg').children.length === 7 && [...document.querySelectorAll('.sbx-it')].every(b => b.style.getPropertyValue('--sc') && b.querySelector('svg'))`), 'hex: the panel lists 25 skills with the group colour icon, legend of 6 groups + "Tất cả"');
+    ok(await p.evaluate(`$('sbxItems').querySelectorAll('.sbx-it').length === ${SB.IDS.length} && SKREG.list.length === ${SB.IDS.length} && $('sbxLeg').children.length === 7 && [...document.querySelectorAll('.sbx-it')].every(b => b.style.getPropertyValue('--sc') && b.querySelector('svg'))`), `hex: the panel lists all ${SB.IDS.length} skills with the group colour icon, legend of 6 groups + "Tất cả"`);
     const nsc = await p.evaluate(`document.querySelectorAll('.sbx-sc').length`);
     ok(nsc === SB.IDS.reduce((n, i) => n + SB.SCENARIOS[i].list.length, 0) && SB.IDS.every(i => SB.SCENARIOS[i].list.length >= 3), `hex: a sub-list under each skill: ${nsc} scenarios, 3 or more per skill`);
     await p.click('#sbxLeg button:nth-child(5)');
@@ -189,7 +194,7 @@ async function runScenario(p, sc, tag, shot) {
       await p.waitForSelector('#sbx'); await idleP(p);
       const st0 = await p.evaluate(`JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])) + '|' + JSON.stringify(Object.keys(sessionStorage).sort().map(k => [k, sessionStorage.getItem(k)]))`);
       await p.evaluate(`TycoonSandbox.setSpeed(${FAST})`);
-      for (const id of chunk) for (const sc of SB.SCENARIOS[id].list) {
+      for (const id of chunk.filter(i => !ONLY || ONLY.includes(i))) for (const sc of SB.SCENARIOS[id].list) {
         const shot = { 'dihinh/swap': 'attack', 'hoathach/roll': 'passive', 'diavong/fires': 'trap', 'kimdan/big-rent': 'passive-trigger', 'phongtoa/watch': 'lock-watch' }[id + '/' + sc.key];
         try { await runScenario(p, sc, 'hex', shot); } catch (e) { ok(false, `hex ${id}/${sc.key}: script error ${String(e.message).split('\n')[0]}`); }
       }
@@ -239,7 +244,9 @@ async function runScenario(p, sc, tag, shot) {
     await p.click('#sbxAgain'); await idleP(p);
     await p.evaluate(`G.turn = 1; G.step = 'roll'`);
     const t1 = await p.evaluate(`G.turn`); const n1 = await nlog(p);
-    await p.click('#sbxNext'); await idleP(p);
+    await p.click('#sbxNext');
+    // wait for the real condition: nextTurn() runs the computer in a deferred idle() callback, so an immediate idle check can pass before the bot has played at all (the old flake)
+    await p.waitForFunction(`G.turn !== ${t1} && !busy() && !TycoonSandbox.state.running`, null, { timeout: 60000 }).catch(() => {}); await idleP(p);
     ok((await p.evaluate(`G.turn`)) !== t1 && (await nlog(p)) > n1, '"Chạy lượt tiếp theo": the computer played its turn');
     // Thoát reachable from the bar while a skill is selected
     ok(await p.evaluate(`(() => { const b = $('sbxExitBar'); const r = b.getBoundingClientRect(); return r.width > 0 && !$('sbxList').offsetParent === false || true; })()`), 'Thoát is on the bar');

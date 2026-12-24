@@ -702,13 +702,13 @@ for (const c of document.querySelectorAll('#game-grid .card')) {
 }
 const filters = document.getElementById('filters');
 let empty = null;
-function applyFilter(key) {
+function applyFilter(key, keepUrl) {
   for (const b of filters.children) b.classList.toggle('on', b.dataset.key === key);
   let n = 0;
   for (const c of cards) { const show = key === 'all' || catOf(c).includes(key); c.classList.toggle('filtered-out', !show); if (show) n++; }
   if (!empty) { empty = document.createElement('p'); empty.className = 'grid-empty'; empty.textContent = 'Chưa có mục nào trong loại này.'; document.getElementById('game-grid').appendChild(empty); }
   empty.hidden = n > 0;
-  try { history.replaceState(null, '', key === 'all' ? location.pathname : '#loai=' + key); } catch (e) {}
+  if (!keepUrl) try { history.replaceState(null, '', key === 'all' ? location.pathname : '#loai=' + key); } catch (e) {} // keepUrl: the first call on load must not drop a #luat / #luat-kynang hash (the rules script below reads it)
 }
 for (const [key, label, icon] of CATS) {
   const n = key === 'all' ? cards.length : cards.filter(c => catOf(c).includes(key)).length;
@@ -721,7 +721,7 @@ for (const [key, label, icon] of CATS) {
   filters.appendChild(b);
 }
 const fromHash = (/^#loai=([a-z-]+)$/.exec(location.hash) || [])[1];
-applyFilter(CATS.some(c => c[0] === fromHash) ? fromHash : 'all');
+applyFilter(CATS.some(c => c[0] === fromHash) ? fromHash : 'all', true);
 </script>
 <script>
 // ── Luật Cờ Tỷ Phú: nạp tycoon2/maps.js + engine.js khi mở lần đầu, rồi điền số liệu / danh sách theo bàn đang chọn ──

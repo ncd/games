@@ -294,6 +294,7 @@ function playGame(cfg, index, hooks = {}) {
         if (st.what === 'defer') {
           if (st.left !== xr || st.due !== pend.due || typeof st.why !== 'string') bad('defer', `defer step with the wrong due / left / why (turns ${P.turns}, rounds ${xr}): ${JSON.stringify(st)}, seq ${G.seq}`);
           if (pend.window !== 'debt') bad('defer', `a fixed debt deferred in the window ${pend.window}, seq ${G.seq}`);
+          if (G.pl[s].cash >= st.amt && !G.pl[s].out) bad('defer', `seat ${s} deferred a fixed debt of ${st.amt} while its cash ${G.pl[s].cash} could pay it (the debt window needs cash < debt), seq ${G.seq}`);
           if (steps.some(x => x.k === 'sell' && x.s === s) || steps.some(x => x.k === 'bankrupt' && x.s === s) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === st.why)) bad('defer', `a deferred debt of seat ${s} was also sold for / paid / bankrupt in the same commit, seq ${G.seq}`);
           if (st.creditor >= 0 && ledger.some(e => e && e[0] === st.creditor && e[1] === st.amt)) bad('defer', `the creditor ${st.creditor} was paid ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
           if (st.creditor === -1 && st.why === 'tax' && (G.pot || 0) - prevPot >= st.amt) bad('defer', `the tax pot received ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);

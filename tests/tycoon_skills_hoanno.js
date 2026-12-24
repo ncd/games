@@ -461,6 +461,34 @@ for (const board of BOARDS) {
     eq([h2.G.pl[DEB].loan, !!h2.G.skills.pl[DEB].fx.length], [h.G.pl[DEB].loan, !!h.G.skills.pl[DEB].fx.length], `${W} a copy of the state ends the pause the same way`);
   }
   {
+    // ENG-5c fix (2026-12-25): in the debt window the skill is legal only while the debt is still unpaid (cash < amount). After borrowing enough to pay, the debt step stays open but the skill is refused
+    const h = debtScene({ loan: true }), { G } = h;
+    G.pl[DEB].cash = R - 10; ok(listed(h), `${W} debt window: cash below the debt (${R - 10} < ${R}): listed`);
+    G.pl[DEB].cash = R; ok(!listed(h) && !use(h, DEB, SKILL), `${W} debt window: cash equal to the debt: refused`);
+    const e = debtScene({ loan: true }), E = e.G; E.pl[DEB].cash = 0; E.pl[FOE].cash = 1000;
+    ok(listed(e), `${W} exp1: debt ${R}, cash 0: listed`);
+    ok(use(e, DEB, { t: 'borrow', amt: T.LOAN_PKGS.find(x => x >= R + 100) || T.LOAN_PKGS[T.LOAN_PKGS.length - 1] }) && E.step === 'debt' && E.pl[DEB].cash >= R, `${W} exp1: after borrowing the debt step is still open with cash ${E.pl[DEB].cash}`);
+    const foe1 = E.pl[FOE].cash, n = e.log.length;
+    ok(!listed(e) && !use(e, DEB, SKILL), `${W} exp1: cash >= debt after borrowing: the skill is refused`);
+    ok(E.step === 'debt' && !!E.debt && !mark(e) && !e.S.pl[DEB].used.hoanno && E.pl[FOE].cash === foe1 && !E.pl[DEB].loan.pause && !stepsFrom(e, n).length, `${W} exp1: refused: debt step, creditor, loan interest and the use are untouched`);
+    // paying the debt the normal way closes the step; the turn window then pauses the loan interest but defers no fixed debt
+    ok(use(e, DEB, { t: 'pay' }) && E.step === 'roll' && E.debt === null, `${W} exp1: the debt is paid normally (${E.step})`);
+    toDeb(e); ok(listed(e), `${W} exp1: on its next turn the loan opens the turn window`);
+    const n2 = e.log.length; ok(use(e, DEB, SKILL), `${W} exp1: turn window accepted`);
+    const st2 = stepsFrom(e, n2);
+    eq([hs(st2, 'defer').length, hs(st2, 'interest').length, mark(e).amt, mark(e).to], [0, 1, 0, -1], `${W} exp1: the turn window pauses the interest and defers no fixed debt`);
+    ok(!!E.pl[DEB].loan.pause, `${W} exp1: loan interest paused`);
+  }
+  {
+    // the interest pause branch of deferring(): while only the pause state remains (no fixed debt), a NEW unpaused mortgage opens the turn window again, but the skill must stay refused even with the charge back
+    const h = withLoan(), { G } = h; act(h);
+    ok(!!mark(h) && mark(h).amt === 0 && !!G.pl[DEB].loan.pause, `${W} pause only: the state has no fixed debt and the loan is paused`);
+    recharged(h); own(h, Y, DEB, 5); G.pl[DEB].cash = Math.max(G.pl[DEB].cash, 100);
+    ok(use(h, DEB, { t: 'mortgage', i: Y }) && !!G.props[Y].mort && !G.props[Y].mort.pause, `${W} pause only: a mortgage taken during the pause is not paused`);
+    ok(!listed(h) && !use(h, DEB, SKILL), `${W} pause only: re-activation refused while only the pause state remains (charge back, new mortgage)`);
+    ok(!G.props[Y].mort.pause && h.S.pl[DEB].used.hoanno === 1, `${W} pause only: the new mortgage stays unpaused`);
+  }
+  {
     // the room intent: { t: 'skill', id: 'hoanno' } goes through apply; legalActions lists exactly the accepted skill actions in each window
     const h = debtScene(); const acts = T.legalActions(h.G, DEB).filter(a => a.t === 'skill' && a.id === 'hoanno'); eq(acts, [SKILL], `${W} legalActions: the skill in the debt step`);
     const h2 = withLoan(); eq(T.legalActions(h2.G, DEB).filter(a => a.t === 'skill' && a.id === 'hoanno'), [SKILL], `${W} legalActions: the skill in the turn window`);
