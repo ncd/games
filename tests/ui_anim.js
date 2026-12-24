@@ -112,6 +112,8 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
       n++;
       const mine = rec.seen.filter(x => x.skill === id && x.outcome === st.outcome), want = rec.plan;
       const okk = mine.length >= 2 && mine.every(x => x.kind === want.kind && x.fx === want.fx) && rec.seen.some(x => /sk-toast/.test(x.cls)) && rec.toast && rec.toast.length > 0 && rec.texts.length > 0 && rec.liveAfter === 0 && rec.domAfter === 0;
+      // a `soft` plan (UI-HOT / UI-TH / UI-HN: a mark that ends quietly, Hoãn Nợ outside the turn window) is one toast line by design: no banner, no label, nothing left behind
+      if (want.soft) { if (!(rec.toast && rec.toast.length > 0 && !(rec.banners || []).length && rec.liveAfter === 0 && rec.domAfter === 0)) bad.push(`${id}/${st.outcome}/${st.what || ''} (soft): toast ${!!rec.toast}, banners ${(rec.banners || []).length}, live ${rec.liveAfter}/${rec.domAfter}`); continue; }
       const bn = rec.banners && rec.banners[0];
       const dual = !!(st.outcome === 'use' && (st.blocked || st.reflected));   // blocked / reflected: the attack banner, then the blocking skill's own banner
       if (!(bn && rec.banners.length === (dual ? 2 : 1) && bn.icon && bn.skill === id && bn.text.includes(cov.names[id]) && (st.s !== 0 || st.outcome !== 'use' || dual || bn.text.includes('Bạn')) && rec.live && (dual ? rec.banners[1].skill === (st.reflected || st.blocked === 'mirror' ? 'cankhon' : 'songlong') : bn.text.includes(rec.live)) && rec.maxBanner === 1)) bad.push(`${id}/${st.outcome}: banner ${JSON.stringify(bn)} live ${rec.live}`);
