@@ -55,8 +55,11 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       const g = await p.evaluate(`(() => { const bs = [...$('skGrid').children]; return { n: bs.length, legend: $('skLegend').children.length, off: bs.filter(x => x.classList.contains('off')).length,
         team: SKREG.list.filter(d => d.teamOnly).every(d => skPick && !skSelectable(d.id, 'solo')), wired: SK_WIRED.length, unwiredOff: SKREG.list.filter(d => !SK_WIRED.includes(d.id)).every(d => !skSelectable(d.id, 'team')),
         labels: bs.every(x => x.getAttribute('aria-label') && x.title), noText: bs.every(x => !x.textContent.replace(/\\d/g, '').trim()) }; })()`);
-      ok(g.n === 25 && g.legend === 6, `${tag}: picker lists 25 skills and a 6-group legend`);
-      ok(g.team && g.unwiredOff && g.off >= 25 - g.wired, `${tag}: team and not-yet-wired skills are disabled (${g.off} disabled, ${g.wired} wired)`);
+      const nTeam = await p.evaluate(`SKREG.list.filter(d => d.teamOnly).length`);
+      ok(g.n === 25 - nTeam && g.legend === 5, `${tag}: solo picker lists ${g.n} skills (the ${nTeam} Team skills are not shown at all) and a 5-group legend`);
+      const gt = await p.evaluate(`(() => { skPick.mode = 'team'; renderSkillSheet(); const r = { n: $('skGrid').children.length, legend: $('skLegend').children.length }; skPick.mode = 'solo'; renderSkillSheet(); return r; })()`);
+      ok(gt.n === 25 && gt.legend === 6, `${tag}: team-mode picker lists all 25 skills and the 6-group legend`);
+      ok(g.team && g.unwiredOff, `${tag}: team and not-yet-wired skills are disabled (${g.off} disabled, ${g.wired} wired)`);
       ok(g.labels && g.noText, `${tag}: picker buttons are icons with title + aria-label`);
       // the passives the rules run through hooks are not in the engine's SKILLS_WIRED (no activation) but are implemented: they must be selectable, not "sắp có"
       const hk = await p.evaluate(`(() => { const hooked = SKREG.list.filter(d => d.kind === 'passive' && !d.window.length).map(d => d.id); return { n: hooked.length, sel: hooked.filter(id => skSelectable(id, 'team') && skWhyNot(id, 'team') === '').length, engine: SKE.SKILLS_WIRED.every(id => skSelectable(id, 'team')), total: SKREG.list.filter(d => skSelectable(d.id, 'team')).length }; })()`);
@@ -71,7 +74,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       ok(await p.evaluate(`skPick.ids.length === 2 && $('skGrid').querySelectorAll('.on').length === 2`), `${tag}: a third pick replaces the oldest, 2 stay selected`);
       // a skill that cannot be picked shows a disabled button with the reason: "Sắp có" when the engine does not implement it yet (none today), "Chỉ khi chơi theo đội" for a Team skill outside Team Mode
       const un = await p.evaluate(`(SKREG.list.find(d => !SK_WIRED.includes(d.id)) || {}).id || null`), tm = await p.evaluate(`SKREG.list.find(d => d.teamOnly && SK_WIRED.includes(d.id)).id`);
-      for (const [id, re, what] of [[un, /Sắp có/, "unwired"], [tm, /Chỉ khi chơi theo đội/, "team-only (solo game)"]]) {
+      for (const [id, re, what] of [[un, /Sắp có/, "unwired"]]) {
         if (!id) { console.log(`     ${tag}: no ${what} skill on this engine, check skipped`); continue; }
         await p.click(`#skGrid button[aria-label^="${await p.evaluate(`SKREG.byId['${id}'].nameVi`)}"]`);
         ok(await p.evaluate(`$('skInfo').querySelector('.sd-pick').disabled && ${re}.test($('skInfo').querySelector('.sd-pick').textContent)`), `${tag}: ${what} skill ${id} shows a disabled button with the reason`);
@@ -109,22 +112,22 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
     {
       const { ctx, p } = await start(b, pg, 1024, 768, false, ['sucdia', 'thienco']);
       const a = await bar(p);
-      ok(a.length === 2 && a.every(x => x.text === '' && x.svg && x.title && x.label), `${tag}: skill bar = 2 icon-only buttons with title + aria-label`);
-      ok(a[0].id === 'sucdia' && /ready/.test(a[0].cls) && !a[0].aria && /idle/.test(a[1].cls) && a[1].aria === 'true', `${tag}: Súc Địa ready, Thiên Cơ waiting for the dice step (${a.map(x => x.cls)})`);
-      ok(await p.evaluate(`!!document.querySelector('#quick #skillBar') && !$('skillBar').hidden`), `${tag}: the bar lives in the quick row next to my card`);
+      ok(a.length === 1 && a[0].svg && a[0].text === 'Đi Đường Tắt' && a[0].title && a[0].label, `${tag}: skill bar = only the skill usable now (Súc Địa; Thiên Cơ waits for the dice step), icon + nameVi label, title + aria-label (${a.map(x => x.id)})`);
+      ok(a[0].id === 'sucdia' && /ready/.test(a[0].cls) && !a[0].aria, `${tag}: Súc Địa is ready (${a.map(x => x.cls)})`);
+      ok(await p.evaluate(`!!document.querySelector('#actions #skillBar') && !document.querySelector('#quick #skillBar') && !document.querySelector('#quick .sk-btn') && !skBarEl.hidden`), `${tag}: the usable skills sit in the actions area, not in the quick row`);
       await p.click('#skillBar .sk-btn[data-skill="sucdia"]');
-      const opt = await p.evaluate(`({ kind: skSel && skSel.kind, n: document.querySelectorAll('#actions .sk-opts button').length, want: skSel ? skSel.acts.length : -1 })`);
-      ok(opt.kind === 'opt' && opt.n === opt.want && opt.n >= 2, `${tag}: Súc Địa opens ${opt.n} step options`);
+      const opt = await p.evaluate(`({ kind: skSel && skSel.kind, n: document.querySelectorAll('#actions .sk-opts button, #actions button:not(.sk-btn)').length, sq: skSel ? skSel.sqs.length : 0, want: skSel ? skSel.acts.length : -1 })`);
+      ok(opt.kind === 'sqopt' && opt.sq === opt.want && opt.sq >= 2 && opt.n === 0, `${tag}: Súc Địa lights ${opt.sq} squares and shows no number / cancel buttons (${opt.n} buttons)`);
       await p.keyboard.press('Escape');
       ok(await p.evaluate(`skSel === null && !document.querySelector('#actions .sk-opts')`), `${tag}: Esc cancels the picker`);
       await p.click('#skillBar .sk-btn[data-skill="sucdia"]'); await p.mouse.click(6, 300);
       ok(await p.evaluate(`skSel === null`), `${tag}: tapping elsewhere cancels`);
       await p.click('#skillBar .sk-btn[data-skill="sucdia"]');
-      await p.click('#actions .sk-opts button:first-child');
+      await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter');   // the board is the control (a tap on a lit square is covered by tests/ui_sqpick.js)
       await wait(p, 300);
       ok(await p.evaluate(`G.skills.pl[0].used.sucdia === 1`), `${tag}: choosing a step count used the skill (controller.doSkill)`);
       await wait(p, 4000);
-      ok(/used/.test((await bar(p))[0].cls), `${tag}: Súc Địa is dimmed as used afterwards`);
+      ok((await bar(p)).length === 0 && await p.evaluate(`skBarEl.hidden && !document.querySelector('#skillBar')`), `${tag}: the Súc Địa button is gone after it was used`);
       ok(!p.errs.length, `${tag}: no JS errors${p.errs.length ? ' ' + p.errs.join('|') : ''}`);
       await ctx.close();
     }
@@ -176,6 +179,21 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       }
     }
     {
+      // Team Mode: skills that need a living teammate (passive share / aid, ally target) are dimmed on the card once the teammate is bankrupt; Khiên Đồng Đội still works for oneself
+      const { ctx, p } = await start(b, pg, 1280, 800, false, ['dongsinh', 'songlong'], 3, true);
+      const r = await p.evaluate(`(() => { ctl.stop(); const mate = G.pl.findIndex((q, k) => k !== 0 && q && G.seats[k] && G.seats[k].team === G.seats[0].team);
+        const cls = id => { const e = document.querySelector('.pl.s0 .ski[data-skill="' + id + '"]'); return e ? e.className + '|' + e.title : 'none'; };
+        paint(); const before = [cls('dongsinh'), cls('songlong')];
+        G.pl[mate].out = true; paint(); const after = [cls('dongsinh'), cls('songlong')];
+        const foe = G.pl.findIndex((q, k) => k !== 0 && k !== mate && q), fid = G.skills.pl[foe].ids;
+        return { mode: G.mode, mate, before, after, noMate: [skNoMate(G, 0, 'dongsinh'), skNoMate(G, 0, 'tamlinh'), skNoMate(G, 0, 'tamhuu'), skNoMate(G, 0, 'songlong'), skNoMate(G, 0, 'sucdia'), skNoMate(G, foe, 'dongsinh')] }; })()`);
+      ok(r.mode === 'team' && r.mate > 0 && !/used/.test(r.before[0]) && !/used/.test(r.before[1]), `${tag}: Team game, teammate alive: Viện Trợ and Khiên are not dimmed`);
+      ok(/ski used/.test(r.after[0]) && /đồng đội đã phá sản/.test(r.after[0]) && !/used/.test(r.after[1]), `${tag}: teammate bankrupt: Viện Trợ Đồng Đội is dimmed with the reason in its tooltip, Khiên Đồng Đội stays ready`);
+      ok(r.noMate.join() === 'true,true,true,false,false,false', `${tag}: only the teammate-dependent skills of the orphaned seat are affected (${r.noMate})`);
+      ok(!p.errs.length, `${tag}: no JS errors${p.errs.length ? ' ' + p.errs.join('|') : ''}`);
+      await ctx.close();
+    }
+    {
       // everybody's skills on the cards; computers too; state from G.skills; one away toggle
       for (const [w, h, mob] of [[1024, 768, false], [844, 390, true]]) {
         const { ctx, p } = await start(b, pg, w, h, mob, ['sucdia', 'thienco'], 3);
@@ -210,13 +228,53 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       }
     }
     {
+      // contextual buttons: only the usable active skill, at its own step, beside the action button; passives never; gone after use
+      const { ctx, p } = await start(b, pg, 1280, 800, false, ['thienco', 'kimdan']);
+      ok((await bar(p)).length === 0, `${tag}: roll step: Thiên Cơ (dice step only) and the passive Hoàn Tiền have no button`);
+      await p.evaluate(`(() => { ctl.stop(); G.step = 'dice'; G.roll = { d: [3, 4], stage: 1, jail: false }; G.again = false; G.doubles = 0; paint(); })()`);
+      const d = await p.evaluate(`({ ids: [...document.querySelectorAll('#actions #skillBar .sk-btn')].map(x => x.dataset.skill), go: [...document.querySelectorAll('#actions > button')].map(x => x.textContent), sameBox: !!document.querySelector('#actions #skillBar') })`);
+      ok(d.ids.join() === 'thienco' && d.go.some(t => /Đi tiếp/.test(t)) && d.sameBox, `${tag}: dice step: Thiên Cơ appears in the actions area next to "Đi tiếp" (${d.ids})`);
+      await p.click('#skillBar .sk-btn[data-skill="thienco"]'); await p.keyboard.press('Escape');
+      await p.evaluate(`TycoonSkills.countUse(G.skills, SKREG, 0, 'thienco'); paint()`); await wait(p, 100); // (recharging skill: the use must be booked with its clock, P1)
+      ok((await bar(p)).length === 0, `${tag}: once Thiên Cơ is used up its button is gone`);
+      ok(!p.errs.length, `${tag}: no JS errors${p.errs.length ? ' ' + p.errs.join('|') : ''}`);
+      await ctx.close();
+    }
+    {
+      // Hóa Vàng in a debt: one press, then the button is gone (engine: legalActions empty after the use; checked here through the page)
+      const { ctx, p } = await start(b, pg, 1280, 800, false, ['hoathach', 'sucdia']);
+      await p.evaluate(`(() => { ctl.stop(); G.pl[0].cash = 100; G.step = 'debt'; G.debt = { amt: 900, to: -1, why: 'tax' }; paint(); })()`);
+      ok((await bar(p)).map(x => x.id).join() === 'hoathach', `${tag}: debt step: Hóa Vàng has a button next to the pay controls (${(await bar(p)).map(x => x.id)})`);
+      await p.click('#skillBar .sk-btn[data-skill="hoathach"]'); await wait(p, 2500);
+      const after = await p.evaluate(`({ legal: SKE.legalActions(G, 0).filter(a => a.t === 'skill' && a.id === 'hoathach').length, used: G.skills.pl[0].used.hoathach, cash: G.pl[0].cash, step: G.step })`);
+      ok(after.legal === 0 && after.used === 1 && after.step === 'debt' && (await bar(p)).length === 0, `${tag}: after one use the button is gone (engine used ${after.used}, legal ${after.legal}, cash ${after.cash}, button ${(await bar(p)).length})`);
+      await ctx.close();
+    }
+    {
+      // Q7: the bankruptcy button asks first (dialog with both numbers when the debt is payable, default = go back)
+      const { ctx, p } = await start(b, pg, 1280, 800, false, ['sucdia', 'thienco']);
+      await p.evaluate(`(() => { ctl.stop(); const i = CITIES[0]; G.props[i].owner = 0; G.props[i].lv = 2; G.pl[0].cash = 100; G.step = 'debt'; G.debt = { amt: 300, to: -1, why: 'tax' }; window.__acts = []; const o = act; window.act = (k, d) => { __acts.push(k); return o(k, d); }; paint(); })()`);
+      await p.click('#actions button.danger');
+      const d1 = await p.evaluate(`({ open: !$('bkConfirm').hidden, can: $('bkConfirm').dataset.can, msg: $('bkConfirm').textContent, focus: document.activeElement.id, acts: __acts.slice() })`);
+      ok(d1.open && d1.can === '1' && /đủ khả năng/.test(d1.msg) && /tiền mặt/.test(d1.msg) && d1.focus === 'bkBack' && !d1.acts.includes('bankrupt'), `${tag}: payable debt: warning dialog with both numbers, default focus = go back, nothing sent yet`);
+      await p.keyboard.press('Escape');
+      ok(await p.evaluate(`$('bkConfirm').hidden && !__acts.includes('bankrupt')`), `${tag}: Esc closes the dialog without bankrupting`);
+      await p.evaluate(`G.props[CITIES[0]].owner = -1; G.pl[0].cash = 10; G.loanOn = false; paint()`);
+      await p.click('#actions button.danger');
+      ok(await p.evaluate(`!$('bkConfirm').hidden && $('bkConfirm').dataset.can === '0' && /Không đủ tiền/.test($('bkConfirm').textContent)`), `${tag}: unpayable debt: plain confirmation`);
+      await p.click('#bkYes'); await wait(p, 200);
+      ok(await p.evaluate(`__acts.includes('bankrupt')`), `${tag}: "Phá sản" in the dialog sends the bankrupt intent`);
+      ok(!p.errs.length, `${tag}: no JS errors${p.errs.length ? ' ' + p.errs.join('|') : ''}`);
+      await ctx.close();
+    }
+    {
       // dice step + online intents
       const { ctx, p } = await start(b, pg, 1024, 768, false, ['thoikhong', 'thienco']);
       await p.evaluate(`(() => { ctl.stop(); G.step = 'dice'; G.roll = { d: [3, 4], stage: 1, jail: false }; G.again = false; G.doubles = 0; paint(); })()`);
       const d = await p.evaluate(`({ go: [...document.querySelectorAll('#actions button')].map(x => x.textContent), ready: [...document.querySelectorAll('#skillBar .sk-btn')].map(x => x.classList.contains('ready')) })`);
       ok(d.go.some(t => /Đi tiếp/.test(t)) && d.ready.every(Boolean), `${tag}: dice step shows Đi tiếp and both dice skills ready`);
       await p.click('#skillBar .sk-btn[data-skill="thienco"]');
-      ok(await p.evaluate(`[...document.querySelectorAll('#actions .sk-opts button')].map(x => x.textContent).join() === '+1,−1' || [...document.querySelectorAll('#actions .sk-opts button')].map(x => x.textContent).join() === '−1,+1'`), `${tag}: Thiên Cơ offers +1 / −1`);
+      ok(await p.evaluate(`skSel.kind === 'sqopt' && ['+1', '−1', 'đi tiếp'].every(l => skSel.sqs.some(o => o.label === l)) && !document.querySelector('#actions .sk-opts button') && ![...document.querySelectorAll('#actions button')].some(b => b.textContent === 'Huỷ')`), `${tag}: Thiên Cơ offers +1 / −1 / as-rolled as squares, no number or cancel buttons`);
       await p.keyboard.press('Escape');
       // online: intents carry seq
       const sent = await p.evaluate(`(() => { const out = []; const old = window.netSend; window.netSend = m => out.push(m); net.on = true; net.seat = 0; net.owner = true; pending = false;
@@ -265,7 +323,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       const { ctx, p } = await start(b, pg, w, h, mobile, ['phongtoa', 'songlong'], n - 1, true);
       await p.evaluate(`(() => { for (const id of ['bEmo', 'bAway', 'bLoan']) $(id).hidden = false; placeQuick(); })()`); await wait(p, 300);
       const MEAS = `(() => { const bx = (name, e) => { const r = e.getBoundingClientRect(); return { name, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-        const it = []; for (const [nm, sel] of [['ctl', '.settings-btn, #roundTag, #bFull, #evTag, #roomTag, .par-btn, #dice'], ['quick', '#quick .qbtn, #quick .sk-btn'], ['card', '#players .pl, .tm-c']]) for (const e of document.querySelectorAll(sel)) it.push(bx(nm, e));
+        const it = []; for (const [nm, sel] of [['ctl', '.settings-btn, #roundTag, #bFull, #evTag, #roomTag, .par-btn, #dice'], ['quick', '#quick .qbtn, #skillBar .sk-btn'], ['card', '#players .pl, .tm-c']]) for (const e of document.querySelectorAll(sel)) it.push(bx(nm, e));
         return it.filter(i => i.w > 0 && i.h > 0); })()`;
       const items = await p.evaluate(MEAS);
       // floating controls (gear, quick row, skill bar) vs cards must be disjoint; card x card is checked relative to the skills-off layout below (tests/ui_overlap.js has the HEAD baseline)

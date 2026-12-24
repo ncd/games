@@ -47,13 +47,23 @@ async function useByUi(p, sc) {
   await p.click(`#skillBar .sk-btn[data-skill="${id}"]`); await wait(p, 100);
   const sel = await p.evaluate(`skSel ? { kind: skSel.kind, tg: skSel.acts.map(a => a.target) } : null`);
   if (sel) {
-    if (sel.kind === 'foe') {
+    if (sel.kind === 'foe' || sel.kind === 'foeopt') {
       const prim = await p.evaluate(`TycoonSandbox.state.primary`), t = sel.tg.includes(prim) ? prim : sel.tg[0];
       const pt = await p.evaluate(`(() => { const e = [...document.querySelectorAll('.pl.sk-tgt[data-s="${t}"], .tm-c.sk-tgt[data-s="${t}"]')].find(x => x.getBoundingClientRect().width); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
       await p.mouse.click(pt[0], pt[1]);
+      if (sel.kind === 'foeopt') { // Trộm Thẻ: second step, the card type (the scenario's pick, else the first listed)
+        const want = (sc.pick || {}).opt;
+        await p.waitForSelector('#actions .sk-cards button');
+        const sel2 = want !== undefined && await p.$(`#actions .sk-cards button[data-opt="${want}"]`) ? `#actions .sk-cards button[data-opt="${want}"]` : '#actions .sk-cards button';
+        await p.click(sel2);
+      }
     } else if (sel.kind === 'square') {
       const pt = await p.evaluate(`(() => { const r = sqEls[skSel.acts[0].i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
       await p.mouse.click(pt[0], pt[1]);
+    } else if (sel.kind === 'sqopt') { // the board is the control: choose the option's square with the keyboard (works at any viewport; taps are covered by ui_sqpick.js)
+      const idx = await p.evaluate(`skSel.sqs.findIndex(o => o.act && o.act.opt === ${(sc.pick || {}).opt})`);
+      for (let k = 0; k <= idx; k++) await p.keyboard.press('ArrowRight');
+      await p.keyboard.press('Enter');
     } else await p.click(`.sk-opts button:text-is("${optLabel(id, (sc.pick || {}).opt)}")`);
   }
   await p.waitForFunction(`G.seq !== ${seq}`, null, { timeout: 8000 }).catch(() => {});
@@ -63,12 +73,12 @@ async function useByUi(p, sc) {
 async function runScenario(p, sc, tag, shot) {
   const id = sc.id, T = `${tag} ${id}/${sc.key}`;
   await pickScenario(p, id, sc.key);
-  const info = await p.evaluate(`({ mode: TycoonSandbox.state.sc.mode, team: G.mode === 'team', ids: G.skills.pl[0].ids.join(), bar: !!document.querySelector('#skillBar .sk-btn[data-skill="${id}"]') })`);
+  const info = await p.evaluate(`({ mode: TycoonSandbox.state.sc.mode, team: G.mode === 'team', ids: G.skills.pl[0].ids.join(), bar: !!document.querySelector('#skillBar .sk-btn[data-skill="${id}"]'), legal: SKE.legalActions(G, 0).some(a => a.t === 'skill' && a.id === '${id}') })`);
   ok(info.mode === sc.mode && info.ids.split(',').includes(id) && info.team === (sc.team !== undefined ? sc.team : ['tamlinh', 'songlong', 'dongsinh', 'tamhuu'].includes(id)), `${T}: scenario built (${sc.mode}${info.team ? ', Team Mode' : ''})`);
-  ok(info.bar, `${T}: the skill is on the skill bar`);
+  ok(info.bar === info.legal, `${T}: contextual bar: the button is shown exactly when the skill is usable now (${info.legal ? 'usable, button' : 'not usable or passive, no button'})`);
   if (sc.mode === 'limit') {
-    const r = await p.evaluate(`(() => { const b = document.querySelector('#skillBar .sk-btn[data-skill="${id}"]'); return { dim: b.getAttribute('aria-disabled') === 'true', label: b.getAttribute('aria-label'), legal: SKE.legalActions(G, 0).some(a => a.t === 'skill' && a.id === '${id}') }; })()`);
-    ok(r.dim && !r.legal && r.label.includes(sc.why), `${T}: the button is dimmed with the reason "${sc.why}" (${r.label})`);
+    const r = await p.evaluate(`({ legal: SKE.legalActions(G, 0).some(a => a.t === 'skill' && a.id === '${id}') })`);
+    ok(!r.legal && !info.bar, `${T}: not usable now (${sc.why}) so it has no button`);
     if (shot) await p.screenshot({ path: `${out}/sandbox-${shot}.png` });
     await p.click('#sbxAgain'); await idleP(p);
     return;
@@ -250,7 +260,9 @@ async function runScenario(p, sc, tag, shot) {
       if (sc.mode === 'dice') { await p.click('#sbxTrigger'); await p.waitForFunction(`G.step === 'dice' && !busy() && !TycoonSandbox.state.running`, null, { timeout: 60000 }); }
       await p.click(`#skillBar .sk-btn[data-skill="${id}"]`); await wait(p, 300);
       const r = await p.evaluate(`(() => { const out = []; for (const e of document.querySelectorAll('.sk-opts button, #actions button')) { const q = e.getBoundingClientRect(); if (!q.width) continue; const x = q.left + q.width / 2, y = q.top + q.height / 2; const top = document.elementFromPoint(x, y); out.push({ t: e.textContent.trim().slice(0, 12), inView: x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight, hit: !!top && (top === e || e.contains(top)) }); } return out; })()`);
-      ok(r.length >= 1 && r.every(x => x.inView && x.hit), `${w}x${h} ${id}: every option / action button is visible and not covered (${r.map(x => x.t + (x.hit ? '' : '!')).join(' | ')})`);
+      const sq = await p.evaluate(`skSel && skSel.kind === 'sqopt' ? skSel.sqs.length : -1`);
+      if (sq >= 0) ok(sq >= 2 && r.every(x => x.inView && x.hit), `${w}x${h} ${id}: the board is the control: ${sq} lit squares, no option / cancel buttons (${r.length} action buttons, all visible)`);
+      else ok(r.length >= 1 && r.every(x => x.inView && x.hit), `${w}x${h} ${id}: every option / action button is visible and not covered (${r.map(x => x.t + (x.hit ? '' : '!')).join(' | ')})`);
       await p.screenshot({ path: `${out}/sandbox-pick-${id}-${w}x${h}.png` });
       await p.keyboard.press('Escape'); await wait(p, 100);
     }

@@ -81,8 +81,15 @@ a.set-btn { text-decoration: none; }
 /* thanh kỹ năng (U1): nằm trong hàng nút nhanh nên placeQuick() giữ nó khỏi đè thẻ người chơi; chỉ có biểu tượng, tên và hiệu ứng nằm ở tooltip */
 .skillbar { display: flex; gap: 6px; align-items: center; }
 .skillbar[hidden] { display: none; }
-.sk-btn { position: relative; width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.45); border: 2px solid var(--sc, #fff); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
-.sk-btn svg { width: 28px; height: 28px; display: block; pointer-events: none; }
+.sk-btn { position: relative; min-width: 38px; height: 38px; padding: 0 12px 0 5px; gap: 6px; font: 800 13px 'Baloo 2', system-ui, sans-serif; color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.45); border: 2px solid var(--sc, #fff); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.sk-btn svg { width: 28px; height: 28px; display: block; pointer-events: none; flex: none; }
+.sk-lbl { white-space: nowrap; }
+#actions .skillbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.sk-land { fill: rgba(255,255,255,.18); stroke: #fff; stroke-width: 4; stroke-dasharray: 7 5; pointer-events: none; }
+.pick-ring.sk-asis { stroke: #fff; stroke-dasharray: 8 5; }
+.pick-ring.sk-cur { stroke-width: 6; stroke: #fff; }
+.skillbar.side { position: absolute; flex-direction: column; flex-wrap: nowrap; width: 40px; gap: 6px; }
+.skillbar.side .sk-lbl { display: none; } .skillbar.side .sk-btn { width: 38px; padding: 0; justify-content: center; }
 .sk-btn:active { transform: scale(.94); }
 .sk-btn.ready { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 55%, transparent), 0 3px 10px rgba(0,0,0,.3); }
 .sk-btn.idle, .sk-btn.passive { opacity: .72; cursor: default; }
@@ -530,6 +537,42 @@ a.set-btn { text-decoration: none; }
 .pl-sk .ski svg { width: 100%; height: 100%; display: block; }
 .pl-sk .ski.used { opacity: .4; filter: grayscale(.7); } .pl-sk .ski.blocked { opacity: .5; }
 @media (orientation: portrait) and (max-width: 699px) { .pl-sk { display: none; } }
+/* ── U2 banner / huy hiệu ── */
+.skfx.sk-banner { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: 18px; background: rgba(4,24,18,.94); border: 3px solid var(--c); box-shadow: 0 8px 28px rgba(0,0,0,.5); color: #fff; box-sizing: border-box; z-index: 2; }
+.skfx.sk-banner.small { padding: 6px 12px 6px 8px; border-width: 2px; gap: 8px; }
+.sk-bn-ic svg { filter: drop-shadow(0 3px 8px rgba(0,0,0,.6)); }
+.sk-bn-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sk-bn-tx b { font: 900 18px system-ui, sans-serif; }   /* phông hệ thống: bề rộng không đổi khi phông web tải xong, nên chỗ đặt băng rôn luôn đúng */
+.skfx.small .sk-bn-tx b { font-size: 15px; }
+.sk-bn-who { font: 800 12px system-ui, sans-serif; opacity: .9; } .sk-bn-who::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--w, #fff); border: 1.5px solid #fff; margin-right: 6px; vertical-align: -1px; }
+.sk-bn-l { font: 700 14px/1.3 system-ui, sans-serif; }
+.sk-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skm.recent i { font-size: 10px; }
+.pl.sk-afflicted { box-shadow: inset 0 0 0 2px #9fd8ff, 0 0 12px rgba(120,190,255,.55); }
+.sk-cards button { min-height: 38px; }
+/* ── U2: hoạt hoạ kỹ năng (lớp phủ tạm, không nhận chạm; dấu bền trên ô / quân / thẻ) ── */
+#skFx { position: fixed; inset: 0; z-index: 42; pointer-events: none; overflow: hidden; }
+.skfx { position: absolute; pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
+.skfx svg { display: block; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); }
+.skfx.ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; border: 4px solid var(--c); }
+.skfx.lbl { padding: 3px 10px; border-radius: 999px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 800 14px 'Baloo 2', system-ui, sans-serif; white-space: nowrap; }
+.skfx.chip { min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(4,24,18,.9); border: 2px solid var(--c); color: #fff; font: 900 16px 'Baloo 2', system-ui, sans-serif; }
+.skfx.bubble { width: 64px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 4px solid var(--c); background: rgba(255,255,255,.2); color: #fff; font-size: 28px; }
+.skfx.sk-toast { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 12px; background: rgba(4,24,18,.92); border: 1px solid rgba(255,255,255,.3); border-left: 4px solid var(--c); color: #fff; font: 700 14px/1.3 system-ui, sans-serif; transform: translate(-50%, -100%); }
+.skfx.sk-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-hit { outline: 3px solid var(--c, #ffd23f); outline-offset: 2px; }
+.pl .pl-sk .skm, .skm { display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 0 1px; border-radius: 999px; background: rgba(4,24,18,.7); border: 1.5px solid var(--c, #fff); color: #fff; font-style: normal; line-height: 1; }
+.skm svg { width: 16px; height: 16px; display: block; }
+.skm i { font-style: normal; font-size: 11px; font-weight: 800; }
+.pl-sk { flex-wrap: wrap; }
+.sk-sqm .sk-in, .sk-mk .sk-aura, .sk-mk .sk-bd { transform-box: fill-box; transform-origin: center; }
+.sk-sqm.new .sk-in { animation: skpop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.sk-sqm .sk-halo { transform-box: fill-box; transform-origin: center; animation: skpulse 1.6s ease-in-out infinite; }
+.sk-mk.new .sk-aura, .sk-mk.new .sk-bd { animation: skpop .45s cubic-bezier(.3,1.6,.5,1) both; }
+.sk-sqm-t, .sk-bd-t { font: 800 9px system-ui, sans-serif; fill: #fff; dominant-baseline: central; pointer-events: none; }
+.sk-sqlayer, .sk-tm { pointer-events: none; }
+@keyframes skpop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes skpulse { 0%, 100% { opacity: .9; transform: scale(1); } 50% { opacity: .25; transform: scale(1.35); } }
 @media (orientation: landscape) and (max-height: 500px) { #players .pl .pl-sk { position: absolute; top: 4px; right: 7px; margin: 0; } .pl-sk .ski { width: 16px; height: 16px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .back, .mute { width: 32px; height: 32px; font-size: 20px; } .mute { font-size: 15px; }
@@ -771,6 +814,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 @media (prefers-reduced-motion: reduce) {
   .token { transition: none; }
   .ev-tag, .token .ring, .token .halo, .roll-lbl, .roll-sum, .roll-sum::before, .dots span, .panel, .overlay, .cardpop, .actions button.primary::after, #board.shake, .pick-ring, .chars button.on, .tour-flag, .tour-warn, .fx-badge, .fx-edge, .mort-edge, .mort-badge.urgent { animation: none; }
+  .sk-sqm.new .sk-in, .sk-sqm .sk-halo, .sk-mk.new .sk-aura, .sk-mk.new .sk-bd { animation: none; }
   .fw-burst, .token .tname, .pl.turn, .pl.turn .ava, .pl.turn .pl-top::before, .pl.turn .pl-top::after { animation: none; }
   .pl.turn { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 0 24px color-mix(in srgb, var(--c) 60%, transparent), 0 6px 18px rgba(0,0,0,.35); }
 }
@@ -782,6 +826,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <script src="../tycoon-skills/skills.js"></script>
 <script src="../tycoon-skills/icons.js"></script>
 <script src="../tycoon-skills/texts.js"></script>
+<script src="../tycoon-skills/anim.js"></script>
 <script>var T2_FIXED = { map: 'square', kp: 'typhu.' };</script>
 <script src="../tycoon2/maps.js"></script>
 <script src="../tycoon2/engine.js"></script>
@@ -832,7 +877,6 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 <!-- thẻ người chơi: màn ngang nằm bốn góc, màn dọc xếp hàng trên bàn -->
 <!-- hàng nút nhanh ngay trên khu thẻ người chơi: mỗi chức năng một nút (biểu tượng + chữ) -->
 <div class="quick" id="quick">
-  <div class="skillbar" id="skillBar" role="group" aria-label="Kỹ năng của bạn" hidden></div>
   <button class="qbtn" id="bEmo" title="Cảm xúc" aria-label="Cảm xúc" hidden><span aria-hidden="true">😊</span></button>
   <button class="qbtn" id="bAway" hidden aria-pressed="false" title="Máy đánh thay: bấm để máy đánh mọi lượt của bạn, bấm lần nữa để tự chơi lại" aria-label="Máy đánh thay: tắt"><span aria-hidden="true">💤</span></button>
   <button class="qbtn loan" id="bLoan" hidden title="Vay tiền" aria-label="Vay tiền"><span aria-hidden="true">🏦</span></button>
@@ -2989,6 +3033,7 @@ function moneyDelta(st) {
     case 'premium': out.push([s, st.amt]); for (const [v, a] of st.from) out.push([v, -a]); break;
     case 'lawyer': if (st.amt) out.push([s, st.amt], [st.by, -st.amt]); break;
     case 'insure': out.push([s, st.gift]); if (st.to >= 0 && st.cover) out.push([st.to, st.cover]); break;
+    case 'skill': for (const m of st.money || []) out.push(m); break; // U2: optional skills (step payload `money`)
   }
   return out;
 }
@@ -3037,6 +3082,7 @@ function show(ng, ev) {
   const base = shownSnap; shownSnap = snapOf(ng);
   const tok = ++animTok;
   animating = false;
+  skShow(ev); // U2: dấu bền của kỹ năng như trước sự kiện, dọn lớp phủ cũ
   if (evPeek) { clearTimeout(evPeek.t); evPeek = null; $('diceStage').classList.remove('hide'); } // đang xem thẻ sự kiện thì dọn đi
   $('gCard').innerHTML = ''; $('gSpy').innerHTML = ''; spyKey = '';
   if (ev && ev.type === 'start') {
@@ -3482,7 +3528,8 @@ async function ridePlane(s, from, to, tok, onMid) {
   fx('circle', { cx: x1, cy: y1 + 8, r: 16, fill: 'rgba(120,110,95,.35)', class: 'fx puff' }, 550);
 }
 async function animateSteps(ev, tok) {
-  for (const st of ev.steps) {
+  skEv = ev; // U2
+  for (const st of (SKA_ON() ? skReorder(ev.steps) : ev.steps)) {
     if (tok !== animTok) return;
     const t = stepText(st);
     if (t) { statusEv = t; renderStatus(); }
@@ -3492,7 +3539,7 @@ async function animateSteps(ev, tok) {
     // quân vừa tung đã tới nơi (hoặc bị đưa ra đảo): ẩn 12 số
     if (stepsKeep && st.s === stepsKeep.t && (st.k === 'move' || st.k === 'island' || st.k === 'stay')) { stepsKeep = null; paintSteps(); }
   }
-  if (tok === animTok) { animating = false; stepsKeep = null; paint(); }
+  if (tok === animTok) { animating = false; stepsKeep = null; if (SKA_ON() || skShown) skResync(); paint(); }
 }
 const sqName = i => SQ[i].name;
 const colorOf = s => col(s).main;
@@ -3510,6 +3557,7 @@ function passGoFx(s, salary, fire) {
 async function animateStep(st, tok) {
   const s = st.s, ms = stepMs(st);
   switch (st.k) {
+    case 'skill': await skPlayStep(st, tok, ms); return; // U2 (anim.js): activation animation of an optional skill
     case 'dice': {
       throwDice(s, st.d);
       if (st.par) { const [x, y] = tokenPt(s); floatText(x, y - 40, st.par === 'even' ? '🎲 CHẴN' : '🎲 LẺ', '#8e44ad', 1100, 18); }
@@ -3844,6 +3892,7 @@ function stepText(st) {
   const s = st.s, w = Number.isInteger(s) ? who(s) : '', nm = i => sqName(i);
   const other = o => (who(o) === 'Bạn' ? 'bạn' : who(o));
   switch (st.k) {
+    case 'skill': return SKA ? SKA.plan(st, skNames).toast : null; // U2
     case 'dice': return `${w} ${st.par ? `dùng thẻ ${st.par === 'even' ? 'Chẵn' : 'Lẻ'}, ` : ''}tung được ${st.d[0]} + ${st.d[1]}${st.dbl ? ' — đôi! 🎉' : ''}`;
     case 'pot': return `💰 ${w} nhận toàn bộ Quỹ Thuế ${fmt(st.amt)}!`;
     case 'event': { const e = evOf(st.id); return e ? `📢 Sự kiện cả phòng — ${e.icon} ${e.name}: ${e.text} (kéo dài ${EV_ROUNDS} vòng)` : null; }
@@ -3972,7 +4021,7 @@ function paint(skipTokens) {
     if (!skipTokens) placeToken(s, G.pl[s].pos, G.pl[s].jail > 0);
   }
   paintPicks(); renderSpy(); renderAuc();
-  renderPlayers(); renderDice(); renderStatus(); if (typeof renderSkillBar === 'function') renderSkillBar(); renderActions(); renderButtons(); renderCenter(); placeQuick(); // after the action buttons: the row keeps clear of the parity buttons and the dice
+  renderPlayers(); renderDice(); renderStatus(); if (typeof renderSkillBar === 'function') renderSkillBar(); if (typeof skRenderMarks === 'function') skRenderMarks(false); renderActions(); renderButtons(); renderCenter(); placeQuick(); // after the action buttons: the row keeps clear of the parity buttons and the dice
   if (!$('propSheet').hidden) renderProp();
   if (!$('plSheet').hidden) renderPlayerSheet();
 }
@@ -4054,8 +4103,16 @@ function paintPicks() {
   paintSteps();
   // đang chọn ô (bến xe, lễ hội, thẻ bài) hoặc đang nợ phải chọn đất của mình để bán
   const me = G.phase === 'play' && canAct(G.turn) && !busy() && !pending;
-  const opts = !me ? null : skSel && skSel.kind === 'square' ? skSel.acts.map(a => a.i) : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn && !G.props[i].mort) : null;
+  const opts = !me ? null : skSel && skSel.kind === 'square' ? skSel.acts.map(a => a.i) : skSel && skSel.kind === 'sqopt' ? skSel.sqs.map(o => o.i) : G.step === 'pick' && G.pick ? G.pick.opts : G.step === 'debt' ? PROPS.filter(i => G.props[i].owner === G.turn && !G.props[i].mort) : null;
   for (let i = 0; i < N; i++) sqEls[i].classList.toggle('pick', !!opts && opts.includes(i));
+  const land = !skSel && me ? skAsRolled() : null;   // ô sẽ dừng nếu giữ nguyên xúc xắc, chỉ khi đang có kỹ năng đổi bước đi dùng được
+  if (land !== null) {
+    const r = rectOf(land), [x, y] = centerOf(land);
+    el('rect', { x: r.x + TI, y: r.y + TI, width: r.w - 2 * TI, height: r.h - 2 * TI, rx: 5, class: 'sk-land', 'data-sq': land }, tileG(g, land));
+    const tg = el('g', { class: 'sk-landlbl', 'data-sq': land }, gb);
+    el('rect', { x: x - 38, y: y - 32, width: 76, height: 17, rx: 8, fill: 'rgba(4,24,18,.9)', stroke: '#fff', 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, tg);
+    txt(x, y - 23.5, 'sk-bd-t', 'bạn dừng ở đây', tg, { 'text-anchor': 'middle', style: 'font-size:10px' });
+  }
   if (!opts || !opts.length) return;
   // làm mờ mọi thứ trừ các ô được chọn (đường evenodd khoét lỗ), viền vàng thở quanh từng ô
   let d = 'M' + hexPts(RM + PAD_R + 6).map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z'; // chỉ làm mờ mặt bàn lục giác
@@ -4063,8 +4120,14 @@ function paintPicks() {
   el('path', { d, fill: 'rgba(230,236,243,.72)', 'fill-rule': 'evenodd', class: 'pick-dim' }, g);
   opts.forEach((i, k) => {
     const r = rectOf(i);
-    el('rect', { x: r.x + TI, y: r.y + TI, width: r.w - 2 * TI, height: r.h - 2 * TI, rx: 5, class: 'pick-ring', style: `animation-delay:${(k % 5) * .12}s` }, tileG(g, i));
+    el('rect', { x: r.x + TI, y: r.y + TI, width: r.w - 2 * TI, height: r.h - 2 * TI, rx: 5, class: 'pick-ring' + (skSel && skSel.kind === 'sqopt' && skSel.sqs[skSel.cur] && skSel.sqs[skSel.cur].i === i ? ' sk-cur' : '') + (skSel && skSel.kind === 'sqopt' && skSel.sqs.some(o => o.i === i && !o.act && o.label === 'đi tiếp') ? ' sk-asis' : ''), style: `animation-delay:${(k % 5) * .12}s` }, tileG(g, i));
   });
+  if (skSel && skSel.kind === 'sqopt') for (const o of skSel.sqs) { // nhãn số bước trên từng ô được chọn
+    const [x, y] = centerOf(o.i), w = 12 + o.label.length * 7;
+    const tg = el('g', { class: 'sk-sqopt', 'data-sq': o.i }, gb);
+    el('rect', { x: x - w / 2, y: y - 30, width: w, height: 17, rx: 8, fill: 'rgba(4,24,18,.9)', stroke: '#ffd23f', 'stroke-width': 1.5 }, tg);
+    txt(x, y - 21.5, 'sk-bd-t', o.label, tg, { 'text-anchor': 'middle', style: 'font-size:11px' });
+  }
 }
 // tới lượt mình tung: đánh số 1–12 sát mép trong 12 ô phía trước (số = tổng xúc xắc cần ra để dừng ở ô đó),
 // ô được tô nhạt màu người chơi. Tay Đua tung lần đầu đi gấp đôi nên số đặt cách hai ô một.
@@ -4303,6 +4366,31 @@ function liftActions(box) {
   if (over > 0) box.style.marginTop = (parseFloat(getComputedStyle(box).marginTop) || 0) - over + 'px';
 }
 function renderActions() {
+  renderActionsBase();
+  // kỹ năng dùng được lúc này nằm cạnh nút hành động (không hiện khi đang chọn mục tiêu: khung #actions lúc đó là bước chọn)
+  const box = $('actions');
+  if (typeof skBarEl !== 'undefined' && skBarEl && !skBarEl.hidden && skBarEl.children.length && !skSel && G && G.phase === 'play' && !busy() && !pending) { box.appendChild(skBarEl); skPlaceBar(); } else if (typeof skBarEl !== 'undefined' && skBarEl && skBarEl.parentNode) skBarEl.remove();
+}
+// Q7: hộp xác nhận phá sản. Còn đủ khả năng trả (tiền mặt + giá bán đất theo tỉ lệ đang áp dụng + hạn mức vay) thì cảnh báo kèm hai con số, mặc định là quay lại.
+function confirmBankrupt(t) {
+  const D = G.debt, P = G.pl[t], cashV = P.cash, liq = liquid(G, t), loanRoom = canBorrow(G, t) ? LOAN_PKGS[LOAN_PKGS.length - 1] : 0, can = D && liq + loanRoom >= D.amt;
+  let ov = $('bkConfirm');
+  if (!ov) {
+    ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'bkConfirm'; ov.hidden = true;
+    ov.innerHTML = '<div class="panel" role="alertdialog" aria-modal="true" tabindex="-1"><h2>☠️ Phá sản?</h2><p class="bk-msg"></p><div class="btns"><button class="primary" id="bkBack"></button><button class="danger" id="bkYes"></button></div></div>';
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.hidden = true; };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) { e.preventDefault(); e.stopImmediatePropagation(); ov.hidden = true; } }, true);
+  }
+  ov.querySelector('.bk-msg').textContent = can
+    ? `Bạn vẫn đủ khả năng trả khoản nợ ${fmt(D.amt)}: tiền mặt ${fmt(cashV)}, bán đất được ${fmt(liq - cashV)}${loanRoom ? `, còn vay được tới ${fmt(loanRoom)}` : ''} (tổng ${fmt(liq + loanRoom)}). Phá sản sẽ mất toàn bộ tài sản và bị loại khỏi ván.`
+    : `Không đủ tiền trả khoản nợ ${fmt(D ? D.amt : 0)} (tiền mặt + bán đất = ${fmt(liq)}). Phá sản sẽ mất toàn bộ tài sản và bị loại khỏi ván.`;
+  const back = ov.querySelector('#bkBack'), yes = ov.querySelector('#bkYes');
+  back.textContent = can ? 'Quay lại (trả nợ)' : 'Quay lại'; yes.textContent = can ? 'Vẫn phá sản' : 'Phá sản';
+  back.onclick = () => { ov.hidden = true; }; yes.onclick = () => { ov.hidden = true; act('bankrupt'); };
+  ov.dataset.can = can ? '1' : '0'; ov.hidden = false; back.focus({ preventScroll: true });
+}
+function renderActionsBase() {
   const box = $('actions');
   box.innerHTML = ''; box.style.marginTop = ''; $('parL').innerHTML = ''; $('parR').innerHTML = ''; // liftActions có thể đã nhích khung lên
   $('bLoan').hidden = true; // nút 🏦 Vay tiền (hàng nút nhanh) chỉ hiện khi tới lượt tung xúc xắc và vay được
@@ -4363,10 +4451,7 @@ function renderActions() {
     }
     box.appendChild(btn(`💸 Trả ${fmt(G.debt.amt)}`, 'primary', () => act('pay'), P.cash < G.debt.amt));
     // bấm 2 lần để tránh lỡ tay
-    const b = btn('☠️ Phá sản', 'danger', () => {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '☠️ Chắc chắn phá sản?'; return; }
-      act('bankrupt');
-    });
+    const b = btn('☠️ Phá sản', 'danger', () => confirmBankrupt(t));
     box.appendChild(b);
     // dòng 2: ba chức năng riêng — Vay / Thế chấp / Đấu giá; bấm một nút mới mở hàng chọn bên dưới (gói vay hoặc Biểu tượng)
     const loanList = canBorrow(G, t) ? LOAN_PKGS : [];
@@ -5668,7 +5753,7 @@ const SKILL_TXT = {
   nhatban: 'Khi gom đủ một nhóm màu, ngân hàng thưởng 20% tổng giá gốc của nhóm (mỗi nhóm một lần).',
   mailo: 'Đối thủ đi ngang (không dừng) qua Biểu tượng cấp 5 của bạn phải trả 10% phí thuê.',
   thienhang: 'Nhận tiền từ thẻ Cơ Hội thì ngân hàng thêm 50% (mỗi vòng bàn một lần).',
-  hoathach: 'Trước khi tung hoặc khi đang nợ: ngân hàng trả bạn 5% vốn khởi đầu.',
+  hoathach: 'Trước khi tung hoặc khi đang nợ: ngân hàng trả bạn 12% tiền khởi đầu.',
   sucdia: 'Thay vì tung xúc xắc, đi thẳng 1–4 ô về phía trước.',
   thoikhong: 'Sau khi tung: tung lại cả hai xúc xắc một lần, phải dùng kết quả mới (mỗi vòng bàn một lần).',
   thienco: 'Sau khi tung: cộng hoặc trừ 1 vào tổng xúc xắc.',
@@ -5684,7 +5769,7 @@ const SKILL_TXT = {
   cuucung: 'Chọn một ô đất của bạn một vòng: đối thủ dừng ở đó trả đủ phí, không dùng được vé và giảm giá.',
   tamlinh: 'Khi bạn thu phí thuê, ngân hàng thưởng đồng đội 5% số đó.',
   songlong: 'Bạn và đồng đội mỗi người có một khiên chặn đòn tấn công đơn hoặc tăng phí thuê kế tiếp.',
-  dongsinh: 'Đồng đội không trả nổi khoản bắt buộc: bạn tự chuyển giúp (tối đa 10% vốn khởi đầu).',
+  dongsinh: 'Đồng đội không trả nổi khoản bắt buộc: bạn chuyển giúp tối đa 10% tiền khởi đầu, đồng đội nhận 75% số đó.',
   tamhuu: 'Thay vì tung: nhảy tới ô của đồng đội rồi xử lý ô đó (không tính tiền thuê của đồng đội).',
 };
 // mô tả chi tiết: tycoon-skills/texts.js (TycoonSkillTexts.get, số liệu lấy từ registry); thiếu module thì dùng mô tả ngắn có sẵn
@@ -5769,6 +5854,7 @@ function renderSkillDetail(id, P) {
 function renderSkillSheet() {
   $('skLegend').innerHTML = '';
   for (const g of SKI.groups()) {
+    if (g.g === 6 && skPick && skPick.mode !== 'team') continue;   // kỹ năng đồng đội không xuất hiện khi chơi cá nhân
     const s = document.createElement('span'), first = SKREG.list.find(d => SKI.group(d.id) === g.g);
     s.innerHTML = first ? SKI.svg(first.id, { size: 20 }) : ''; s.appendChild(document.createTextNode(g.name));
     if (g.meaning) s.title = g.meaning;
@@ -5777,6 +5863,7 @@ function renderSkillSheet() {
   const grid = $('skGrid'), P = skPick;
   grid.innerHTML = '';
   for (const d of SKREG.list) {
+    if (d.teamOnly && P.mode !== 'team') continue;
     const id = d.id, ok = skSelectable(id, P.mode), k = P.ids.indexOf(id), why = skWhyNot(id, P.mode);
     const b = document.createElement('button'); b.type = 'button';
     b.className = (k >= 0 ? 'on' : '') + (ok ? '' : ' off'); b.style.setProperty('--sc', SKI.color(id));
@@ -5811,10 +5898,18 @@ function lobbySkillPick() {
 }
 // 2 kỹ năng của một ghế bất kỳ trên thẻ người chơi (cả máy): biểu tượng nhỏ màu nhóm, tooltip = tên + hiệu ứng + trạng thái.
 // Dữ liệu đã có trên máy khách: G.seats[s].skills / G.skills.pl[s].ids (lựa chọn công khai), usesLeft (G.skills.pl[s].used / lapUsed) và isSealed (G.skills.pl[s].fx)
+// kỹ năng Đồng Đội cần một đồng đội còn trong ván (bị động chia / viện trợ, hoặc nhắm vào đồng đội): đồng đội phá sản thì mờ đi. Khiên Đồng Đội vẫn dùng được cho riêng mình.
+function skNoMate(g, s, id) {
+  const d = SKREG.byId[id];
+  if (!d || !d.teamOnly || !(d.kind === 'passive' || d.target === 'ally') || !g || g.mode !== 'team' || !g.seats[s]) return false;
+  return !g.pl.some((p, k) => k !== s && p && !p.out && g.seats[k] && g.seats[k].team === g.seats[s].team);
+}
+const SK_NO_MATE = 'đồng đội đã phá sản: không còn tác dụng';
 function skOtherStatus(g, s, id) {
   const d = SKREG.byId[id], S = g.skills;
   if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
   if (TycoonSkills.isSealed(S, s)) return { st: 'blocked', why: 'đang bị phong ấn' };
+  if (skNoMate(g, s, id)) return { st: 'used', why: SK_NO_MATE };
   if (d.kind === 'passive' && !d.window.length) return { st: 'ready', why: 'bị động, tự kích hoạt' };
   let left = 1; try { left = TycoonSkills.usesLeft(S, SKREG, s, id); } catch (e) { /* giới hạn theo nhóm màu: không đếm được lượt */ }
   return left > 0 ? { st: 'ready', why: 'còn dùng được' } : { st: 'used', why: 'đã dùng hết' };
@@ -5829,8 +5924,10 @@ function skillMini(s, g) {
     const r = skOtherStatus(g, s, id), i = document.createElement('span');
     i.className = 'ski ' + r.st; i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
     i.innerHTML = SKI.svg(id, { size: 20, state: r.st });
+    if (isMine(s)) { i.style.cursor = 'pointer'; i.tabIndex = 0; i.onclick = e => { e.stopPropagation(); openSkillDesc(id); }; i.onkeydown = e => { if (e.key === 'Enter') openSkillDesc(id); }; }
     box.appendChild(i);
   }
+  skMarkBadges(s, box); // U2: băng / khóa / khiên... đang có trên người chơi
   return box;
 }
 // ── thanh kỹ năng ──
@@ -5843,30 +5940,69 @@ function skStatus(me, id, legalIds) {
   const d = SKREG.byId[id], S = G.skills;
   if (!SK_WIRED.includes(id)) return { st: 'blocked', why: 'sắp có' };
   if (TycoonSkills.isSealed(S, me)) return { st: 'blocked', why: 'đang bị phong ấn' };
+  if (skNoMate(G, me, id)) return { st: 'used', why: SK_NO_MATE };
   if (legalIds.has(id)) return { st: skSel && skSel.id === id ? 'target' : 'ready', use: true, why: skSel && skSel.id === id ? 'đang chọn mục tiêu — chạm lần nữa để huỷ' : 'chạm để dùng' };
   if (d.kind === 'passive' && !d.window.length) return { st: 'ready', cls: 'passive', why: 'tự kích hoạt' };
   if (TycoonSkills.usesLeft(S, SKREG, me, id) <= 0) return { st: 'used', why: 'đã dùng hết' };
   return { st: 'ready', cls: 'idle', why: G.turn === me ? 'chưa dùng được lúc này' : 'chờ tới lượt bạn' };
 }
 let skBarKey = '';
+// Thanh kỹ năng theo ngữ cảnh: nút kỹ năng CHỦ ĐỘNG dùng được ngay lúc này nằm cạnh nút hành động (khung #actions); kỹ năng không dùng được / bị động không có nút
+// (trạng thái của chúng là các biểu tượng nhỏ trên thẻ người chơi, chạm để đọc mô tả). Phần tử #skillBar được giữ trong JS vì renderActions dựng lại #actions.
+var skBarEl = document.createElement('div'); skBarEl.id = 'skillBar'; skBarEl.className = 'skillbar'; skBarEl.setAttribute('role', 'group'); skBarEl.setAttribute('aria-label', 'Kỹ năng dùng được lúc này'); skBarEl.hidden = true;
 function renderSkillBar() {
-  const bar = $('skillBar'), me = SK_ON && G && G.phase === 'play' && G.skillsOn && G.skills ? localMe() : -1, P = me >= 0 && G.skills.pl[me];
+  const bar = skBarEl, me = SK_ON && G && G.phase === 'play' && G.skillsOn && G.skills ? localMe() : -1, P = me >= 0 && G.skills.pl[me];
   skSync();
-  if (!P || !P.ids.length || G.pl[me].out) { if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ''; skBarKey = ''; } skSel = null; return; }
+  const hide = () => { if (!bar.hidden || bar.children.length) { bar.hidden = true; bar.innerHTML = ''; skBarKey = ''; } };
+  if (!P || !P.ids.length || G.pl[me].out) { hide(); skSel = null; return; }
   const legal = skLegal(me), lids = new Set(legal.map(a => a.id));
-  const rows = P.ids.map(id => [id, skStatus(me, id, lids)]);
-  const key = me + '|' + rows.map(([id, r]) => id + r.st + (r.cls || '') + (r.use ? 'u' : '')).join(',');
+  const rows = P.ids.filter(id => lids.has(id)).map(id => [id, skStatus(me, id, lids)]);
+  if (!rows.length) { hide(); return; }
+  const key = me + '|' + rows.map(([id, r]) => id + r.st).join(',');
   if (key === skBarKey && !bar.hidden) return;
   skBarKey = key; bar.hidden = false; bar.innerHTML = '';
   for (const [id, r] of rows) {
     const b = document.createElement('button'); b.type = 'button';
     b.className = 'sk-btn ' + (r.cls || r.st); b.dataset.skill = id; b.style.setProperty('--sc', SKI.color(id));
     b.title = skTip(id, r.why); b.setAttribute('aria-label', skName(id) + ' — ' + r.why);
-    if (!r.use) b.setAttribute('aria-disabled', 'true');
     b.innerHTML = SKI.svg(id, { size: 28, state: r.st });
+    const t = document.createElement('span'); t.className = 'sk-lbl'; t.textContent = skName(id); b.appendChild(t);
     b.onclick = () => skillTap(id);
     bar.appendChild(b);
   }
+}
+// màn ngang nhỏ: khung #actions là lớp nổi ngay dưới nút ĐỔ, không còn chỗ cho hàng nút kỹ năng -> cột biểu tượng bên phải (hoặc trái) cụm Lẻ / ĐỔ / Chẵn
+function skPlaceBar() {
+  const bar = skBarEl, box = $('actions');
+  bar.classList.remove('side'); bar.style.left = bar.style.top = '';
+  if (getComputedStyle(box).position !== 'absolute') { if (bar.getBoundingClientRect().bottom > innerHeight) bar.scrollIntoView({ block: 'nearest' }); return; }      // màn dọc: #actions nằm trong luồng (trang cuộn được: đưa nút vào tầm nhìn)
+  const rs = sel => [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  const obs = rs('#dice, .par-btn, #players .pl, .qbtn, .settings-btn');
+  const hit = () => { const r = bar.getBoundingClientRect(); return r.bottom > innerHeight - 2 || r.right > innerWidth - 2 || r.left < 2 || obs.some(o => r.left < o.right - 1 && r.right > o.left + 1 && r.top < o.bottom - 1 && r.bottom > o.top + 1); };
+  if (!hit()) return;
+  bar.classList.add('side');
+  const par = rs('.par-btn'), d = $('dice').getBoundingClientRect(), br = box.getBoundingClientRect(), w = bar.getBoundingClientRect().width;
+  const xs = [Math.max(d.right, ...par.map(r => r.right)) + 8, Math.min(d.left, ...par.map(r => r.left)) - 8 - w];
+  for (const x of xs) { bar.style.left = Math.round(x - br.left) + 'px'; bar.style.top = Math.round(d.top - br.top) + 'px'; if (!hit()) return; }
+}
+window.addEventListener('resize', () => { if (typeof skPlaceBar === 'function' && skBarEl.parentNode) skPlaceBar(); });
+// mô tả đầy đủ của một kỹ năng (chạm biểu tượng nhỏ trên thẻ người chơi)
+function openSkillDesc(id) {
+  if (!skKnown(id) && !SKREG.byId[id]) return;
+  let ov = $('skDesc');
+  if (!ov) {
+    ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'skDesc'; ov.hidden = true;
+    ov.innerHTML = '<div class="panel" tabindex="-1"><h2></h2><div class="sd-body"></div><div class="btns"><button class="primary" id="skDescOk">Đóng</button></div></div>';
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.hidden = true; };
+    ov.querySelector('#skDescOk').onclick = () => { ov.hidden = true; };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) { e.preventDefault(); e.stopImmediatePropagation(); ov.hidden = true; } }, true);
+  }
+  const t = SKT(id), body = ov.querySelector('.sd-body'), ic = document.createElement('span');
+  ov.querySelector('h2').textContent = skName(id); body.innerHTML = '';
+  ic.innerHTML = SKI.svg(id, { size: 56 }); body.appendChild(ic);
+  for (const [h, v] of [['', t.summary], ['Khi nào', t.when], ['Hiệu ứng', t.effect], ['Giới hạn', (t.limits || []).join('; ')]]) if (v) { const d = document.createElement('p'); d.textContent = (h ? h + ': ' : '') + v; body.appendChild(d); }
+  ov.hidden = false; ov.querySelector('.panel').focus({ preventScroll: true });
 }
 function skillTap(id) {
   const me = localMe(), acts = skLegal(me).filter(a => a.id === id);
@@ -5874,19 +6010,86 @@ function skillTap(id) {
   if (!acts.length) { skCancel(); return; }
   const a0 = acts[0];
   if (acts.length === 1 && a0.target === undefined && a0.i === undefined && a0.opt === undefined) { skSel = null; act('skill', a0); return; }
-  skSel = { id, seq: G.seq, acts, kind: a0.target !== undefined ? 'foe' : a0.i !== undefined ? 'square' : 'opt' };
+  if (SKREG.byId[id].target === 'ally' && acts.length === 1) { skSel = null; act('skill', a0); return; } // một đồng đội duy nhất: không bắt chọn
+  const sqs = skSquareOpts(id, acts, me);
+  skSel = { id, seq: G.seq, acts, foe: null, sqs, cur: -1, kind: sqs ? 'sqopt' : a0.target !== undefined ? (a0.opt !== undefined ? 'foeopt' : 'foe') : a0.i !== undefined ? 'square' : 'opt' };
   playTap(); skRefresh();
 }
 function skillUse(a) { skSel = null; act('skill', a); }
+// Các kỹ năng "chọn khoảng cách": bàn cờ là bộ điều khiển. Mỗi lựa chọn hợp lệ của engine -> ô sẽ dừng (vị trí hiện tại + tổng xúc xắc + lựa chọn), chạm ô sáng để chọn
+// (giống chọn Bến Xe); các nút số vẫn còn trong khung #actions làm đường dự phòng (bàn phím: mũi tên + Enter).
+function skSquareOpts(id, acts, me) {
+  if (!['thienco', 'sucdia', 'nguctrung'].includes(id) || !G.pl[me]) return null;
+  const pos = G.pl[me].pos, R = G.roll, par = SKREG.byId[id].params, sum = R && R.d ? R.d[0] + R.d[1] : 0, out = [], seen = new Set();
+  const add = (i, label, act) => { i = ((i % N) + N) % N; if (!seen.has(i)) { seen.add(i); out.push({ i, label, act }); } };
+  if (id === 'thienco') {
+    if (!R || !R.d) return null;
+    add(pos + sum, 'đi tiếp', null);                          // ô theo xúc xắc: không dùng kỹ năng
+    for (const a of acts) add(pos + (a.opt > 0 ? sum + par.delta : Math.min(sum, Math.max(par.minMove, sum - par.delta))), a.opt > 0 ? '+' + par.delta : '−' + par.delta, a);
+  } else if (id === 'sucdia') for (const a of acts) add(pos + a.opt, `${a.opt} ô`, a);
+  else { if (!R || !R.d) return null; for (const a of acts) add(pos + sum + (R.adj || 0) + a.opt, a.opt ? '+' + a.opt : 'không dùng', a); }
+  return out.length ? out : null;
+}
+function skSeatAtClick(e, cands) {
+  for (const s of cands) { const tp = skTokenPt(s); if (tp && Math.hypot(tp[0] - e.clientX, tp[1] - e.clientY) < 28) return s; }   // quân cờ
+  const i = sqAt(e);
+  if (i >= 0) { for (const s of cands) if (G.pl[s].pos === i) return s; for (const s of cands) if (G.props[i] && G.props[i].owner === s) return s; }   // ô quân đang đứng, hoặc đất của họ
+  return null;
+}
+function skPickSquare(o) { if (!skSel || skSel.kind !== 'sqopt') return; if (o.act) skillUse(o.act); else { skSel = null; act('go'); } }
+// ô quân sẽ dừng nếu không dùng kỹ năng (sau khi tung): chỉ khi có kỹ năng đổi bước đi dùng được lúc này
+function skAsRolled() {
+  if (!SK_ON || !G || !G.skillsOn || G.step !== 'dice' || !G.roll || !G.roll.d) return null;
+  const t = G.turn; if (!G.pl[t]) return null;
+  if (!SKE.legalActions(G, t).some(a => a.t === 'skill' && (a.id === 'thienco' || a.id === 'nguctrung' || a.id === 'sucdia'))) return null;
+  return (((G.pl[t].pos + G.roll.d[0] + G.roll.d[1] + (G.roll.adj || 0)) % N) + N) % N;
+}
+function skLiveSay(text) {
+  let lv = $('skLive'); if (!lv) { lv = document.createElement('div'); lv.id = 'skLive'; lv.setAttribute('aria-live', 'polite'); lv.setAttribute('role', 'status'); lv.className = 'sk-live'; document.body.appendChild(lv); }
+  lv.textContent = text;
+}
+function skSqAnnounce() { const o = skSel && skSel.sqs[skSel.cur]; if (o) skLiveSay(`Ô ${SQ[o.i].name}: ${o.label}`); }
 function markSkillTargets() {
-  for (const e of document.querySelectorAll('.pl[data-s], .tm-c[data-s]')) e.classList.toggle('sk-tgt', !!skSel && skSel.kind === 'foe' && skSel.acts.some(a => a.target === +e.dataset.s));
+  for (const e of document.querySelectorAll('.pl[data-s], .tm-c[data-s]')) e.classList.toggle('sk-tgt', !!skSel && (skSel.kind === 'foe' || (skSel.kind === 'foeopt' && skSel.foe === null)) && skSel.acts.some(a => a.target === +e.dataset.s));
+}
+let skFarT = 0;
+// các ô đang sáng mà người chơi KHÔNG chạm được: tâm ô ngoài khung nhìn, hoặc bị thứ khác che (trừ khung gợi ý: chạm xuyên qua được)
+// ô sáng chưa có nút mà đang bị hàng nút dự phòng che
+const skUnderRow = row => skSel.sqs.filter(o => { if (row.querySelector(`button[data-sq="${o.i}"]`)) return false; const [x, y] = skSquarePt(o.i), e = document.elementFromPoint(x, y); return !!e && row.contains(e); });
+function skFarSquares(own) {
+  if (!skSel || skSel.kind !== 'sqopt') return [];
+  if (own) own.style.visibility = 'hidden';   // phần tử ẩn không bị elementFromPoint trả về
+  try {
+    return skSel.sqs.filter(o => {
+      const [x, y] = skSquarePt(o.i);
+      if (!(x >= 8 && y >= 8 && x <= innerWidth - 8 && y <= innerHeight - 8)) return true;
+      const e = document.elementFromPoint(x, y);
+      return !(e && (e.closest('#board') || (e.closest('#actions') && !e.closest('button, #skillBar'))));   // phần không phải nút của khung #actions: chạm xuyên qua được (overHint)
+    });
+  } finally { if (own) own.style.visibility = ''; }
 }
 // bước chọn mục tiêu trong khung nút: gợi ý + (với kỹ năng chọn số) các nút số + Huỷ
 function renderSkillPicker(box) {
   const d = SKREG.byId[skSel.id], h = document.createElement('div'); h.className = 'act-hint sk-hint';
-  h.textContent = `${d.nameVi}: ` + (skSel.kind === 'foe' ? 'chạm vào thẻ đối thủ muốn nhắm' : skSel.kind === 'square' ? 'chạm vào ô đất đang sáng' : 'chọn mức');
+  h.textContent = `${d.nameVi}: ` + (skSel.kind === 'sqopt' ? 'chạm ô đang sáng trên bàn (ô "đi tiếp" = không dùng kỹ năng); chạm chỗ khác để bỏ qua' : skSel.kind === 'foeopt' ? (skSel.foe === null ? 'chạm vào thẻ ' + (SKREG.byId[skSel.id].target === 'ally' ? 'đồng đội' : 'đối thủ muốn nhắm') : `chọn loại thẻ lấy từ ${who(skSel.foe)}`) : skSel.kind === 'foe' ? 'chạm vào thẻ ' + (SKREG.byId[skSel.id].target === 'ally' ? 'đồng đội' : 'đối thủ muốn nhắm') : skSel.kind === 'square' ? 'chạm vào ô đất đang sáng' : 'chọn mức');
   box.appendChild(h);
-  if (skSel.kind === 'opt') {
+  if (skSel.kind === 'sqopt') {   // ô sáng nằm ngoài màn hình / bị che (điện thoại nằm ngang: bàn bị cắt): thêm nút cho RIÊNG các ô đó, các ô còn lại vẫn chạm trên bàn
+    const sel = skSel, far = skFarSquares(null), key = far.map(o => o.i).join();
+    const row = document.createElement('div'); row.className = 'sk-opts sk-far'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Ô đang sáng bị khuất');
+    const add = o => { const b = btn(o.label, 'primary', () => skPickSquare(o)); b.dataset.sq = o.i; b.title = `${SQ[o.i].name}: ô này đang khuất, chạm nút để chọn`; row.appendChild(b); };
+    if (far.length) {
+      far.forEach(add); box.appendChild(row);
+      for (let k = 0, grew = true; grew && k < 4; k++) { grew = false; for (const o of skUnderRow(row)) { add(o); grew = true; } }   // ô bị chính hàng nút này che
+    }
+    // camera còn đang lia theo quân: xem lại vài lần cho tới khi nó dừng; hàng nút của mình không tính là vật che. Số lần dựng lại có giới hạn (không lặp vô tận)
+    const poll = n => { skFarT = setTimeout(() => {
+      if (skSel !== sel) return;
+      const changed = skFarSquares(row).map(o => o.i).join() !== key || (row.isConnected && skUnderRow(row).length > 0);
+      if (changed && (sel.farN = (sel.farN || 0) + 1) <= 8) renderActions(); else if (n < 4) poll(n + 1);
+    }, 600); };
+    clearTimeout(skFarT); poll(0);
+  }
+  if (skSel.kind === 'opt') {   // (kỹ năng chọn khoảng cách dùng kind 'sqopt': chỉ chạm ô sáng trên bàn, không có nút số)
     const row = document.createElement('div'); row.className = 'sk-opts';
     for (const a of skSel.acts) {
       const t = skSel.id === 'thienco' ? (a.opt > 0 ? '+1' : '−1') : skSel.id === 'sucdia' ? `${a.opt} ô` : a.opt ? `+${a.opt}` : '+0';
@@ -5894,16 +6097,40 @@ function renderSkillPicker(box) {
     }
     box.appendChild(row);
   }
-  box.appendChild(btn('Huỷ', '', skCancel));
+  if (skSel.kind === 'foeopt' && skSel.foe !== null) { // bước 2: chọn loại thẻ (mọi kỹ năng có cả target và opt)
+    const row = document.createElement('div'); row.className = 'sk-opts sk-cards';
+    for (const a of skSel.acts.filter(x => x.target === skSel.foe)) {
+      const info = HOLD_INFO[a.opt] || ['🃏', String(a.opt)], held = G.pl[skSel.foe].hold ? G.pl[skSel.foe].hold[a.opt] : 0;
+      const b = btn(`${info[0]} ${info[1]}${held ? ' ×' + held : ''}`, 'primary', () => skillUse(a)); b.dataset.opt = a.opt; b.title = info[1]; row.appendChild(b);
+    }
+    box.appendChild(row);
+  }
+  if (skSel.kind !== 'sqopt') box.appendChild(btn('Huỷ', '', () => { if (skSel && skSel.kind === 'foeopt' && skSel.foe !== null) { skSel.foe = null; skRefresh(); } else skCancel(); }));
 }
 // chạm vào thẻ / ô để chọn mục tiêu; chạm chỗ khác thì huỷ
 document.addEventListener('click', e => {
   if (!skSel) return;
   const t = e.target;
-  if (t.closest('#skillBar, #actions, .overlay')) return;
-  if (skSel.kind === 'foe') {
+  // khung gợi ý (#actions) có thể nằm đè lên ô đang sáng (bàn vuông, quân gần Bắt Đầu): chạm vào phần chữ của nó vẫn được tính theo toạ độ trên bàn
+  const overHint = skSel.kind === 'sqopt' && !!t.closest('#actions') && !t.closest('button, #skillBar');
+  if (!overHint && t.closest('#skillBar, #actions, .overlay')) return;
+  if ((skSel.kind === 'foeopt' && skSel.foe === null) || skSel.kind === 'foe') {   // chạm quân / ô / đất của người đó trên bàn cũng chọn được mục tiêu
+    const sb = t.closest('#board') ? skSeatAtClick(e, skSel.acts.map(x => x.target)) : null;
+    if (sb !== null) { const a = skSel.acts.find(x => x.target === sb); e.stopPropagation(); e.preventDefault(); if (skSel.kind === 'foe') skillUse(a); else { skSel.foe = sb; skRefresh(); } return; }
+  }
+  if (skSel.kind === 'foeopt' && skSel.foe === null) {
+    const c = t.closest('.pl[data-s], .tm-c[data-s]'), a = c && skSel.acts.find(x => x.target === +c.dataset.s);
+    if (a) { e.stopPropagation(); e.preventDefault(); skSel.foe = a.target; skRefresh(); return; }
+  } else if (skSel.kind === 'foe') {
     const c = t.closest('.pl[data-s], .tm-c[data-s]'), a = c && skSel.acts.find(x => x.target === +c.dataset.s);
     if (a) { e.stopPropagation(); e.preventDefault(); skillUse(a); return; }
+  } else if (skSel.kind === 'sqopt' && (overHint || t.closest('#board'))) {
+    let i = sqAt(e), o = skSel.sqs.find(x => x.i === i);
+    if (!o) { // ô nhỏ trên điện thoại: lấy ô sáng gần điểm chạm nhất trong bán kính 36px
+      let bd = 36; for (const x of skSel.sqs) { const [px, py] = skSquarePt(x.i), d = Math.hypot(px - e.clientX, py - e.clientY); if (d < bd) { bd = d; o = x; } }
+    }
+    if (o) { e.stopPropagation(); e.preventDefault(); skPickSquare(o); return; }
+    if (overHint) return;   // chạm vào khung gợi ý mà không trúng ô sáng nào: giữ nguyên lựa chọn
   } else if (skSel.kind === 'square' && t.closest('#board')) {
     const i = sqAt(e), a = skSel.acts.find(x => x.i === i);
     if (a) { e.stopPropagation(); e.preventDefault(); skillUse(a); return; }
@@ -5912,6 +6139,477 @@ document.addEventListener('click', e => {
   skCancel();
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && skSel) { e.preventDefault(); skCancel(); } });
+document.addEventListener('keydown', e => {   // pha bắt: chạy trước phím tắt Enter = tung xúc xắc
+  if (skSel && skSel.kind === 'sqopt' && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Enter'].includes(e.key) && !e.target.closest('button, input')) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.key === 'Enter') { if (skSel.cur >= 0) skPickSquare(skSel.sqs[skSel.cur]); return; }
+    const n = skSel.sqs.length; skSel.cur = ((skSel.cur < 0 ? (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : -1) : skSel.cur) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+    paintPicks(); skSqAnnounce();
+  }
+}, true);
+
+/*U2-BEGIN*/
+// ═══ U2: hoạt hoạ kỹ năng (tycoon-skills/anim.js mô tả, khối này vẽ) ═══
+// Mỗi bước { k: 'skill' } được tycoon-skills/anim.js (SKA.plan) đổi thành một kế hoạch dữ liệu: kind của kỹ năng + fx (kiểu vẽ) + nhãn + toast. Khối này chỉ vẽ:
+// lớp phủ tạm #skFx (position: fixed, pointer-events: none, mọi nút được gỡ khi hết bước; không bao giờ che thẻ / nút lâu), dấu bền (bẫy, trận, băng, khóa...) vẽ từ
+// skView (SKA.viewFromState rồi SKA.applyStep từng bước, nên dấu hiện đúng lúc bước diễn ra). Không có kỹ năng (ván tắt kỹ năng) thì không chạy gì ở đây.
+// window.TycoonAnim: { speed (hệ số thời gian, 1 = bình thường), reduced (null = theo hệ điều hành, true / false = ép), maxMs, live(), clear(), play(step) }.
+const SKA = (typeof window !== 'undefined' && window.TycoonSkillAnim) || null;
+const SKA_ON = () => !!(SKA && SK_ON && G && G.skillsOn && G.skills);
+const TycoonAnim = window.TycoonAnim = { speed: 1, reduced: null, maxMs: 900, pace: 1.5,   // pace: hệ số kéo dài mọi hoạt hoạ kỹ năng (một hằng số chỉnh được); nhiều bước xếp hàng thì tự co lại
+   plays: 0, live: () => skLive.size, clear: () => skClear(), play: st => skPlayLoose(st), plan: st => SKA.plan(st, skNames) };
+const skT = ms => ms / Math.max(0.05, +TycoonAnim.speed || 1);
+const skReduced = () => (TycoonAnim.reduced === null || TycoonAnim.reduced === undefined ? matchMedia('(prefers-reduced-motion: reduce)').matches : !!TycoonAnim.reduced);
+const skNames = { who: s => { try { return who(s); } catch (e) { return ''; } }, sq: i => (SQ[i] ? SQ[i].name : 'một ô'), name: id => (SKREG.byId[id] ? SKREG.byId[id].nameVi : String(id)) };
+const skKnown = id => !!(id && SKREG.byId[id]);
+const skColor = id => (skKnown(id) ? SKI.color(id) : '#ffd23f');
+const skIcon = (id, size) => (skKnown(id) ? SKI.svg(id, { size }) : `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ffd23f" stroke="#fff" stroke-width="2"/><text x="16" y="21" text-anchor="middle" font-size="15" font-weight="800" fill="#1b1b1b">?</text></svg>`);
+const skLive = new Set();       // nút lớp phủ đang sống (kiểm tra rò rỉ)
+let skEv = null;                // sự kiện đang chạy (để biết bước kế: Súc Địa nhìn bước move theo sau)
+let skView = null;              // dấu bền đang hiện: { marks, traps, wards }
+let skTruthMarks = null;        // dấu của trạng thái cuối (chỉ để phân xử "dấu còn không?")
+let skToastEl = null, skShown = false;
+let skRecent = [];              // huy hiệu tạm 'vừa bị ảnh hưởng' (hiệu ứng tức thời không có dấu trong engine): { seat, skill, text, round, hostile }
+const skHist = [];              // 20 thông báo gần nhất (xem lại trong nhật ký)
+const SK_HOSTILE = ['freeze', 'lock', 'seal', 'rentUp', 'salaryCut'];
+function skLayer() { let l = $('skFx'); if (!l) { l = document.createElement('div'); l.id = 'skFx'; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); } return l; }
+function skNode(cls, pt, P, c, html, text) {
+  const n = document.createElement('div');
+  n.className = 'skfx ' + cls; n.style.left = pt[0] + 'px'; n.style.top = pt[1] + 'px'; n.style.setProperty('--c', c);
+  n.dataset.skill = P.id || ''; n.dataset.kind = P.kind; n.dataset.fx = P.fx; n.dataset.outcome = P.outcome || '';
+  if (html) n.innerHTML = html;                       // chỉ là SVG tin cậy của icons.js
+  if (text !== undefined) n.textContent = text;       // chữ luôn qua textContent
+  skLayer().appendChild(n); skLive.add(n);
+  return n;
+}
+function skKill(n, ms) { setTimeout(() => { n.remove(); skLive.delete(n); }, skT(ms) + 80); }
+function skClear() {
+  for (const n of skLive) n.remove();
+  skLive.clear();
+  if (skToastEl) { skToastEl.remove(); skToastEl = null; }
+}
+const skTr = (dx, dy, sc) => `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(${sc})`;
+function skAt(el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+function skCardEl(s) {
+  if (!Number.isInteger(s)) return null;
+  for (const e of document.querySelectorAll(`#players .pl[data-s="${s}"], .tm-c[data-s="${s}"]`)) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return e; }
+  return null;
+}
+function skTokenPt(s) {
+  const t = Number.isInteger(s) && tokenEls[s];
+  if (!t || t.style.display === 'none') return null;
+  const r = t.getBoundingClientRect();
+  return r.width > 0 ? [r.left + r.width / 2, r.top + r.height * 0.55] : null;
+}
+function skSeatPt(s, pref) {
+  const tk = skTokenPt(s), card = skCardEl(s);
+  if (pref === 'token' && tk) return tk;
+  if (card) return skAt(card);
+  if (tk) return tk;
+  const b = $('boardBox').getBoundingClientRect();
+  return [b.left + b.width / 2, b.top + b.height / 2];
+}
+function skSquarePt(i) {
+  const [X, Y] = centerOf(i), m = $('board').getScreenCTM();
+  return [m.a * X + m.c * Y + m.e, m.b * X + m.d * Y + m.f];
+}
+const skBarBtn = (id, s) => (isMine(s) && skKnown(id) ? [...document.querySelectorAll(`#skillBar .sk-btn[data-skill="${id}"]`)].find(b => b.getBoundingClientRect().width > 0) || null : null);
+// chỗ icon bay ra: nút trên thanh kỹ năng nếu là của mình, không thì thẻ người chơi (hoặc quân)
+function skSrcPt(P) { const b = skBarBtn(P.id, P.actor); return b ? skAt(b) : skSeatPt(P.actor, 'card'); }
+
+function skFly(P, from, to, c, ms, size = 38) {
+  const n = skNode('fly', skReduced() ? to : from, P, c, skIcon(P.id, size));
+  if (!skReduced()) {
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    n.animate([{ transform: skTr(0, 0, .6), opacity: .2 }, { transform: skTr(0, 0, 1.1), opacity: 1, offset: .15 }, { transform: skTr(dx, dy, 1.5), opacity: 1, offset: .85 }, { transform: skTr(dx, dy, 1.5), opacity: 0 }],
+      { duration: skT(ms), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  }
+  skKill(n, ms); return n;
+}
+function skRing(P, pt, c, ms = 600) {
+  const n = skNode('ring', pt, P, c);
+  if (skReduced()) n.style.opacity = '.85'; else n.animate([{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(2.6)', opacity: 0 }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
+  skKill(n, ms); return n;
+}
+function skLabel(P, pt, c, text, ms = 800) {
+  const n = skNode('lbl', pt, P, c, '', text), w = n.offsetWidth || 120, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pt[0]));
+  n.style.left = x + 'px'; n.style.top = Math.max(18, pt[1] - 30) + 'px';
+  if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) translateY(8px) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -50%) translateY(0) scale(1)', opacity: 1, offset: .2 }, { transform: 'translate(-50%, -50%) translateY(-6px)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -50%) translateY(-18px)', opacity: 0 }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
+  skKill(n, ms); return n;
+}
+function skPop(P, pt, c, ms = 800, size = 44) {
+  const n = skNode('pop', pt, P, c, skIcon(P.id, size));
+  if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) scale(0)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .35 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 }], { duration: skT(ms), easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'forwards' });
+  skKill(n, ms); return n;
+}
+function skChip(P, from, to, c, text, ms) {
+  const n = skNode('chip', skReduced() ? to : from, P, c, '', text);
+  if (!skReduced()) { const dx = to[0] - from[0], dy = to[1] - from[1]; n.animate([{ transform: skTr(0, 0, .6), opacity: 0 }, { transform: skTr(0, 0, 1), opacity: 1, offset: .15 }, { transform: skTr(dx, dy, 1), opacity: 1, offset: .85 }, { transform: skTr(dx, dy, 1), opacity: 0 }], { duration: skT(ms), easing: 'ease-in-out', fill: 'forwards' }); }
+  skKill(n, ms); return n;
+}
+function skBubble(P, pt, c, glyph, ms = 800) {
+  const n = skNode('bubble', pt, P, c, '', glyph);
+  if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
+  skKill(n, ms); return n;
+}
+function skHitEl(el, c, ms = 500) {
+  if (!el || el.ownerSVGElement) return;
+  el.style.setProperty('--c', c); el.classList.add('sk-hit');
+  if (!skReduced()) el.animate([{ translate: '0 0' }, { translate: '-7px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '3px 0' }, { translate: '0 0' }], { duration: skT(ms) });
+  setTimeout(() => el.classList.remove('sk-hit'), skT(ms) + 80);
+}
+function skGlow(btn, c, ms = 600) {
+  if (!btn) return;
+  btn.style.setProperty('--c', c); btn.classList.add('sk-hit');
+  if (!skReduced()) btn.animate([{ boxShadow: `0 0 0 0 ${c}`, scale: 1 }, { boxShadow: `0 0 0 14px transparent`, scale: 1.18, offset: .6 }, { boxShadow: '0 0 0 0 transparent', scale: 1 }], { duration: skT(ms) });
+  setTimeout(() => btn.classList.remove('sk-hit'), skT(ms) + 80);
+}
+// chỗ đặt dòng toast: dưới bàn cờ nếu trống, không thì lần lên / sang bên tới chỗ không đè thẻ người chơi và nút nào (màn hình nhỏ: bàn chiếm gần hết)
+function skToastSpot(w, h) {
+  const r = $('boardBox').getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const obs = [...document.querySelectorAll('button, .pl, .tm-c, .top > *, .qbtn, .dock')].filter(e => !e.closest('#skFx')).map(e => e.getBoundingClientRect()).filter(q => q.width > 0 && q.height > 0 && q.width < vw * .9);
+  const area = (x, y) => obs.reduce((a, q) => a + Math.max(0, Math.min(x + w / 2, q.right + 4) - Math.max(x - w / 2, q.left - 4)) * Math.max(0, Math.min(y, q.bottom + 4) - Math.max(y - h, q.top - 4)), 0);
+  const cx0 = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, r.left + r.width / 2));
+  let best = null;
+  for (let y = Math.min(vh - 4, r.bottom - 6); y >= Math.max(h + 4, r.top + h); y -= 10) {
+    for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+      const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, cx0 + k * 40)), a = area(x, y);
+      if (!best || a < best.a) best = { x, y, a };
+      if (a === 0) return [x, y];
+    }
+  }
+  if (best && best.a > 0) { // fallback: bất kỳ chỗ trống nào trên màn hình
+    for (let y = vh - 4; y >= h + 4; y -= 10) for (let k = -8; k <= 8; k++) {
+      const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, cx0 + k * 50)), a = area(x, y);
+      if (a < best.a) best = { x, y, a };
+      if (a === 0) return [x, y];
+    }
+  }
+  return best ? [best.x, best.y] : [cx0, r.bottom - 6];
+}
+function skToast(P, c, ms) {
+  if (skToastEl) skToastEl.remove();
+  const r = $('boardBox').getBoundingClientRect(), n = skNode('sk-toast', [r.left + r.width / 2, r.bottom - 6], P, c, skIcon(P.id, 22));
+  const t = document.createElement('span'); t.textContent = P.toast; n.appendChild(t);
+  n.setAttribute('aria-hidden', 'true'); n.style.maxWidth = Math.max(160, Math.min(r.width, innerWidth) - 16) + 'px';  // đã có vùng aria-live #skLive: toast chỉ để nhìn
+  const [x, y] = skToastSpot(n.offsetWidth, n.offsetHeight); n.style.left = x + 'px'; n.style.top = y + 'px';
+  skToastEl = n;
+  if (!skReduced()) n.animate([{ opacity: 0, transform: 'translate(-50%, -100%) translateY(12px)' }, { opacity: 1, transform: 'translate(-50%, -100%)', offset: .15 }, { opacity: 1, transform: 'translate(-50%, -100%)', offset: .85 }, { opacity: 0, transform: 'translate(-50%, -100%) translateY(-4px)' }], { duration: skT(ms), fill: 'forwards' });
+  setTimeout(() => { if (skToastEl === n) skToastEl = null; }, skT(ms) + 80);
+  skKill(n, ms);
+}
+
+// băng rôn giữa bàn: biểu tượng lớn (màu + hình huy hiệu = nhóm), tên kỹ năng, ai dùng, một câu kết quả; không chặn chạm, không che xúc xắc / nút / thẻ
+function skBanner(P, st, c, ms, hold0) {
+  const mine = isMine(P.actor) || isMine(P.target), small = !mine && P.outcome !== 'use' && P.fx !== 'guard' && P.fx !== 'reflect';
+  const line = `${P.toast}${P.label && !P.toast.endsWith(P.label) && !P.toast.includes(P.label) ? ' — ' + P.label : ''}`;
+  skHist.push({ seat: P.actor, skill: P.id, text: line, round: G ? G.round : 0 }); if (skHist.length > 20) skHist.shift();
+  skLiveSay(line);
+  const r = $('boardBox').getBoundingClientRect(), n = skNode('sk-banner' + (small ? ' small' : ''), [r.left + r.width / 2, r.top + r.height * .3], P, c, '');
+  const ic = document.createElement('div'); ic.className = 'sk-bn-ic'; ic.innerHTML = skIcon(P.id, small ? 44 : 72); n.appendChild(ic);
+  const tx = document.createElement('div'); tx.className = 'sk-bn-tx'; n.appendChild(tx);
+  const h = document.createElement('b'), who0 = document.createElement('span'), l2 = document.createElement('span');
+  const ws = P.outcome === 'use' || P.target === null || P.fx === 'money' ? P.actor : P.target;   // hiệu ứng (effect): người dòng này nói tới là người CHỊU ảnh hưởng
+  h.textContent = skNames.name(P.id); who0.className = 'sk-bn-who'; who0.textContent = (ws !== null ? (isMine(ws) ? 'Bạn' : skNames.who(ws)) + (P.outcome === 'use' ? ' · dùng' : P.outcome === 'effect' ? ' · bị ảnh hưởng' : '') : '');
+  if (ws !== null) who0.style.setProperty('--w', col(ws).main);
+  l2.className = 'sk-bn-l'; l2.textContent = line; tx.append(h, who0, l2);
+  n.style.width = 'max-content'; n.style.maxWidth = Math.max(220, Math.min(r.width * .8, 460)) + 'px';   // đo đúng bề rộng thật trước khi chọn chỗ
+  const obs = skObstacles();
+  const place = () => {
+    const w = n.offsetWidth, hh = n.offsetHeight, cx = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, r.left + r.width / 2));
+    let best = null;
+    for (let y = Math.max(hh / 2 + 4, r.top + hh / 2 + 6); y <= Math.min(innerHeight - hh / 2 - 4, r.bottom - hh / 2); y += 10) for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const x = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, cx + k * 40)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
+      if (!best || a < best.a) best = { x, y, a };
+      if (a === 0) break;
+    }
+    if (best && best.a > 0) { // không chỗ nào trống trong khung bàn: tìm khắp màn hình, ưu tiên gần tâm bàn
+      const by = r.top + r.height / 2;
+      for (let y = hh / 2 + 4; y <= innerHeight - hh / 2 - 4; y += 10) for (let k = -8; k <= 8; k++) {
+        const x = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, cx + k * 50)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
+        if (a < best.a || (a === best.a && Math.abs(y - by) + Math.abs(x - cx) < best.d)) best = { x, y, a, d: Math.abs(y - by) + Math.abs(x - cx) };
+      }
+    }
+    return best;
+  };
+  let best = place();
+  if (best && best.a > 0) { n.classList.add('small'); ic.innerHTML = skIcon(P.id, 44); n.style.maxWidth = '300px'; best = place() || best; }  // màn nhỏ: bản gọn để không đè nút / xúc xắc
+  if (best) { n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; }
+  const hold = hold0 === undefined ? ms : hold0;
+  if (!skReduced()) n.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: .16 }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: .85 }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.95)' }], { duration: skT(hold), fill: 'forwards' });
+  setTimeout(() => { n.remove(); skLive.delete(n); }, skT(hold) - 25);   // gỡ trước khi bước kế bắt đầu: băng rôn không bao giờ chồng nhau
+}
+const skObstacles = () => [...document.querySelectorAll('button, .pl, .tm-c, .top > *, .qbtn, .dock, .dice-stage, .par-btn')].filter(e => !e.closest('#skFx')).map(e => e.getBoundingClientRect()).filter(q => q.width > 0 && q.height > 0 && q.width < innerWidth * .9);
+const skAreaAt = (obs, x, y, w, h) => obs.reduce((a, q) => a + Math.max(0, Math.min(x + w, q.right + 4) - Math.max(x, q.left - 4)) * Math.max(0, Math.min(y + h, q.bottom + 4) - Math.max(y, q.top - 4)), 0);
+// dấu bền: tiến thêm một bước rồi vẽ lại (bẫy / trận trên ô, băng / khóa... trên quân, huy hiệu trên thẻ)
+function skCommit(st) {
+  if (!SKA_ON()) return;
+  if (!skView) skView = SKA.emptyView();
+  SKA.applyStep(skView, st, skTruthMarks); skRenderMarks(true);
+}
+function skResync() {
+  skView = SKA_ON() ? SKA.viewFromState(G.skills, { live: (k, i) => !!SKE.squareEffectOf(G, k, i) }) : null;
+  skTruthMarks = skView ? skView.marks.map(m => Object.assign({}, m)) : null;
+}
+// gọi từ show(): ván không có kỹ năng thì không làm gì (ngoài dọn nếu trước đó có)
+function skShow(ev) {
+  skClear();
+  if (ev && ev.type === 'start') skRecent = [];
+  if (!SKA_ON()) { if (skView || skShown) { skView = null; skRenderMarks(false); } return; }
+  skResync();
+  const steps = ev && Array.isArray(ev.steps) ? ev.steps.filter(s => s && s.k === 'skill') : [];
+  if (steps.length) skView = SKA.rewind(skView, steps);   // dấu như TRƯỚC sự kiện; từng bước sẽ đẩy tới
+}
+const skSqKey = (k, i) => k + ':' + i;
+function skRenderMarks(puff) {
+  if (!SKA_ON() && !skShown) return;      // ván không có kỹ năng: không chạy gì
+  if (!SKA_ON()) { skView = null; }
+  const V = SKA_ON() ? (skView || (skResync(), skView)) : null;
+  let gl = $('gSkMark');
+  if (!V) {
+    if (gl) gl.innerHTML = '';
+    for (let s = 0; s < NS; s++) { const b = tokenEls[s].querySelector(':scope > .sk-tm'); if (b) b.remove(); }
+    for (const e of document.querySelectorAll('.pl-sk .skm')) e.remove();
+    skShown = false; return;
+  }
+  skShown = true;
+  if (!gl) { gl = el('g', { id: 'gSkMark', class: 'sk-sqlayer' }, null); $('board').insertBefore(gl, $('gTokens')); }
+  const want = new Map();
+  for (const [kind, tbl] of [['trap', V.traps], ['ward', V.wards]]) for (const i of Object.keys(tbl)) want.set(skSqKey(kind, i), { kind, i: +i, owner: tbl[i].owner });
+  for (const n of [...gl.children]) if (!want.has(n.dataset.key)) {
+    if (puff) { const [x, y] = centerOf(+n.dataset.sq); fx('circle', { cx: x, cy: y, r: 20, fill: skColor(SKA.SQUARE_KINDS[n.dataset.kindSq].skill), class: 'fx puff' }, 550); burst(x, y, 7, [skColor(SKA.SQUARE_KINDS[n.dataset.kindSq].skill), '#fff'], 34, '✦'); }
+    n.remove();
+  }
+  for (const [key, m] of want) {
+    const q = SKA.SQUARE_KINDS[m.kind], c = skColor(q.skill), [X, Y] = centerOf(m.i);
+    let n = gl.querySelector(`[data-key="${key}"]`);
+    if (!n) {
+      n = el('g', { class: 'sk-sqm', 'data-key': key, 'data-sq': m.i, 'data-kind-sq': m.kind, 'data-skill': q.skill, 'data-kind': 'square-marker' }, gl);
+      const inner = el('g', { class: 'sk-in' }, n);
+      el('title', {}, inner).textContent = SKA.squareTip(m.kind, m.i, { owner: m.owner }, G.skills);
+      el('circle', { r: 19, class: 'sk-halo', fill: 'none', stroke: c, 'stroke-width': 3 }, inner);
+      el('circle', { r: 17, fill: 'rgba(4,24,18,.78)', stroke: c, 'stroke-width': 2.5 }, inner);
+      el('g', { transform: 'translate(-13 -13)' }, inner).insertAdjacentHTML('beforeend', skIcon(q.skill, 26));
+      const tg = el('g', { transform: 'translate(0 27)' }, inner);
+      el('rect', { x: -17, y: -7, width: 34, height: 13, rx: 6, fill: 'rgba(4,24,18,.85)', stroke: c, 'stroke-width': 1 }, tg);
+      txt(0, 0, 'sk-sqm-t', q.glyph + ' ' + q.text, tg, { 'text-anchor': 'middle' });
+      n.classList.add('new');
+    } else {
+      const t = n.querySelector('title'); if (t) t.textContent = SKA.squareTip(m.kind, m.i, { owner: m.owner }, G.skills);
+    }
+    n.setAttribute('transform', `translate(${X} ${Y - 4})`);
+  }
+  skRenderTokenMarks(V, puff); skRenderCardMarks(V);
+}
+// quân: lớp phủ (băng, khóa, bong bóng) + huy hiệu bên phải quân
+function skRenderTokenMarks(V, puff) {
+  for (let s = 0; s < NS; s++) {
+    const g = tokenEls[s], ms = V.marks.filter(m => m.s === s), key = ms.map(m => m.id + (m.n || '')).join(',');
+    let box = g.querySelector(':scope > .sk-tm');
+    if (!ms.length) { if (box) { if (puff && g.style.display !== 'none') { const r = skTokenPt(s); if (r) skPuffClient(r, '#ffffff'); } box.remove(); } continue; }
+    if (box && box.dataset.key === key) continue;
+    const had = new Set(box ? [...box.querySelectorAll('[data-mark]')].map(e => e.dataset.mark) : []);
+    if (box) box.remove();
+    box = el('g', { class: 'sk-tm', 'data-key': key }, g);
+    ms.forEach((m, k) => {
+      const info = SKA.MARKS[m.id], c = skColor(info.skill), isNew = !had.has(m.id);
+      const mk = el('g', { class: 'sk-mk' + (isNew ? ' new' : ''), 'data-mark': m.id, 'data-skill': info.skill, 'data-kind': skKindOfSkill(info.skill) }, box);
+      const aura = el('g', { class: 'sk-aura sk-aura-' + m.id }, mk);
+      if (m.id === 'freeze') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(190,230,255,.5)', stroke: '#e8f7ff', 'stroke-width': 2.5 }, aura); el('path', { d: 'M-9 -40 L-3 -46 M5 -34 L11 -40 M-10 -14 L-4 -20', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, aura); }
+      else if (m.id === 'lock') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(255,183,3,.14)', stroke: '#ffb703', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, aura); }
+      else if (m.id === 'seal') { el('circle', { cx: 0, cy: -24, r: 26, fill: 'rgba(204,121,167,.12)', stroke: c, 'stroke-width': 3 }, aura); el('line', { x1: -18, y1: -42, x2: 18, y2: -6, stroke: c, 'stroke-width': 3 }, aura); }
+      else if (m.id === 'zen' || m.id === 'shield' || m.id === 'mirror') { el('ellipse', { cx: 0, cy: -24, rx: 25, ry: 31, fill: 'rgba(255,255,255,.14)', stroke: c, 'stroke-width': 3, 'stroke-dasharray': m.id === 'mirror' ? '3 3' : '' }, aura); }
+      const by = -34 - k * 21, bd = el('g', { class: 'sk-bd', transform: `translate(24 ${by})` }, mk);
+      el('title', {}, bd).textContent = SKA.markTip(m, G.skills, s);
+      const tag = info.glyph + (m.n > 1 ? '×' + m.n : '') + ' ' + info.text;
+      el('rect', { x: -2, y: -10, width: 26 + tag.length * 6.4, height: 20, rx: 10, fill: 'rgba(4,24,18,.88)', stroke: c, 'stroke-width': 1.5 }, bd);
+      el('g', { transform: 'translate(0 -9)' }, bd).insertAdjacentHTML('beforeend', skIcon(info.skill, 18));
+      txt(22, 0, 'sk-bd-t', tag, bd, { 'text-anchor': 'start' });
+    });
+  }
+}
+const skKindOfSkill = id => (SKA.TABLE[id] ? SKA.TABLE[id].kind : 'generic');
+function skPuffClient(pt, c) { const n = skNode('ring', pt, { id: '', kind: 'generic', fx: 'unmark', outcome: 'end' }, c); n.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: .9 }, { transform: 'translate(-50%, -50%) scale(1.8)', opacity: 0 }], { duration: skT(500), fill: 'forwards' }); skKill(n, 500); }
+// thẻ người chơi: huy hiệu nhỏ (biểu tượng + ký hiệu) cạnh hai biểu tượng kỹ năng, tooltip có thời gian còn lại
+function skMarkBadges(s, box, V) {
+  V = V || skView;
+  for (const e of box.querySelectorAll('.skm')) e.remove();
+  if (!V || !SKA_ON()) return;
+  for (const m of V.marks) if (m.s === s) {
+    const info = SKA.MARKS[m.id], b = document.createElement('span'), tip = SKA.markTip(m, G.skills, s);
+    b.className = 'skm'; b.dataset.mark = m.id; b.dataset.skill = info.skill; b.title = tip; b.setAttribute('role', 'img'); b.setAttribute('aria-label', tip);
+    b.style.setProperty('--c', skColor(info.skill));
+    b.innerHTML = skIcon(info.skill, 16);
+    const g = document.createElement('i'); g.textContent = info.glyph + (m.n > 1 ? '×' + m.n : ''); b.appendChild(g);
+    box.appendChild(b);
+  }
+  let hostile = V.marks.some(m => m.s === s && SK_HOSTILE.includes(m.id));
+  skRecent = skRecent.filter(r => G && G.round >= r.round && G.round - r.round < 1 && G.seq >= r.seq);   // ván mới (vòng / seq về nhỏ) xoá hết
+  for (const r of skRecent) if (r.seat === s) {
+    const b = document.createElement('span'), tip = skNames.name(r.skill) + ': ' + r.text;
+    b.className = 'skm recent'; b.dataset.skill = r.skill; b.title = tip; b.setAttribute('role', 'img'); b.setAttribute('aria-label', tip); b.style.setProperty('--c', skColor(r.skill));
+    b.innerHTML = skIcon(r.skill, 16); const g = document.createElement('i'); g.textContent = r.hostile ? '!' : '✓'; b.appendChild(g); box.appendChild(b);   // chỉ biểu tượng + dấu; chữ đầy đủ nằm ở tooltip / aria-label
+    if (r.hostile) hostile = true;
+  }
+  const card = box.closest('.pl'); if (card) card.classList.toggle('sk-afflicted', hostile);
+}
+function skRenderCardMarks(V) { for (const box of document.querySelectorAll('#players .pl-sk')) skMarkBadges(+box.dataset.s, box, V); }
+const BANK_SKILLS = ['kimdan', 'nhatban', 'thienhang', 'hoathach'];
+
+// một bước { k: 'skill' }: vẽ theo kế hoạch rồi chờ hết thời lượng; mọi kết cục (use / effect / end, bị chặn, phản lại, vô hiệu) đều có hình + nhãn + toast
+function skSound(P) { // một âm cho hiệu ứng tốt, một âm khác cho hiệu ứng xấu (theo góc nhìn của mình); tôn trọng nút tắt tiếng như mọi âm khác
+  const ctx = ready(); if (!ctx) return;
+  const me = localMe(), t = ctx.currentTime + 0.005, hostile = ['attack', 'steal', 'hit', 'fire', 'guard', 'reflect'].includes(P.fx), blocked = P.fx === 'guard' || P.fx === 'reflect';
+  let good;
+  if (P.actor === me) good = !blocked && P.tone !== 'bad'; else if (P.target === me) good = blocked; else good = !hostile;
+  if (good) { tone(ctx, 'sine', 659, t, 0.12, 0.2); tone(ctx, 'sine', 880, t + 0.08, 0.14, 0.2); tone(ctx, 'sine', 1319, t + 0.17, 0.28, 0.18); }
+  else { tone(ctx, 'sawtooth', 330, t, 0.16, 0.16, 247); tone(ctx, 'triangle', 247, t + 0.12, 0.26, 0.2, 165); }
+}
+// kỹ năng chặn / phản (Khiên Đồng Đội, Phản Đòn) cũng có băng rôn của CHÍNH nó
+function skBlockerPlan(P, st) {
+  const id = st.reflected || st.blocked === 'mirror' ? 'cankhon' : 'songlong';
+  const Q = Object.assign({}, P, { id, kind: SKA.TABLE[id].kind, fx: 'guard', outcome: 'effect', actor: P.target, target: P.actor, money: [] });
+  const nm = skNames.name(id), att = skNames.name(P.id);
+  Q.label = id === 'cankhon' ? 'Phản lại!' : 'Chặn đòn';
+  Q.toast = id === 'cankhon' ? `${nm}: đòn ${att} của ${skNames.who(P.actor)} bị ${skNames.who(P.target)} phản lại` : `${nm}: chặn ${att} của ${skNames.who(P.actor)}`;
+  return Q;
+}
+// các bước hiệu ứng "khi đối thủ đi qua / dừng" (bẫy, phí qua đường): chạy SAU khi quân đó đi tới ô (bước move của chính nó), không phải ngay đầu sự kiện
+function skReorder(steps) {
+  const late = {}, kept = [];
+  steps.forEach((st, i) => {
+    if (st.k === 'skill' && st.outcome === 'effect' && (st.id === 'diavong' || st.id === 'mailo')) {
+      const j = steps.findIndex((x, q) => q > i && x.k === 'move' && x.s === st.s);
+      if (j > i) { (late[j] = late[j] || []).push(st); return; }
+    }
+    kept.push(i);
+  });
+  const res = [];
+  for (const i of kept) { res.push(steps[i]); if (late[i]) res.push(...late[i]); }
+  return res;
+}
+async function skPlayStep(st, tok, ms) {
+  if (!SKA_ON()) { await sleep(ms); return; }
+  const P = SKA.plan(st, skNames), c = skColor(st.id), reduced = skReduced();
+  if (P.quiet) { // P1: một lượt dùng vừa hồi lại. Không phải kích hoạt: không băng rôn, không âm, không dấu; chỉ dòng nhật ký (stepText) và, nếu là kỹ năng của mình, một dòng nhỏ + nút sáng lên
+    const mine = isMine(P.actor), hold = mine ? Math.min(ms, reduced ? 600 : 900) : 120;
+    if (mine) { try { skToast(P, c, hold); skLiveSay(P.toast); skGlow(skBarBtn(P.id, P.actor), c); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
+    skCommit(st);
+    await sleep(skT(hold)); return;
+  }
+  TycoonAnim.plays++;
+  const nSk = skEv ? skEv.steps.filter(x => x.k === 'skill').length : 1, pace = reduced ? 1 : nSk > 3 ? 1 : nSk === 3 ? Math.min(1.2, TycoonAnim.pace) : TycoonAnim.pace;
+  const nominal = st.d ? (reduced ? 600 : ms) : Math.min(ms, reduced ? 600 : TycoonAnim.maxMs) * pace, t0 = performance.now();
+  // mốc thời gian tính từ đầu bước (an toàn khi gọi lồng nhau); bước bị huỷ (tok đổi) thì không vẽ thêm
+  const at = (f, fn) => setTimeout(() => { if (tok === animTok) { try { fn(); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } } }, Math.max(0, skT(nominal * f) - (performance.now() - t0)));
+  let done = false;
+  const commit = () => { if (!done) { done = true; skCommit(st); for (const r of SKA.recent(st, skNames)) { skRecent = skRecent.filter(x => !(x.seat === r.seat && x.skill === r.skill && x.text === r.text)); skRecent.push(Object.assign({ round: G.round, seq: G.seq }, r)); } skRecent = skRecent.slice(-12); if (skRecent.length) skRenderCardMarks(skView); } };   // đúng một lần mỗi bước: dấu bền tiến tới sau bước này
+  const src = () => skSrcPt(P), tgt = () => skSeatPt(P.target !== null ? P.target : P.actor, 'token');
+  const tcard = () => skCardEl(P.target), acard = () => skCardEl(P.actor);
+  skToast(P, c, nominal);
+  const dual = P.outcome === 'use' && (P.fx === 'guard' || P.fx === 'reflect');   // đòn bị chặn / phản: băng rôn của đòn, rồi băng rôn của kỹ năng chặn / phản
+  skBanner(P, st, c, dual ? nominal * .5 : nominal, dual ? nominal * .5 : undefined);
+  if (dual) at(.5, () => { const Q = skBlockerPlan(P, st), cq = skColor(Q.id); skBanner(Q, st, cq, nominal * .5, nominal * .5); skRing(Q, skSeatPt(Q.actor, 'token'), cq, nominal * .4); });
+  try { skSound(P); } catch (e) { /* âm thanh hỏng không làm dừng ván */ }
+  try {
+    switch (P.fx) {
+      case 'attack': case 'guard': case 'reflect': case 'steal': {
+        skGlow(skBarBtn(P.id, P.actor), c);
+        const from = src(), to = skSeatPt(P.target, 'card');   // đích là thẻ của người bị nhắm (không có thẻ thì quân)
+        skFly(P, from, to, c, nominal * .5);
+        at(.5, () => {
+          skRing(P, to, c, nominal * .5); skHitEl(tcard(), c);
+          if (P.fx === 'guard') { skBubble(P, to, c, '🛡', nominal * .5); skLabel(P, to, c, P.label, nominal * .5); }
+          else if (P.fx === 'reflect') {
+            skBubble(P, to, c, '◈', nominal * .3); skFly(P, to, from, c, nominal * .35, 32);
+            at(.88, () => { skRing(P, from, c, nominal * .3); skHitEl(acard(), c); skLabel(P, from, c, P.label, nominal * .35); });
+          } else {
+            skLabel(P, to, c, P.label, nominal * .5);
+            if (P.fx === 'steal' && st.n !== 0) { skChip(P, to, from, c, '🃏', nominal * .4); at(.92, () => skRing(P, from, c, nominal * .1)); }
+          }
+          commit();
+        });
+        break;
+      }
+      case 'swap': {
+        const a = skSeatPt(P.actor, 'token'), b = tgt();
+        skGlow(skBarBtn(P.id, P.actor), c);
+        skRing(P, a, c, nominal * .6); skRing(P, b, c, nominal * .6);
+        if (P.target !== null) { hopToken(P.target); skHitEl(tcard(), c); }
+        hopToken(P.actor);
+        skFly(P, a, b, c, nominal * .6, 30); if (st.id === 'dihinh') skFly(P, b, a, c, nominal * .6, 30);
+        skLabel(P, a, c, P.label, nominal * .8);
+        break;
+      }
+      case 'move': {
+        skGlow(skBarBtn(P.id, P.actor), c);
+        const k = skEv ? skEv.steps.indexOf(st) : -1, nx = k >= 0 ? skEv.steps.slice(k + 1).find(x => x.k === 'move' && x.s === st.s && Number.isInteger(x.from)) : null;
+        if (nx) for (let q = 1; q <= st.n; q++) at(.05 + q * .12, () => flashSquare(((nx.from + q) % N + N) % N, c, 450));
+        const p = skSeatPt(P.actor, 'token'); skPop(P, p, c, nominal * .8, 36); skLabel(P, p, c, P.label, nominal * .8);
+        break;
+      }
+      case 'dice': {
+        skGlow(skBarBtn(P.id, P.actor), c);
+        if (st.d) throwDice(st.s, st.d);
+        const p = skSeatPt(P.actor, 'token'); skPop(P, p, c, Math.min(nominal * .8, 800), 36); skLabel(P, p, c, P.label, Math.min(nominal * .8, 800));
+        break;
+      }
+      case 'place': {
+        skGlow(skBarBtn(P.id, P.actor), c);
+        const from = src(), to = P.square !== null ? skSquarePt(P.square) : tgt();
+        skFly(P, from, to, c, nominal * .55);
+        at(.55, () => { skRing(P, to, c, nominal * .45); commit(); skLabel(P, to, c, P.label, nominal * .45); });
+        break;
+      }
+      case 'fire': case 'pulse': {
+        const sq = P.square !== null ? skSquarePt(P.square) : tgt();
+        if (P.square !== null) flashSquare(P.square, c, nominal * .6);
+        skRing(P, sq, c, nominal * .6); skLabel(P, sq, c, P.label, nominal * .8);
+        at(.25, () => { if (P.target !== null) { skRing(P, tgt(), c, nominal * .5); skHitEl(tcard(), c); hopToken(P.target); } commit(); });
+        break;
+      }
+      case 'dissolve': case 'unmark': {
+        const p = P.fx === 'dissolve' && P.square !== null ? skSquarePt(P.square) : skSeatPt(P.actor, 'token');
+        skPop(P, p, c, nominal * .6, 34); skLabel(P, p, c, P.label, nominal * .8);
+        at(.3, commit);
+        break;
+      }
+      case 'hit': {
+        const from = skSeatPt(P.actor, 'card'), to = tgt();
+        skFly(P, from, to, c, nominal * .4, 30);
+        at(.4, () => { skRing(P, to, c, nominal * .5); skHitEl(tcard(), c); if (P.target !== null) hopToken(P.target); skLabel(P, to, c, P.label, nominal * .5); commit(); });
+        if (P.square !== null) flashSquare(P.square, c, nominal * .6);
+        break;
+      }
+      case 'flow': {
+        const a = skSeatPt(P.actor, 'card'), b = skSeatPt(P.target, 'card');
+        skPop(P, a, c, nominal * .5, 36); skChip(P, a, b, c, '$', nominal * .6);
+        at(.6, () => { skRing(P, b, c, nominal * .4); skLabel(P, b, c, P.label, nominal * .4); });
+        break;
+      }
+      default: { // money (the seat that gains), self, note
+        skGlow(skBarBtn(P.id, P.actor), c);
+        const gain = P.fx === 'money' ? P.money.find(e => e[1] > 0) : null, p = skSeatPt(gain ? gain[0] : P.actor, 'card');
+        skRing(P, p, c, nominal * .6); skPop(P, [p[0], p[1] - 4], c, nominal * .8); skLabel(P, p, c, P.label, nominal * .8);
+        if (gain && BANK_SKILLS.includes(P.id)) { // nguồn tiền: Ngân hàng -> dòng xu bay tới thẻ người nhận
+          const bb = $('boardBox').getBoundingClientRect(), bank = [bb.left + bb.width / 2, bb.top + bb.height * .3];
+          skLabel(P, bank, c, '🏦 Ngân hàng', nominal * .5);
+          for (let q = 0; q < 3; q++) at(.1 + q * .12, () => skChip(P, bank, p, c, '🪙', nominal * .45));
+        }
+        at(.3, commit);
+        if (P.fx === 'self' && P.target !== null && P.target !== P.actor) skRing(P, skSeatPt(P.target, 'token'), c, nominal * .6);
+      }
+    }
+  } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ }
+  if (P.money.length) at(P.fx === 'flow' ? .6 : .4, () => { for (const [seat, d] of P.money) { cardMoney(seat, d); if (isMine(seat) || d > 0) playCoin(d > 0, Math.abs(d) >= 300); } });
+  at(.9, commit);
+  await sleep(skT(nominal));
+  if (tok === animTok) commit();
+}
+// ngoài bộ phát bước (hộp cát, thử nghiệm): vẽ một bước lẻ, không cần ván đang chạy
+function skPlayLoose(st) { return skPlayStep(st, animTok, stepMs(st)); }
+// ═══ hết U2 ═══
+/*U2-END*/
 
 let newArmed = 0;
 $('bNew').onclick = () => {

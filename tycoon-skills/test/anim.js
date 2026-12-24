@@ -1,0 +1,140 @@
+// Skill animations as data (tycoon-skills/anim.js, roadmap U2): the table covers the 25 skills, every outcome of every skill step has a plan (no silent step),
+// texts are plain Vietnamese without the Han-Viet names, and the persisted indicators (view of marks / traps / wards) follow the real engine step by step:
+// in all-computer games with skills, rewind(view after a turn, its steps) equals the view before it and playing the steps forward gives the view after it.
+//   node tycoon-skills/test/anim.js
+'use strict';
+const path = require('path');
+const A = require(path.join(__dirname, '..', 'anim.js'));
+const I = require(path.join(__dirname, '..', 'icons.js'));
+const K = require(path.join(__dirname, '..', 'skills.js'));
+const { runGame, botSeats } = require(path.join(__dirname, '..', '..', 'balance', 'runner.js'));
+let bad = 0, checks = 0;
+const ok = (c, m) => { checks++; if (!c) { bad++; if (bad <= 40) console.log('FAIL', m); } };
+const R = K.REGISTRY, ids = R.ids;
+
+// 1. the table covers the registry exactly
+ok(JSON.stringify(Object.keys(A.TABLE).sort()) === JSON.stringify([...ids].sort()), 'TABLE keys equal the registry ids (25)');
+ok(Object.keys(A.TABLE).length === 25, '25 entries');
+for (const id of ids) {
+  const e = A.TABLE[id];
+  ok(e && A.KINDS.includes(e.kind) && e.kind !== 'generic', `${id}: kind ${e && e.kind} is a known kind`);
+  ok(e && typeof e.label === 'function', `${id}: label is a function`);
+}
+const kinds = new Set(Object.values(A.TABLE).map(e => e.kind));
+for (const k of ['attack-card', 'mark-on-token', 'steal', 'swap', 'move', 'dice', 'self-buff', 'passive-money', 'square-marker', 'shield', 'mirror', 'debt']) ok(kinds.has(k), 'kind used: ' + k);
+
+// 2. every outcome of every skill has a plan with text
+const names = { who: s => (s === 0 ? 'Bạn' : 'Yến'), sq: i => 'Ô ' + i, name: id => I.info(id).nameVi };
+const variants = id => [
+  { outcome: 'use' }, { outcome: 'use', on: 1 }, { outcome: 'use', on: 1, blocked: 'shield' }, { outcome: 'use', on: 1, blocked: 'mirror', reflected: true }, { outcome: 'use', on: 1, wasted: true },
+  { outcome: 'use', on: 1, i: 5, n: 2, d: [3, 4], card: 'free', money: [[0, 300]] }, { outcome: 'use', on: 1, n: 0 },
+  { outcome: 'effect', by: 1, i: 5, on: 1, what: 'trap', money: [[0, -100], [1, 100]] }, { outcome: 'effect', what: 'group', n: 2, money: [[0, 600]] }, { outcome: 'effect', what: 'frozen', by: 1 },
+  { outcome: 'effect', what: 'lock', by: 1, i: 4, mode: 'buy' }, { outcome: 'effect', what: 'zen', by: 1 }, { outcome: 'effect', what: 'rentUp', on: 1, i: 5 }, { outcome: 'effect', what: 'aid', on: 1, money: [[0, -50], [1, 50]] },
+  { outcome: 'end', what: 'trap', i: 5, why: 'lap' }, { outcome: 'end', what: 'trap', i: 5, why: 'owner' }, { outcome: 'end', what: 'ward', i: 5, why: 'bankrupt' }, { outcome: 'end', what: 'seal', why: 'round' },
+  { outcome: 'effect', what: 'recharge', n: 1 }, { outcome: 'trigger', what: 'recharge', n: 2, on: 1, by: 1, money: [[0, 300]] },
+  { outcome: 'end', what: 'zen', why: 'turn' }, { outcome: 'end', what: 'lock', why: 'turn' }, { outcome: 'end', what: 'fullSale', why: 'paid' }, { outcome: 'weird', what: 'nothing' },
+].map(v => Object.assign({ k: 'skill', id, s: 0 }, v));
+let plans = 0;
+for (const id of ids) for (const st of variants(id)) {
+  const P = A.plan(st, names);
+  plans++;
+  ok(P && typeof P.fx === 'string' && A.TABLE[id].kind === P.kind, `${id} ${st.outcome}: plan has fx and the table kind`);
+  ok(typeof P.label === 'string' && P.label.trim().length > 0 && typeof P.toast === 'string' && P.toast.trim().length > 0, `${id} ${st.outcome}/${st.what || st.blocked || ''}: label and toast are not empty`);
+  ok(P.label.length <= 60 && P.toast.length <= 110, `${id}: texts are short (${P.label.length}/${P.toast.length})`);
+  const hv = I.info(id).name;
+  ok(!P.label.includes(hv) && !P.toast.includes(hv), `${id}: no Han-Viet name in the texts`);
+  ok(!/[<>]/.test(P.label + P.toast), `${id}: plain text only`);
+}
+// outcomes: blocked / reflected / wasted / use / effect / end pick the matching fx
+const f = (id, v) => A.plan(Object.assign({ k: 'skill', id, s: 0, outcome: 'use', on: 1 }, v), names).fx;
+ok(f('tauhoa', {}) === 'attack' && f('tauhoa', { blocked: 'shield' }) === 'guard' && f('tauhoa', { blocked: 'mirror', reflected: true }) === 'reflect' && f('tauhoa', { wasted: true }) === 'note', 'attack / guard / reflect / wasted');
+ok(f('dieuthu', {}) === 'steal' && f('dihinh', {}) === 'swap' && f('tamhuu', {}) === 'swap' && f('sucdia', { n: 2 }) === 'move' && f('thoikhong', { d: [1, 2] }) === 'dice' && f('diavong', { i: 3 }) === 'place', 'steal / swap / move / dice / place');
+ok(f('bequan', {}) === 'self' && f('cankhon', {}) === 'self' && f('songlong', {}) === 'self' && f('hoathach', { money: [[0, 150]] }) === 'money', 'self / money');
+ok(f('diavong', { outcome: 'effect' }) === 'fire' && f('diavong', { outcome: 'end', what: 'trap', i: 3 }) === 'dissolve' && f('phongan', { outcome: 'end', what: 'seal' }) === 'unmark', 'fire / dissolve / unmark');
+// generic fallback: an unknown id and an unknown outcome still get a plan and a text
+{
+  const P = A.plan({ k: 'skill', id: 'zzz', s: 2, outcome: 'whatever' }, names), Q = A.plan({}, names), R2 = A.plan(null, null);
+  ok(P.kind === 'generic' && P.fx === 'note' && P.label && P.toast, 'unknown id: generic note');
+  ok(Q && Q.fx === 'note' && R2 && R2.fx === 'note', 'empty / null step: still a plan');
+}
+// label of the rent skill follows the registry number (no typed number)
+ok(A.label({ k: 'skill', id: 'tauhoa', s: 0, outcome: 'use', on: 1 }, names).includes('1,2'), 'Tăng Giá Thuê label shows the registry multiplier (1,2)');
+ok(A.toast({ k: 'skill', id: 'tauhoa', s: 0, outcome: 'use', on: 1 }, names).startsWith('Bạn dùng Tăng Giá Thuê'), 'toast: "Bạn dùng <nameVi>"');
+
+// effect sentences name the victim explicitly (the step's `s` is not always the victim)
+{
+  const T = st => A.toast(Object.assign({ k: 'skill', outcome: 'effect' }, st), names);
+  ok(/Bạn dính bẫy của Yến/.test(T({ id: 'diavong', s: 0, by: 1, what: 'trap', i: 5 })), 'trap effect: the victim (s) and the owner (by) are explicit');
+  ok(/Yến bị đóng băng/.test(T({ id: 'dinhthan', s: 1, by: 0, what: 'frozen' })), 'frozen: the frozen seat is named');
+  ok(/lương của bạn bị cắt, Yến nhận \$200/.test(T({ id: 'tietlo', s: 0, by: 1, money: [[1, 200]] })), 'salary cut: victim and receiver');
+  ok(T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -300], [0, 220]] }) === 'Viện Trợ Đồng Đội: Yến chi $300, bạn nhận $220', 'Viện Trợ (lossy, FB1): the toast states what is paid and what arrives: ' + T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -300], [0, 220]] }));
+  ok(/Yến viện trợ \$50 cho bạn/.test(T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -50], [0, 50]] })), 'Viện Trợ without a loss keeps the one-amount sentence');
+  ok(/Yến không bị mất tiền/.test(T({ id: 'bequan', s: 1, by: 0, what: 'zen' })), 'zen: the protected seat is named');
+  ok(!/phong ấn|Phong ấn|trận|Trận|TRẬN/.test(ids.map(id => A.label({ k: 'skill', id, s: 0, outcome: 'use', on: 1 }, names) + A.label({ k: 'skill', id, s: 0, outcome: 'end', what: 'ward', why: 'lap' }, names)).join(' ') + A.SQUARE_KINDS.ward.text), 'texts use the nameVi vocabulary (Khóa Kỹ Năng, Miễn Trả Giá), no Phong ấn / trận');
+}
+// P1 recharge steps ({ outcome: 'effect', what: 'recharge', n }): a quiet "usable again" note for every skill, never the skill's activation / trigger
+for (const id of ids) {
+  const st = { k: 'skill', id, s: 1, outcome: 'effect', what: 'recharge', n: 1 }, P = A.plan(st, names), nm = I.info(id).nameVi;
+  ok(P.fx === 'ready' && P.quiet === true && P.kind === A.TABLE[id].kind && P.outcome === 'effect', `${id} recharge: fx ready, quiet`);
+  ok(P.actor === 1 && P.target === null && P.money.length === 0 && P.tone === 'info', `${id} recharge: no target, no money, neutral tone`);
+  ok(P.label === 'Dùng lại được' && P.toast === `${nm}: Yến dùng lại được` && A.label(st, names) === P.label && A.TABLE[id].label(st, names) === P.label, `${id} recharge: label / toast say "usable again" (${P.toast})`);
+  ok(A.recent(st, names).length === 0, `${id} recharge: no "recently affected" badge`);
+  const V = A.emptyView(); V.marks.push({ s: 1, id: 'salaryCut' }, { s: 1, id: 'freeze' }, { s: 0, id: 'rentUp' }); V.traps[5] = { owner: 1 }; V.wards[6] = { owner: 1 };
+  const before = JSON.stringify(V);
+  ok(JSON.stringify(A.applyStep(V, Object.assign({ i: 5, on: 0, by: 0 }, st), [])) === before && JSON.stringify(A.unapplyStep(V, Object.assign({ i: 5, on: 0, by: 0 }, st))) === before && JSON.stringify(A.rewind(V, [st])) === before, `${id} recharge: the view of marks / traps / wards is untouched (forward and rewind)`);
+}
+ok(A.toast({ k: 'skill', id: 'tietlo', s: 0, outcome: 'effect', what: 'recharge', n: 1 }, names) === 'Chặn Lương: Bạn dùng lại được' && !/cắt|\$/.test(A.toast({ k: 'skill', id: 'tietlo', s: 0, outcome: 'effect', what: 'recharge', n: 1 }, names)), 'Chặn Lương recharge is not announced as a salary cut');
+ok(A.plan({ k: 'skill', id: 'tietlo', s: 0, by: 1, outcome: 'effect', money: [[1, 200]] }, names).quiet === false && A.plan({ k: 'skill', id: 'tietlo', s: 0, outcome: 'use', on: 1 }, names).quiet === false, 'real triggers / uses are not quiet');
+// 3. view of the persisted indicators: unit cases
+{
+  const V = A.emptyView();
+  A.applyStep(V, { k: 'skill', id: 'dinhthan', s: 0, outcome: 'use', on: 2 }); A.applyStep(V, { k: 'skill', id: 'diavong', s: 1, outcome: 'use', i: 7 });
+  A.applyStep(V, { k: 'skill', id: 'songlong', s: 0, outcome: 'use', on: 3 });
+  ok(V.marks.some(m => m.s === 2 && m.id === 'freeze') && V.traps[7] && V.traps[7].owner === 1 && V.marks.some(m => m.s === 0 && m.id === 'shield') && V.marks.some(m => m.s === 3 && m.id === 'shield'), 'freeze, trap and shields (user and teammate) are added');
+  A.applyStep(V, { k: 'skill', id: 'phongtoa', s: 0, outcome: 'use', on: 2, blocked: 'shield' });
+  ok(V.marks.every(m => m.id !== 'lock'), 'a blocked attack places no mark');
+  const W = A.rewind(V, [{ k: 'skill', id: 'dinhthan', s: 0, outcome: 'use', on: 2 }, { k: 'skill', id: 'diavong', s: 1, outcome: 'use', i: 7 }]);
+  ok(!W.traps[7] && !W.marks.some(m => m.id === 'freeze') && V.traps[7], 'rewind returns a new view without the placed marks');
+  { // a reflected attack: the target's mirror is used up and the mark lands on the user; rewind restores both
+    const M = A.emptyView(); M.marks.push({ s: 1, id: 'mirror' });
+    const st = { k: 'skill', id: 'dinhthan', s: 0, outcome: 'use', on: 1, blocked: 'mirror', reflected: true };
+    const before = JSON.stringify(M); A.applyStep(M, st);
+    ok(!M.marks.some(m => m.id === 'mirror') && M.marks.some(m => m.s === 0 && m.id === 'freeze'), 'reflected: mirror consumed, freeze lands on the user');
+    ok(JSON.stringify(A.rewind(M, [st])) === before, 'reflected: rewind restores the mirror');
+  }
+  ok(Object.keys(A.markTip({ id: 'freeze' }, null, 0)).length > 0 && /Đóng Băng/.test(A.markTip({ id: 'freeze' }, null, 0)), 'markTip names the skill (nameVi)');
+}
+
+// 4. the view follows real games (computers use the skills): rewind / forward agree with the engine on every turn
+const norm = V => JSON.stringify({ m: V.marks.map(m => [m.s, m.id, m.n || 0]).sort(), t: Object.keys(V.traps).sort().map(i => [i, V.traps[i].owner]), w: Object.keys(V.wards).sort().map(i => [i, V.wards[i].owner]) });
+const BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
+const load = b => { const [dir, map] = b.split(':'), m = require(path.join(__dirname, '..', '..', dir, 'engine.js')); return m.forMap ? m.forMap(map) : m; };
+const seen = {}; let events = 0, skillSteps = 0, mism = 0;
+for (const b of BOARDS) {
+  const T = load(b);
+  for (const mode of ['solo', 'team']) for (let seed = 1; seed <= 14; seed++) {
+    let prev = null; const truthOf = G => A.viewFromState(G.skills, { live: (k, i) => !!T.squareEffectOf(G, k, i) });
+    try {
+      runGame(T, { seed: 'anim/' + seed, seats: botSeats(T, mode === 'team' ? 4 : 3), maxRound: 14, opts: { skills: { picks: 'random' }, mode, noEv: true },
+        onCommit: (ev, G) => {
+          if (!G.skills) return;
+          const after = truthOf(G), steps = (ev.steps || []).filter(s => s.k === 'skill');
+          events++;
+          if (prev && steps.length) {
+            skillSteps += steps.length;
+            for (const s of steps) { const key = s.id + '/' + s.outcome + (s.what ? '/' + s.what : '') + (s.blocked ? '/blocked-' + s.blocked : '') + (s.reflected ? '/reflected' : ''); seen[key] = (seen[key] || 0) + 1; ok(A.plan(s, names).label.length > 0, 'real step has a label: ' + key); }
+            const back = A.rewind(after, steps);
+            let fwd = A.cloneView(prev); for (const s of steps) A.applyStep(fwd, s, after.marks);
+            if (norm(back) !== norm(prev) || norm(fwd) !== norm(after)) { mism++; if (mism <= 6) console.log(`MISMATCH ${b} ${mode} seed ${seed}: before ${norm(prev)} / rewound ${norm(back)}\n  after ${norm(after)} / forward ${norm(fwd)}\n  steps ${JSON.stringify(steps)}`); }
+          }
+          prev = after;
+        } });
+    } catch (e) { ok(false, `${b} ${mode} seed ${seed}: ${e.message}`); }
+  }
+}
+ok(mism === 0, `the view agrees with the engine on every turn with skill steps (${mism} mismatches in ${skillSteps} skill steps / ${events} events)`);
+ok(Object.keys(seen).some(k => k.endsWith('/effect/recharge')), 'the games produced recharge steps');
+ok(skillSteps > 0, 'the games produced skill steps (' + skillSteps + ')');
+console.log('real step kinds seen: ' + Object.keys(seen).sort().join(', '));
+console.log(bad ? `FAILED ${bad} of ${checks} checks` : `OK ${checks} checks (${plans} plans, ${skillSteps} real skill steps in ${events} events)`);
+process.exit(bad ? 1 : 0);

@@ -158,7 +158,7 @@
       expect: [{ id: 'hoancot', outcome: 'effect' }, { k: 'bankrupt' }] });
     a('can-pay', 'Đủ tiền, không nợ', 'Bạn đủ tiền trả phí: không có nợ nên kỹ năng không bật.', 'run', {
       setup: h => { h.cash(h.me, 2500); h.own(h.fg[0], h.P, 2); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'hoancot' } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: không bật, bán đất chỉ được 50%.', 'run', {
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không bật, bán đất chỉ được 50%.', 'run', {
       setup: h => { h.fitDebt('between', 20); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'hoancot' } });
     a('mate-first', 'Đồng đội giúp trước (Team)', 'Trong Team Mode, Viện Trợ Đồng Đội của đồng đội chuyển tiền trước; còn thiếu thì Bán Đúng Giá bật.', 'run', {
       team: true, setup: h => { h.fitDebt('between', 20, 400); h.skills(h.mate, ['dongsinh']); h.cash(h.mate, 2500); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4),
@@ -171,24 +171,24 @@
       run: ph(h => h.use('bequan'), h => { bday(h); h.rollTo(h.P, h.chance, 1, 2); }), expect: [{ id: 'bequan', outcome: 'use' }, { id: 'bequan', outcome: 'effect', what: 'zen' }] });
     a('zen-ends', 'Che chắn hết đến lượt sau', 'Cả bàn đi hết một vòng, tới đầu lượt bạn thì che chắn hết.', 'run', {
       run: ph(h => h.use('bequan'), h => h.endTurn(1, 0), h => h.endTurn(2, 1), h => h.endTurn(3, 2)), expect: { id: 'bequan', outcome: 'end', what: 'zen' } });
-    a('used', 'Hết lượt dùng', 'Mỗi ván dùng một lần: sau khi dùng, nút mờ "đã dùng hết".', 'run', {
+    a('used', 'Hết lượt dùng', 'Tình huống: bạn đã dùng Ẩn Thân một lần rồi (mỗi ván chỉ được một lần) và giờ lại tới lượt: nút Ẩn Thân không hiện vì đã hết lượt dùng.', 'run', {
       keepUses: true, why: MS.used, run: ph(h => h.use('bequan'), h => h.turnOf(h.me)), expect: { id: 'bequan', outcome: 'use', times: 1 },
       check: h => !h.usable('bequan') && h.K.usesLeft(h.S, h.REG, h.me, 'bequan') === 0 });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ, không dùng được.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút (không dùng được lúc này).', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }
   {
-    const a = skill('kimdan', 'Bị động: trả một khoản bắt buộc từ 10% vốn đầu ván trở lên thì được ngân hàng hoàn 30%, 2 lần mỗi ván.');
+    const a = skill('kimdan', 'Bị động: trả một khoản bắt buộc từ 10% tiền khởi đầu đầu ván trở lên thì được ngân hàng hoàn 30%, 2 lần mỗi ván.');
     const T0 = h => h.G.skills.v0 * 0.1;
     a('big-rent', 'Phí lớn', 'Bạn trả phí tham quan lớn; ngân hàng hoàn một phần.', 'run', { setup: h => h.richRent(h.fg[0], h.P, h.me, T0(h) * 1.2), run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: { id: 'kimdan', outcome: 'effect', what: 'refund' } });
-    a('just-above', 'Vừa chạm ngưỡng', 'Phí vừa đủ 10% vốn đầu ván: được hoàn.', 'run', { setup: h => h.setRent(h.fg[0], h.P, h.me, T0(h), true), run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: { id: 'kimdan', outcome: 'effect' } });
-    a('just-below', 'Vừa dưới ngưỡng', 'Phí chỉ thấp hơn 10% vốn một chút: không hoàn.', 'run', { setup: h => h.setRent(h.fg[0], h.P, h.me, T0(h), false), run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'kimdan' }, expect: { k: 'pay' } });
-    a('tax', 'Nộp thuế', 'Thuế cũng là khoản bắt buộc: nếu từ 10% vốn trở lên thì được hoàn.', 'run', { setup: h => { h.cash(h.me, 5000); }, run: h => h.rollTo(h.me, h.tax, 3, 4), expect: [{ k: 'pay', why: 'tax' }, { id: 'kimdan', outcome: 'effect' }] });
-    a('toll-small', 'Phí qua đường nhỏ', 'Phí qua đường của Biểu tượng nhỏ hơn 10% vốn nên không được hoàn.', 'run', {
+    a('just-above', 'Vừa chạm ngưỡng', 'Phí vừa đủ 10% tiền khởi đầu đầu ván: được hoàn.', 'run', { setup: h => h.setRent(h.fg[0], h.P, h.me, T0(h), true), run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: { id: 'kimdan', outcome: 'effect' } });
+    a('just-below', 'Vừa dưới ngưỡng', 'Phí chỉ thấp hơn 10% tiền khởi đầu một chút: không hoàn.', 'run', { setup: h => h.setRent(h.fg[0], h.P, h.me, T0(h), false), run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'kimdan' }, expect: { k: 'pay' } });
+    a('tax', 'Nộp thuế', 'Thuế cũng là khoản bắt buộc: nếu từ 10% tiền khởi đầu trở lên thì được hoàn.', 'run', { setup: h => { h.cash(h.me, 5000); }, run: h => h.rollTo(h.me, h.tax, 3, 4), expect: [{ k: 'pay', why: 'tax' }, { id: 'kimdan', outcome: 'effect' }] });
+    a('toll-small', 'Phí qua đường nhỏ', 'Phí qua đường của Biểu tượng nhỏ hơn 10% tiền khởi đầu nên không được hoàn.', 'run', {
       setup: h => { h.skills(h.P, ['mailo']); h.own(h.hg[0], h.P, 5); }, run: h => h.roll(h.me, h.back(h.hg[0], 3), 2, 4), expect: { id: 'mailo', outcome: 'effect' }, expectNot: { id: 'kimdan' } });
     a('card-small', 'Thẻ Sinh nhật nhỏ', 'Quà Sinh nhật cho đối thủ chỉ 100, dưới ngưỡng: không hoàn.', 'run', { run: h => { bday(h); h.rollTo(h.P, h.chance, 1, 2); }, expect: { k: 'gift' }, expectNot: { id: 'kimdan' } });
     a('exhausted', 'Hết 2 lần', 'Trả phí lớn 3 lần: chỉ hai lần đầu được hoàn.', 'run', {
       setup: h => h.richRent(h.fg[0], h.P, h.me, T0(h) * 1.2), run: ph(h => h.rollTo(h.me, h.fg[0], 3, 4), h => h.rollTo(h.me, h.fg[0], 3, 4), h => h.rollTo(h.me, h.fg[0], 3, 4)), expect: { id: 'kimdan', outcome: 'effect', times: 2 } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: không được hoàn.', 'run', { setup: h => { h.richRent(h.fg[0], h.P, h.me, T0(h) * 1.2); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'kimdan' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không được hoàn.', 'run', { setup: h => { h.richRent(h.fg[0], h.P, h.me, T0(h) * 1.2); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'kimdan' } });
   }
   {
     const a = skill('nguctrung', 'Bị động: bước đi bằng xúc xắc đầu tiên sau khi ra Côn Đảo được đi thêm 0 đến 3 ô (2 lần mỗi ván).');
@@ -207,7 +207,7 @@
       fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 2, 2), h => h.go(h.me), h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
     a('plus-zero', 'Chọn +0', 'Chọn +0: không đi thêm, không tốn lượt dùng, không có bước kỹ năng.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 1, 3), h => h.use('nguctrung', { opt: 0 })), expectNot: { id: 'nguctrung' }, check: h => h.K.usesLeft(h.S, h.REG, h.me, 'nguctrung') === 2 });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: ra đảo rồi tung xúc xắc cũng không được đi thêm.', 'run', {
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: ra đảo rồi tung xúc xắc cũng không được đi thêm.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); h.seal(h.me); }, run: ph(pay, h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
   }
   // a computer turn played by the real engine (the page's botAct): `passed` = run the computers until the turn of that seat is over ('P' = the aimed foe, 'me' = until my turn);
@@ -217,6 +217,8 @@
   const idle = { passed: 'P' }; // let the foe play its turn as the computer would
   const toMe = { passed: 'me' };
   const endMe = h => h.endTurn(h.me, 0);
+  // the computers other than the targeted foe sit still (in jail, no cash) while the scenario runs, so none of them can buy / take over / force-sell the square under test
+  const quiet = h => { for (const s of h.others) { h.jail(s); h.cash(s, 0); } };
   const freeCity = h => h.ug[0];
 
   {
@@ -230,7 +232,7 @@
       expect: { id: 'nhatban', outcome: 'effect', times: 1 }, check: h => h.G.props[h.ug[h.ug.length - 1]].owner === h.me });
     a('takeover-completes', 'Mua lại đất đối thủ để đủ bộ', 'Bạn có hai ô, ô thứ ba của đối thủ: mua lại là đủ bộ màu và được thưởng.', 'run', {
       setup: h => { const g = h.ug, last = g[g.length - 1]; for (const i of g) { if (i === last) h.own(i, h.P, 1); else h.own(i, h.me, 1); } h.land(h.me, last); }, run: h => h.ctl.doTakeover(h.me), expect: { id: 'nhatban', outcome: 'effect' } });
-    a('sealed-then-free', 'Bị phong ấn rồi hết', 'Bị phong ấn nên mua đủ bộ không được thưởng; qua Bắt Đầu phong ấn hết, lần kiểm tra sau mới được thưởng.', 'run', {
+    a('sealed-then-free', 'Bị Khóa Kỹ Năng rồi hết', 'Bị Khóa Kỹ Năng nên mua đủ bộ không được thưởng; qua Bắt Đầu phong ấn hết, lần kiểm tra sau mới được thưởng.', 'run', {
       setup: h => { setupLast(h); h.seal(h.me); }, run: ph(h => h.ctl.doBuy(h.me, 1), startPass),
       expect: [{ id: 'phongan', outcome: 'end' }, { id: 'nhatban', outcome: 'effect', times: 1 }],
       check: (h, st, ps) => !ps[0].some(s => s.id === 'nhatban') && ps[1].some(s => s.id === 'nhatban') });
@@ -255,7 +257,7 @@
       fragile: true, setup: h => { own(h); h.skills(h.P, ['sucdia']); h.at(h.P, h.back(L(h), 2)); }, run: h => h.foeUse(h.P, { t: 'skill', id: 'sucdia', opt: 4 }), expect: [{ id: 'sucdia', outcome: 'use' }, { id: 'mailo', outcome: 'effect' }] });
     a('foe-dihinh', 'Đối thủ bay bằng Hoán Đổi', 'Hoán Đổi là nhảy cóc, không đi ngang ô nào: không nộp phí qua đường.', 'run', {
       fragile: true, setup: h => { own(h); h.skills(h.P, ['dihinh']); h.at(h.P, h.back(L(h), 2)); h.at(h.others[0], (L(h) + 3) % h.N); }, run: h => h.foeUse(h.P, { t: 'skill', id: 'dihinh', target: h.others[0] }), expect: { id: 'dihinh', outcome: 'use' }, expectNot: { id: 'mailo' } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: không thu phí qua đường.', 'run', { fragile: true, setup: h => { own(h); h.seal(h.me); }, run: pass, expectNot: { id: 'mailo' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không thu phí qua đường.', 'run', { fragile: true, setup: h => { own(h); h.seal(h.me); }, run: pass, expectNot: { id: 'mailo' } });
   }
   {
     const a = skill('thienhang', 'Bị động: mỗi vòng quanh bàn, tiền nhận từ thẻ Quỹ Thuế hoặc Sinh nhật được cộng thêm 50% từ ngân hàng (một lần mỗi vòng).');
@@ -264,25 +266,25 @@
     a('bday', 'Thẻ Sinh nhật', 'Rút Sinh nhật: tiền nhận từ cả bàn được cộng thêm 50%.', 'run', { run: h => { bday(h); toCh(h); }, expect: { id: 'thienhang', outcome: 'effect' } });
     a('twice', 'Lần hai trong cùng vòng', 'Rút thêm lần nữa trong cùng một vòng: không được cộng thêm.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); toCh(h); }), expect: { id: 'thienhang', outcome: 'effect', times: 1 } });
     a('new-lap', 'Vòng mới', 'Qua Bắt Đầu là vòng mới: được cộng thêm lần nữa.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); startPass(h); }), expect: { id: 'thienhang', outcome: 'effect', times: 2 } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: không có phần cộng thêm.', 'run', { setup: h => h.seal(h.me), run: h => { bday(h); toCh(h); }, expectNot: { id: 'thienhang' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có phần cộng thêm.', 'run', { setup: h => h.seal(h.me), run: h => { bday(h); toCh(h); }, expectNot: { id: 'thienhang' } });
   }
   {
-    const a = skill('hoathach', 'Chủ động: ngân hàng trả bạn 5% vốn đầu ván, lúc sắp tung xúc xắc hoặc khi đang nợ (một lần mỗi ván).');
-    a('roll', 'Trước khi tung', 'Dùng khi tiền vẫn khỏe: ngân hàng trả ngay 5% vốn đầu ván.', 'use', { setup: h => h.cash(h.me, 1500), expect: { id: 'hoathach', outcome: 'use' } });
-    a('debt', 'Khi đang nợ', 'Đang nợ phí: dùng để có thêm tiền; khoản nợ không đổi, bạn vẫn phải tự trả.', 'use', {
+    const a = skill('hoathach', 'Chủ động: ngân hàng trả bạn 12% tiền khởi đầu, lúc sắp tung xúc xắc hoặc khi đang nợ.');
+    a('roll', 'Trước khi tung', 'Dùng khi tiền vẫn khỏe: ngân hàng trả ngay 12% tiền khởi đầu.', 'use', { setup: h => h.cash(h.me, 1500), expect: { id: 'hoathach', outcome: 'use' } });
+    a('debt', 'Khi đang nợ', 'Đang nợ phí: dùng để có thêm tiền; khoản nợ không đổi, bạn vẫn phải tự trả. Dùng xong nút biến mất.', 'use', { keepUses: true,
       setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); h.memo.debt = h.G.debt.amt; }, expect: { id: 'hoathach', outcome: 'use' }, check: h => h.G.step === 'debt' && h.G.debt.amt === h.memo.debt });
-    a('twice', 'Dùng lần hai', 'Mỗi ván một lần: sau lần đầu, nút mờ.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('hoathach'), h => { if (h.usable('hoathach')) h.use('hoathach'); }), expect: { id: 'hoathach', outcome: 'use', times: 1 }, check: h => !h.usable('hoathach') });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
-    a('not-turn', 'Chưa tới lượt', 'Không phải lượt bạn: nút mờ.', 'limit', { setup: h => h.turnOf(h.P), why: MS.turn });
+    a('twice', 'Dùng lần hai', 'Mỗi ván một lần: sau lần đầu, không có nút.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('hoathach'), h => { if (h.usable('hoathach')) h.use('hoathach'); }), expect: { id: 'hoathach', outcome: 'use', times: 1 }, check: h => !h.usable('hoathach') });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
+    a('not-turn', 'Chưa tới lượt', 'Không phải lượt bạn: không có nút.', 'limit', { setup: h => h.turnOf(h.P), why: MS.turn });
   }
   {
-    const a = skill('sucdia', 'Chủ động, thay lần tung: đi thẳng 1 đến 4 ô, không tung xúc xắc (một lần mỗi ván).');
+    const a = skill('sucdia', 'Chủ động, thay lần tung: đi thẳng 1 đến 4 ô, không tung xúc xắc.');
     a('three', 'Đi 3 ô', 'Chọn 3 ô: quân đi thẳng 3 ô và xử lý ô mới như bình thường.', 'use', { pick: { opt: 3 }, expect: { id: 'sucdia', outcome: 'use' } });
     a('salary', 'Đi ngang Bắt Đầu', 'Đứng sát Bắt Đầu, đi 4 ô: vẫn nhận lương khi qua Bắt Đầu.', 'use', { setup: h => h.at(h.me, h.N - 2), pick: { opt: 4 }, expect: [{ id: 'sucdia', outcome: 'use' }, { k: 'move', passGo: true }] });
     a('trap-cut', 'Vướng bẫy', 'Có bẫy Địa Võng của đối thủ trên đường đi: bị cắt đường, dừng tại ô có bẫy.', 'use', {
       fragile: true, setup: h => { h.skills(h.P, ['diavong']); h.own(h.mg[0], h.P, 1); h.place('diavong', { by: h.P, square: h.mg[0] }); h.at(h.me, h.back(h.mg[0], 2)); h.queue('skill', [0]); }, pick: { opt: 4 }, expect: [{ id: 'sucdia', outcome: 'use' }, { id: 'diavong', outcome: 'effect' }] });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
-    a('used', 'Hết lượt dùng', 'Dùng một lần mỗi ván: lần hai nút mờ.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me)), expect: { id: 'sucdia', outcome: 'use', times: 1 }, check: h => !h.usable('sucdia') });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
+    a('used', 'Hết lượt dùng', 'Tình huống: bạn vừa dùng hết lượt dùng của Đi Đường Tắt; lượt sau nút không hiện nữa.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me)), expect: { id: 'sucdia', outcome: 'use', times: 1 }, check: h => !h.usable('sucdia') });
   }
   {
     const a = skill('thoikhong', 'Chủ động: sau khi tung xúc xắc, tung lại cả hai viên (hồi lại sau 6 vòng, từ vòng 20 sau 3 vòng; không dùng được trong Côn Đảo).');
@@ -306,7 +308,7 @@
     a('swap', 'Đổi chỗ', 'Chạm kỹ năng rồi thẻ đối thủ: hai quân bay đổi chỗ.', 'use', { expect: [{ id: 'dihinh', outcome: 'use' }, { k: 'move', fly: true }] });
     a('mirror', 'Đối thủ có Phản Đòn', 'Đối thủ có gương: kỹ năng bị phản lại, không ai đổi chỗ, lần tung vẫn mất.', 'use', { setup: h => h.mirror(h.P), expect: { id: 'dihinh', outcome: 'use', reflected: true } });
     a('shield', 'Đối thủ có khiên', 'Đối thủ có khiên Song Long: bị chặn, không ai đổi chỗ.', 'use', { setup: h => h.shield(h.P), expect: { id: 'dihinh', outcome: 'use', blocked: 'shield' } });
-    a('no-target', 'Không có mục tiêu hợp lệ', 'Mọi đối thủ đều ở Côn Đảo: không có ai để đổi chỗ, nút mờ.', 'limit', { setup: h => { for (const f of h.foes) h.jail(f); }, why: MS.idle });
+    a('no-target', 'Không có mục tiêu hợp lệ', 'Mọi đối thủ đều ở Côn Đảo: không có ai để đổi chỗ, không có nút.', 'limit', { setup: h => { for (const f of h.foes) h.jail(f); }, why: MS.idle });
     a('team', 'Team: không nhắm đồng đội', 'Trong Team Mode chỉ đổi chỗ được với đối thủ, không phải đồng đội.', 'use', { team: true, expect: { id: 'dihinh', outcome: 'use' }, check: h => h.legal('dihinh').every(x => x.target !== h.mate) });
   }
   {
@@ -329,7 +331,7 @@
     a('steal', 'Lấy một thẻ', 'Chạm kỹ năng rồi thẻ đối thủ đang giữ bài: bạn lấy một thẻ của họ.', 'use', { setup: stock, expect: { id: 'dieuthu', outcome: 'use' }, check: h => Object.values(h.G.pl[h.me].hold).reduce((x, y) => x + y, 0) > 0 });
     a('mirror', 'Đối thủ có Phản Đòn', 'Bị phản lại: đối thủ lấy một thẻ ngẫu nhiên của bạn.', 'use', { setup: h => { stock(h); h.mirror(h.P); Object.assign(h.G.pl[h.me].hold, { free: 1, half: 1 }); }, expect: { id: 'dieuthu', outcome: 'use', reflected: true } });
     a('shield', 'Đối thủ có khiên', 'Khiên chặn: không lấy được thẻ nào.', 'use', { setup: h => { stock(h); h.shield(h.P); }, expect: { id: 'dieuthu', outcome: 'use', blocked: 'shield' } });
-    a('no-cards', 'Đối thủ không có thẻ', 'Không ai đang giữ thẻ: nút mờ.', 'limit', { setup: h => { for (const f of h.foes) Object.assign(h.G.pl[f].hold, { free: 0, half: 0, shield: 0, jail: 0, parity: 0 }); }, why: MS.idle });
+    a('no-cards', 'Đối thủ không có thẻ', 'Không ai đang giữ thẻ: không có nút.', 'limit', { setup: h => { for (const f of h.foes) Object.assign(h.G.pl[f].hold, { free: 0, half: 0, shield: 0, jail: 0, parity: 0 }); }, why: MS.idle });
     a('parity-cap', 'Thẻ Chẵn/Lẻ đã đầy', 'Bạn đã giữ đủ 3 thẻ Chẵn/Lẻ và đối thủ chỉ có thẻ Chẵn/Lẻ: không lấy được.', 'limit', { setup: h => { for (const f of h.foes) Object.assign(h.G.pl[f].hold, { free: 0, half: 0, shield: 0, jail: 0, parity: 2 }); h.G.pl[h.me].hold.parity = 3; }, why: MS.idle });
   }
   {
@@ -349,14 +351,14 @@
     a('watch', 'Xem lương bị cắt', 'Đối thủ qua Bắt Đầu ở lượt kế: lương bị cắt một nửa, phần cắt chuyển cho bạn.', 'run', { fragile: true, run: [h => h.use('tietlo'), endMe, pass, toMe], expect: [{ id: 'tietlo', outcome: 'use' }, { id: 'tietlo', outcome: 'effect' }] });
     a('mirror', 'Bị Phản Đòn', 'Đối thủ có gương: lương của bạn bị cắt thay.', 'use', { setup: h => h.mirror(h.P), expect: { id: 'tietlo', outcome: 'use', reflected: true } });
     a('shield', 'Bị khiên chặn', 'Đối thủ có khiên: không cắt được.', 'use', { setup: h => h.shield(h.P), expect: { id: 'tietlo', outcome: 'use', blocked: 'shield' } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }
   {
     const a = skill('diavong', 'Chủ động: đặt bẫy trên một ô đất của bạn; đối thủ đi ngang bị cắt đường với xác suất 35%, bẫy hết sau một vòng của bạn.');
     const T0 = h => h.mg[0];
     const trapWalk = { passed: 'P', before: h => { if (h.G.turn === h.P && h.G.step === 'roll') { h.at(h.P, h.back(T0(h), 3)); h.queue('dice', [1, 5]); h.queue('skill', [0]); h.own(T0(h), h.me, 1); } } };
     a('place', 'Đặt bẫy', 'Chạm kỹ năng rồi một ô đất đang sáng: bẫy được đặt.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'diavong', outcome: 'use' } });
-    a('fires', 'Đối thủ vướng bẫy', 'Sau khi đặt bẫy, đối thủ đi ngang ô đó và bị cắt đường, dừng tại ô có bẫy.', 'run', { fragile: true, run: [h => h.use('diavong', { i: T0(h) }), endMe, trapWalk, toMe], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'effect', what: 'trap' }] });
+    a('fires', 'Đối thủ vướng bẫy', 'Sau khi đặt bẫy, đối thủ đi ngang ô đó và bị cắt đường, dừng tại ô có bẫy.', 'run', { fragile: true, run: [h => h.use('diavong', { i: T0(h) }), quiet, endMe, trapWalk, toMe], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'effect', what: 'trap' }] });
     a('stop-on', 'Dừng đúng ô có bẫy', 'Dừng đúng ô có bẫy thì bẫy không bật (chỉ đi ngang mới bị).', 'run', { fragile: true, setup: h => h.place('diavong', { by: h.me, square: T0(h) }), run: h => { h.queue('skill', [0]); h.rollTo(h.P, T0(h), 3, 4); }, expectNot: { id: 'diavong' } });
     a('own', 'Bạn đi ngang bẫy của mình', 'Bẫy không hại chủ: bạn đi ngang thoải mái.', 'run', { fragile: true, setup: h => { h.place('diavong', { by: h.me, square: T0(h) }); h.at(h.me, h.back(T0(h), 3)); }, run: h => { h.queue('skill', [0]); h.roll(h.me, h.back(T0(h), 3), 2, 4); }, expectNot: { id: 'diavong' } });
     a('expires', 'Bẫy hết hạn', 'Bạn đi hết một vòng quanh bàn: bẫy tự biến mất.', 'run', { run: [h => h.use('diavong', { i: T0(h) }), h => startPass(h)], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'end', what: 'trap' }] });
@@ -370,7 +372,7 @@
       check: (h, st, ps) => !ps[2].some(s => s.k === 'dice' && s.s === h.P) && ps.slice(3).flat().some(s => s.k === 'dice' && s.s === h.P) });
     a('mirror', 'Bị Phản Đòn', 'Đối thủ có gương: bạn bị đóng băng thay.', 'use', { setup: h => h.mirror(h.P), expect: { id: 'dinhthan', outcome: 'use', reflected: true } });
     a('shield', 'Bị khiên chặn', 'Đối thủ có khiên: không đóng băng được.', 'use', { setup: h => h.shield(h.P), expect: { id: 'dinhthan', outcome: 'use', blocked: 'shield' } });
-    a('jailed-foe', 'Đối thủ ở Côn Đảo', 'Đối thủ đang ở Côn Đảo không bị nhắm được: nút mờ.', 'limit', { setup: h => { for (const f of h.foes) h.jail(f); }, why: MS.idle });
+    a('jailed-foe', 'Đối thủ ở Côn Đảo', 'Đối thủ đang ở Côn Đảo không bị nhắm được: không có nút.', 'limit', { setup: h => { for (const f of h.foes) h.jail(f); }, why: MS.idle });
   }
   {
     const a = skill('phongan', 'Chủ động: kỹ năng của đối thủ bị phong ấn tới khi họ qua Bắt Đầu hoặc sau 3 vòng bàn (một lần mỗi ván).');
@@ -380,7 +382,7 @@
       expect: [{ id: 'phongan', outcome: 'use' }, { id: 'phongan', outcome: 'end', what: 'seal' }, { id: 'phongtoa', outcome: 'use', s: 'P', times: 1 }], check: (h, st, ps) => ps[1].length === 0 });
     a('mirror', 'Bị Phản Đòn', 'Đối thủ có gương: bạn bị phong ấn thay.', 'use', { setup: h => h.mirror(h.P), expect: { id: 'phongan', outcome: 'use', reflected: true } });
     a('shield', 'Bị khiên chặn', 'Đối thủ có khiên: không phong ấn được.', 'use', { setup: h => h.shield(h.P), expect: { id: 'phongan', outcome: 'use', blocked: 'shield' } });
-    a('already', 'Đối thủ đã bị phong ấn', 'Mục tiêu đã mang phong ấn thì không phong ấn thêm: nút mờ.', 'limit', { setup: h => { for (const f of h.foes) h.seal(f); }, why: MS.idle });
+    a('already', 'Đối thủ đã bị phong ấn', 'Mục tiêu đã mang phong ấn thì không phong ấn thêm: không có nút.', 'limit', { setup: h => { for (const f of h.foes) h.seal(f); }, why: MS.idle });
   }
   {
     const a = skill('cankhon', 'Chủ động: dựng gương phản đòn, kỹ năng nhắm vào bạn bị quay lại người dùng (chặn một lần).');
@@ -388,15 +390,15 @@
     a('use', 'Dựng gương', 'Chạm kỹ năng: bạn có gương phản đòn.', 'use', { expect: { id: 'cankhon', outcome: 'use' } });
     a('reflect', 'Phản lại tấn công', 'Sau khi dựng gương, đối thủ nhắm kỹ năng vào bạn: bị phản lại.', 'run', { run: [h => h.use('cankhon'), atk], expect: [{ id: 'cankhon', outcome: 'use' }, { id: 'phongtoa', outcome: 'use', reflected: true }] });
     a('once', 'Chỉ chặn một lần', 'Gương chỉ phản một đòn: đòn thứ hai trúng bạn.', 'run', { run: [h => h.use('cankhon'), atk, h => { h.G.skills.pl[h.P].used = {}; delete h.G.skills.pl[h.P].rc; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', reflected: true, times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: nút mờ.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }
   {
     const a = skill('cuucung', 'Chủ động: đặt vùng miễn trả giá trên một ô đất của bạn; khách vào ô đó không dùng được vé / phiếu giảm giá, bị tính phí đủ (bẫy hết sau một vòng của bạn).');
     const X = h => h.mg[0];
     const walk = aim(X, 3, 4, h => { h.G.pl[h.P].hold.free = 1; h.richRent(X(h), h.me, h.P, 150); });
     a('place', 'Đặt vùng', 'Chạm kỹ năng rồi một ô đất đang sáng.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'cuucung', outcome: 'use' } });
-    a('ward', 'Khách có vé vẫn trả phí', 'Đối thủ giữ vé miễn phí bước vào ô có vùng: vé không dùng được, phải trả đủ.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), endMe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'ward' }, { k: 'pay' }] });
-    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí như thường (vùng chỉ chặn vé, phiếu giảm giá và ưu đãi nhân vật).', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), endMe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
+    a('ward', 'Khách có vé vẫn trả phí', 'Đối thủ giữ vé miễn phí bước vào ô có vùng: vé không dùng được, phải trả đủ.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endMe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'ward' }, { k: 'pay' }] });
+    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí như thường (vùng chỉ chặn vé, phiếu giảm giá và ưu đãi nhân vật).', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endMe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
     a('expires', 'Vùng hết hạn', 'Bạn đi hết một vòng: vùng tự biến mất.', 'run', { run: [h => h.use('cuucung', { i: X(h) }), h => startPass(h)], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'end', what: 'ward' }] });
   }
   {
@@ -405,7 +407,7 @@
     a('share', 'Đồng đội nhận phần', 'Đối thủ trả phí cho bạn: đồng đội nhận thêm 5%.', 'run', { team: true, setup: seeRent, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expect: { id: 'tamlinh', outcome: 'effect', what: 'share' } });
     a('small', 'Phí quá nhỏ', 'Phí nhỏ đến mức 5% làm tròn về 0: không có phần chia.', 'run', { team: true, setup: h => h.own(h.hg[0], h.me, 1), run: h => h.rollTo(h.P, h.hg[0], 3, 4), expectNot: { id: 'tamlinh' } });
     a('solo', 'Chơi một mình', 'Không phải Team Mode: không có đồng đội nên không có gì xảy ra.', 'run', { team: false, setup: seeRent, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expectNot: { id: 'tamlinh' } });
-    a('sealed', 'Bị phong ấn', 'Bị phong ấn: không chia.', 'run', { team: true, setup: h => { seeRent(h); h.seal(h.me); }, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expectNot: { id: 'tamlinh' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không chia.', 'run', { team: true, setup: h => { seeRent(h); h.seal(h.me); }, run: h => h.rollTo(h.P, h.mg[0], 3, 4), expectNot: { id: 'tamlinh' } });
   }
   {
     const a = skill('songlong', 'Chủ động, Team: bạn và đồng đội mỗi người có một khiên, chặn một kỹ năng tấn công nhắm vào (một lần mỗi ván).');
@@ -414,13 +416,13 @@
     a('mate', 'Khiên chặn đòn vào đồng đội', 'Đối thủ nhắm kỹ năng vào đồng đội và bị khiên chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.mate)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
     a('me', 'Khiên chặn đòn vào bạn', 'Đối thủ nhắm vào bạn: khiên của bạn chặn.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me)], expect: { id: 'phongtoa', outcome: 'use', blocked: 'shield' } });
     a('once', 'Khiên dùng một lần', 'Đòn thứ hai vào cùng người không còn khiên: trúng.', 'run', { team: true, run: [h => h.use('songlong'), atk(h => h.me), h => { h.G.skills.pl[h.P].used = {}; delete h.G.skills.pl[h.P].rc; h.G.skills.pl[h.P].fx = []; h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }], expect: [{ id: 'phongtoa', outcome: 'use', blocked: 'shield', times: 1 }, { id: 'phongtoa', outcome: 'use', times: 2 }] });
-    a('solo', 'Chơi một mình', 'Không có đồng đội: nút mờ ngoài Team Mode.', 'limit', { team: false, why: MS.idle });
+    a('solo', 'Chơi một mình', 'Không có đồng đội: không có nút ngoài Team Mode.', 'limit', { team: false, why: MS.idle });
   }
   {
-    const a = skill('dongsinh', 'Bị động, Team: khi đồng đội thiếu tiền trả nợ, bạn chuyển giúp tối đa 10% vốn đầu ván (một lần mỗi ván).');
+    const a = skill('dongsinh', 'Bị động, Team: khi đồng đội thiếu tiền trả nợ, bạn chuyển giúp tối đa 10% tiền khởi đầu, đồng đội nhận 75% số đó (làm tròn xuống $10).');
     const setup = (cashMate, min) => h => { h.cash(h.mate, cashMate); h.richRent(h.fg[0], h.P, h.mate, min); };
     a('aid', 'Chuyển tiền giúp', 'Đồng đội thiếu tiền trả phí: bạn chuyển giúp, đồng đội trả được.', 'run', { team: true, setup: setup(30, 200), run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: { id: 'dongsinh', outcome: 'effect', what: 'aid' } });
-    a('capped', 'Giúp tối đa 10% vốn', 'Đồng đội thiếu nhiều hơn 10% vốn: bạn chỉ chuyển đúng mức trần, phần còn lại thành nợ.', 'run', { team: true, setup: h => { h.cash(h.mate, 0); h.richRent(h.fg[0], h.P, h.mate, 700); }, run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: [{ id: 'dongsinh', outcome: 'effect' }, { k: 'debt' }] });
+    a('capped', 'Giúp tối đa 10% tiền khởi đầu', 'Đồng đội thiếu nhiều hơn mức trần: bạn chỉ chuyển tối đa 10% tiền khởi đầu (đồng đội nhận 75%), phần còn lại thành nợ.', 'run', { team: true, setup: h => { h.cash(h.mate, 0); h.richRent(h.fg[0], h.P, h.mate, 700); }, run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: [{ id: 'dongsinh', outcome: 'effect' }, { k: 'debt' }] });
     a('poor-me', 'Bạn cũng gần hết tiền', 'Bạn chỉ còn ít tiền: chỉ chuyển được đúng số bạn có.', 'run', { team: true, setup: h => { setup(30, 200)(h); h.cash(h.me, 50); }, run: h => h.rollTo(h.mate, h.fg[0], 3, 4), expect: { id: 'dongsinh', outcome: 'effect' } });
     a('solo', 'Chơi một mình', 'Không có đồng đội: không ai giúp.', 'run', { team: false, setup: h => { h.cash(h.foes[1], 30); h.richRent(h.fg[0], h.P, h.foes[1], 200); }, run: h => h.rollTo(h.foes[1], h.fg[0], 3, 4), expectNot: { id: 'dongsinh' } });
     a('twice', 'Chỉ một lần mỗi ván', 'Đồng đội nợ lần hai: bạn không giúp nữa.', 'run', { team: true, setup: setup(30, 200), run: ph(h => h.rollTo(h.mate, h.fg[0], 3, 4), h => { h.turnOf(h.mate); h.G.step = 'roll'; h.cash(h.mate, 30); h.rollTo(h.mate, h.fg[0], 3, 4); }), expect: { id: 'dongsinh', outcome: 'effect', times: 1 } });
@@ -429,9 +431,9 @@
     const a = skill('tamhuu', 'Chủ động, Team, thay lần tung: bay tới ô đang đứng của đồng đội, xử lý ô đó như vừa đi tới (một lần mỗi ván).');
     a('jump', 'Bay tới đồng đội', 'Chạm kỹ năng rồi thẻ đồng đội: quân bay tới ô của đồng đội.', 'use', { team: true, setup: h => { h.free(h.ug[0]); h.at(h.mate, h.ug[0]); }, expect: [{ id: 'tamhuu', outcome: 'use' }, { k: 'move', fly: true }] });
     a('mate-land', 'Ô đất của đồng đội', 'Đồng đội đứng trên đất của chính họ: bay tới không mất phí.', 'use', { team: true, setup: h => { h.own(h.ug[0], h.mate, 2); h.at(h.mate, h.ug[0]); }, expect: [{ id: 'tamhuu', outcome: 'use' }, { k: 'norent' }], expectNot: { k: 'pay' } });
-    a('mate-jailed', 'Đồng đội ở Côn Đảo', 'Đồng đội đang ở Côn Đảo: không bay tới được, nút mờ.', 'limit', { team: true, setup: h => h.jail(h.mate), why: MS.idle });
-    a('same-square', 'Cùng một ô', 'Đồng đội đang đứng cùng ô với bạn: không cần bay, nút mờ.', 'limit', { team: true, setup: h => h.at(h.mate, h.G.pl[h.me].pos), why: MS.idle });
-    a('solo', 'Chơi một mình', 'Không có đồng đội: nút mờ.', 'limit', { team: false, why: MS.idle });
+    a('mate-jailed', 'Đồng đội ở Côn Đảo', 'Đồng đội đang ở Côn Đảo: không bay tới được, không có nút.', 'limit', { team: true, setup: h => h.jail(h.mate), why: MS.idle });
+    a('same-square', 'Cùng một ô', 'Đồng đội đang đứng cùng ô với bạn: không cần bay, không có nút.', 'limit', { team: true, setup: h => h.at(h.mate, h.G.pl[h.me].pos), why: MS.idle });
+    a('solo', 'Chơi một mình', 'Không có đồng đội: không có nút.', 'limit', { team: false, why: MS.idle });
   }
 
   const IDS = Object.keys(SC);
@@ -682,7 +684,7 @@
     }
     const mk = (tag, cls, text, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (parent) parent.appendChild(e); return e; };
     const kindTag = id => { const d = SKREG.byId[id]; return d.teamOnly ? 'Đồng đội' : d.kind === 'passive' ? 'Bị động' : 'Chủ động'; };
-    const MODE_TAG = { use: 'dùng', dice: 'xúc xắc', run: 'tình huống', limit: 'nút mờ' };
+    const MODE_TAG = { use: 'dùng', dice: 'xúc xắc', run: 'tình huống', limit: 'không có nút' };
     function buildPanel() {
       css();
       const bar = mk('div', '', '', document.body); bar.id = 'sbx'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Sandbox kỹ năng');

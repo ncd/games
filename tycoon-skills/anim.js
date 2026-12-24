@@ -1,0 +1,348 @@
+// Activation animations of the 25 optional skills (roadmap U2, decision D17), as DATA. The page (tycoon-hex/index.html, section "hoạt hoạ kỹ năng")
+// plays what this module describes; nothing here touches the DOM, a clock or a random number, so node tests can check it.
+//   const A = TycoonSkillAnim                      (window.TycoonSkillAnim in the browser; icons.js loaded before it, skills.js optional)
+//   A.TABLE[id] = { kind, label(step, o) }          one entry per skill (25); `kind` is the family of the skill's own activation
+//   A.KINDS                                         the kinds used: attack-card, mark-on-token, steal, swap, move, dice, self-buff, passive-money,
+//                                                   square-marker, shield, mirror, debt (and 'generic', the fallback of an unknown id)
+//   A.plan(step, o) -> { id, kind, outcome, fx, label, toast, actor, target, square, money, tone, wasted }
+//        what to draw for ONE `{ k: 'skill' }` step (every outcome: use, effect (trigger), end; blocked / reflected / wasted variants). `fx` is the drawing
+//        primitive the page implements: attack | guard | reflect | steal | swap | move | dice | place | fire | pulse | dissolve | self | money | flow | hit |
+//        unmark | ready | note. `quiet: true` (fx 'ready': a recharging skill regained a use, P1) = a log line / small chip only, no banner, no mark, no money.
+//        A step the table does not know (unknown id / outcome / what) still gets a plan (fx 'note', kind 'generic'): no skill step is silent.
+//   A.label(step, o), A.toast(step, o)              the short label near the target ("Thuê ×1,2") and the sentence of the toast ("Bạn dùng Tăng Giá Thuê")
+//   A.viewFromState(S, o) / A.applyStep(view, step, truth)   the PERSISTED indicators (marks on seats, traps and wards on squares) as { marks, traps, wards }:
+//        built from G.skills, and advanced step by step while the page plays a turn (so an indicator appears when its step plays, not before)
+//   A.MARKS[id] = { skill, glyph, text }            what a mark looks like on a token / card (glyph + text: never colour only)
+//   A.markTip(mark, S, seat) -> string              tooltip with the remaining duration where the engine data has it
+// o = { who(seat) -> 'Bạn' | name, sq(i) -> square name, name(id) -> nameVi }; every part is optional (neutral defaults). Texts: nameVi only (the Han-Viet names are hidden).
+(function (root, factory) {
+  const I = typeof module === 'object' && module.exports ? require('./icons.js') : root.TycoonSkillIcons;
+  let SK = null;
+  try { SK = typeof module === 'object' && module.exports ? require('./skills.js') : root.TycoonSkills || null; } catch (e) { SK = null; }
+  if (typeof module === 'object' && module.exports) module.exports = factory(I, SK);
+  else root.TycoonSkillAnim = factory(I, SK);
+})(typeof self !== 'undefined' ? self : this, function (I, SK) {
+  'use strict';
+  if (!I) throw new Error('TycoonSkillAnim: load tycoon-skills/icons.js first (window.TycoonSkillIcons)');
+
+  const KINDS = Object.freeze(['attack-card', 'mark-on-token', 'steal', 'swap', 'move', 'dice', 'self-buff', 'passive-money', 'square-marker', 'shield', 'mirror', 'debt', 'generic']);
+  const par = (id, key, dflt) => { try { const v = SK.REGISTRY.byId[id].params[key]; return v === undefined ? dflt : v; } catch (e) { return dflt; } };
+  const num = n => String(n).replace('.', ',');                       // 1.2 -> "1,2"
+  const money = n => '$' + Math.abs(Math.round(n)).toLocaleString('de-DE');   // $1.200 (dot as thousands separator, like the page's fmt)
+  const gain = st => { const m = (st.money || []).filter(e => e[1] > 0); return m.length ? m.reduce((a, e) => a + e[1], 0) : 0; };
+
+  // ── per-skill table ──
+  // use / effect / end: the short label of that outcome (string or fn(step, o)); a missing one falls back to the skill name. kind: see the header.
+  const E = (kind, labels) => Object.freeze(Object.assign({ kind }, labels));
+  const RAW = {
+    hoancot:   E('debt',          { effect: 'Bán đúng giá: 100% vốn', end: 'Hết bán đúng giá' }),
+    bequan:    E('self-buff',     { use: 'Ẩn thân', effect: 'Không bị mất tiền', end: 'Hết ẩn thân' }),
+    kimdan:    E('passive-money', { effect: st => 'Nhận lại ' + money(gain(st)) }),
+    nguctrung: E('dice',          { use: st => '+' + st.n + ' ô' }),
+    nhatban:   E('passive-money', { effect: st => '+' + money(gain(st)) + ' (nhóm màu đủ bộ)' }),
+    mailo:     E('passive-money', { effect: (st, o) => obj(o, st.s) + ' trả ' + money(gain(st)) + ' phí qua đường' }),
+    thienhang: E('passive-money', { effect: st => 'Ngân hàng thưởng +' + money(gain(st)) + ' (thêm ' + Math.round(par('thienhang', 'bonusRate', 0.5) * 100) + '%)' }),
+    hoathach:  E('debt',          { use: st => 'Ngân hàng trả +' + money(gain(st)) }),
+    sucdia:    E('move',          { use: st => 'Đi tắt ' + st.n + ' ô' }),
+    thoikhong: E('dice',          { use: st => st.d ? 'Đổ lại: ' + st.d[0] + ' + ' + st.d[1] : 'Đổ lại' }),
+    thienco:   E('dice',          { use: st => (st.n > 0 ? '+' : st.n < 0 ? '−' : '±') + Math.abs(st.n || 0) + ' vào tổng' }),
+    dihinh:    E('swap',          { use: (st, o) => 'Đổi chỗ với ' + obj(o, st.on) }),
+    phongtoa:  E('mark-on-token', { use: 'Khóa đầu tư', effect: (st, o) => LOCK_MODE[st.mode] || 'Bị khóa đầu tư', end: 'Hết khóa đầu tư' }),
+    dieuthu:   E('steal',         { use: st => (st.n === 0 ? 'Không có thẻ để lấy' : 'Trộm ' + (st.n || 1) + ' thẻ') }),
+    tauhoa:    E('attack-card',   { use: () => 'Thuê ×' + num(par('tauhoa', 'rentMult', 1.2)), effect: (st, o) => 'Trả thuê ×' + num(par('tauhoa', 'rentMult', 1.2)) }),
+    tietlo:    E('attack-card',   { use: 'Chặn lương', effect: st => 'Cắt lương: +' + money(gain(st)) }),
+    diavong:   E('square-marker', { use: 'Đặt bẫy', effect: 'Dính bẫy!', end: (st, o) => 'Bẫy ' + (END_WHY[st.why] || 'biến mất') }),
+    dinhthan:  E('mark-on-token', { use: 'Đóng băng', effect: 'Mất lượt: đóng băng', end: 'Tan băng' }),
+    phongan:   E('mark-on-token', { use: 'Khóa kỹ năng', end: st => 'Hết khóa kỹ năng' + (st.why === 'lap' ? ' (qua Xuất phát)' : '') }),
+    cankhon:   E('mirror',        { use: 'Dựng gương' }),
+    cuucung:   E('square-marker', { use: 'Đặt Miễn Trả Giá', effect: 'Trả đủ giá', end: (st, o) => 'Miễn Trả Giá ' + (END_WHY[st.why] || 'biến mất') }),
+    tamlinh:   E('passive-money', { effect: (st, o) => 'Chia lộc: ' + obj(o, st.on) + ' nhận +' + money(gain(st)) }),
+    songlong:  E('shield',        { use: 'Dựng khiên' }),
+    dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
+    tamhuu:    E('swap',          { use: (st, o) => 'Nhảy tới ' + obj(o, st.on) }),
+  };
+  const LOCK_MODE = { buy: 'Bị khóa: không được mua', upgrade: 'Bị khóa: không được nâng cấp', hack: 'Bị khóa: không được hack', takeover: 'Bị khóa: không được thâu tóm', tour: 'Bị khóa: không được mua điểm du lịch', start: 'Bị khóa đầu tư' };
+  const END_WHY = { owner: 'đổi chủ nên tan', bankrupt: 'tan (chủ phá sản)', lap: 'hết hạn', round: 'hết hạn', turn: 'hết hạn' };
+  const obj = (o, s) => { const w = (o && o.who ? o.who(s) : s === undefined || s === null ? '' : 'người ' + (s + 1)) || ''; return w === 'Bạn' ? 'bạn' : w; };
+  const subj = (o, s) => (o && o.who ? o.who(s) : s === undefined || s === null ? 'Ai đó' : 'Người ' + (s + 1)) || '';
+  const nameOf = (id, o) => { try { const t = o && o.name ? o.name(id) : I.has(id) ? I.info(id).nameVi : ''; return t || String(id); } catch (e) { return String(id); } };
+
+  const TABLE = {};
+  for (const id of I.ids()) {
+    const r = RAW[id];
+    if (!r) continue;
+    TABLE[id] = Object.freeze({
+      kind: r.kind,
+      label: (st, o) => labelOf(id, r, st, o),
+    });
+  }
+  function labelOf(id, r, st, o) {
+    if (isRecharge(st)) return READY;
+    if (st.wasted) return 'Không có tác dụng';
+    if (st.outcome === 'use' && st.blocked === 'shield') return 'Bị chặn bởi khiên';
+    if (st.outcome === 'use' && (st.reflected || st.blocked === 'mirror')) return 'Bị phản lại!';
+    const v = r[st.outcome];
+    const t = typeof v === 'function' ? v(st, o) : v;
+    return t || nameOf(id, o);
+  }
+
+  // P1 recharge cadence: the engine emits { outcome: 'effect', what: 'recharge', n } when a spent use comes back. It is NOT an activation of the skill.
+  const READY = 'Dùng lại được';
+  const isRecharge = st => !!st && st.what === 'recharge' && (st.outcome === 'effect' || st.outcome === 'trigger');
+  const norm = st => (st.outcome === 'trigger' ? Object.assign({}, st, { outcome: 'effect' }) : st); // 'trigger' (passive) = 'effect'
+  // ── what each step looks like ──
+  // actor = where the icon comes from, target = where it lands (seats; null when none); square = board square; money = [[seat, delta]]
+  function plan(st, o) {
+    st = norm(st || {});
+    const id = st.id, known = !!TABLE[id], kind = known ? TABLE[id].kind : 'generic', out = st.outcome;
+    const P = { id, kind, outcome: out, fx: 'note', label: '', toast: '', actor: Number.isInteger(st.s) ? st.s : null, target: Number.isInteger(st.on) ? st.on : null,
+      square: Number.isInteger(st.i) ? st.i : null, money: Array.isArray(st.money) ? st.money : [], tone: 'info', wasted: !!st.wasted, quiet: false };
+    const what = st.what;
+    if (isRecharge(st)) { // quiet note: nothing happens to anyone, the skill is simply usable again
+      P.fx = 'ready'; P.quiet = true; P.target = null; P.money = []; P.label = READY;
+      P.toast = `${nameOf(id, o)}: ${subj(o, st.s)} dùng lại được`;
+      return P;
+    }
+    if (out === 'use') {
+      if (st.wasted) P.fx = 'note';
+      else if (st.blocked === 'shield') { P.fx = 'guard'; P.tone = 'bad'; }
+      else if (st.reflected || st.blocked === 'mirror') { P.fx = 'reflect'; P.tone = 'bad'; }
+      else {
+        P.tone = kind === 'attack-card' || kind === 'mark-on-token' || kind === 'steal' ? 'attack' : 'good';
+        switch (kind) {
+          case 'attack-card': case 'mark-on-token': P.fx = 'attack'; break;
+          case 'steal': P.fx = 'steal'; break;
+          case 'swap': P.fx = 'swap'; break;
+          case 'move': P.fx = 'move'; break;
+          case 'dice': P.fx = 'dice'; break;
+          case 'square-marker': P.fx = 'place'; break;
+          case 'self-buff': case 'shield': case 'mirror': P.fx = 'self'; break;
+          case 'debt': case 'passive-money': P.fx = 'money'; break;
+          default: P.fx = 'note';
+        }
+        if (kind === 'swap' && id === 'tamhuu') P.tone = 'good';
+      }
+      if (kind === 'self-buff' || kind === 'mirror' || kind === 'dice' || kind === 'move' || kind === 'debt') P.target = null; // no other seat involved (shield keeps `on` = the teammate)
+    } else if (out === 'effect') {
+      switch (id) {
+        case 'diavong': P.fx = 'fire'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'bad'; break;
+        case 'cuucung': P.fx = 'pulse'; P.tone = 'good'; break;
+        case 'tauhoa': P.fx = 'hit'; P.tone = 'attack'; break;
+        case 'tietlo': P.fx = 'money'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'attack'; break;
+        case 'dinhthan': case 'phongtoa': P.fx = 'hit'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'bad'; break;
+        case 'bequan': P.fx = 'guard'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'good'; break;
+        case 'mailo': P.fx = 'flow'; P.actor = Number.isInteger(st.by) ? st.by : null; P.target = st.s; P.tone = 'good'; break;
+        case 'dongsinh': P.fx = 'flow'; P.tone = 'good'; break;
+        case 'tamlinh': P.fx = 'money'; P.tone = 'good'; break;
+        case 'hoancot': P.fx = 'self'; P.tone = 'good'; break;
+        default: P.fx = P.money.length ? 'money' : 'note'; P.tone = 'good';
+      }
+      if (id === 'mailo' || id === 'dongsinh') { const neg = P.money.find(e => e[1] < 0), pos = P.money.find(e => e[1] > 0); if (neg) P.actor = neg[0]; if (pos) P.target = pos[0]; }
+      if (id === 'dongsinh' && P.money.length) P.fx = 'flow';
+    } else if (out === 'end') {
+      if (what === 'trap' || what === 'ward') P.fx = 'dissolve';
+      else if (what === 'seal' || what === 'zen' || what === 'lock' || what === 'freeze') P.fx = 'unmark';
+      else P.fx = 'note';
+      P.target = P.actor;
+    }
+    P.label = known ? TABLE[id].label(st, o) : generic(st, o);
+    P.toast = toastOf(P, st, o);
+    return P;
+  }
+  const generic = (st, o) => (st && st.id ? nameOf(st.id, o) : 'Kỹ năng') + (st && st.outcome === 'end' ? ': kết thúc' : '');
+  function toastOf(P, st, o) {
+    const nm = nameOf(P.id, o);
+    if (P.outcome === 'use') {
+      if (P.wasted) return `${nm} của ${subj(o, st.s)}: không có tác dụng`;
+      if (st.blocked === 'shield') return `${nm} của ${subj(o, st.s)} bị khiên của ${obj(o, st.on)} chặn`;
+      if (st.reflected || st.blocked === 'mirror') return `${nm} của ${subj(o, st.s)} bị ${obj(o, st.on)} phản lại`;
+      const act = P.kind === 'mark-on-token' || P.kind === 'attack-card' || P.kind === 'steal' ? ` lên ${obj(o, st.on)}` : P.fx === 'place' && P.square !== null ? ' lên ' + (o && o.sq ? o.sq(P.square) : 'một ô') : '';
+      return `${subj(o, st.s)} dùng ${nm}${act}${P.money.some(e => e[1] > 0) ? ': ' + P.label : ''}`;
+    }
+    if (P.outcome === 'effect') { // state WHO is affected (the step's `s` is not always the victim)
+      const by = Number.isInteger(st.by) ? subj(o, st.by) : '';
+      switch (P.id) {
+        case 'dinhthan': if (st.what === 'frozen') return `${nm}: ${subj(o, st.s)} bị đóng băng, bỏ qua lượt`; break;
+        case 'bequan': if (st.what === 'zen') return `${nm}: ${subj(o, st.s)} không bị mất tiền vì kỹ năng của ${by || 'đối thủ'}`; break;
+        case 'tietlo': return `${nm}: lương của ${obj(o, st.s)} bị cắt, ${by || 'đối thủ'} nhận ${money(gain(st))}`;
+        case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
+        case 'tauhoa': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả thuê tăng ×${num(par('tauhoa', 'rentMult', 1.2))}`;
+        case 'cuucung': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} phải trả đủ giá`;
+        case 'phongtoa': if (st.what === 'lock') return `${nm}: ${subj(o, st.s)} bị khóa đầu tư (${(LOCK_MODE[st.mode] || '').replace('Bị khóa: ', '') || 'không được mua, xây'})`; break;
+        case 'tamlinh': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} nhận ${money(gain(st))}`;
+        case 'dongsinh': { // a lossy transfer (FB1): say what the helper pays AND what the teammate gets when they differ
+          const give = P.money.filter(e => e[1] < 0).reduce((a, e) => a - e[1], 0), got = gain(st);
+          if (give > 0 && got > 0 && give !== got) return `${nm}: ${subj(o, st.s)} chi ${money(give)}, ${obj(o, st.on)} nhận ${money(got)}`;
+          return `${nm}: ${subj(o, st.s)} viện trợ ${money(Math.max(0, ...P.money.map(e => Math.abs(e[1]))))} cho ${obj(o, st.on)}`;
+        }
+        case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
+      }
+    }
+    return P.label === nm ? nm : `${nm}: ${P.label}`;
+  }
+  // instantaneous effects leave no engine mark: the page shows a transient "recently affected" badge on these seats' cards (lifetime: one round)
+  // -> [{ seat, skill, text, hostile }]
+  function recent(st, o) {
+    const P = plan(st, o), nm = nameOf(P.id, o), out = [];
+    if (P.quiet) return out;
+    if (P.outcome !== 'use' && !(P.outcome === 'effect' && (P.id === 'tamlinh' || P.id === 'dongsinh'))) return out;
+    if (P.outcome === 'use') {
+      if (P.fx === 'guard' && P.target !== null) out.push({ seat: P.target, skill: P.id, text: 'đã chặn ' + nm });
+      else if (P.fx === 'reflect' && P.target !== null) { out.push({ seat: P.target, skill: P.id, text: 'đã phản ' + nm }); if (P.actor !== null) out.push({ seat: P.actor, skill: P.id, text: 'bị phản ' + nm, hostile: true }); }
+      else if (P.fx === 'steal' && P.target !== null) out.push({ seat: P.target, skill: P.id, text: st.n === 0 ? 'không bị mất thẻ' : 'bị lấy ' + (st.n || 1) + ' thẻ', hostile: st.n !== 0 });
+      else if (P.fx === 'swap' && P.target !== null) out.push({ seat: P.target, skill: P.id, text: P.id === 'dihinh' ? 'bị đổi chỗ' : 'đồng đội nhảy tới', hostile: P.id === 'dihinh' });
+      else if (P.id === 'songlong' && P.target !== null) out.push({ seat: P.target, skill: P.id, text: 'nhận khiên' });
+    } else if (P.target !== null) out.push({ seat: P.target, skill: P.id, text: P.id === 'dongsinh' ? 'được viện trợ' : 'nhận chia lộc' });
+    return out;
+  }
+  const label = (st, o) => plan(st, o).label;
+  const toast = (st, o) => plan(st, o).toast;
+
+  // ── persisted indicators ──
+  // marks drawn on a token / card. glyph = a text symbol (shape cue next to the icon), text = 2-4 letter tag
+  const MARKS = Object.freeze({
+    freeze:    Object.freeze({ skill: 'dinhthan', glyph: '❄', text: 'BĂNG', tip: 'không được tung xúc xắc' }),
+    lock:      Object.freeze({ skill: 'phongtoa', glyph: '🔒', text: 'KHÓA', tip: 'không được mua, xây, nâng cấp, mua lại' }),
+    zen:       Object.freeze({ skill: 'bequan', glyph: '☯', text: 'ẨN', tip: 'không mất tiền vì kỹ năng đối thủ' }),
+    seal:      Object.freeze({ skill: 'phongan', glyph: '⛔', text: 'ẤN', tip: 'không dùng được kỹ năng' }),
+    shield:    Object.freeze({ skill: 'songlong', glyph: '🛡', text: 'KHIÊN', tip: 'chặn đòn tấn công đơn kế tiếp' }),
+    mirror:    Object.freeze({ skill: 'cankhon', glyph: '◈', text: 'GƯƠNG', tip: 'bật ngược đòn tấn công đơn kế tiếp' }),
+    rentUp:    Object.freeze({ skill: 'tauhoa', glyph: '▲', text: '×' + num(par('tauhoa', 'rentMult', 1.2)), tip: 'Lần trả thuê kế tiếp bị tăng' }),
+    fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn' }),
+    salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt' }),
+  });
+  const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '◎', text: 'MIỄN' } });
+  const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
+
+  const emptyView = () => ({ marks: [], traps: {}, wards: {} });
+  // the live view of a state: marks of every seat, traps and wards that can still act. o.live(kind, i, entry) -> bool decides stale entries (the page passes the engine's squareEffectOf)
+  function viewFromState(S, o) {
+    const V = emptyView();
+    if (!S || !Array.isArray(S.pl)) return V;
+    S.pl.forEach((P, s) => {
+      const n = {};
+      for (const f of P.fx || []) {
+        if (!MARKS[f.id]) continue;
+        if (f.id === 'seal' && !(S.round < f.untilRound)) continue;
+        n[f.id] = (n[f.id] || 0) + 1;
+      }
+      for (const id of Object.keys(n)) V.marks.push(id === 'shield' ? { s, id, n: n[id] } : { s, id });
+    });
+    for (const [tbl, key] of [['traps', 'trap'], ['wards', 'ward']]) {
+      for (const i of Object.keys(S[tbl] || {})) {
+        const e = S[tbl][i];
+        if (o && o.live && !o.live(key, +i, e)) continue;
+        V[tbl][i] = { owner: e.owner };
+      }
+    }
+    return V;
+  }
+  const cloneView = V => ({ marks: V.marks.map(m => Object.assign({}, m)), traps: Object.assign({}, V.traps), wards: Object.assign({}, V.wards) });
+  const hasMark = (V, s, id) => V.marks.some(m => m.s === s && m.id === id);
+  function addMark(V, s, id, n) {
+    if (!Number.isInteger(s)) return;
+    const m = V.marks.find(x => x.s === s && x.id === id);
+    if (id === 'shield') { if (m) m.n += n || 1; else V.marks.push({ s, id, n: n || 1 }); return; }
+    if (!m) V.marks.push({ s, id });
+  }
+  function dropMark(V, s, id) {
+    const k = V.marks.findIndex(x => x.s === s && x.id === id);
+    if (k < 0) return;
+    const m = V.marks[k];
+    if (id === 'shield' && m.n > 1) m.n--; else V.marks.splice(k, 1);
+  }
+  // advance a view by one step (mutates and returns it). truth = the state AFTER the whole turn (optional): it only settles the "does a mark stay?" cases
+  function applyStep(V, st, truth) {
+    if (!st || st.k !== 'skill' || isRecharge(st)) return V;
+    st = norm(st);
+    const id = st.id, s = st.s, out = st.outcome;
+    const truthHas = (seat, mark) => !!(truth && truth.some(m => m.s === seat && m.id === mark));
+    if (out === 'use') {
+      const on = st.on;
+      if (st.blocked === 'shield') { dropMark(V, on, 'shield'); return V; }
+      if (st.reflected || st.blocked === 'mirror') {
+        dropMark(V, on, 'mirror');
+        if (MARK_OF[id] && !st.wasted) addMark(V, s, MARK_OF[id]);   // the effect is turned back on the user
+        return V;
+      }
+      if (st.wasted) return V;
+      if (MARK_OF[id]) addMark(V, on, MARK_OF[id]);
+      else if (id === 'bequan') addMark(V, s, 'zen');
+      else if (id === 'cankhon') addMark(V, s, 'mirror');
+      else if (id === 'songlong') { addMark(V, s, 'shield', par('songlong', 'shields', 1)); if (Number.isInteger(on) && on !== s) addMark(V, on, 'shield', par('songlong', 'shields', 1)); }
+      else if (id === 'diavong' && Number.isInteger(st.i)) V.traps[st.i] = { owner: s };
+      else if (id === 'cuucung' && Number.isInteger(st.i)) V.wards[st.i] = { owner: s };
+    } else if (out === 'effect') {
+      if (id === 'hoancot' && st.what === 'fullSale') addMark(V, s, 'fullSale');
+      else if (id === 'diavong' && Number.isInteger(st.i)) delete V.traps[st.i];            // the trap fired and is used up
+      else if (id === 'tauhoa') dropMark(V, st.on, 'rentUp');
+      else if (id === 'tietlo') dropMark(V, s, 'salaryCut');
+      else if (id === 'dinhthan' && st.what === 'frozen' && !truthHas(s, 'freeze')) dropMark(V, s, 'freeze');
+    } else if (out === 'end') {
+      if (st.what === 'trap' && Number.isInteger(st.i)) delete V.traps[st.i];
+      else if (st.what === 'ward' && Number.isInteger(st.i)) delete V.wards[st.i];
+      else if (MARKS[st.what]) dropMark(V, s, st.what);
+    }
+    return V;
+  }
+  // the exact inverse of applyStep for ONE step (used by rewind). The page builds the view of the state BEFORE a turn from the state after it, then plays the steps forward
+  function unapplyStep(V, st) {
+    if (!st || st.k !== 'skill' || isRecharge(st)) return V;
+    st = norm(st);
+    const id = st.id, s = st.s, out = st.outcome;
+    if (out === 'use') {
+      const on = st.on;
+      if (st.blocked === 'shield') { addMark(V, on, 'shield'); return V; }
+      if (st.reflected || st.blocked === 'mirror') { addMark(V, on, 'mirror'); if (MARK_OF[id] && !st.wasted) dropMark(V, s, MARK_OF[id]); return V; }
+      if (st.wasted) return V;
+      if (MARK_OF[id]) dropMark(V, on, MARK_OF[id]);
+      else if (id === 'bequan') dropMark(V, s, 'zen');
+      else if (id === 'cankhon') dropMark(V, s, 'mirror');
+      else if (id === 'songlong') { const k = par('songlong', 'shields', 1); for (let q = 0; q < k; q++) { dropMark(V, s, 'shield'); if (Number.isInteger(on) && on !== s) dropMark(V, on, 'shield'); } }
+      else if (id === 'diavong' && Number.isInteger(st.i)) delete V.traps[st.i];
+      else if (id === 'cuucung' && Number.isInteger(st.i)) delete V.wards[st.i];
+    } else if (out === 'effect') {
+      if (id === 'hoancot' && st.what === 'fullSale') dropMark(V, s, 'fullSale');
+      else if (id === 'diavong' && Number.isInteger(st.i) && Number.isInteger(st.by)) V.traps[st.i] = { owner: st.by };
+      else if (id === 'tauhoa') addMark(V, st.on, 'rentUp');
+      else if (id === 'tietlo') addMark(V, s, 'salaryCut');
+      else if (id === 'dinhthan' && st.what === 'frozen') addMark(V, s, 'freeze');
+    } else if (out === 'end') {
+      if (st.what === 'trap' && Number.isInteger(st.i)) V.traps[st.i] = { owner: s };
+      else if (st.what === 'ward' && Number.isInteger(st.i)) V.wards[st.i] = { owner: s };
+      else if (MARKS[st.what]) addMark(V, s, st.what);
+    }
+    return V;
+  }
+  // rewind(viewAfter, steps) -> a NEW view: the indicators as they were before `steps` (a turn's steps, in order) happened
+  function rewind(V, steps) {
+    const W = cloneView(V);
+    for (let k = (steps || []).length - 1; k >= 0; k--) unapplyStep(W, steps[k]);
+    return W;
+  }
+  // tooltip of a mark with the remaining duration (engine data: S.pl[seat].fx / S.round)
+  function markTip(m, S, seat) {
+    const info = MARKS[m.id];
+    if (!info) return '';
+    const nm = nameOf(info.skill, null);
+    let left = '';
+    try {
+      const P = S && S.pl && S.pl[seat], f = P && P.fx.find(x => x.id === m.id);
+      if (f) {
+        if (m.id === 'freeze' || m.id === 'lock') { const last = f.last === undefined ? f.turn : f.last, k = Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)); left = `, còn ${k} lượt`; }
+        else if (m.id === 'seal') { const k = Math.max(1, f.untilRound - S.round); left = `, còn ${k} vòng bàn (hoặc tới khi qua Xuất phát)`; }
+        else if (m.id === 'zen') left = ', tới đầu lượt sau của họ';
+      }
+    } catch (e) { left = ''; }
+    return `${nm}: ${info.tip}${m.id === 'shield' && m.n > 1 ? ` (×${m.n})` : ''}${left}`;
+  }
+  function squareTip(kind, i, e, S) {
+    const q = SQUARE_KINDS[kind];
+    if (!q) return '';
+    let left = '';
+    try { const P = S.pl[e.owner], f = S[kind === 'trap' ? 'traps' : 'wards'][i]; if (f && P) { const k = Math.max(1, f.until - P.laps); left = `, còn ${k} vòng (tới khi chủ qua Xuất phát)`; } } catch (er) { left = ''; }
+    return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ dừng ở đây phải trả đủ giá'}${left}`;
+  }
+
+  return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };
+});
