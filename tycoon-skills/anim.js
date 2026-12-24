@@ -229,9 +229,10 @@
         case 'phongtoa': if (st.what === 'lock') return `${nm}: ${subj(o, st.s)} bị khóa đầu tư (${(LOCK_MODE[st.mode] || '').replace('Bị khóa: ', '') || 'không được mua, xây'})`; break;
         case 'tamlinh': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} nhận ${money(gain(st))}`;
         case 'dongsinh': { // a lossy transfer (FB1): say what the helper pays AND what the teammate gets when they differ
-          const give = P.money.filter(e => e[1] < 0).reduce((a, e) => a - e[1], 0), got = gain(st);
-          if (give > 0 && got > 0 && give !== got) return `${nm}: ${subj(o, st.s)} chi ${money(give)}, ${obj(o, st.on)} nhận ${money(got)}`;
-          return `${nm}: ${subj(o, st.s)} viện trợ ${money(Math.max(0, ...P.money.map(e => Math.abs(e[1]))))} cho ${obj(o, st.on)}`;
+          // ENG-6: `dir: 'back'` is the holder's own aid: s (the holder) RECEIVES and `on` (the teammate) pays; without `dir` s pays and `on` receives
+          const give = P.money.filter(e => e[1] < 0).reduce((a, e) => a - e[1], 0), got = gain(st), back = st.dir === 'back', payer = back ? st.on : st.s, taker = back ? st.s : st.on;
+          if (give > 0 && got > 0 && give !== got) return `${nm}: ${subj(o, payer)} chi ${money(give)}, ${obj(o, taker)} nhận ${money(got)}`;
+          return `${nm}: ${subj(o, payer)} viện trợ ${money(Math.max(0, ...P.money.map(e => Math.abs(e[1]))))} cho ${obj(o, taker)}`;
         }
         case 'nhatban': { // the colour group is named from the step (`gname`), else from the page's lookup, else "một nhóm màu"
           const gn = groupName(st, o), grp = gn ? 'nhóm ' + gn : 'một nhóm màu';

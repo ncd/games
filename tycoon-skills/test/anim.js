@@ -70,6 +70,12 @@ ok(A.toast({ k: 'skill', id: 'tauhoa', s: 0, outcome: 'use', on: 1 }, names).sta
   ok(/lương của bạn bị cắt, Yến nhận \$200/.test(T({ id: 'tietlo', s: 0, by: 1, money: [[1, 200]] })), 'salary cut: victim and receiver');
   ok(T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -300], [0, 220]] }) === 'Viện Trợ Đồng Đội: Yến chi $300, bạn nhận $220', 'Viện Trợ (lossy, FB1): the toast states what is paid and what arrives: ' + T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -300], [0, 220]] }));
   ok(/Yến viện trợ \$50 cho bạn/.test(T({ id: 'dongsinh', s: 1, on: 0, what: 'aid', money: [[1, -50], [0, 50]] })), 'Viện Trợ without a loss keeps the one-amount sentence');
+  // ENG-6 reverse aid (`dir: 'back'`): s is the holder who RECEIVES, `on` is the teammate who pays; the sentence, the flow and the "được viện trợ" line follow the money, not `s`
+  { const bk = { id: 'dongsinh', s: 0, on: 1, what: 'aid', dir: 'back', money: [[1, -300], [0, 220]] }, full = Object.assign({ k: 'skill', outcome: 'effect' }, bk), P = A.plan(full, names), rc = A.recent(full, names);
+    ok(T(bk) === 'Viện Trợ Đồng Đội: Yến chi $300, bạn nhận $220', 'reverse aid (lossy): the teammate pays, the holder receives: ' + T(bk));
+    ok(/Yến viện trợ \$50 cho bạn/.test(T({ id: 'dongsinh', s: 0, on: 1, what: 'aid', dir: 'back', money: [[1, -50], [0, 50]] })), 'reverse aid without a loss: the payer is `on`');
+    ok(P.actor === 1 && P.target === 0 && P.fx === 'flow', `reverse aid: the money flows from the payer (on) to the holder (s): actor ${P.actor}, target ${P.target}, fx ${P.fx}`);
+    ok(rc.length === 1 && rc[0].seat === 0 && rc[0].text === 'được viện trợ', 'reverse aid: the holder is the one who was helped: ' + JSON.stringify(rc)); }
   ok(/Yến không bị mất tiền/.test(T({ id: 'bequan', s: 1, by: 0, what: 'zen' })), 'zen: the protected seat is named');
   ok(!/phong ấn|Phong ấn|trận|Trận|TRẬN/.test(ids.map(id => A.label({ k: 'skill', id, s: 0, outcome: 'use', on: 1 }, names) + A.label({ k: 'skill', id, s: 0, outcome: 'end', what: 'ward', why: 'lap' }, names)).join(' ') + A.SQUARE_KINDS.ward.text), 'texts use the nameVi vocabulary (Khóa Kỹ Năng, Miễn Trả Giá), no Phong ấn / trận');
 }

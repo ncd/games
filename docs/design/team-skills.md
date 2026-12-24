@@ -354,7 +354,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 
 **24 Đồng Sinh Cộng Tử** (`dongsinh`, passive, 1/match, `team`)
 - Trigger: the teammate cannot pay a forced amount (same trigger as 1).
-- Effect: the player automatically pays for the teammate, but the teammate receives only `passRate` (75%) of what the helper pays (lossy, decided 2026-12-24, owner feedback FB1-D). The helper pays at most 10% of V0 and never more than their cash; the teammate never receives more than the shortfall.
+- Effect: the player automatically pays for the teammate, but the teammate receives only `passRate` (75%) of what the helper pays (lossy, decided 2026-12-24, owner feedback FB1-D). The helper pays at most 10% of V0 and never more than their cash; the teammate never receives more than the shortfall. ENG-6 (2026-12-25): also in reverse: when the holder cannot pay, the teammate (no skill needed, still in the game) pays by the same rule and the holder receives `passRate` of it (`skills-engine-integration.md` §9.17).
 
 **25 Tâm Hữu Linh Tê** (`tamhuu`, active, 1/match, replaces the roll, `team`)
 - Target: the teammate, if not in Côn Đảo and not on the same square.

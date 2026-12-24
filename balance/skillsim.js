@@ -217,6 +217,13 @@ function playGame(cfg, index, hooks = {}) {
       const gr = T.GROUPS[st.n];
       if (!gr || st.g !== st.n || st.color !== gr.color || st.gname !== gr.name) bad('semantic', `nhatban step without its group (g / color / gname): ${JSON.stringify(st)}, seq ${G.seq}`);
     }
+    if (st.id === 'dongsinh' && st.what === 'aid') { // ENG-6 Viện Trợ, both directions: s = the seat that owns the skill and spends its use; money [[payer, -pay], [receiver, +recv]]; dir 'back' = the owner receives, `on` is the payer
+      const m = st.money, back = st.dir === 'back', pr = REG.byId.dongsinh.params, pay = m && m[0] ? -m[0][1] : 0, recv = m && m[1] ? m[1][1] : 0, cap = SKSHARE(S.v0, pr.capV0, 10);
+      if (st.dir !== undefined && st.dir !== 'back') bad('semantic', `aid step with an unknown dir: ${JSON.stringify(st)}, seq ${G.seq}`);
+      else if (!m || m.length !== 2 || (back ? !(m[0][0] === st.on && m[1][0] === st.s) : !(m[0][0] === st.s && m[1][0] === st.on)) || T.isFoe(G, st.s, st.on) || st.s === st.on) bad('semantic', `aid step whose payer / receiver do not fit its direction: ${JSON.stringify(st)}, seq ${G.seq}`);
+      else if (pay % 10 || recv % 10 || pay > cap || recv > Math.floor(pay * pr.passRate / 10 + 1e-9) * 10 || recv > pay) bad('money-sum', `aid pays ${pay} and gives ${recv}: not within the cap ${cap} / passRate ${pr.passRate} / multiples of 10, seq ${G.seq}`);
+      else if (back && !S.pl[st.s].ids.includes('dongsinh')) bad('semantic', `back aid for seat ${st.s}, who does not hold the skill, seq ${G.seq}`);
+    }
     if (st.id === 'cuucung' && st.outcome === 'effect' && st.what !== 'recharge') { // ENG-4 Sốt Đất: the effect step = a foe stopped on the hot square and the mark is used up
       const pp = REG.byId.cuucung.params;
       if (st.what !== 'hot' || Math.abs(st.mult - (1 + pp.rentUp)) > 1e-9 || !Number.isInteger(st.gain) || st.gain < 0 || !Array.isArray(st.eased) || st.eased.some(x => !['free', 'half', 'charm', 'fairy', 'tourist'].includes(x)) || (pp.ticketKeep >= 1 && st.eased.length) || !T.isFoe(G, st.s, st.on)) bad('semantic', `hot effect step is malformed (mult / gain / eased / on must be a foe): ${JSON.stringify(st)}, seq ${G.seq}`);

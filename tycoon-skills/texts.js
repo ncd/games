@@ -402,10 +402,10 @@
     }),
 
     dongsinh: (p, h) => ({
-      summary: `Đồng đội thiếu tiền trả nợ: bạn chi tối đa ${pct(p.capV0)} tiền khởi đầu, họ nhận ${pct(p.passRate)}.`,
-      when: `Tự động, khi đồng đội của bạn không đủ tiền trả một khoản bắt buộc (cùng điều kiện với ${h.nm('hoancot')}).`,
-      effect: `Bạn tự động chi tiền giúp đồng đội, nhưng đồng đội chỉ nhận ${pct(p.passRate)} số bạn chi (phần còn lại mất đi), nên giúp nhau không phải là tặng tiền miễn phí. Số bạn chi là số nhỏ nhất trong: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}, số vừa đủ để đồng đội nhận được phần còn thiếu, và số tiền mặt bạn đang có.`,
-      numbers: [`Bạn chi tối đa: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}`, `Đồng đội nhận: ${pct(p.passRate)} số bạn chi`],
+      summary: `Cặp thiếu nợ thì người kia chi tối đa ${pct(p.capV0)} tiền khởi đầu, người thiếu nhận ${pct(p.passRate)}.`,
+      when: `Tự động, khi đồng đội của bạn hoặc chính bạn không đủ tiền trả một khoản bắt buộc (cùng điều kiện với ${h.nm('hoancot')}).`,
+      effect: `Bạn tự động chi tiền giúp đồng đội, nhưng đồng đội chỉ nhận ${pct(p.passRate)} số bạn chi (phần còn lại mất đi), nên giúp nhau không phải là tặng tiền miễn phí. Số bạn chi là số nhỏ nhất trong: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}, số vừa đủ để đồng đội nhận được phần còn thiếu, và số tiền mặt bạn đang có. Chiều ngược lại cũng vậy: khi chính bạn thiếu tiền trả nợ, đồng đội chi giúp bạn theo đúng quy tắc trên và bạn nhận ${pct(p.passRate)} số họ chi; đồng đội không cần có kỹ năng này.`,
+      numbers: [`Người chi tối đa: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}`, `Người thiếu nhận: ${pct(p.passRate)} số người kia chi`],
       limits: [],
       targets: null,
       notes: [
@@ -414,6 +414,8 @@
         'Bạn phải còn trong ván và không bị Khóa Kỹ Năng. Đồng đội đang bị mất lượt vẫn được giúp.',
         'Khoản chuyển không tính là quà tặng nên không dính giới hạn tặng quà giữa đồng đội.',
         'Nếu đã giúp mà vẫn thiếu, đồng đội phải bán đất như thường.',
+        'Khi bạn là người thiếu: đồng đội còn trong ván chi giúp (đồng đội giàu nhất chi nếu có nhiều người, chỉ một người mỗi khoản nợ); kỹ năng của đồng đội, Đóng Băng hay Khóa Kỹ Năng của họ không ngăn được khoản chi này. Lượt dùng tính cho bạn và bạn không bị Khóa Kỹ Năng.',
+        'Nếu đồng đội đã giúp bạn bằng kỹ năng của họ thì khoản nợ đó không được giúp thêm lần nữa. Chơi đơn (Solo) thì không có.',
         'Số tiền làm tròn đến $10.',
       ],
     }),

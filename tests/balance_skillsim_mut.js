@@ -33,6 +33,7 @@ const M = [
   ['thienhang-extra', E, "G.pl[s].cash += extra; tele('thienhang'", "G.pl[s].cash += extra * 2; tele('thienhang'", true],
   ['dongsinh-extra', E, "G.pl[m].cash -= pay; P.cash += recv;", "G.pl[m].cash -= pay; P.cash += recv + 10;", true],
   ['dongsinh-lossless', E, "G.pl[m].cash -= pay; P.cash += recv;", "G.pl[m].cash -= recv; P.cash += recv;", true],
+  ['dongsinh-back-extra', E, "G.pl[b].cash -= back.pay; P.cash += back.recv;", "G.pl[b].cash -= back.pay; P.cash += back.recv + 10;", true, 1500], // ENG-6: the reverse aid pays the holder more than passRate allows
   ['tamlinh-extra', E, "G.pl[mate].cash += part; tele('tamlinh'", "G.pl[mate].cash += part + 10; tele('tamlinh'", true],
   // ENG-2: the 'roll' window at the ticket pick must leave out the skills that replace the roll / the move (the audit reports a 'window' violation)
   ['ticket-pick-opens-replacers', E, "return !!(d && !changesDice(d)); // before the ticket pick", "return true; // before the ticket pick", true, 600],

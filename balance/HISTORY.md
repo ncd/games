@@ -16,6 +16,12 @@ Entry format:
 
 ## Entries
 
+### 2026-12-25 dongsinh-both-ways - accepted (owner request, task ENG-6; numbers provisional)
+- Kind: effect. Change: Viện Trợ Đồng Đội (`dongsinh`) also aids in reverse: when the HOLDER is short for a forced payment, the teammate (no skill needed) pays up to capV0 x V0 and the holder receives `passRate` (0.75) of it; one aid per debt, forward first; no new param.
+- Reason: owner request (a holder who is poorer than his teammate got nothing from his own skill).
+- Measured (hex and square Team 4, 4 computers builtin, 800 pairs, seed 8501, holder + 1 random skill, others 2 from the other 25): hex lift -0.1 [-1.2, +0.9] -> -0.6 [-2.0, +0.8] pp, holder bankrupt 12.6 -> 11.3 % (off 11.5 %); square +0.5 [-0.8, +1.8] -> +0.6 [-1.2, +2.4] pp, bankrupt 26.3 -> 22.9 % (off 25.9 %); the reverse aid fires in 38 % (hex) / 43 % (square) of the games. Details: `docs/design/skills-engine-integration.md` §9.17.
+- Decision: pending (no tuning done; the lift stays within noise).
+
 ### 2026-12-24 bequan-tang-hinh - accepted (owner-approved redesign, task ENG-3; numbers provisional, the owner knows it will be very strong)
 - Kind: effect. Change: Ẩn Thân (`bequan`: skip the roll, stand still, no money lost to foes until the next turn) -> `nameVi` Tàng Hình: the player moves as usual and during that one move turn is immune to everything on the road and at the destination (no trap, ward, toll, rent, tax, Côn Đảo, card fine; foes' marks do not bite) and cannot buy a property another player owns. No longer a replace-the-roll skill. Params unchanged: `uses` 1, `turns` 1 (now the number of own MOVE turns), recharge 8 / 4 / 20.
 - Reason: the old skill measured +0.6 .. +1.9 pp (a holder saw it fire in 4 % of its uses): never worth a pick.

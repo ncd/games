@@ -671,6 +671,11 @@ function mateOf(G, s) {
   for (const o of SEATS) if (o !== s && G.seats[o] && !G.pl[o].out && teamOf(G, o) === t) return o;
   return null;
 }
+// ENG-6: every teammate of s still in the game, in seat order (teams are pairs today, the helper does not rely on it)
+function mates(G, s) {
+  const t = teamOf(G, s);
+  return t < 0 ? [] : SEATS.filter(o => o !== s && G.seats[o] && !G.pl[o].out && teamOf(G, o) === t);
+}
 // ENG-5 Hoãn Nợ: the pending (deferred) debt of seat s, the `deferred` mark { to, amt, why, i, turn }, or null. The money is not moved until it is paid: the creditor receives nothing before
 function deferOf(G, s) {
   const S = sk(G), P = S && S.pl[s];
@@ -1709,7 +1714,7 @@ function payRent(s, i, steps) {
 }
 // H17 / H20 (S2-G, design §2.6, team-skills §6.8): seat s cannot pay `amt` (a forced payment in charge(), or a loan due in loanDue()). Fixed order of the `debt` hook
 // (SK.hookOrder), each skill at most once per debt: 1 Đồng Sinh Cộng Tử: the teammate (still in the game, unsealed, use left) pays up to capV0 x V0 (r10) and the seat receives passRate of it (lossy, SK.aidAmounts: at most the
-// shortfall, the helper pays the least that gives it, within its own cash); a transfer of 0 spends nothing; if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
+// shortfall, the helper pays the least that gives it, within its own cash); a transfer of 0 spends nothing; ENG-6: when no teammate aid happened and s itself holds the skill, the richest teammate pays the same way (step `dir: 'back'`, s spends its own use); if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
 // use is spent on this debt even if nothing is sold afterwards (O11) and s carries the fullSale mark until clearFullSale. Skill money fires no payment hook (anti-loop)
 function debtAid(s, amt, steps) {
   const S = sk(G), P = G.pl[s];
@@ -1719,11 +1724,21 @@ function debtAid(s, amt, steps) {
     if (id === 'dongsinh') {
       const m = mateOf(G, s);
       if (m === null) continue;
-      const dp = REG.byId.dongsinh.params, { pay, recv } = SK.aidAmounts(SK.share(S.v0, dp.capV0, 10), dp.passRate, amt - P.cash, G.pl[m].cash, 10);
-      if (!SK.canUse(S, REG, m, 'dongsinh')) { if (recv > 0) lockedNote(G, 'dongsinh', m, steps, { on: s }); continue; }
-      if (!(recv > 0) || !SK.spend(S, REG, m, 'dongsinh')) continue;
-      G.pl[m].cash -= pay; P.cash += recv; tele('dongsinh', m, 'trigger', recv);
-      steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -pay], [s, recv]] }));
+      const dp = REG.byId.dongsinh.params, cap = SK.share(S.v0, dp.capV0, 10), { pay, recv } = SK.aidAmounts(cap, dp.passRate, amt - P.cash, G.pl[m].cash, 10);
+      if (!SK.canUse(S, REG, m, 'dongsinh')) { if (recv > 0) lockedNote(G, 'dongsinh', m, steps, { on: s }); }
+      else if (recv > 0 && SK.spend(S, REG, m, 'dongsinh')) {
+        G.pl[m].cash -= pay; P.cash += recv; tele('dongsinh', m, 'trigger', recv);
+        steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -pay], [s, recv]] }));
+        continue;
+      }
+      // ENG-6, the other way: s holds the skill and is short itself; the richest teammate still in the game (ties: lowest seat; his own skills, a freeze, a seal do not matter) pays the same way
+      // and s spends its own use. One aid per debt: only reached when the teammate's aid above did not happen
+      if (!S.pl[s].ids.includes('dongsinh')) continue;
+      const b = mates(G, s).reduce((a, o) => (a === null || G.pl[o].cash > G.pl[a].cash ? o : a), null), back = SK.aidAmounts(cap, dp.passRate, amt - P.cash, G.pl[b].cash, 10);
+      if (!SK.canUse(S, REG, s, 'dongsinh')) { if (back.recv > 0) lockedNote(G, 'dongsinh', s, steps, { on: b }); continue; }
+      if (!(back.recv > 0) || !SK.spend(S, REG, s, 'dongsinh')) continue;
+      G.pl[b].cash -= back.pay; P.cash += back.recv; tele('dongsinh', s, 'trigger', back.recv);
+      steps.push(skillStep('dongsinh', s, 'effect', { what: 'aid', dir: 'back', on: b, money: [[b, -back.pay], [s, back.recv]] }));
     } else if (id === 'hoancot') {
       if (lockedNote(G, 'hoancot', s, steps)) continue;
       if (!SK.canUse(S, REG, s, 'hoancot') || !SK.spend(S, REG, s, 'hoancot')) continue;
