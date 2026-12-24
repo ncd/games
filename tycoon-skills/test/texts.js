@@ -145,7 +145,7 @@ ok(Array.isArray(T.PROVISIONAL) && Object.isFrozen(T.PROVISIONAL), 'PROVISIONAL 
 ok(T.PROVISIONAL.every(id => R.ids.includes(id)) && new Set(T.PROVISIONAL).size === T.PROVISIONAL.length && T.PROVISIONAL.length > 0, 'PROVISIONAL lists known ids once');
 const gs = T.groups();
 eq(gs.map(g => g.group), [1, 2, 3, 4, 5, 6], 'six groups');
-eq(gs.flatMap(g => g.ids), R.ids, 'groups cover the 25 ids in order');
+eq(gs.flatMap(g => g.ids), R.list.slice().sort((x, y) => x.group - y.group || x.num - y.num).map(d => d.id), 'groups cover the 25 ids in order (by group, then number)');
 ok(gs.every(g => g.nameVi && g.meaning), 'groups carry name and meaning');
 throws(() => T.get('nope'), 'unknown id');
 throws(() => T.get('constructor'), 'prototype key as id');

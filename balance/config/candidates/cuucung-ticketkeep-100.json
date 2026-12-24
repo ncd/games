@@ -1,0 +1,15 @@
+{
+  "id": "cuucung-ticketkeep-100",
+  "kind": "value",
+  "reason": "Sốt Đất (cuucung) after ENG-4 (rentUp 0.5, ticketKeep 0.5): paired lift +2.7 pp hex Solo (n 1,614, CI95 +0.9..+4.6), +2.0 pp hex Team 4 (n 1,450, -0.0..+4.0), +4.1 pp square Solo (n 1,303, +1.8..+6.5); about the median skill (+2.1 / +2.0 / +3.0) and below Thần Xúc Xắc, Đổi Vận and Thu Phí Qua Đường in every cell. Lab seed 8201, 5,000 games per cell, lift all, round limit 25, all-computer table. Tickets and payer discounts keep their full strength on a hot square (only the surcharge remains): lift +2.6 / +2.1 / +3.7 pp, -0.4 to +0.1 pp against the default, inside noise: the computers seldom hold a ticket when they stop on the square.",
+  "expected": "Lift within 0.5 pp of the default in every cell",
+  "overrides": {
+    "skills": {
+      "cuucung": {
+        "params": {
+          "ticketKeep": 1.0
+        }
+      }
+    }
+  }
+}

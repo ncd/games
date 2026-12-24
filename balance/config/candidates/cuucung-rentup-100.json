@@ -1,0 +1,15 @@
+{
+  "id": "cuucung-rentup-100",
+  "kind": "value",
+  "reason": "Sốt Đất (cuucung) after ENG-4 (rentUp 0.5, ticketKeep 0.5): paired lift +2.7 pp hex Solo (n 1,614, CI95 +0.9..+4.6), +2.0 pp hex Team 4 (n 1,450, -0.0..+4.0), +4.1 pp square Solo (n 1,303, +1.8..+6.5); about the median skill (+2.1 / +2.0 / +3.0) and below Thần Xúc Xắc, Đổi Vận and Thu Phí Qua Đường in every cell. Lab seed 8201, 5,000 games per cell, lift all, round limit 25, all-computer table. Double the rent (+100%): lift +6.3 / +5.2 / +5.7 pp, rank 4, 5 and 5 of 25, at the level of Thần Xúc Xắc / Đổi Vận on hex Solo. Too strong for the target (clearly below those three).",
+  "expected": "Lift about 3 to 3.5 pp higher than the default; not recommended",
+  "overrides": {
+    "skills": {
+      "cuucung": {
+        "params": {
+          "rentUp": 1.0
+        }
+      }
+    }
+  }
+}

@@ -31,7 +31,7 @@ for (const [, num, id, name, nameVi] of rows) {
 ok(new Set(R.list.map(d => d.nameVi)).size === 25, 'display names are unique');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
-eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20, 21], [22, 23, 24, 25]], 'groups of §5');
+eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4], [5, 6, 7, 8, 21], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất moved from 5 Khống Chế to 2 Tài Chính)');
 eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
@@ -60,7 +60,7 @@ const PARAMS = {
   nhatban: { uses: 3, rate: 0.2, partialRate: 0.08, laterRate: 0.1 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5, startRate: 0.1 }, hoathach: { uses: 1, amountV0: 0.12 },
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
-  diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, laps: 1 },
+  diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, rentUp: 0.5, ticketKeep: 0.5 },
   tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 },
 };
 // recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
@@ -282,7 +282,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
   eq(K.tickLap(S, 1, 1), { seal: false, traps: [], wards: [] }, 'another seat\'s lap does not end them');
   eq(K.tickLap(S, 2, 1), { seal: false, traps: [7], wards: [] }, 'the trap ends at the owner\'s next Start pass');
   ok(K.trapAt(S, 7) === null && K.wardAt(S, 7) !== null, 'ward stays until its owner\'s lap ends');
-  eq(K.tickLap(S, 3, 1), { seal: false, traps: [], wards: [7] }, 'ward ends');
+  eq(K.tickLap(S, 3, 1), { seal: false, traps: [], wards: [] }, 'the ward (Sốt Đất mark) has no lap: it stays'); ok(K.wardAt(S, 7) !== null, 'ward still there after its owner\'s laps');
   const S3 = mk([['diavong', 'cuucung'], ['kimdan', 'sucdia']]); K.placeEffect(S3, K.withSkillParams({ diavong: { params: { laps: 2 } } }), 'diavong', { by: 0, square: 3 });
   K.tickLap(S3, 0, 1); ok(K.trapAt(S3, 3) !== null, 'trap lifetime follows params.laps'); K.tickLap(S3, 0, 2); ok(K.trapAt(S3, 3) === null, '... and ends after 2 laps');
   throws(() => K.placeEffect(S3, R, 'diavong', { by: 0, square: -1 }), 'bad square');
@@ -674,7 +674,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
   // S1-c: removeSquareEffect / clearSeat
   { const S = mk([['diavong', 'cuucung'], ['diavong', 'cuucung'], ['kimdan', 'sucdia']]);
     K.placeEffect(S, R, 'diavong', { by: 0, square: 3 }); K.placeEffect(S, R, 'cuucung', { by: 0, square: 3 }); K.placeEffect(S, R, 'diavong', { by: 1, square: 5 }); K.placeEffect(S, R, 'cuucung', { by: 0, square: 9 });
-    eq(K.removeSquareEffect(S, 3), { trap: { owner: 0, until: 1 }, ward: { owner: 0, until: 1 } }, 'removes the trap and the ward of the square and returns them');
+    eq(K.removeSquareEffect(S, 3), { trap: { owner: 0, until: 1 }, ward: { owner: 0 } }, 'removes the trap and the ward of the square and returns them');
     ok(K.trapAt(S, 3) === null && K.wardAt(S, 3) === null && K.trapAt(S, 5) !== null && K.wardAt(S, 9) !== null, 'other squares untouched');
     eq(K.removeSquareEffect(S, 3), { trap: null, ward: null }, 'a square with neither is fine');
     eq(K.removeSquareEffect(S, 5), { trap: { owner: 1, until: 1 }, ward: null }, 'only a trap');
@@ -786,7 +786,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
     K.placeEffect(S, R, 'phongan', { by: 0, on: 1 }); K.placeEffect(S, R, 'dinhthan', { by: 0, on: 1 }); K.placeEffect(S, R, 'diavong', { by: 0, square: 5 }); K.placeEffect(S, R, 'cuucung', { by: 1, square: 6 });
     const l = K.tickLap(S, 1, 1);
     eq([l.seal, K.hasMark(S, 1, 'freeze'), K.hasMark(S, 1, 'seal')], [true, true, false], 'a lap ends the seal but not the freeze');
-    eq(l.wards, [6], 'the owner\'s ward ends at its lap'); ok(S.traps[5], 'another seat\'s trap is not ended by my lap');
+    eq(l.wards, [], 'the owner\'s ward does not end at its lap'); ok(S.traps[5], 'another seat\'s trap is not ended by my lap');
   }
   // a mark placed on the last turn of a round: counted from the holder's next turn, in the next round
   {

@@ -35,7 +35,7 @@
     ['tauhoa', 4, 'Tẩu Hỏa Nhập Ma', 'Tăng Giá Thuê'], ['tietlo', 4, 'Tiệt Lộ Đoạt Lương', 'Chặn Lương'],
     ['diavong', 5, 'Địa Võng Phược Tiên', 'Thiên La Địa Võng'], ['dinhthan', 5, 'Định Thân Pháp', 'Đóng Băng'],
     ['phongan', 5, 'Phong Ấn Thần Thông', 'Khóa Kỹ Năng'], ['cankhon', 5, 'Càn Khôn Kính', 'Phản Đòn'],
-    ['cuucung', 5, 'Cửu Cung Trận', 'Miễn Trả Giá'],
+    ['cuucung', 2, 'Cửu Cung Trận', 'Sốt Đất'],
     ['tamlinh', 6, 'Tâm Linh Tương Thông', 'Chia Lộc'], ['songlong', 6, 'Song Long Hợp Bích', 'Khiên Đồng Đội'],
     ['dongsinh', 6, 'Đồng Sinh Cộng Tử', 'Viện Trợ Đồng Đội'], ['tamhuu', 6, 'Tâm Hữu Linh Tê', 'Hội Quân'],
   ];
@@ -111,8 +111,8 @@
     phongan: c => R(c, 9.5, 15, 13, 9, 2) + P(c, 'M12.5 15V12A3.5 3.5 0 0 1 19.5 12V15') + D(c, 16, 19.5, 1.5),
     // 20 Phản Đòn: a hand mirror with a glint (reflects)
     cankhon: c => `<ellipse cx="16" cy="14" rx="6" ry="7" ${S(c)}/>` + P(c, 'M16 21V24.5M13 24.5H19') + P(c, 'M13 11.5L15 9.5'),
-    // 21 Miễn Trả Giá: a 3x3 grid (nine palaces) with the centre filled
-    cuucung: c => P(c, 'M13.5 9V23M18.5 9V23M9 13.5H23M9 18.5H23') + `<rect x="14" y="14" width="4" height="4" fill="${c}"/>`,
+    // 21 Sốt Đất: a flame (a hot square: rent goes up)
+    cuucung: c => P(c, 'M16 7.5C17 11.5 22.5 13.5 22.5 19A6.5 6.5 0 0 1 9.5 19C9.5 15.5 12 14.5 13 11C14 12 15.2 11.5 16 7.5Z') + D(c, 16, 20, 2),
     // 22 Chia Lộc: two heads linked by waves (money shared with the teammate)
     tamlinh: c => C(c, 10.5, 19, 3) + C(c, 21.5, 19, 3) + P(c, 'M11 12Q13.5 8.5 16 12T21 12'),
     // 23 Khiên Đồng Đội: a shield divided in two (one shield for each member)

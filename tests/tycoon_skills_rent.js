@@ -16,7 +16,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname']; // payload fields of design §3.5
 
 // ── harness (same idea as tests/tycoon_skills_move.js) ──
 function rngOf(seed) {
@@ -72,49 +72,65 @@ for (const board of BOARDS) {
   // ═══ 1. rent pipeline: Cửu Cung ward, Lãng Tử, tickets, Thần Bài, Tẩu Hỏa ═══
   {
     const setup = (o = {}) => { const h = mk(T, Object.assign({ picks: [null, ['cuucung', 'tauhoa'], ['tauhoa', 'cuucung']], chars: { 0: 'fairy', 1: 'boss', 2: 'diva' } }, o)); h.G.pl[0].cash = 3000; return h; };
-    const wardIt = h => { own(h, X, 1, 4); h.S.wards[X] = { owner: 1, until: 99 }; };
-    // (a) a ward: the payer discount of Cô Tiên is skipped
+    const wardIt = h => { own(h, X, 1, 4); h.S.wards[X] = { owner: 1 }; };
+    // ENG-4 Sốt Đất: surcharge x (1 + rentUp) first, then the payer's relief (discounts, tickets, Lãng Tử) at only ticketKeep of its strength; the ticket is used as usual
+    const rp = P('cuucung').rentUp, keep = P('cuucung').ticketKeep, hotRent = (b, f = 1) => T.r10(b * f * (1 + rp)), r10 = T.r10;
+    const hotSteps = st => sk(st, 'cuucung').filter(x => x.outcome === 'effect'), endSteps = st => sk(st, 'cuucung').filter(x => x.outcome === 'end');
+    // (a) a hot square: the surcharge, then Cô Tiên at keep strength
     let h = setup(); own(h, X, 1, 4); const base = T.rentBase(h.G, X), disc = T.r10(base * (1 - T.FAIRY_OFF));
     ok(base >= 100 && disc < base, `${W} the test city has a rent of at least 100 (${base})`);
-    let st = throwAt(h, 0, D, F); eq(payOf(st), disc, `${W} control: Cô Tiên pays the discounted rent`); eq(sk(st), [], `${W} control: no skill step without a ward`);
-    h = setup(); wardIt(h); const c0 = h.G.pl[0].cash; st = throwAt(h, 0, D, F);
-    eq(payOf(st), base, `${W} ward: the full rent is charged`); eq(sk(st, 'cuucung').length, 1, `${W} ward: one effect step`);
-    eq(sk(st, 'cuucung')[0], { k: 'skill', id: 'cuucung', s: 1, outcome: 'effect', what: 'ward', on: 0, i: X, void: ['fairy'], gain: base - disc }, `${W} ward: the step`);
-    ok(h.metrics.some(e => e.id === 'cuucung' && e.seat === 1 && e.kind === 'trigger' && e.value === base - disc), `${W} ward: telemetry value = the extra rent`);
-    ok(SQ_OK(st), `${W} step vocabulary`); eq(h.G.pl[0].cash, c0 - base, `${W} ward: cash of the payer`);
-    // a ward that does not change anything (a payer with no discount) leaves no step
-    h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); st = throwAt(h, 0, D, F); eq(sk(st, 'cuucung').length, 0, `${W} ward without anything to ignore: no step`);
-    // a stale entry (the placer no longer owns the square) is not a ward
-    h = setup(); own(h, X, 1, 4); h.S.wards[X] = { owner: 2, until: 99 }; st = throwAt(h, 0, D, F); eq(payOf(st), disc, `${W} a stale ward is no ward`);
-    // Du Khách on a tour: half rent skipped under a ward
+    let st = throwAt(h, 0, D, F); eq(payOf(st), disc, `${W} control: Cô Tiên pays the discounted rent`); eq(sk(st), [], `${W} control: no skill step without a hot mark`);
+    h = setup(); wardIt(h); const c0 = h.G.pl[0].cash, want = r10(base * (1 - T.FAIRY_OFF * keep) * (1 + rp)); st = throwAt(h, 0, D, F);
+    eq(payOf(st), want, `${W} hot: surcharge on the rent before discounts, Cô Tiên at keep strength`); eq(hotSteps(st).length, 1, `${W} hot: one effect step`);
+    eq(hotSteps(st)[0], { k: 'skill', id: 'cuucung', s: 1, outcome: 'effect', what: 'hot', on: 0, i: X, mult: 1 + rp, gain: want - disc, eased: keep < 1 ? ['fairy'] : [] }, `${W} hot: the step`);
+    eq(endSteps(st), [{ k: 'skill', id: 'cuucung', s: 1, outcome: 'end', what: 'hot', i: X, why: 'used' }], `${W} hot: the mark ends with the stop (why used)`);
+    ok(st.indexOf(hotSteps(st)[0]) < st.indexOf(paySteps(st)[0]), `${W} hot: the effect step comes before the pay step`);
+    ok(!h.S.wards[X] && T.rentFor(h.G, X, 0) === disc, `${W} hot: the mark is used up, the next payer pays the plain rent`);
+    ok(h.metrics.some(e => e.id === 'cuucung' && e.seat === 1 && e.kind === 'trigger' && e.value === want - disc), `${W} hot: telemetry value = the extra rent`);
+    ok(SQ_OK(st), `${W} step vocabulary`); eq(h.G.pl[0].cash, c0 - want, `${W} hot: cash of the payer`);
+    // a payer with no discount: the plain surcharge
+    h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); st = throwAt(h, 0, D, F);
+    eq(payOf(st), hotRent(base), `${W} hot: plain surcharge`); eq(hotSteps(st).map(x => [x.gain, x.eased]), [[hotRent(base) - base, []]], `${W} hot: gain = the surcharge, nothing eased`);
+    // a stale entry (the placer no longer owns the square) is not a hot mark
+    h = setup(); own(h, X, 1, 4); h.S.wards[X] = { owner: 2 }; st = throwAt(h, 0, D, F); eq(payOf(st), disc, `${W} a stale mark is no mark`);
+    // Du Khách on a tour: the half rent is eased by keep
     const tour = T.TOURS[1];
     if (tour !== undefined) {
       const tt = mk(T, { picks: [null, ['cuucung', 'tauhoa'], null], chars: { 0: 'tourist', 1: 'boss' } }); own(tt, tour, 1, 1); const tb = T.rentBase(tt.G, tour);
       eq(T.rentFor(tt.G, tour, 0), T.r10(tb * 0.5), `${W} control: Du Khách pays half`);
-      tt.S.wards[tour] = { owner: 1, until: 99 }; eq(T.rentFor(tt.G, tour, 0), T.r10(tb), `${W} ward on a tour: no Du Khách discount`);
+      tt.S.wards[tour] = { owner: 1 }; eq(T.rentFor(tt.G, tour, 0), r10(tb * (1 - 0.5 * keep) * (1 + rp)), `${W} hot tour: Du Khách at keep strength after the surcharge`);
     }
-    // (b) Lãng Tử: the random number is drawn anyway, the free pass is ignored under a ward
+    // (b) Lãng Tử: the random number is drawn anyway; on a hot square the free pass only cuts the raised rent by keep
     h = setup({ chars: { 0: 'charmer', 1: 'boss' } }); own(h, X, 1, 4); h.rng.queue.proc = [0, 0.99]; st = throwAt(h, 0, D, F);
     ok(st.some(x => x.k === 'charmFree') && payOf(st) === null && h.rng.queue.proc.length === 1, `${W} control: Lãng Tử free pass`);
     h = setup({ chars: { 0: 'charmer', 1: 'boss' } }); wardIt(h); h.rng.queue.proc = [0, 0.99]; st = throwAt(h, 0, D, F);
-    ok(!st.some(x => x.k === 'charmFree') && payOf(st) === T.r10(base * 0.8 / 0.8) && h.rng.queue.proc.length === 1, `${W} ward: the Lãng Tử free pass is ignored, its random number is still drawn`);
-    ok(h.metrics.some(e => e.id === 'cuucung' && e.value === base), `${W} ward: telemetry counts the free pass it cancelled`);
-    eq(sk(st, 'cuucung').map(x => [x.void, x.gain]), [[['charm'], base]], `${W} ward: the step says the Lãng Tử free pass was voided (charm, gain = the rent)`);
-    // (c) tickets: not used and not spent under a ward
+    const charmPay = r10(hotRent(base) * (1 - keep));
+    ok(h.rng.queue.proc.length === 1, `${W} hot: Lãng Tử draws its random number once`);
+    if (keep < 1) { ok(!st.some(x => x.k === 'charmFree') && payOf(st) === charmPay, `${W} hot: Lãng Tử works at keep strength (${payOf(st)} vs ${charmPay})`); eq(hotSteps(st).map(x => [x.eased, x.gain]), [[['charm'], charmPay]], `${W} hot: step eased charm, gain = what was paid (a free pass would have cost nothing)`); }
+    else ok(st.some(x => x.k === 'charmFree') && hotSteps(st)[0].gain === 0, `${W} hot, keep 1: the free pass is a free pass`);
+    ok(h.metrics.some(e => e.id === 'cuucung' && e.value === (keep < 1 ? charmPay : 0)), `${W} hot: telemetry of the Lãng Tử case`);
+    // (c) tickets: used as usual, at keep strength
     for (const kind of ['free', 'half']) {
       h = setup({ chars: { 0: 'boss', 1: 'boss' } }); own(h, X, 1, 4); h.G.pl[0].hold[kind] = 1; st = throwAt(h, 0, D, F);
       ok(h.G.pl[0].hold[kind] === 0 && st.some(x => x.k === (kind === 'free' ? 'useFree' : 'useHalf')), `${W} control: the ${kind} ticket is used`);
       h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); h.G.pl[0].hold[kind] = 1; st = throwAt(h, 0, D, F);
-      ok(h.G.pl[0].hold[kind] === 1 && !st.some(x => x.k === 'useFree' || x.k === 'useHalf') && payOf(st) === base, `${W} ward: the ${kind} ticket is neither used nor spent`);
-      ok(h.metrics.some(e => e.id === 'cuucung' && e.value === (kind === 'free' ? base : base - T.r10(base / 2))), `${W} ward: telemetry counts the ticket it cancelled (${kind})`);
-      eq(sk(st, 'cuucung').map(x => [x.void, x.gain]), [[[kind], kind === 'free' ? base : base - T.r10(base / 2)]], `${W} ward: the step names the voided ticket (${kind}) and the extra rent`);
+      const raised = hotRent(base), pay = kind === 'free' ? r10(raised * (1 - keep)) : r10(raised * (1 - 0.5 * keep)), plainTicket = kind === 'free' ? 0 : r10(base / 2);
+      ok(h.G.pl[0].hold[kind] === 0 && st.some(x => x.k === (kind === 'free' ? 'useFree' : 'useHalf')), `${W} hot: the ${kind} ticket is used up`);
+      eq(paySteps(st).length ? payOf(st) : 0, pay, `${W} hot: the ${kind} ticket cuts the raised rent by keep x ${kind === 'free' ? 100 : 50}%`);
+      eq(hotSteps(st).map(x => [x.eased, x.gain]), [[keep < 1 ? [kind] : [], Math.max(0, pay - plainTicket)]], `${W} hot: the step names the eased ticket (${kind}) and the extra paid`);
+      ok(h.metrics.some(e => e.id === 'cuucung' && e.value === Math.max(0, pay - plainTicket)), `${W} hot: telemetry value (${kind})`);
     }
-    // a payer who cannot pay: the ticket does not save him under a ward, the rent goes to debt
-    h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); h.G.pl[0].hold.free = 1; h.G.pl[0].cash = base - 10; own(h, c1(T), 0, 3); st = throwAt(h, 0, D, F);
-    ok(h.G.pl[0].hold.free === 1 && st.some(x => x.k === 'debt') && h.G.step === 'debt', `${W} ward: a ticket does not save a payer who cannot pay, it goes to debt`);
-    // (d) Thần Bài (owner side) still doubles under a ward
+    // a payer who cannot pay: the (eased) ticket is used, the rest goes to debt
+    h = setup({ chars: { 0: 'boss', 1: 'boss' } }); wardIt(h); h.G.pl[0].hold.free = 1; h.G.pl[0].cash = 50; own(h, c1(T), 0, 3); st = throwAt(h, 0, D, F);
+    ok(h.G.pl[0].hold.free === 0 && (keep < 1 ? h.G.step === 'debt' && h.G.debt.amt === r10(hotRent(base) * (1 - keep)) : true), `${W} hot: an eased ticket is used, the rest of the rent goes to debt (${h.G.debt && h.G.debt.amt})`);
+    // (d) Thần Bài (owner side) still doubles the raised rent
     h = setup({ chars: { 0: 'fairy', 1: 'gambler' } }); wardIt(h); h.rng.queue.proc = [0]; st = throwAt(h, 0, D, F);
-    eq(payOf(st), base * 2, `${W} ward + Thần Bài: the owner multiplier still applies`);
+    eq(payOf(st), r10(r10(base * (1 - T.FAIRY_OFF * keep) * (1 + rp)) * 2), `${W} hot + Thần Bài: the owner multiplier applies to the raised rent`);
+    // no relief at all: the surcharge is exact (also with ticketKeep 0 the pre-ENG-4 ward ignores every relief, the surcharge is the only change)
+    { const T0 = load(board, { skills: { cuucung: { params: { ticketKeep: 0 } } } }), h0 = mk(T0, { picks: [null, ['cuucung', 'tauhoa'], null], chars: { 0: 'fairy', 1: 'boss' } }); h0.G.pl[0].cash = 3000; own(h0, X, 1, 4); h0.S.wards[X] = { owner: 1 }; h0.G.pl[0].hold.free = 1;
+      const st0 = throwAt(h0, 0, D, F), b0 = T0.rentBase(h0.G, X); eq(payOf(st0), T0.r10(b0 * (1 + rp)), `${W} ticketKeep 0: fairy and tickets ignored, only the surcharge`); ok(h0.G.pl[0].hold.free === 0 && st0.some(x => x.k === 'useFree' && x.paid === payOf(st0)), `${W} ticketKeep 0: the ticket is still used up (it gives no relief)`); }
+    { const T1 = load(board, { skills: { cuucung: { params: { ticketKeep: 1 } } } }), h1 = mk(T1, { picks: [null, ['cuucung', 'tauhoa'], null], chars: { 0: 'boss', 1: 'boss' } }); h1.G.pl[0].cash = 3000; own(h1, X, 1, 4); h1.S.wards[X] = { owner: 1 }; h1.G.pl[0].hold.free = 1;
+      const st1 = throwAt(h1, 0, D, F); ok(h1.G.pl[0].hold.free === 0 && st1.some(x => x.k === 'useFree') && !st1.some(x => x.k === 'pay' && x.why === 'rent') && hotSteps(st1)[0].gain === 0 && hotSteps(st1)[0].eased.length === 0, `${W} ticketKeep 1: a free ticket is a free ticket, the mark is still used up (gain 0)`); ok(!h1.S.wards[X], `${W} ticketKeep 1: mark consumed`); }
     // (e) Tẩu Hỏa: x1.2 after Thần Bài, mark used up when the rent is charged
     const up = (hh, by = 2) => mark(hh, 0, { id: 'rentUp', by, x: P('tauhoa').rentMult });
     h = setup({ chars: { 0: 'boss', 1: 'gambler', 2: 'boss' } }); own(h, X, 1, 4); up(h); h.rng.queue.proc = [0]; st = throwAt(h, 0, D, F);
@@ -133,9 +149,9 @@ for (const board of BOARDS) {
     ok(st.some(x => x.k === 'charmFree') && fxOf(h, 0, 'rentUp').length === 1, `${W} Tẩu Hỏa kept: Lãng Tử free pass (Q11)`);
     h = setup({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); own(h, X, 1, 4); up(h); h.G.props[X].plague = 999; h.G.turnNo = 1; st = throwAt(h, 0, D, F);
     ok(st.some(x => x.k === 'norent') && fxOf(h, 0, 'rentUp').length === 1, `${W} Tẩu Hỏa kept: rent 0`);
-    // under a ward the ticket is kept AND the mark is used up (the rent is charged)
+    // on a hot square: surcharge, Tẩu Hỏa x1.2, then the ticket at keep strength (used up); the Tẩu Hỏa mark is used up because the rent is charged
     h = setup({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); wardIt(h); up(h); h.G.pl[0].hold.free = 1; st = throwAt(h, 0, D, F);
-    eq(payOf(st), T.r10(base * 1.2), `${W} ward + Tẩu Hỏa: x1.2 on the full rent, the ticket is kept`); ok(h.G.pl[0].hold.free === 1 && fxOf(h, 0, 'rentUp').length === 0, `${W} ward + Tẩu Hỏa: ticket kept, mark used up`);
+    eq(payOf(st), keep < 1 ? r10(r10(hotRent(base) * 1.2) * (1 - keep)) : null, `${W} hot + Tẩu Hỏa: surcharge, x1.2, then the eased ticket`); ok(h.G.pl[0].hold.free === 0 && fxOf(h, 0, 'rentUp').length === (keep < 1 ? 0 : 1), `${W} hot + Tẩu Hỏa: ticket used, mark used up when the rent is charged`);
     // Tẩu Hỏa is for rent only: a tax payment keeps the mark
     h = setup({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); up(h); st = throwAt(h, 0, [1, 3], T.TAX_POS - 4);
     ok(st.some(x => x.k === 'pay' && x.why === 'tax') && fxOf(h, 0, 'rentUp').length === 1, `${W} Tẩu Hỏa is not used up by a tax`);
@@ -348,7 +364,7 @@ for (const board of BOARDS) {
     };
     // (a) sold to the bank in a debt, bought back
     let h = trapped(), n = h.log.length; debtSale(h); let st = stepsFrom(h, n);
-    gone(h, 'sold in a debt'); eq(ends(st, 'owner').map(x => x.what).sort(), ['trap', 'ward'], `${W} sold: two end steps (why owner)`); ok(st.findIndex(x => x.k === 'sell') < st.indexOf(ends(st, 'owner')[0]), `${W} the end steps follow the sell step`);
+    gone(h, 'sold in a debt'); eq(ends(st, 'owner').map(x => x.what).sort(), ['hot', 'trap'], `${W} sold: two end steps (why owner)`); ok(st.findIndex(x => x.k === 'sell') < st.indexOf(ends(st, 'owner')[0]), `${W} the end steps follow the sell step`);
     ok(SQ_OK(st), `${W} vocabulary`); noRevival(h, 'sold, bought back');
     // (b) forced sale card; takeover by a foe and take-back; swap and swap back
     h = trapped(); h.G.turn = 1; h.G.step = 'pick'; h.G.pick = { kind: 'forceSell', opts: [c1x], optional: false, data: null }; h.ctl.doPick(1, c1x); gone(h, 'forced sale'); noRevival(h, 'forced sale, bought back');
@@ -369,17 +385,18 @@ for (const board of BOARDS) {
       if (bid) h.ctl.doBid(1, h.G.auc.id, h.G.auc.floor + 50); n = h.log.length; h.aucTimers.shift()(); st = stepsFrom(h, n);
       gone(h, bid ? 'auction (bidder)' : 'auction (bank)'); eq(ends(st, 'owner').length, 2, `${W} auction: two end steps`); noRevival(h, bid ? 'auction (bidder)' : 'auction (bank)');
     }
-    // (c) mortgage: the markers stay while the owner keeps the property (decided 2026-12-23); redeem keeps them
-    h = trapped(); h.G.props[c1x].lv = 5; h.G.turn = 0; h.G.step = 'roll'; ok(use(h, 0, { t: 'mortgage', i: c1x }), `${W} mortgage`); ok(!!h.G.props[c1x].mort, `${W} mortgaged`);
-    ok(T.squareEffectOf(h.G, 'trap', c1x) && T.squareEffectOf(h.G, 'ward', c1x), `${W} decided 2026-12-23: a trap / ward placed before the mortgage keeps working`);
-    h.G.pl[0].cash = 9000; h.G.turn = 0; h.G.step = 'roll'; ok(use(h, 0, { t: 'redeem', i: c1x }), `${W} redeem`); ok(!h.G.props[c1x].mort && h.S.traps[c1x] && h.S.wards[c1x], `${W} redeemed in time: the markers were never lost`);
+    // (c) mortgage: the trap stays (decided 2026-12-23), the Sốt Đất mark is cleared (ENG-4, 'end' why mortgage); redeeming does not bring it back
+    h = trapped(); h.G.props[c1x].lv = 5; h.G.turn = 0; h.G.step = 'roll'; n = h.log.length; ok(use(h, 0, { t: 'mortgage', i: c1x }), `${W} mortgage`); ok(!!h.G.props[c1x].mort, `${W} mortgaged`);
+    ok(T.squareEffectOf(h.G, 'trap', c1x) && !T.squareEffectOf(h.G, 'ward', c1x) && !h.S.wards[c1x], `${W} a trap placed before the mortgage keeps working, the hot mark is cleared`);
+    eq(ends(stepsFrom(h, n), 'mortgage').map(x => x.what), ['hot'], `${W} mortgage: one end step (hot, why mortgage)`);
+    h.G.pl[0].cash = 9000; h.G.turn = 0; h.G.step = 'roll'; ok(use(h, 0, { t: 'redeem', i: c1x }), `${W} redeem`); ok(!h.G.props[c1x].mort && h.S.traps[c1x] && !h.S.wards[c1x], `${W} redeemed in time: the trap was never lost, the hot mark does not come back`);
     // a mortgage that falls due: the bank takes the property, the markers dissolve, a buy-back is a new start
     h = trapped(); h.G.props[c1x].lv = 5; h.G.props[c1x].mort = { amt: 100, from: 1, due: 1 }; h.G.turn = 2; h.G.step = 'end'; h.G.round = 2; n = h.log.length; ok(use(h, 2, { t: 'end' }), `${W} turn ends`); st = stepsFrom(h, n);
     ok(h.G.props[c1x].owner === -1 && st.some(x => x.k === 'foreclose' && x.i === c1x), `${W} foreclosed`); gone(h, 'foreclosure'); eq(ends(st, 'owner').length, 2, `${W} foreclosure: two end steps`);
     ok(st.findIndex(x => x.k === 'foreclose') < st.indexOf(ends(st, 'owner')[0]), `${W} the end steps follow the foreclose step`); noRevival(h, 'foreclosed, bought back');
     // (d) bankruptcy of the placer: its markers go (why bankrupt), those of others stay, marks stay
     h = trapped(); own(h, c2x, 1, 1); h.S.traps[c2x] = { owner: 1, until: 99 }; mark(h, 0, { id: 'mirror', by: 0 }); h.G.turn = 0; h.G.step = 'debt'; h.G.debt = { to: 1, amt: 99999, why: 'rent', i: c1x }; n = h.log.length; h.ctl.doBankrupt(0); st = stepsFrom(h, n);
-    ok(h.G.pl[0].out && h.G.props[c1x].owner === -1, `${W} bankrupt`); gone(h, 'bankruptcy'); eq(ends(st, 'bankrupt').map(x => x.what).sort(), ['trap', 'ward'], `${W} bankruptcy: two end steps with why bankrupt`);
+    ok(h.G.pl[0].out && h.G.props[c1x].owner === -1, `${W} bankrupt`); gone(h, 'bankruptcy'); eq(ends(st, 'bankrupt').map(x => x.what).sort(), ['hot', 'trap'], `${W} bankruptcy: two end steps with why bankrupt`);
     eq(ends(st, 'owner').length, 0, `${W} bankruptcy: not reported twice as an owner change`); ok(h.S.traps[c2x] && h.S.traps[c2x].owner === 1 && T.squareEffectOf(h.G, 'trap', c2x), `${W} another seat's trap stays and is live`);
     ok(fxOf(h, 0, 'mirror').length === 1, `${W} the bankrupt seat's marks are not touched here (S2-G)`);
     h.G.props[c1x].owner = 2; h.G.props[c1x].lv = 1; ok(!h.S.traps[c1x] && T.skillWhy(h.G, 2, { id: 'diavong', i: c1x }) !== 'marked', `${W} after a bankruptcy the next owner starts clean`);
@@ -389,7 +406,7 @@ for (const board of BOARDS) {
     ok(!h.G.pl[0].out && !h.S.traps[c2x] && h.S.wards[c1x] && T.squareEffectOf(h.G, 'ward', c1x), `${W} insurer rescue: sold property's trap gone, kept property's ward stays`);
     // (e) expiry by laps: the placer passes Start
     h = trapped(); st = throwAt(h, 0, [1, 2], N - 2);
-    ok(!h.S.traps[c1x] && !h.S.wards[c1x] && ends(st, 'lap').length === 2, `${W} expired when the owner passes Start (why lap)`);
+    ok(!h.S.traps[c1x] && h.S.wards[c1x] && ends(st, 'lap').length === 1, `${W} the trap expires when the owner passes Start (why lap), the hot mark has no lap`);
     h = trapped(); own(h, c2x, 1, 1); place(h, 1, 'diavong', c2x); st = throwAt(h, 1, [1, 2], N - 2);
     ok(h.S.traps[c1x] && h.S.wards[c1x] && !h.S.traps[c2x], `${W} another seat's lap expires only its own markers`);
     h = trapped(); debtSale(h); h.G.props[c1x].owner = 0; h.G.props[c1x].lv = 1; st = throwAt(h, 0, [1, 2], N - 2);

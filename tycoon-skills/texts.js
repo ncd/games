@@ -355,17 +355,17 @@
     }),
 
     cuucung: (p, h) => ({
-      summary: `Ô của bạn trong ${p.laps} vòng: đối thủ dừng lại phải trả đủ phí, không dùng được giảm giá.`,
+      summary: `Làm nóng một ô của bạn: đối thủ dừng ở đó lần đầu trả thêm ${pct(p.rentUp)} phí.`,
       when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
-      effect: `Bạn chọn một ô đất của mình. Trong ${p.laps} vòng của bạn, đối thủ dừng ở ô đó phải trả ĐỦ phí thuê: không dùng được vé miễn phí hay phiếu giảm nửa phí (vé không bị mất), và mọi giảm giá của người trả bị bỏ qua (Cô Tiên, Lãng Tử, Du Khách).`,
-      numbers: [`Thời gian: ${p.laps} vòng của bạn`],
-      limits: ['Mỗi ô chỉ có một vùng. Vùng hết khi bạn đi qua ô Bắt Đầu (tính cả phần vòng dở dang từ lúc đặt).'],
-      targets: 'Một thành phố hoặc điểm du lịch của chính bạn, chưa có vùng và không đang thế chấp.',
+      effect: `Bạn chọn một ô đất của mình. Ô đó "nóng": đối thủ đầu tiên dừng lại ở ô phải trả phí thuê tăng thêm ${pct(p.rentUp)}, tính trước khi giảm giá. Sau đó ô nguội đi. Vé và giảm giá của người trả (vé miễn phí, phiếu giảm nửa phí, Cô Tiên, Lãng Tử, Du Khách) vẫn dùng được nhưng chỉ có ${pct(p.ticketKeep)} tác dụng thường; vé vẫn bị trừ.`,
+      numbers: [`Phí thuê tăng thêm: ${pct(p.rentUp)}`, `Vé và giảm giá của người trả còn ${pct(p.ticketKeep)} tác dụng`],
+      limits: ['Mỗi người chỉ có một ô nóng, không có thời hạn. Dùng lại (khi kỹ năng đã hồi) thì ô cũ nguội đi và ô mới nóng lên.'],
+      targets: 'Một thành phố hoặc điểm du lịch của chính bạn, chưa nóng và không đang thế chấp.',
       notes: [
-        'Hiệu ứng của ô (dịch bệnh, mất điện) và các hệ số phía chủ đất vẫn tính như thường.',
-        'Có thể nằm cùng ô với bẫy Thiên La Địa Võng.',
-        'Vùng mất khi ô đổi chủ hoặc khi bạn phá sản. Không có tác dụng với đồng đội.',
-        `Không bị ${h.nm('songlong')} chặn hay ${h.nm('cankhon')} phản lại (không nhắm người). Khi bạn bị Khóa Kỹ Năng, vùng đã đặt vẫn hoạt động.`,
+        'Ô nguội khi một đối thủ dừng lại ở đó (kể cả bị Kiến Trúc Sư kéo vào, kể cả khi họ dùng vé để khỏi trả), khi ô đổi chủ, bị thế chấp, hoặc khi bạn phá sản.',
+        'Đi ngang qua ô không làm nguội. Bạn hoặc đồng đội dừng ở ô cũng không làm nguội, vì không ai trả phí.',
+        'Phí tăng được tính trước, rồi mới tới giảm giá của người trả, rồi các hệ số khác (Thần Bài, Phượng Hoàng, Tăng Giá Thuê).',
+        `Không bị ${h.nm('songlong')} chặn hay ${h.nm('cankhon')} phản lại (không nhắm người). Khi bạn bị Khóa Kỹ Năng, ô nóng vẫn hoạt động.`,
       ],
     }),
 

@@ -582,26 +582,26 @@ for (const board of BOARDS) {
     ok(use(t, 0, { t: 'skill', id: 'diavong', i: tours[0] }) && t.S.traps[tours[0]], `${W} Q5: a trap on a tour is fine`);
     ok(t.T.legalActions(t.G, 0).every(a => !(a.t === 'skill' && a.i === c1)) && t.T.legalActions(t.G, 0).some(a => a.t === 'skill' && a.id === 'cuucung' && a.i === tours[0]), `${W} Q5: legalActions agrees (no mortgaged square, the tour is listed)`);
     delete t.G.props[c1].mort; ok(use(t, 0, { t: 'skill', id: 'cuucung', i: c1 }), `${W} Q5: once redeemed the same city takes a ward`);
-    // OPEN POINT (not decided): mortgaging a property that already carries a trap / ward leaves it in place and active
+    // ENG-4: mortgaging a property that carries a Sốt Đất mark clears the mark ('end' why 'mortgage'); a trap stays (Q5 open point for traps)
     const mo = mk(T, { n: 2, picks: [['diavong', 'cuucung'], null], opts: { mortOn: true } }); mo.G.props[c1].owner = 0; mo.G.props[c1].lv = 5; mo.G.pl[0].laps = 1; mo.S.pl[0].laps = 1;
     mo.ctl.apply(0, { t: 'skill', id: 'diavong', i: c1 }); mo.ctl.apply(0, { t: 'skill', id: 'cuucung', i: c1 }); mo.ctl.doMortgage(0, c1);
-    ok(mo.G.props[c1].mort && mo.S.traps[c1] && mo.S.wards[c1] && T.squareEffectOf(mo.G, 'trap', c1) && T.squareEffectOf(mo.G, 'ward', c1), `${W} OPEN POINT: a trap / ward on a property mortgaged later stays and stays active (undecided)`);
-    // expiry: the owner's next pass of Start ends both (one lap), in the same step list after the move
+    ok(mo.G.props[c1].mort && mo.S.traps[c1] && !mo.S.wards[c1] && T.squareEffectOf(mo.G, 'trap', c1) && T.squareEffectOf(mo.G, 'ward', c1) === null, `${W} a trap stays on a property mortgaged later, the hot mark is cleared`);
+    // expiry: the owner's next pass of Start ends the trap (one lap); the Sốt Đất mark has no duration and stays
     const st = rollTo(h, 0, 0);
     const mv = st.findIndex(x => x.k === 'move' && x.passGo), en = skillSteps(st, x => x.outcome === 'end');
-    ok(mv >= 0 && en.length === 2 && en.every(x => st.indexOf(x) > mv && x.s === 0 && x.why === 'lap' && x.i === c1) && en.map(x => x.what).sort().join() === 'trap,ward', `${W} trap and ward end at the owner's Start pass ${JSON.stringify(en)}`);
-    ok(Object.keys(S.traps).length === 0 && Object.keys(S.wards).length === 0 && S.pl[0].laps === G.pl[0].laps, `${W} trap / ward removed`);
+    ok(mv >= 0 && en.length === 1 && en.every(x => st.indexOf(x) > mv && x.s === 0 && x.why === 'lap' && x.i === c1) && en[0].what === 'trap', `${W} the trap ends at the owner's Start pass, the hot mark does not ${JSON.stringify(en)}`);
+    ok(Object.keys(S.traps).length === 0 && S.wards[c1] && S.wards[c1].owner === 0 && !('until' in S.wards[c1]) && S.pl[0].laps === G.pl[0].laps, `${W} trap removed, hot mark stays (no until)`);
     // another seat passing Start does not end them
     const o = mk(T, { n: 3, picks: [['diavong', 'cuucung'], null, null] }); o.G.props[c1].owner = 0; o.ctl.apply(0, { t: 'skill', id: 'diavong', i: c1 }); rollTo(o, 1, 0);
     ok(o.S.traps[c1], `${W} another seat's lap does not end my trap`);
     // PARAMETER: laps = 2 keeps it through the first pass
-    const T2 = load(board, { skills: { diavong: { params: { laps: 2 } }, cuucung: { params: { laps: 2 } } } }), h2 = mk(T2, { n: 3, picks: [['diavong', 'cuucung'], null, null] });
+    const T2 = load(board, { skills: { diavong: { params: { laps: 2 } } } }), h2 = mk(T2, { n: 3, picks: [['diavong', 'cuucung'], null, null] });
     h2.G.props[c1].owner = 0; h2.ctl.apply(0, { t: 'skill', id: 'diavong', i: c1 }); h2.ctl.apply(0, { t: 'skill', id: 'cuucung', i: c1 });
-    ok(h2.S.traps[c1].until === 2 && h2.S.wards[c1].until === 2, `${W} param laps = 2`);
+    ok(h2.S.traps[c1].until === 2 && h2.S.wards[c1].owner === 0, `${W} param laps = 2`);
     let s1 = rollTo(h2, 0, 0);
     ok(h2.S.traps[c1] && h2.S.wards[c1] && !s1.some(x => x.k === 'skill' && x.outcome === 'end'), `${W} param laps = 2: still there after the first pass`);
     s1 = rollTo(h2, 0, 0); h2.G.pl[0].pos = 0;
-    ok(!h2.S.traps[c1] && !h2.S.wards[c1], `${W} param laps = 2: gone after the second pass`);
+    ok(!h2.S.traps[c1] && h2.S.wards[c1], `${W} param laps = 2: the trap is gone after the second pass, the hot mark stays`);
     // S2-F (Q4): the rules dissolve a trap and a ward when the property is sold; the helpers do the same by hand (details: tests/tycoon_skills_rent.js)
     const p = mk(T, { n: 2, picks: [['diavong', 'cuucung'], null] }); p.G.props[c1].owner = 0; p.G.props[c1].lv = 2;
     p.ctl.apply(0, { t: 'skill', id: 'diavong', i: c1 }); p.ctl.apply(0, { t: 'skill', id: 'cuucung', i: c1 });
@@ -659,7 +659,7 @@ for (const board of BOARDS) {
     newOwnerPlaces(h, 'takeover');
     // the lap tick still expires entries, stale ones too: the old owner (still in the game) passes Start
     h = trapped(); h.G.props[c1].owner = 1; const ls = rollTo(h, 0, 0);
-    ok(!h.S.traps[c1] && !h.S.wards[c1] && skillSteps(ls, x => x.outcome === 'end' && x.why === 'lap' && x.i === c1).length === 2, `${W} the lap tick expires stale entries too`);
+    ok(!h.S.traps[c1] && h.S.wards[c1] && T.squareEffectOf(h.G, 'ward', c1) === null && skillSteps(ls, x => x.outcome === 'end' && x.why === 'lap' && x.i === c1).length === 1, `${W} the lap tick expires stale entries too`);
     // buy-back by the ORIGINAL placer (owner decision 2026-12-23, done in S2-F): the rules dissolved the entries when the property was sold, so nothing comes back to life
     h = trapped(); h.G.step = 'debt'; h.G.debt = { to: -1, amt: 99999, why: 'tax' }; h.ctl.doSell(0, c1); h.G.props[c1].owner = 0; h.G.props[c1].lv = 1; h.G.debt = null; h.G.step = 'roll';
     ok(!h.S.traps[c1] && !h.S.wards[c1] && T.squareEffectOf(h.G, 'trap', c1) === null && T.squareEffectOf(h.G, 'ward', c1) === null, `${W} bought back by the original placer: no trap, no ward (no revival)`);

@@ -78,8 +78,8 @@
       p: { uses: I(1, 1, 9), maxRounds: I(3, 1, 10), ...RC_CONTROL } },
     { id: 'cankhon', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
       p: { uses: I(1, 1, 9), ...RC } },
-    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Miễn Trả Giá', group: 5, kind: 'active', per: 'recharge', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
-      p: { uses: I(1, 1, 9), laps: I(1, 1, 3), ...RC } },
+    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Sốt Đất', group: 2, kind: 'active', per: 'recharge', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
+      p: { uses: I(1, 1, 9), rentUp: F(0.5, 0.05, 2), ticketKeep: F(0.5, 0, 1), ...RC } },
     { id: 'tamlinh', num: 22, name: 'Tâm Linh Tương Thông', nameVi: 'Chia Lộc', group: 6, kind: 'passive', per: 'none', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['payment'], prio: 110,
       p: { shareRate: F(0.05, 0, 1) } },
     { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'recharge', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
@@ -252,7 +252,7 @@
   //           rollSkill: bool,                                a replace-the-roll skill was used this turn (at most one per turn)
   //           fx: [ { id: 'shield' | 'mirror' | ..., ...} ]   marks on this seat (MARKS), data in each mark
   //   } ],
-  //   traps: { square: { owner, until } }, wards: { square: { owner, until } }     until = owner's P.laps at which it ends
+  //   traps: { square: { owner, until } }, wards: { square: { owner } }     trap: until = owner's P.laps at which it ends; ward = the 'hot' mark of Sốt Đất (cuucung): no end by laps, one per owner
   //   events: [ { id, seat, kind, value } ], dropped, stats: { seat: { id: { kind: { n, value } } } }
   // }
   // newState(reg, { mode, v0, picks, round }): `picks` has one entry per seat of the game, so the state exists for every seat: the entry of a seat
@@ -427,14 +427,14 @@
       case 'cankhon': return addMark(S, by, { id: 'mirror', by });
       case 'songlong': { let any = false; for (const s of on === undefined || on === null || on === by ? [by] : [by, on]) for (let k = 0; k < p.shields; k++) any = addMark(S, s, { id: 'shield', by }) || any; return any; }
       case 'diavong': return placeSquare(S, 'traps', by, ctx.square, player(S, by).laps + p.laps);
-      case 'cuucung': return placeSquare(S, 'wards', by, ctx.square, player(S, by).laps + p.laps);
+      case 'cuucung': return placeSquare(S, 'wards', by, ctx.square); // Sốt Đất: no `until`; the engine removes the old mark of `by` first (removeWardsOf) when the skill is used again
       default: throw new Error('skill ' + id + ' places no durable effect');
     }
   }
   function placeSquare(S, table, owner, square, until) {
     if (!Number.isInteger(square) || square < 0) throw new Error('placeEffect: square must be a non-negative integer');
     if (S[table][square]) return false; // one trap / ward per square
-    S[table][square] = { owner, until };
+    S[table][square] = until === undefined ? { owner } : { owner, until };
     return true;
   }
   // removeSquareEffect(S, square) → { trap, ward }: removes the trap and the ward of a square because its property changed owner (Q4) and returns what
@@ -452,6 +452,14 @@
     for (const table of ['traps', 'wards']) for (const sq of Object.keys(S[table])) if (S[table][sq].owner === seat) { delete S[table][sq]; out[table].push(Number(sq)); }
     return out;
   }
+  // removeWardsOf(S, seat) → [squares]: Sốt Đất used again by `seat`: its earlier hot mark(s) are removed (a seat has at most one) and the squares are returned for the 'end' step
+  function removeWardsOf(S, seat) {
+    const out = [];
+    for (const sq of Object.keys(S.wards)) if (S.wards[sq].owner === seat) { delete S.wards[sq]; out.push(Number(sq)); }
+    return out;
+  }
+  // removeWard(S, square) → the hot mark of the square ({ owner } or null) and deletes it (consumed by a foe's stop, ownership change, mortgage)
+  function removeWard(S, square) { const e = S.wards[square] || null; delete S.wards[square]; return e; }
   const trapAt = (S, square) => S.traps[square] || null;
   const wardAt = (S, square) => S.wards[square] || null;
   // scanTraps(S, reg, path, mover, rng[, isFoe]) → { square, index, owner } of the first trap that fires, or null (§6.4). `path` = the squares the
@@ -501,7 +509,7 @@
     return ended;
   }
   // tickLap(S, seat, laps): the seat passed Start (P.laps is now `laps`): per-lap counters reset, the seal on the seat ends, and the seat's traps
-  // and wards whose lap is over disappear. Returns { seal: bool, traps: [squares], wards: [squares] } for the animation steps.
+  // whose lap is over disappear (a Sốt Đất ward has no lap). Returns { seal: bool, traps: [squares], wards: [] } for the animation steps.
   function tickLap(S, seat, laps) {
     const P = seatOf(S, seat);
     if (!P) return { seal: false, traps: [], wards: [] }; // a seat without state has nothing to tick
@@ -510,9 +518,8 @@
     for (const id of Object.keys(P.lapUsed)) if (P.lapUsed[id].lap !== laps) delete P.lapUsed[id];
     const n = P.fx.length; P.fx = P.fx.filter(f => f.id !== 'seal');
     const out = { seal: P.fx.length < n, traps: [], wards: [] };
-    for (const table of ['traps', 'wards']) {
-      for (const sq of Object.keys(S[table])) if (S[table][sq].owner === seat && S[table][sq].until <= laps) { delete S[table][sq]; out[table].push(Number(sq)); }
-    }
+    // only traps end with a lap; the ward table (Sốt Đất marks) never does, `wards` stays in the result (always empty) for the callers' shape
+    for (const sq of Object.keys(S.traps)) if (S.traps[sq].owner === seat && S.traps[sq].until <= laps) { delete S.traps[sq]; out.traps.push(Number(sq)); }
     return out;
   }
   // tickTurnStart(S, seat[, { round }]) (§6.1): a turn of the seat starts. Counts the turn, clears the once-per-turn flag of replace-the-roll skills,
@@ -623,7 +630,7 @@
     REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
-    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, scanTraps, randomCard,
+    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,
     tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks, groupNote,
     metricEvent, record, drainEvents, resolveTargeted,
   };

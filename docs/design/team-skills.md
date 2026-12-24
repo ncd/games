@@ -329,6 +329,8 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - A reflected effect cannot be reflected again but can be blocked by the attacker's shield.
 - Never reflects `debuff.rent`, `rent.mod`, traps, character abilities or cards.
 
+> **Superseded 2026-12-24 (ENG-4):** this skill is now Sốt Đất (raises the rent of a foe's first stop on a hot own square, no lap lifetime); see docs/design/skills-engine-integration.md §9.14. The text below is the old Miễn Trả Giá design.
+
 **21 ★ Cửu Cung Trận** (`cuucung`, active, 1/match, `rent.mod`)
 - Effect: choose one of the player's properties. For one lap of the owner, foes landing there pay
   the full rent:

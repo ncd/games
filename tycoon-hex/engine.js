@@ -380,9 +380,15 @@ function rentBase(G, i) {
 const festMult = (G, i) => { const p = G.props[i]; return Math.pow(p.owner >= 0 && hasSkill(G, p.owner, 'diva') ? DIVA_MULT : 2, p.fest || 0); };
 const festCity = G => { let best = -1; for (const i of PROPS) if (G.props[i].fest && (best < 0 || G.props[i].fest > G.props[best].fest)) best = i; return best; };
 // Cô Tiên giảm 20% mọi phí; Du Khách giảm một nửa phí ở điểm du lịch
-// H12 (S2-F): a live Cửu Cung Trận ward of the OWNER on the square (squareEffectOf, never G.skills.wards) makes a foe pay the full rent: the payer discounts above are skipped
+// ENG-4 Sốt Đất (cuucung, redesigned 2026-12-24; the generic ward table of G.skills.wards now holds its 'hot' mark { owner }, read only through squareEffectOf(G, 'ward', i)):
+// a live hot mark of the OWNER on the square makes a FOE who stops there pay more. Order of the rent pipeline: rentBase (every owner-side factor) -> the SURCHARGE x (1 + params.rentUp)
+// on the rent before any payer discount -> the payer's discounts at only `ticketKeep` of their strength (Cô Tiên 20% -> 20% x keep, Du Khách on a tour 50% -> 50% x keep; one r10 on the
+// product) -> in payRent: Thần Bài x2, Phượng Hoàng, Tẩu Hỏa -> the payer's tickets and Lãng Tử at the same reduced strength (free ticket / Lãng Tử: keep x 100% off, half ticket: keep x 50% off;
+// the ticket is used up as usual). keep 1 = nothing changes but the surcharge, 0 = discounts and tickets are ignored (the old ward). rentFor (bots, magnet, Tàng Hình's would-be amount)
+// includes the surcharge and the reduced discounts; an ally or the owner never pays, so it never counts
 const wardFor = (G, i, payer) => { const w = squareEffectOf(G, 'ward', i); return w && isFoe(G, w.owner, payer) ? w : null; };
-const rentWith = (G, i, payer, ward) => r10(rentBase(G, i) * (!ward && hasSkill(G, payer, 'fairy') ? 1 - FAIRY_OFF : 1) * (!ward && SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 0.5 : 1));
+const hotKeep = () => REG.byId.cuucung.params.ticketKeep;
+const rentWith = (G, i, payer, hot) => { const k = hot ? hotKeep() : 1; return r10(rentBase(G, i) * (hasSkill(G, payer, 'fairy') ? 1 - FAIRY_OFF * k : 1) * (SQ[i].t === 'tour' && hasSkill(G, payer, 'tourist') ? 1 - 0.5 * k : 1) * (hot ? 1 + REG.byId.cuucung.params.rentUp : 1)); };
 const rentFor = (G, i, payer) => rentWith(G, i, payer, wardFor(G, i, payer));
 // cấp cao nhất có thể xây ở thành phố i trong lượt này
 function maxLevel(G, s, i) {
@@ -900,10 +906,20 @@ function botSkillPick(G, s) {
   const ahead = v => PROPS.filter(i => G.props[i].owner === s && !G.props[i].mort && fwd(G.pl[v].pos, i) >= 2 && fwd(G.pl[v].pos, i) <= 12).length;
   const curse = has('tauhoa').filter(a => !G.pl[a.target].jail && ahead(a.target) > 0);
   if (curse.length) return curse.sort((a, b) => ahead(b.target) - ahead(a.target) || a.target - b.target)[0];
-  // Địa Võng / Cửu Cung: my dearest property that a foe can reach with one roll (trap: pass it, ward: stop on it)
-  for (const [id, lo] of [['diavong', 2], ['cuucung', 2]]) {
-    const worth = i => foes.filter(v => !G.pl[v].jail && fwd(G.pl[v].pos, i) >= lo && fwd(G.pl[v].pos, i) <= 12).length * rentBase(G, i);
-    const sq = has(id).filter(a => worth(a.i) > 0);
+  // Địa Võng: my dearest property that a foe can reach with one roll (pass it)
+  {
+    const worth = i => foes.filter(v => !G.pl[v].jail && fwd(G.pl[v].pos, i) >= 2 && fwd(G.pl[v].pos, i) <= 12).length * rentBase(G, i);
+    const sq = has('diavong').filter(a => worth(a.i) > 0);
+    if (sq.length) return sq.sort((a, b) => worth(b.i) - worth(a.i) || a.i - b.i)[0];
+  }
+  // Sốt Đất (ENG-4): the own property with the highest expected extra rent next turn: sum over the foes of P(the roll lands exactly there) x the rent (2d6: (6 - |k - 7|) / 36).
+  // A mark that is already placed is only moved to a property worth at least twice as much (using it again spends a charge)
+  {
+    const lands = (v, i) => { const k = fwd(G.pl[v].pos, i); return k >= 2 && k <= 12 ? (6 - Math.abs(k - 7)) / 36 : 0; };
+    const worth = i => foes.filter(v => !G.pl[v].jail).reduce((t, v) => t + lands(v, i) * rentWith(G, i, v, null), 0);
+    const mine = Object.keys(sk(G).wards).map(Number).filter(i => sk(G).wards[i].owner === s && squareEffectOf(G, 'ward', i));
+    const cur = mine.length ? Math.max(...mine.map(worth)) : 0;
+    const sq = has('cuucung').filter(a => worth(a.i) > 0 && worth(a.i) >= 2 * cur);
     if (sq.length) return sq.sort((a, b) => worth(b.i) - worth(a.i) || a.i - b.i)[0];
   }
   // ── S5 block (Hóa Thạch): free money, kept for a debt unless the seat is short of cash (under half the starting capital); PROVISIONAL ──
@@ -936,13 +952,13 @@ function dropSquareEffects(G, i, steps) {
   if (!S) return;
   const r = SK.removeSquareEffect(S, i);
   if (steps && r.trap) steps.push(skillStep('diavong', r.trap.owner, 'end', { what: 'trap', i, why: 'owner' }));
-  if (steps && r.ward) steps.push(skillStep('cuucung', r.ward.owner, 'end', { what: 'ward', i, why: 'owner' }));
+  if (steps && r.ward) steps.push(skillStep('cuucung', r.ward.owner, 'end', { what: 'hot', i, why: 'owner' }));
 }
 function dropSeatEffects(G, s, steps) {
   const S = sk(G);
   if (!S) return;
   const r = SK.clearSeat(S, s);
-  if (steps) { for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'bankrupt' })); for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'ward', i, why: 'bankrupt' })); }
+  if (steps) { for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'bankrupt' })); for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'hot', i, why: 'bankrupt' })); }
 }
 
 // ── legal actions ──
@@ -1062,7 +1078,6 @@ function skillTurnStart(t, steps) {
 function skillLapSteps(s, r, steps) {
   if (r.seal) steps.push(skillStep('phongan', s, 'end', { what: 'seal', why: 'lap' }));
   for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'lap' }));
-  for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'ward', i, why: 'lap' }));
 }
 // H6 (S2-E, design §2.2 / team-skills §6.4): the path scan of a step move of seat s (moveBy, not a flight, not a zero move). The squares passed (the stop square
 // excluded, in the direction of n) are scanned for a trap of a foe (Địa Võng, seeded 'skill' stream, one draw per eligible trap, the first that fires cuts the move
@@ -1375,9 +1390,13 @@ function magnet(s, i, steps) {
   const near = v => { const d = Math.abs(G.pl[v].pos - i); return Math.min(d, N - d) <= MAGNET_RANGE; };
   const vs = active(G).filter(v => isFoe(G, s, v) && !G.pl[v].jail && near(v)).sort((a, b) => Math.abs(G.pl[a].pos - i) - Math.abs(G.pl[b].pos - i));
   for (const v of vs) {
-    const V = G.pl[v], from = V.pos, full = Math.min(V.cash, rentFor(G, i, v)), amt = zenBlocks(s, v, full, steps) ? 0 : full; // Bế Quan (O5: money only): the pull still moves the token, no money is taken (Q9, decided 2026-12-23)
+    const V = G.pl[v], from = V.pos, hot = wardFor(G, i, v), due = rentFor(G, i, v), full = Math.min(V.cash, due), amt = zenBlocks(s, v, full, steps) ? 0 : full; // Bế Quan (O5: money only): the pull still moves the token, no money is taken (Q9, decided 2026-12-23)
     V.pos = i; V.bus = false; V.cash -= amt; G.pl[s].cash += amt;
     steps.push({ k: 'pull', s, v, i, from, amt });
+    if (hot) { // ENG-4: the pulled foe stops on the hot square (it paid the raised rent above): the mark is used up, gain = the part of the money taken that the multiplier added
+      SK.removeWard(sk(G), i); const g = amt > 0 && due > 0 ? Math.max(0, amt - r10(amt * rentWith(G, i, v, null) / due)) : 0;
+      tele('cuucung', hot.owner, 'trigger', g); steps.push(skillStep('cuucung', hot.owner, 'effect', { what: 'hot', on: v, i, mult: 1 + REG.byId.cuucung.params.rentUp, gain: g, eased: [] }), skillStep('cuucung', hot.owner, 'end', { what: 'hot', i, why: 'used' }));
+    }
     afterPay(v, s, amt, 'take', steps);
   }
 }
@@ -1548,35 +1567,52 @@ function homePay(s, i, steps) {
 }
 // trả phí tham quan ở ô i; dùng vé miễn phí / phiếu giảm giá nếu có
 function payRent(s, i, steps) {
-  const S = sk(G), o = G.props[i].owner, H = G.pl[s].hold, ward = wardFor(G, i, s);
-  let amt = rentFor(G, i, s), gain = 0; // gain = what the ward of the owner made the payer pay more (telemetry and the ward step)
-  const voided = []; // what the ward cancelled for this payment (the ward step's `void`)
-  if (amt <= 0) { steps.push({ k: 'norent', s, i, o }); return; }
-  if (ward) {
-    gain = amt - rentWith(G, i, s, null);
-    if (gain > 0 && hasSkill(G, s, 'fairy')) voided.push('fairy');
-    if (gain > 0 && SQ[i].t === 'tour' && hasSkill(G, s, 'tourist')) voided.push('tourist');
-  }
-  // Lãng Tử: 25% được miễn phí tham quan (a ward ignores it; the random number is drawn anyway, same stream order)
-  if (hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE) { if (!ward) { steps.push({ k: 'charmFree', s, i, o, amt }); return; } voided.push('charm'); gain += amt; }
+  const S = sk(G), o = G.props[i].owner, H = G.pl[s].hold, hot = wardFor(G, i, s), P = G.pl[s];
+  const rent0 = rentFor(G, i, s);
+  // Sốt Đất: ANY stop of a foe on the marked square uses the mark up (also when the rent ends up 0 or is saved: gain 0); the effect step comes before the pay step.
+  // gain = what the mark made the payer pay more than the same payment without it (full-strength discounts, same draws); eased = what worked at reduced strength
+  const hotUse = (gain, eased) => { if (!hot) return; SK.removeWard(S, i); tele('cuucung', hot.owner, 'trigger', gain); steps.push(skillStep('cuucung', hot.owner, 'effect', { what: 'hot', on: s, i, mult: 1 + REG.byId.cuucung.params.rentUp, gain, eased }), skillStep('cuucung', hot.owner, 'end', { what: 'hot', i, why: 'used' })); };
+  if (rent0 <= 0) { hotUse(0, []); steps.push({ k: 'norent', s, i, o }); return; }
+  const keep = hot ? hotKeep() : 1;
+  // Lãng Tử: 25% được miễn phí tham quan (the random number is drawn anyway, same stream order); on a hot square it only cuts the raised rent by `keep` (the rest of the pipeline then runs)
+  const charmed = hasSkill(G, s, 'charmer') && RNG.random('proc') < CHARM_CHANCE;
+  if (charmed && keep >= 1) { hotUse(0, []); steps.push({ k: 'charmFree', s, i, o, amt: rent0 }); return; }
   // Thần Bài: 25% khách phải trả gấp đôi
-  if (hasSkill(G, o, 'gambler') && RNG.random('proc') < GAMBLER_CHANCE) { amt *= 2; steps.push({ k: 'rentX2', s: o, i, payer: s }); }
-  // Phượng Hoàng đang ở nhóm nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
-  if (phoenixOn(G, o)) { amt = r10(amt * PHOENIX_MULT); steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' }); }
+  const gam = hasSkill(G, o, 'gambler') && RNG.random('proc') < GAMBLER_CHANCE;
+  const phx = phoenixOn(G, o); // Phượng Hoàng đang ở nhóm nghèo nhất bàn: khách trả phí ×PHOENIX_MULT
   // Tẩu Hỏa (S2-F, Q11): the rentUp mark of the payer multiplies the rent after Phượng Hoàng and before the tickets; it is used up only when the rent is charged below
-  const up = S && amt > 0 ? S.pl[s].fx.find(f => f.id === 'rentUp') : null;
-  let extra = 0;
-  if (up) { const was = amt; amt = r10(amt * up.x); extra = amt - was; }
-  // vé miễn phí xét trên phí đã nhân (Thần Bài, Phượng Hoàng): tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền (a ward: no ticket is used or spent)
-  const freeOk = H.free > 0 && (amt >= 100 || amt > G.pl[s].cash);
-  if (freeOk && !ward) { H.free--; steps.push({ k: 'useFree', s, i, o, amt }); return; }
-  if (freeOk) { voided.push('free'); gain += amt; }
-  else if (H.half > 0 && amt >= 100) { if (!ward) { H.half--; amt = r10(amt / 2); steps.push({ k: 'useHalf', s, i }); } else { voided.push('half'); gain += amt - r10(amt / 2); } }
-  // `void` = what the ward cancelled (stamp 'VÔ HIỆU'): 'free' / 'half' (a ticket the payer holds, kept unspent), 'charm' (Lãng Tử), 'fairy' / 'tourist' (a discount); `gain` = the extra rent
-  if (ward && gain > 0) { tele('cuucung', ward.owner, 'trigger', gain); steps.push(skillStep('cuucung', ward.owner, 'effect', { what: 'ward', on: s, i, void: voided, gain })); }
+  const up = S && S.pl[s].fx.find(f => f.id === 'rentUp') || null;
+  // the whole price from a rent `r0`, with the payer's relief at strength k: Thần Bài, Phượng Hoàng, Tẩu Hỏa, Lãng Tử (hot only), then the ticket (free, else half) on the multiplied amount
+  // (vé miễn phí xét trên phí đã nhân: tránh giữ vé rồi vẫn phải trả phí nhân lên tới mức thiếu tiền)
+  const price = (r0, k, ch) => {
+    let a = r0, was = r0, extra = 0, ticket = null;
+    if (gam) a *= 2;
+    if (phx) a = r10(a * PHOENIX_MULT);
+    if (up && a > 0) { was = a; a = r10(a * up.x); extra = a - was; }
+    if (ch) a = r10(a * (1 - k));
+    const pre = a;
+    if (!ch || k < 1) { // a full Lãng Tử (k 1, not hot) never gets here; without it a ticket may work
+      if (H.free > 0 && (a >= 100 || a > P.cash)) { a = r10(a * (1 - k)); ticket = 'free'; }
+      else if (H.half > 0 && a >= 100) { a = r10(a * (1 - 0.5 * k)); ticket = 'half'; }
+    }
+    return { a, pre, extra, ticket };
+  };
+  const real = price(rent0, keep, charmed);
+  // without the mark: no surcharge, full-strength discounts and tickets (a Lãng Tử draw is a free rent)
+  const cf = hot ? (charmed ? { a: 0 } : price(rentWith(G, i, s, null), 1, false)) : null;
+  const gain = hot ? Math.max(0, real.a - cf.a) : 0;
+  const eased = hot && keep < 1 ? [...(hasSkill(G, s, 'fairy') ? ['fairy'] : []), ...(SQ[i].t === 'tour' && hasSkill(G, s, 'tourist') ? ['tourist'] : []), ...(charmed ? ['charm'] : []), ...(real.ticket ? [real.ticket] : [])] : [];
+  let amt = real.a;
+  if (gam) steps.push({ k: 'rentX2', s: o, i, payer: s });
+  if (phx) steps.push({ k: 'phoenix', s: o, i, payer: s, why: 'rent' });
+  if (real.ticket === 'free') {
+    H.free--; steps.push(Object.assign({ k: 'useFree', s, i, o, amt: real.pre }, amt > 0 ? { paid: amt } : {}));
+    if (amt <= 0) { hotUse(gain, eased); return; }
+  } else if (real.ticket === 'half') { H.half--; steps.push({ k: 'useHalf', s, i }); }
+  hotUse(gain, eased);
   if (up) {
     SK.consumeMark(S, s, 'rentUp');
-    if (Number.isInteger(up.by) && G.seats[up.by]) { tele('tauhoa', up.by, 'trigger', extra); steps.push(skillStep('tauhoa', up.by, 'effect', { what: 'rentUp', on: s, i })); }
+    if (Number.isInteger(up.by) && G.seats[up.by]) { tele('tauhoa', up.by, 'trigger', real.extra); steps.push(skillStep('tauhoa', up.by, 'effect', { what: 'rentUp', on: s, i })); }
   }
   charge(s, o, amt, 'rent', steps, i);
 }
@@ -2003,7 +2039,9 @@ function doMortgage(s, i) {
   const amt = mortAmt(G, i);
   G.pl[s].cash += amt;
   G.props[i].mort = { amt, from: G.round, due: G.round + MORT_ROUNDS };
-  commit({ type: 'turn', s, steps: [{ k: 'loan', s, i, amt }] });
+  const steps = [{ k: 'loan', s, i, amt }], S = sk(G);
+  if (S && SK.removeWard(S, i)) steps.push(skillStep('cuucung', s, 'end', { what: 'hot', i, why: 'mortgage' })); // ENG-4: a mortgaged property cannot stay hot (a trap still stays: Q5 open point)
+  commit({ type: 'turn', s, steps });
 }
 // đem Biểu tượng i ra đấu giá: mọi người (trừ người bán) trả giá trong AUC_MS, không cần tới lượt
 function doAuction(s, i) {
@@ -2205,7 +2243,7 @@ function doSkill(s, a) {
   if (a.id === 'hoathach') return doHoaThach(s);
   if (a.id === 'tamhuu') return doTamHuu(s, a.target);
   const S = sk(G), id = a.id, d = REG.byId[id], ctx = { window: 'roll' };
-  let on = null, more = {}, placed = true;
+  let on = null, more = {}, placed = true, movedSq = [];
   if (d.target === 'foe') {
     // order of resolution (§2.4): user not sealed, target valid, mirror, shield, apply by -> on. okSkill already checked the first two, so nothing is refused here.
     // record: false: S1 must not write statistics into G.skills; the telemetry below tells what it would have recorded
@@ -2228,11 +2266,14 @@ function doSkill(s, a) {
     }
     if (!SK.spend(S, REG, s, id, ctx)) throw new Error('doSkill: okSkill and spend disagree');
     if (id === 'songlong') { on = mateOf(G, s); if (on !== null) more = { on }; }
+    // Sốt Đất used again: the earlier hot mark of the seat moves (is removed, 'end' why 'moved' after the use step); it needs a returned charge like any use
+    if (id === 'cuucung') movedSq = SK.removeWardsOf(S, s);
     placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });
     tele(id, s, 'use', 0);
   }
   if (!placed) tele(id, s, 'wasted', 0);
   const steps = [skillStep(id, s, 'use', more)];
+  for (const i of movedSq) steps.push(skillStep(id, s, 'end', { what: 'hot', i, why: 'moved' }));
   if (id === 'dihinh') return doDiHinh(s, a.target, steps, more.blocked || null);
   if (d.tags.includes('replaces-roll')) { G.again = false; finish(s, steps); }
   else commit({ type: 'turn', s, steps });

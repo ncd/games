@@ -413,13 +413,13 @@
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút.', 'limit', { setup: h => h.seal(h.me), why: MS.sealed });
   }
   {
-    const a = skill('cuucung', 'Chủ động: đặt vùng miễn trả giá trên một ô đất của bạn; khách vào ô đó không dùng được vé / phiếu giảm giá, bị tính phí đủ (bẫy hết sau một vòng của bạn).');
+    const a = skill('cuucung', 'Chủ động: làm nóng một ô đất của bạn; đối thủ đầu tiên dừng ở ô đó trả thêm 50% phí (vé và giảm giá chỉ còn nửa tác dụng), rồi ô nguội đi; dùng lại thì ô nóng chuyển sang ô mới.');
     const X = h => h.mg[0];
     const walk = aim(X, 3, 4, h => { h.G.pl[h.P].hold.free = 1; h.richRent(X(h), h.me, h.P, 150); });
-    a('place', 'Đặt vùng', 'Chạm kỹ năng rồi một ô đất đang sáng.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'cuucung', outcome: 'use' } });
-    a('ward', 'Khách có vé vẫn trả phí', 'Đối thủ giữ vé miễn phí bước vào ô có vùng: vé không dùng được, phải trả đủ.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'ward' }, { k: 'pay' }] });
-    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí như thường (vùng chỉ chặn vé, phiếu giảm giá và ưu đãi nhân vật).', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
-    a('expires', 'Vùng hết hạn', 'Bạn đi hết một vòng: vùng tự biến mất.', 'run', { run: [h => h.use('cuucung', { i: X(h) }), h => startPass(h)], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'end', what: 'ward' }] });
+    a('place', 'Làm nóng ô', 'Chạm kỹ năng rồi một ô đất đang sáng.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'cuucung', outcome: 'use' } });
+    a('ward', 'Khách có vé vẫn trả thêm', 'Đối thủ giữ vé miễn phí dừng ở ô nóng: vé chỉ giảm nửa phí đã tăng.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'hot' }, { k: 'pay' }] });
+    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí tăng thêm 50%.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
+    a('expires', 'Ô nguội sau khách', 'Sau khi một đối thủ dừng ở ô, ô nguội đi.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'end', what: 'hot', why: 'used' }] });
   }
   {
     const a = skill('tamlinh', 'Bị động, Team: khi bạn thu phí tham quan, đồng đội của bạn nhận thêm 5% số phí đó từ ngân hàng.');

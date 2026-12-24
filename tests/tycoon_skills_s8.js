@@ -21,7 +21,7 @@ const fail = m => { bad++; if (bad <= 40) console.log('FAIL', m); };
 const ok = (c, m) => { checks++; if (!c) fail(m); };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = require('../' + dir + '/engine.js'); return dir === 'tycoon-hex' ? (ovr ? mod.withBalance(ovr) : mod) : mod.forMap(map, ovr); };
-const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
+const ALLOWED = ['k', 'id', 's', 'outcome', 'on', 'i', 'blocked', 'reflected', 'what', 'why', 'by', 'd', 'n', 'card', 'money', 'void', 'gain', 'mult', 'eased', 'left', 'src', 'from', 'base', 'bonus', 'g', 'color', 'gname'];
 
 // ── harness (same idea as tests/tycoon_skills_s6.js) ──
 function rngOf(seed) {
@@ -141,11 +141,11 @@ for (const board of BOARDS) {
     accepts(h, 0, { t: 'skill', id: 'dihinh', target: 2 }, `${W} Di Hình across a trap`);
     ok(h.S.traps[A] && h.rng.queue.skill.length === 1 && h.G.pl[0].pos === STOP, `${W} a swap is not a step move: no draw, the trap stays`);
     // 1d. the cut lands on a square resolved normally: a warded square (Cửu Cung of the owner) charges the full rent; a mover who cannot pay goes to debt
-    h = mk(T, { picks: [null, ['diavong', 'cuucung'], null], chars: { 0: 'fairy', 1: 'boss' } }); trap(h, B, 1); h.S.wards[B] = { owner: 1, until: 99 }; h.rng.queue.skill = [0];
-    const base = T.rentBase(h.G, B), st = throwAt(h, 0, D, F);
-    ok(moveOf(st).to === B && st.some(x => x.k === 'pay' && x.why === 'rent' && x.i === B && x.amt === base), `${W} trap + ward on the same square: the cut mover pays the full rent ${base}`);
-    eq(sk(st).map(x => x.id + ':' + x.what).sort(), ['cuucung:ward', 'diavong:trap'], `${W} one trap step and one ward step`);
-    ok(h.metrics.some(e => e.id === 'diavong' && e.kind === 'trigger' && e.seat === 1) && h.metrics.some(e => e.id === 'cuucung' && e.kind === 'trigger' && e.value === base - T.r10(base * (1 - T.FAIRY_OFF))), `${W} both metrics fire (trap: squares lost, ward: the extra rent)`);
+    h = mk(T, { picks: [null, ['diavong', 'cuucung'], null], chars: { 0: 'fairy', 1: 'boss' } }); trap(h, B, 1); h.S.wards[B] = { owner: 1 }; h.rng.queue.skill = [0];
+    const base = T.rentBase(h.G, B), hotAmt = T.r10(base * (1 - T.FAIRY_OFF * P('cuucung').ticketKeep) * (1 + P('cuucung').rentUp)), st = throwAt(h, 0, D, F);
+    ok(moveOf(st).to === B && st.some(x => x.k === 'pay' && x.why === 'rent' && x.i === B && x.amt === hotAmt), `${W} trap + hot mark on the same square: the cut mover pays the raised rent ${hotAmt}`);
+    eq(sk(st).map(x => x.id + ':' + x.what + ':' + x.outcome).sort(), ['cuucung:hot:effect', 'cuucung:hot:end', 'diavong:trap:effect'], `${W} one trap step and the hot effect + end steps`);
+    ok(h.metrics.some(e => e.id === 'diavong' && e.kind === 'trigger' && e.seat === 1) && h.metrics.some(e => e.id === 'cuucung' && e.kind === 'trigger' && e.value === hotAmt - T.r10(base * (1 - T.FAIRY_OFF))), `${W} both metrics fire (trap: squares lost, hot: the extra rent)`);
     h = mk(T, { picks: [null, TRAP2, null] }); trap(h, B, 1); own(h, B, 1, 4); h.G.pl[0].cash = 10; h.G.pl[0].hold.free = 0; h.rng.queue.skill = [0];
     const st2 = throwAt(h, 0, D, F);
     ok(st2.some(x => x.k === 'debt' && x.s === 0) && h.G.step === 'debt' && h.G.debt && h.G.debt.to === 1 && h.G.debt.amt === T.rentFor(h.G, B, 0), `${W} cut onto a rent the mover cannot pay: a debt of the rent to the trap owner`);
@@ -246,12 +246,12 @@ for (const board of BOARDS) {
     K.tickRound(h.S, 4); bind(h); accepts(h, 1, { t: 'skill', id: 'hoathach' }, `${W} after the seal the use is still there`);
     // 3e. placed effects stay: trap, ward, mirror, shield, lock of the sealed seat keep acting
     h = mk(T, { n: 3, picks: [['phongan', 'bequan'], ['diavong', 'cuucung'], null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss' } });
-    trap(h, B, 1); h.S.wards[STOP] = { owner: 1, until: 99 }; own(h, STOP, 1, 4); place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
+    trap(h, B, 1); h.S.wards[STOP] = { owner: 1 }; own(h, STOP, 1, 4); place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
     h.rng.queue.skill = [0]; let st = throwAt(h, 0, D, F);
     ok(moveOf(st).to === B && !h.S.traps[B], `${W} a sealed seat's trap still fires`);
     h = mk(T, { n: 3, picks: [['phongan', 'bequan'], ['diavong', 'cuucung'], null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss' } });
-    own(h, STOP, 1, 4); h.S.wards[STOP] = { owner: 1, until: 99 }; place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
-    const sw = throwAt(h, 0, D, F); ok(sw.some(x => x.k === 'pay' && x.why === 'rent' && x.amt === T.rentBase(h.G, STOP)), `${W} a sealed seat's ward still acts (the full rent)`);
+    own(h, STOP, 1, 4); h.S.wards[STOP] = { owner: 1 }; place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
+    const sw = throwAt(h, 0, D, F); ok(sw.some(x => x.k === 'pay' && x.why === 'rent' && x.amt === T.r10(T.rentBase(h.G, STOP) * (1 - T.FAIRY_OFF * P('cuucung').ticketKeep) * (1 + P('cuucung').rentUp))), `${W} a sealed seat's hot mark still acts (the raised rent)`);
     h = mk(T, { n: 3, picks: [['phongan', 'bequan'], null, null] }); mark(h, 1, { id: 'lock', by: 0, turn: 9 });
     place(h, 0, { t: 'skill', id: 'phongan', target: 1 }); ok(fxOf(h, 1, 'lock').length === 1 && fxOf(h, 1, 'seal').length === 1, `${W} a lock already on the target stays`);
     // 3f. character abilities are not affected: a sealed banker still collects its interest at the start of its turn
@@ -275,53 +275,54 @@ for (const board of BOARDS) {
   // ═══ 4. Cửu Cung Trận (21) ═══
   {
     const WD = ['cuucung', 'bequan'], X = CITIES.find(i => i >= 14 && SQ[i].g >= 2), XF = X - 6;
-    eq([P('cuucung').uses, P('cuucung').laps], [1, 1], `${W} registry: uses, laps`);
+    eq([P('cuucung').uses, P('cuucung').rentUp, P('cuucung').ticketKeep, P('cuucung').laps], [1, 0.5, 0.5, undefined], `${W} registry: uses, rentUp, ticketKeep, no laps`);
+    const rp = P('cuucung').rentUp, kp = P('cuucung').ticketKeep, r10 = T.r10;
     const mkw = (o = {}) => { const h = mk(T, Object.assign({ picks: [null, WD, null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss' } }, o)); own(h, X, 1, 4); h.G.pl[0].cash = 4000; return h; };
-    const wardIt = h => { h.S.wards[X] = { owner: 1, until: 99 }; };
+    const wardIt = h => { h.S.wards[X] = { owner: 1 }; };
     const rentOf = st => { const r = st.filter(x => x.k === 'pay' && x.why === 'rent'); return r.length === 1 ? r[0].amt : null; };
-    let h = mkw(); const base = T.rentBase(h.G, X), disc = T.r10(base * (1 - T.FAIRY_OFF));
-    // 4a. the formula table of the rent a foe pays: base x (1 - 0.25) rounded to 10 for Cô Tiên, base under a ward; the ward does not touch the owner side
+    let h = mkw(); const base = T.rentBase(h.G, X), disc = T.r10(base * (1 - T.FAIRY_OFF)), hotFairy = r10(base * (1 - T.FAIRY_OFF * kp) * (1 + rp)), hotPlain = r10(base * (1 + rp));
+    // 4a. the formula table of the rent a foe pays: base x (1 - 0.2) for Cô Tiên; on a hot square base x (1 + rentUp) x the discount at keep strength; the owner side is untouched
     ok(base > 0 && disc < base, `${W} (geometry) the discount is visible: base ${base}, discounted ${disc}`);
     eq(rentOf(throwAt(h, 0, D, XF)), disc, `${W} control: Cô Tiên pays ${disc}`);
-    h = mkw(); wardIt(h); eq(rentOf(throwAt(h, 0, D, XF)), base, `${W} ward: Cô Tiên pays the full ${base}`);
-    eq([T.rentFor(h.G, X, 0), T.rentFor(h.G, X, 2)], [base, T.rentBase(h.G, X)], `${W} rentFor: the foe 0 pays the base, a foe without a discount pays the base`);
-    // Cô Tiên of the OWNER does not matter (payer discounts only)
-    // Du Khách on a tour: the half rent is ignored under a ward, the ward changes nothing on a different square
+    h = mkw(); wardIt(h); eq(rentOf(throwAt(h, 0, D, XF)), hotFairy, `${W} hot: Cô Tiên pays ${hotFairy}`);
+    h = mkw(); wardIt(h); eq([T.rentFor(h.G, X, 0), T.rentFor(h.G, X, 2)], [hotFairy, hotPlain], `${W} rentFor: the foe 0 pays the raised discounted rent, a foe without a discount the raised base`);
+    // Du Khách on a tour: the half rent is eased by keep, the mark changes nothing on a different square
     const tour = T.TOURS[0]; h = mk(T, { picks: [null, WD, null], chars: { 0: 'tourist', 1: 'boss', 2: 'boss' } }); own(h, tour, 1, 1);
     const tb = T.rentBase(h.G, tour); eq(T.rentFor(h.G, tour, 0), T.r10(tb * 0.5), `${W} Du Khách pays half on a tour`);
-    h.S.wards[tour] = { owner: 1, until: 99 }; eq(T.rentFor(h.G, tour, 0), T.r10(tb), `${W} ... but the full rent under a ward on that tour`);
-    // 4b. tickets: a free ticket and a half ticket are neither used nor spent, they stay for another rent
-    for (const kind of ['free', 'half']) {
-      h = mkw({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); wardIt(h); h.G.pl[0].hold[kind] = 2; const st = throwAt(h, 0, D, XF);
-      ok(h.G.pl[0].hold[kind] === 2 && rentOf(st) === base, `${W} ${kind} ticket: kept (2), the full rent ${base} is paid`);
-    }
-    // 4c. property effects still apply: a plagued property has no rent at all (no ward step), Thần Bài of the owner still doubles
-    h = mkw(); wardIt(h); h.G.props[X].plague = 999; h.G.turnNo = 1; ok(T.rentBase(h.G, X) === 0 && T.rentFor(h.G, X, 0) === 0, `${W} a plagued property: rent 0 even under a ward`); let st = throwAt(h, 0, D, XF);
-    ok(st.some(x => x.k === 'norent') && sk(st, 'cuucung').length === 0, `${W} plague under a ward: no rent, no ward step`);
-    h = mkw({ chars: { 0: 'fairy', 1: 'gambler', 2: 'boss' } }); wardIt(h); h.rng.queue.proc = [0]; eq(rentOf(throwAt(h, 0, D, XF)), base * 2, `${W} owner side (Thần Bài x2) still applies under a ward`);
-    // 4d. a sealed owner's ward still acts; an owner that went bankrupt / lost the square: nothing (pinned in tycoon_skills_rent.js)
-    h = mkw(); wardIt(h); mark(h, 1, { id: 'seal', by: 2, untilRound: 99 }); eq(rentOf(throwAt(h, 0, D, XF)), base, `${W} a sealed owner's ward still acts`);
-    // 4e. Team: a teammate's property is no rent at all; a foe's ward acts in Team Mode
+    h.S.wards[tour] = { owner: 1 }; eq(T.rentFor(h.G, tour, 0), r10(tb * (1 - 0.5 * kp) * (1 + rp)), `${W} ... but the eased half on a hot tour`);
+    // 4b. tickets: used up as usual, but they relieve only keep of their strength
+    h = mkw({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); wardIt(h); h.G.pl[0].hold.free = 2; let st0 = throwAt(h, 0, D, XF);
+    ok(h.G.pl[0].hold.free === 1 && rentOf(st0) === r10(hotPlain * (1 - kp)), `${W} free ticket: one used (1 left), the raised rent less keep: ${rentOf(st0)}`);
+    h = mkw({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); wardIt(h); h.G.pl[0].hold.half = 2; st0 = throwAt(h, 0, D, XF);
+    ok(h.G.pl[0].hold.half === 1 && rentOf(st0) === r10(hotPlain * (1 - 0.5 * kp)), `${W} half ticket: one used (1 left), the raised rent less keep x 50%: ${rentOf(st0)}`);
+    // 4c. property effects still apply: a plagued property has no rent at all (the mark is still used up, gain 0), Thần Bài of the owner still doubles the raised rent
+    h = mkw(); wardIt(h); h.G.props[X].plague = 999; h.G.turnNo = 1; ok(T.rentBase(h.G, X) === 0 && T.rentFor(h.G, X, 0) === 0, `${W} a plagued property: rent 0 even when hot`); let st = throwAt(h, 0, D, XF);
+    ok(st.some(x => x.k === 'norent') && sk(st, 'cuucung').filter(x => x.outcome === 'effect').map(x => x.gain).join() === '0' && !h.S.wards[X], `${W} plague on a hot square: no rent, the mark is used up with gain 0`);
+    h = mkw({ chars: { 0: 'fairy', 1: 'gambler', 2: 'boss' } }); wardIt(h); h.rng.queue.proc = [0]; eq(rentOf(throwAt(h, 0, D, XF)), hotFairy * 2, `${W} owner side (Thần Bài x2) applies to the raised rent`);
+    // 4d. a sealed owner's mark still acts; an owner that went bankrupt / lost the square: nothing (pinned in tycoon_skills_rent.js)
+    h = mkw(); wardIt(h); mark(h, 1, { id: 'seal', by: 2, untilRound: 99 }); eq(rentOf(throwAt(h, 0, D, XF)), hotFairy, `${W} a sealed owner's hot mark still acts`);
+    // 4e. Team: a teammate's property is no rent at all (the mark is not used up); a foe's mark acts in Team Mode
     const tm = mk(T, { n: 4, mode: 'team', picks: [null, null, null, null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss', 3: 'boss' } });
     const mate = [1, 2, 3].find(x => T.teamOf(tm.G, x) === T.teamOf(tm.G, 0)), foe = [1, 2, 3].find(x => T.teamOf(tm.G, x) !== T.teamOf(tm.G, 0));
-    own(tm, X, foe, 4); tm.S.wards[X] = { owner: foe, until: 99 }; tm.G.pl[0].cash = 4000; eq(rentOf(throwAt(tm, 0, D, XF)), T.rentBase(tm.G, X), `${W} Team: a foe's ward acts`);
-    // 4f. Cửu Chuyển after the warded rent is computed on the amount really charged
+    own(tm, X, foe, 4); tm.S.wards[X] = { owner: foe }; tm.G.pl[0].cash = 4000; eq(rentOf(throwAt(tm, 0, D, XF)), hotFairy, `${W} Team: a foe's hot mark acts`);
+    // 4f. Cửu Chuyển after the raised rent is computed on the amount really charged
     const low = load(board, { skills: { kimdan: { params: { minPaymentV0: 0.01 } } } });
     h = mk(low, { picks: [['kimdan', 'bequan'], WD, null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss' } }); own(h, X, 1, 4); wardIt(h); h.G.pl[0].cash = 4000;
     st = throwAt(h, 0, D, XF); const kd = sk(st, 'kimdan')[0];
-    ok(!!kd && rentOf(st) === base, `${W} Cửu Chuyển still refunds after a warded rent`);
-    // 4g. placement: own non-mortgaged property only; laps; uses; may share a square with a trap; sealed user refused
+    ok(!!kd && rentOf(st) === hotFairy, `${W} Cửu Chuyển still refunds after a raised rent`);
+    // 4g. placement: own non-mortgaged property only; uses; may share a square with a trap; sealed user refused; no `until`
     h = mk(T, { picks: [WD.concat(), null, null] }); h.G.pl[0].laps = 3; h.S.pl[0].laps = 3; own(h, A, 0, 1);
-    accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} ward`); eq(h.S.wards[A], { owner: 0, until: 4 }, `${W} the ward ends at lap 3 + 1`);
-    refused(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} one use per match`);
-    h = mk(T, { picks: [['diavong', 'cuucung'], null, null] }); own(h, A, 0, 1); accepts(h, 0, { t: 'skill', id: 'diavong', i: A }, `${W} trap`); accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} a ward may share the square of a trap`);
-    const T2 = load(board, { skills: { cuucung: { params: { uses: 2, laps: 2 } } } });
-    h = mk(T2, { picks: [WD, null, null] }); own(h, A, 0, 1); own(h, B, 0, 1); accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} uses 2`); refused(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} one ward per square`);
-    accepts(h, 0, { t: 'skill', id: 'cuucung', i: B }, `${W} uses 2: another square`); eq(h.S.wards[B].until, 2, `${W} laps 2`);
+    accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} hot`); eq(h.S.wards[A], { owner: 0 }, `${W} the mark has no end by laps`);
+    refused(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} one use until the charge returns`);
+    h = mk(T, { picks: [['diavong', 'cuucung'], null, null] }); own(h, A, 0, 1); accepts(h, 0, { t: 'skill', id: 'diavong', i: A }, `${W} trap`); accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} a hot mark may share the square of a trap`);
+    const T2 = load(board, { skills: { cuucung: { params: { uses: 2 } } } });
+    h = mk(T2, { picks: [WD, null, null] }); own(h, A, 0, 1); own(h, B, 0, 1); accepts(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} uses 2`); refused(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} the same square twice is refused`);
+    const n2 = h.log.length; accepts(h, 0, { t: 'skill', id: 'cuucung', i: B }, `${W} uses 2: another square moves the mark`); ok(!h.S.wards[A] && h.S.wards[B] && h.S.wards[B].owner === 0 && Object.keys(h.S.wards).length === 1, `${W} re-aiming: the old mark is cleared, one mark per owner`);
+    eq(sk(h.log.slice(n2).flatMap(x => x.steps || [])).map(x => [x.outcome, x.what, x.i, x.why]), [['use', undefined, B, undefined], ['end', 'hot', A, 'moved']], `${W} re-aiming: use step then end (moved) of the old square`);
     h = mk(T, { picks: [WD, null, null] }); own(h, A, 0, 1); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); refused(h, 0, { t: 'skill', id: 'cuucung', i: A }, `${W} sealed user`);
-    // 4h. the warded rent that the payer cannot pay goes to debt with the FULL amount, and the sale value stays the normal one
-    h = mkw(); wardIt(h); h.G.pl[0].cash = 10; own(h, A, 0, 3); st = throwAt(h, 0, D, XF);
-    ok(h.G.step === 'debt' && h.G.debt.amt === base, `${W} debt of the full rent ${base}: ${JSON.stringify(h.G.debt)}`);
+    // 4h. the raised rent that the payer cannot pay goes to debt with the raised amount, and the sale value stays the normal one
+    h = mkw({ chars: { 0: 'boss', 1: 'boss', 2: 'boss' } }); wardIt(h); h.G.pl[0].cash = 10; own(h, A, 0, 3); st = throwAt(h, 0, D, XF);
+    ok(h.G.step === 'debt' && h.G.debt.amt === hotPlain, `${W} debt of the raised rent ${hotPlain}: ${JSON.stringify(h.G.debt)}`);
     ok(SQ_OK(st), `${W} step vocabulary (21)`);
   }
 }

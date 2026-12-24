@@ -25,7 +25,7 @@
 // money-pure (a commit made only of skill steps changed the cash differently from its money fields), money-10 (skill money not a multiple of 10),
 // limit (uses over the limit of the skill: match / lap / group, once per turn for a replace-the-roll skill), picks (picks changed), mark (a mark over its maximum, expired
 // but still there, or longer than its parameters), sealed-use (a sealed seat used a skill), locked-buy (a locked seat bought / built / took over), orphan (a trap or ward
-// whose owner no longer owns the square or is out), trap-expired, fullsale (the fullSale mark outside its debt step), tele-use (use steps and use telemetry differ),
+// whose owner no longer owns the square or is out), trap-expired, hot-end / hot-kept / hot-lost / hot-new / hot-state (Sốt Đất: a mark leaves only with an end step; a foe's stop uses it up, nothing else does; a new mark has its use step; no `until`, one per owner, never on a mortgaged square), fullsale (the fullSale mark outside its debt step), tele-use (use steps and use telemetry differ),
 // money-ledger (an amount a step declares, skill money or a sale, was not written to that player's cash in the commit, to the unit), stuck (more commits / time than allowed),
 // window (an active skill used outside its window / step / first-roll rule, Ngục Trung without leaving Côn Đảo), target (a skill aimed at a non-foe), semantic (Súc Địa moved
 // another number of squares than asked, Di Hình did not swap the squares, Diệu Thủ did not move exactly its cards, a sale paid another price than 50 % / the fullSale rate).
@@ -204,7 +204,12 @@ function playGame(cfg, index, hooks = {}) {
       const gr = T.GROUPS[st.n];
       if (!gr || st.g !== st.n || st.color !== gr.color || st.gname !== gr.name) bad('semantic', `nhatban step without its group (g / color / gname): ${JSON.stringify(st)}, seq ${G.seq}`);
     }
-    if (st.id === 'cuucung' && st.what === 'ward' && (!Array.isArray(st.void) || st.void.some(x => !['free', 'half', 'charm', 'fairy', 'tourist'].includes(x)) || !(st.gain > 0))) bad('semantic', `ward step without void / gain: ${JSON.stringify(st)}, seq ${G.seq}`);
+    if (st.id === 'cuucung' && st.outcome === 'effect' && st.what !== 'recharge') { // ENG-4 Sốt Đất: the effect step = a foe stopped on the hot square and the mark is used up
+      const pp = REG.byId.cuucung.params;
+      if (st.what !== 'hot' || Math.abs(st.mult - (1 + pp.rentUp)) > 1e-9 || !Number.isInteger(st.gain) || st.gain < 0 || !Array.isArray(st.eased) || st.eased.some(x => !['free', 'half', 'charm', 'fairy', 'tourist'].includes(x)) || (pp.ticketKeep >= 1 && st.eased.length) || !T.isFoe(G, st.s, st.on)) bad('semantic', `hot effect step is malformed (mult / gain / eased / on must be a foe): ${JSON.stringify(st)}, seq ${G.seq}`);
+      if (st.gain === 0 && !steps.some(x => (x.k === 'norent' || x.k === 'useFree' || x.k === 'charmFree') && x.i === st.i)) bad('semantic', `hot effect with gain 0 although the foe paid a rent: ${JSON.stringify(st)}, seq ${G.seq}`);
+      if (!steps.some(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'end' && x.what === 'hot' && x.why === 'used' && x.i === st.i)) bad('semantic', `hot effect without its end step (why used): ${JSON.stringify(st)}, seq ${G.seq}`);
+    }
   }
   function check(ev, G) {
     if (++commits > cfg.maxCommits || Date.now() - tStart > cfg.maxMs) { const e = new Error(`stuck: ${commits} commits, ${Date.now() - tStart} ms, round ${G.round}, step ${G.step}`); e.stuck = true; throw e; } // a broken limit must not hang the run
@@ -341,16 +346,36 @@ function playGame(cfg, index, hooks = {}) {
         }
       }
     }
+    // ENG-4 Sốt Đất: the hot marks of the previous commit against this one. A mark may only go with an 'end' step of its square, the foe's stop on a square whose owner is unchanged
+    // uses it up (and exactly then: an ally, the owner or a pass-through never does), a new mark comes with a 'use' step of its owner on his own square
+    if (snap) {
+      const ends = steps.filter(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'end' && x.what === 'hot'), uses = steps.filter(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'use');
+      for (const sq of Object.keys(snap.wards)) {
+        const e = snap.wards[sq], now = S.wards[sq], still = !!now && now.owner === e.owner, ownerSame = snap.props[sq].owner === e.owner && G.props[sq].owner === e.owner;
+        const hit = steps.some(x => ((x.k === 'pay' || x.k === 'debt') && x.why === 'rent' && x.i === Number(sq) && x.to === e.owner) || (x.k === 'norent' && x.i === Number(sq) && !x.ally && x.o === e.owner) || ((x.k === 'useFree' || x.k === 'charmFree') && x.i === Number(sq) && x.o === e.owner) || (x.k === 'pull' && x.i === Number(sq) && x.s === e.owner));
+        const eff = steps.some(x => x.k === 'skill' && x.id === 'cuucung' && x.outcome === 'effect' && x.what === 'hot' && x.i === Number(sq));
+        if (!still && !ends.some(x => x.i === Number(sq))) bad('hot-end', `hot mark of seat ${e.owner} on ${sq} vanished without an end step, seq ${G.seq}`);
+        if (ownerSame && !G.props[sq].mort && !ends.some(x => x.i === Number(sq) && x.why !== 'used')) {
+          if (hit && still) bad('hot-kept', `a foe stopped on the hot square ${sq} and the mark is still there, seq ${G.seq}`);
+          if (hit && !eff) bad('hot-kept', `a foe stopped on the hot square ${sq} without the effect step, seq ${G.seq}`);
+          if (!hit && !still) bad('hot-lost', `the hot mark on ${sq} went although no foe stopped there (an ally, the owner or a pass-through must not use it), seq ${G.seq}`);
+        }
+      }
+      for (const sq of Object.keys(S.wards)) if (!snap.wards[sq] || snap.wards[sq].owner !== S.wards[sq].owner) {
+        if (!uses.some(x => x.i === Number(sq) && x.s === S.wards[sq].owner)) bad('hot-new', `a hot mark on ${sq} appeared without a use step of its owner, seq ${G.seq}`);
+      }
+    }
     ledger.length = 0;
     snap = { turn: G.turn, step: G.step, ticket: !!(G.step === 'pick' && G.pick && !G.again && G.doubles === 0 && (G.pick.kind === 'bus' || G.pick.kind === 'fly')), again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
-      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))) };
+      props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner, mort: !!p.mort } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))), wards: JSON.parse(JSON.stringify(S.wards)) };
     // traps and wards
     for (const [table, kind, id] of [['traps', 'trap', 'diavong'], ['wards', 'ward', 'cuucung']]) {
       for (const sq of Object.keys(S[table])) {
         const e = S[table][sq], o = G.pl[e.owner], p = G.props[sq];
         if (!p || p.owner !== e.owner || !o || o.out) bad('orphan', `${kind} on ${sq} of seat ${e.owner} (square owner ${p ? p.owner : '?'}, out ${o ? o.out : '?'}, seq ${G.seq})`);
         const laps = S.pl[e.owner] ? S.pl[e.owner].laps : 0;
-        if (!(e.until > laps) || e.until - laps > REG.byId[id].params.laps) bad('trap-expired', `${kind} on ${sq}: until lap ${e.until}, owner at lap ${laps}`);
+        if (kind === 'trap' && (!(e.until > laps) || e.until - laps > REG.byId[id].params.laps)) bad('trap-expired', `${kind} on ${sq}: until lap ${e.until}, owner at lap ${laps}`);
+        if (kind === 'ward' && ('until' in e || p.mort || Object.keys(S.wards).filter(q => S.wards[q].owner === e.owner).length > 1)) bad('hot-state', `hot mark on ${sq} of seat ${e.owner}: until ${e.until}, mortgaged ${!!p.mort}, or more than one mark of the owner`);
       }
     }
     // a locked seat does not buy, build, buy a tour or take over

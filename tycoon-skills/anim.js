@@ -55,7 +55,7 @@
     dinhthan:  E('mark-on-token', { use: 'Đóng băng', effect: 'Mất lượt: đóng băng', end: 'Tan băng' }),
     phongan:   E('mark-on-token', { use: 'Khóa kỹ năng', end: st => 'Hết khóa kỹ năng' + (st.why === 'lap' ? ' (qua Xuất phát)' : '') }),
     cankhon:   E('mirror',        { use: 'Dựng gương' }),
-    cuucung:   E('square-marker', { use: 'Đặt Miễn Trả Giá', effect: 'Trả đủ giá', end: (st, o) => 'Miễn Trả Giá ' + (END_WHY[st.why] || 'biến mất') }),
+    cuucung:   E('square-marker', { use: 'Đặt Sốt Đất', effect: st => (st.what === 'hot' && st.mult > 1 ? 'Sốt Đất: phí thuê +' + Math.round((st.mult - 1) * 100) + '%' : 'Trả đủ giá'), end: (st, o) => 'Sốt Đất ' + (HOT_WHY[st.why] || END_WHY[st.why] || 'biến mất') }), // ENG-4: Sốt Đất (was Miễn Trả Giá; the old `ward` steps are still read)
     tamlinh:   E('passive-money', { effect: (st, o) => 'Chia lộc: ' + obj(o, st.on) + ' nhận +' + money(gain(st)) }),
     songlong:  E('shield',        { use: 'Dựng khiên' }),
     dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
@@ -69,6 +69,7 @@
     return st.what === 'partial' ? ' (thiếu một ô của nhóm' + grp + ')' : st.what === 'again' ? ' (lại gom đủ nhóm' + grp + ')' : ' (nhóm' + grp + ' đủ bộ)';
   };
   const LOCK_MODE = { buy: 'Bị khóa: không được mua', upgrade: 'Bị khóa: không được nâng cấp', hack: 'Bị khóa: không được hack', takeover: 'Bị khóa: không được thâu tóm', tour: 'Bị khóa: không được mua điểm du lịch', start: 'Bị khóa đầu tư' };
+  const HOT_WHY = { used: 'đã dùng (có người dừng)', moved: 'chuyển sang ô khác', mortgage: 'tan (ô bị thế chấp)' }; // ENG-4: the extra reasons a hot square ends
   const END_WHY = { owner: 'đổi chủ nên tan', bankrupt: 'tan (chủ phá sản)', lap: 'hết hạn', round: 'hết hạn', turn: 'hết hạn' };
   const obj = (o, s) => { const w = (o && o.who ? o.who(s) : s === undefined || s === null ? '' : 'người ' + (s + 1)) || ''; return w === 'Bạn' ? 'bạn' : w; };
   const subj = (o, s) => (o && o.who ? o.who(s) : s === undefined || s === null ? 'Ai đó' : 'Người ' + (s + 1)) || '';
@@ -153,12 +154,16 @@
       if (id === 'mailo' || id === 'dongsinh') { const neg = P.money.find(e => e[1] < 0), pos = P.money.find(e => e[1] > 0); if (neg) P.actor = neg[0]; if (pos) P.target = pos[0]; }
       if (id === 'dongsinh' && P.money.length) P.fx = 'flow';
     } else if (out === 'end') {
-      if (what === 'trap' || what === 'ward') P.fx = 'dissolve';
+      if (what === 'trap' || what === 'ward' || what === 'hot') P.fx = 'dissolve';
       else if (what === 'seal' || what === 'zen' || what === 'lock' || what === 'freeze') P.fx = 'unmark';
       else P.fx = 'note';
       P.target = P.actor;
     }
     P.label = known ? TABLE[id].label(st, o) : generic(st, o);
+    if (out === 'effect' && id === 'cuucung' && what === 'hot') { // ENG-4 Sốt Đất: the stopper pays more; one stamp per ticket / discount that only worked in part (`eased`)
+      P.tone = 'bad'; P.gain = st.gain > 0 ? st.gain : 0; P.hot = st.mult > 1 ? Math.round((st.mult - 1) * 100) : 0;
+      if (Array.isArray(st.eased) && st.eased.length) P.stamps = st.eased.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'GIẢM HIỆU LỰC', what: VOID_NAME[k] }));
+    }
     if (out === 'effect' && id === 'cuucung' && what === 'ward' && Array.isArray(st.void) && st.void.length) { // Miễn Trả Giá cancelled something: one "VÔ HIỆU" stamp per item, bad news for the payer
       P.stamps = st.void.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'VÔ HIỆU', what: VOID_NAME[k] }));
       P.kept = st.void.some(k => k === 'free' || k === 'half'); P.tone = 'bad'; P.gain = st.gain > 0 ? st.gain : 0;
@@ -195,6 +200,7 @@
         case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
         case 'tauhoa': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả thuê tăng ×${num(par('tauhoa', 'rentMult', 1.2))}`;
         case 'cuucung': {
+          if (st.what === 'hot') return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả phí thuê` + (P.hot ? ` +${P.hot}%` : ' cao hơn') + (P.gain ? ` (thêm ${money(P.gain)})` : '') + (P.stamps && P.stamps.length ? `; chỉ còn một phần tác dụng: ${P.stamps.map(x => x.what).join(', ')}` : '');
           if (!P.stamps || !P.stamps.length) return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} phải trả đủ giá`;
           return `${nm} của ${subj(o, st.s)}: vô hiệu ${P.stamps.map(x => x.what).join(', ')}, ${obj(o, st.on)} phải trả đủ giá` + (P.gain ? ` (thêm ${money(P.gain)})` : '') + (P.kept ? ', vé được giữ lại' : '');
         }
@@ -256,7 +262,7 @@
     fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn', until: 'hết khoản nợ này' }),
     salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt', until: 'sau lần nhận lương kế tiếp' }),
   });
-  const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '◎', text: 'MIỄN' } });
+  const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '◎', text: 'SỐT' } });
   const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
 
   const emptyView = () => ({ marks: [], traps: {}, wards: {} });
@@ -325,7 +331,7 @@
       else if (id === 'dinhthan' && st.what === 'frozen' && !truthHas(s, 'freeze')) dropMark(V, s, 'freeze');
     } else if (out === 'end') {
       if (st.what === 'trap' && Number.isInteger(st.i)) delete V.traps[st.i];
-      else if (st.what === 'ward' && Number.isInteger(st.i)) delete V.wards[st.i];
+      else if ((st.what === 'ward' || st.what === 'hot') && Number.isInteger(st.i)) delete V.wards[st.i];
       else if (MARKS[st.what]) dropMark(V, s, st.what);
     }
     return V;
@@ -354,7 +360,7 @@
       else if (id === 'dinhthan' && st.what === 'frozen') addMark(V, s, 'freeze');
     } else if (out === 'end') {
       if (st.what === 'trap' && Number.isInteger(st.i)) V.traps[st.i] = { owner: s };
-      else if (st.what === 'ward' && Number.isInteger(st.i)) V.wards[st.i] = { owner: s };
+      else if ((st.what === 'ward' || st.what === 'hot') && Number.isInteger(st.i)) V.wards[st.i] = { owner: s };
       else if (MARKS[st.what]) addMark(V, s, st.what);
     }
     return V;
@@ -405,8 +411,8 @@
     const q = SQUARE_KINDS[kind];
     if (!q) return '';
     let left = '';
-    try { const P = S.pl[e.owner], f = S[kind === 'trap' ? 'traps' : 'wards'][i]; if (f && P) { const k = Math.max(1, f.until - P.laps); left = `, còn ${k} vòng (tới khi chủ qua Xuất phát)`; } } catch (er) { left = ''; }
-    return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ dừng ở đây phải trả đủ giá'}${left}`;
+    try { const P = S.pl[e.owner], f = S[kind === 'trap' ? 'traps' : 'wards'][i]; if (f && P && Number.isFinite(f.until)) { const k = Math.max(1, f.until - P.laps); left = `, còn ${k} vòng (tới khi chủ qua Xuất phát)`; } } catch (er) { left = ''; }
+    return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ đầu tiên dừng ở đây trả phí thuê cao hơn, rồi hết'}${left}`;
   }
 
   return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };

@@ -121,6 +121,9 @@ const t0 = Date.now();
   inject('fullsale', (ev, G) => { if (G.step !== 'debt') G.skills.pl[0].fx.push({ id: 'fullSale', extra: 0 }); });
   inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.traps[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
   inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.wards[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
+  inject('hot-new', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) G.skills.wards[sq] = { owner: 0 }; }); // a hot mark with no use step
+  inject('hot-state', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) G.skills.wards[sq] = { owner: 0, until: 9 }; }); // a hot mark with an `until`
+  inject('hot-lost', (ev, G) => { const S = G.skills; if (!G.__hot) { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) { S.wards[sq] = { owner: 0 }; G.__hot = sq; } } else if (S.wards[G.__hot]) { delete S.wards[G.__hot]; } }); // a mark that goes with no end step
   inject('trap-expired', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0 || G.props[i].owner === 1 || G.props[i].owner === 2); const o = G.props[sq].owner; G.skills.traps[sq] = { owner: o, until: G.skills.pl[o].laps }; }, 60);
   const money = (code, steps) => inject(code, ev => { ev.steps = (ev.steps || []).concat(steps); });
   money('money-sum', [{ k: 'skill', id: 'mailo', s: 0, outcome: 'effect', by: 1, i: 1, money: [[0, -10], [1, 20]] }]);
@@ -134,7 +137,7 @@ const t0 = Date.now();
   money('semantic', [{ k: 'skill', id: 'dinhthan', s: 0, outcome: 'effect', what: 'frozen', by: 1 }]); // frozen without left
   money('semantic', [{ k: 'skill', id: 'thienhang', s: 0, outcome: 'effect', what: 'bonus', money: [[0, 30]] }]); // Lộc Trời without base / bonus / src
   money('semantic', [{ k: 'skill', id: 'nhatban', s: 0, outcome: 'effect', what: 'partial', n: 0, money: [[0, 40]] }]); // Sưu Tầm without g / color / gname
-  money('semantic', [{ k: 'skill', id: 'cuucung', s: 0, outcome: 'effect', what: 'ward', on: 1, i: 1 }]); // ward without void / gain
+  money('semantic', [{ k: 'skill', id: 'cuucung', s: 0, outcome: 'effect', what: 'hot', on: 1, i: 1 }]); // hot effect without mult / gain / eased (and without its end step)
   money('semantic', [{ k: 'skill', id: 'kimdan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of a seat that is not sealed
   money('semantic', [{ k: 'skill', id: 'bequan', s: 0, outcome: 'blocked', what: 'locked', by: 1 }]); // locked step of an active skill
   // locked steps of a sealed seat (seal pushed in the first fault call): twice in one commit, and for a skill that is used up (§3.5: one per commit, used up says nothing)

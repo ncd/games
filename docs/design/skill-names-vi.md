@@ -31,7 +31,7 @@
 | 18 | `dinhthan` | Định Thân Pháp | Đóng Băng | A foe cannot roll or move on their next turn |
 | 19 | `phongan` | Phong Ấn Thần Thông | Khóa Kỹ Năng | A foe's skills are sealed until they pass Start (or 3 rounds) |
 | 20 | `cankhon` | Càn Khôn Kính | Phản Đòn | The next single-target attack on you is turned back on the attacker |
-| 21 | `cuucung` | Cửu Cung Trận | Miễn Trả Giá | For one lap, foes on your property pay full rent (no tickets, no discounts) |
+| 21 | `cuucung` | Cửu Cung Trận | Sốt Đất | Heat up one of your properties: the next foe who stops there pays +50% rent (discounts and tickets work at half strength); ends when a foe stops there or when you use it again |
 | 22 | `tamlinh` | Tâm Linh Tương Thông | Chia Lộc | Team: the bank pays your teammate 5% of the rent you receive |
 | 23 | `songlong` | Song Long Hợp Bích | Khiên Đồng Đội | Team: both members get one shield |
 | 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |

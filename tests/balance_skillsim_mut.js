@@ -36,6 +36,12 @@ const M = [
   ['tamlinh-extra', E, "G.pl[mate].cash += part; tele('tamlinh'", "G.pl[mate].cash += part + 10; tele('tamlinh'", true],
   // ENG-2: the 'roll' window at the ticket pick must leave out the skills that replace the roll / the move (the audit reports a 'window' violation)
   ['ticket-pick-opens-replacers', E, "return !!(d && !changesDice(d)); // before the ticket pick", "return true; // before the ticket pick", true, 600],
+  // ENG-4 Sốt Đất: the mark is used up by a foe's stop and by nothing else, moves with a new use, and goes with the mortgage (audits hot-kept / hot-lost / hot-state / hot-end)
+  ['hot-not-consumed', E, "SK.removeWard(S, i); tele('cuucung', hot.owner, 'trigger', gain);", "tele('cuucung', hot.owner, 'trigger', gain);", true, 1500],
+  ['hot-ally-consumes', E, "steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); cure();", "steps.push({ k: 'norent', s, i, o: p.owner, ally: true }); cure(); if (sk(G)) SK.removeWard(sk(G), i);", true, 1500],
+  ['hot-surcharge-missing', E, "(hot ? 1 + REG.byId.cuucung.params.rentUp : 1)); };", "1); };", true, 1500],
+  ['hot-reaim-keeps-old', E, "if (id === 'cuucung') movedSq = SK.removeWardsOf(S, s);", "", true, 1500],
+  ['hot-mortgage-keeps', E, "if (S && SK.removeWard(S, i)) steps.push(skillStep('cuucung', s, 'end', { what: 'hot', i, why: 'mortgage' }));", "", true, 1500],
   ['hoathach-extra', E, "G.pl[s].cash += amt;\n  tele('hoathach'", "G.pl[s].cash += amt + 10;\n  tele('hoathach'", true],
   ['dihinh-target-not-moved', E, "V.pos = to;\n    steps.push({ k: 'move'", "steps.push({ k: 'move'", true],
   ['dieuthu-card-dup', E, "G.pl[a.target].hold[a.opt] -= n; G.pl[s].hold[a.opt] += n;", "G.pl[s].hold[a.opt] += n;", true],
