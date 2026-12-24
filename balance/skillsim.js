@@ -40,7 +40,7 @@ const Policies = require('./policies.js');
 
 const ALL_BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 const ALL_POLICIES = ['builtin', 'strategic', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team'];
-const BASE_OPTS = { mortOn: true, aucOn: true, loanOn: true };
+const BASE_OPTS = require('./simulate.js').DEFAULT_OPTS; // the Lab defaults (one definition)
 // skills that attack or defend: a share of the games picks only from them, so mirror / shield / wasted-mark cases happen often enough
 const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 'dieuthu', 'cankhon', 'songlong', 'bequan', 'diavong', 'cuucung'];
 // skill money (steps with a `money` field): who may carry it and how it adds up. create = bank money (all entries > 0), transfer = between players (sums to 0),

@@ -12,7 +12,11 @@
 //   --chars <a,b,..>    characters of the first seats (ids of CHARS), the rest are drawn by the rules      default none
 //   --max-round <n>     round limit of a game                                                              default 25
 //   --cash <luck|double|…>  starting cash mode of freshGame                                                default luck
-//   --opts <json>       freshGame options, e.g. '{"noEv":true}'                          default {"mortOn":true,"aucOn":true,"loanOn":true}
+//   --opts <json>       freshGame options, e.g. '{"mode":"team"}'. The keys you give are MERGED over the defaults {"mortOn":true,"aucOn":true,"loanOn":true}
+//                       (so '{"mode":"team"}' keeps mortgage / auction / loan); switch a default off by naming it: '{"mortOn":false}'
+//   --opts-replace      use --opts exactly as given, without the defaults (the behaviour before 2026-12-24; needed to resume a run dir made that way)
+//                       The manifest keeps cfg.opts (the effective options), optsDefaults and optsRule ("merge" | "replace"). The config hash does not contain the options
+//                       (the settings check of a resume does): a run dir made with the old replace rule is refused with a message that names --opts-replace.
 //                       "mode": "team" plays Team Mode (4 / 6 / 8 players, one table size per run; records then carry teams / winTeam / teamWorth).
 //                       "skills": true | { "picks": "random" | "none" } switches the optional skills on (the built-in computer never uses one yet, S3); the
 //                       effective skill params then count in the config hash (manifest skillsHash / skillsEffective), skills off keeps the old hash
@@ -44,8 +48,35 @@ const { overridesOf, validateCandidate } = require('./validate.js');
 
 const ROOT = path.join(__dirname, '..');
 const BOARDS = ['tycoon', 'tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
-const DEFAULT_OPTS = { mortOn: true, aucOn: true, loanOn: true };
+const DEFAULT_OPTS = Object.freeze({ mortOn: true, aucOn: true, loanOn: true });
 const MANIFEST = 'manifest.json', GAMES = 'games.jsonl';
+
+
+// ── options (freshGame) ──
+// The one rule of every Lab tool (simulate, compare, bots, skillreport): the keys a user gives are merged over DEFAULT_OPTS; `replace` uses them as given.
+// parseOpts: CLI string / object / undefined → plain object (or null when nothing was given). resolveOpts → { opts (effective), given, replace }.
+function parseOpts(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  let v = raw;
+  if (typeof raw === 'string') { try { v = JSON.parse(raw); } catch (e) { throw new Error(`--opts must be a JSON object (${e.message})`); } }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('--opts must be a JSON object, e.g. \'{"mode":"team"}\'');
+  for (const k of Object.keys(DEFAULT_OPTS)) if (k in v && typeof v[k] !== 'boolean') throw new Error(`--opts: "${k}" must be true or false (got ${JSON.stringify(v[k])})`);
+  return Object.assign({}, v);
+}
+// Options are equal whatever the order of their keys: the stored order (defaults first, then the keys given) is kept as it is, so run dirs made before stay
+// resumable; only the comparison is canonical. sameCfg = the settings check of a resume.
+const canon = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v);
+const sameOpts = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+const sameCfg = (a, b) => !!a && !!b && JSON.stringify(Object.assign({}, a, { opts: canon(a.opts) })) === JSON.stringify(Object.assign({}, b, { opts: canon(b.opts) }));
+const isFlag = v => v === true || v === 'true' || v === '1';
+function resolveOpts(raw, replace = false) {
+  const given = parseOpts(raw), rep = isFlag(replace);
+  return { given, replace: rep, opts: rep ? (given || Object.assign({}, DEFAULT_OPTS)) : Object.assign({}, DEFAULT_OPTS, given) };
+}
+// resume message when the stored options are what the OLD rule (replace) made of the options now given
+function optsHint(storedOpts, given) {
+  return given && sameOpts(storedOpts, given) ? ` The run dir was made when --opts replaced the defaults (options ${JSON.stringify(storedOpts)} without mortOn / aucOn / loanOn); to continue it use --opts-replace with the same --opts, otherwise start a new --run-id.` : '';
+}
 
 // ── seeds ──
 // Per-game seed: 32-bit hash of "<base>/<index>", so game i of a run is replayable alone and does not depend on the others.
@@ -113,6 +144,7 @@ function parseArgs(argv) {
     if (!m) throw new Error('unexpected argument: ' + argv[i]);
     if (m[2] !== undefined) a[m[1]] = m[2];
     else if (m[1] === 'help') a.help = true;
+    else if (/(^|-)opts-replace$/.test(m[1])) a[m[1]] = true; // flag without a value
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) a[m[1]] = argv[++i];
     else throw new Error('missing value for --' + m[1]);
   }
@@ -144,7 +176,7 @@ function normalize(o) {
   for (const c of chars) if (!known.has(c)) throw new Error(`--chars: unknown character "${c}" (known: ${[...known].join(', ')})`);
   if (new Set(chars).size !== chars.length) throw new Error('--chars: a character is listed twice');
   if (chars.length > players[0]) throw new Error('--chars lists more characters than the smallest player count');
-  const opts = typeof o.opts === 'string' ? JSON.parse(o.opts) : (o.opts || DEFAULT_OPTS);
+  const ro = resolveOpts(o.opts, o.optsReplace ?? o['opts-replace']), opts = ro.opts;
   if (opts.mode === 'team') { // Team Mode: teams of 2 (4 / 6 / 8 players, the square board 4), a player range cannot hold an odd count
     const sizes = T.TEAM_SIZES || [];
     for (let n = players[0]; n <= players[1]; n++) if (!sizes.includes(n)) throw new Error(`Team Mode on ${board} needs ${sizes.join(' / ')} players (got ${pl}); play one table size per run`);
@@ -155,7 +187,7 @@ function normalize(o) {
   if (!/^[\w.-]+$/.test(runId)) throw new Error('--run-id may only contain letters, digits, _ . -');
   const outDir = path.resolve(o.out || path.join(ROOT, 'balance', 'runs'));
   const w = o.workers === undefined ? Math.max(1, (os.availableParallelism ? os.availableParallelism() : os.cpus().length) - 1) : int(o.workers, 'workers', 0);
-  return { cfg, T, games: int(o.games ?? 100, 'games', 1), workers: w, runDir: path.join(outDir, runId), runId };
+  return { cfg, T, optsInfo: { given: ro.given, replace: ro.replace }, games: int(o.games ?? 100, 'games', 1), workers: w, runDir: path.join(outDir, runId), runId };
 }
 
 // ── files ──
@@ -219,13 +251,13 @@ function playAll(T, cfg, pending, workers, onResult) {
 
 // ── run ──
 async function simulate(o, log = () => {}) {
-  const { cfg, T, games, workers, runDir, runId } = normalize(o);
+  const { cfg, T, optsInfo, games, workers, runDir, runId } = normalize(o);
   const mf = path.join(runDir, MANIFEST), gf = path.join(runDir, GAMES);
   const eHash = engineHash(cfg.board, cfg), bHash = balanceHash(T), sOn = skillsOn(cfg) && !!T.SKILLS, configHash = configHashOf(cfg, T);
   let manifest = null;
   if (fs.existsSync(mf)) {
     manifest = readJson(mf);
-    if (!same(manifest.cfg, cfg)) throw new Error(`${runDir} exists with other settings; use another --run-id (settings differ: ${Object.keys(cfg).filter(k => !same(manifest.cfg[k], cfg[k])).join(', ')})`);
+    if (!sameCfg(manifest.cfg, cfg)) throw new Error(`${runDir} exists with other settings; use another --run-id (settings differ: ${Object.keys(cfg).filter(k => (k === 'opts' ? !sameOpts(manifest.cfg[k], cfg[k]) : !same(manifest.cfg[k], cfg[k]))).join(', ')}).${sameOpts(manifest.cfg.opts, cfg.opts) ? '' : optsHint(manifest.cfg.opts, optsInfo.given)}`);
     if (manifest.configHash !== configHash) throw new Error(`${runDir} was played with another engine or balance (config ${manifest.configHash}, now ${configHash}); use another --run-id`);
   } else if (fs.existsSync(gf)) throw new Error(`${gf} exists without a manifest; use another --run-id`);
   fs.mkdirSync(runDir, { recursive: true });
@@ -233,7 +265,7 @@ async function simulate(o, log = () => {}) {
   const pending = []; for (let i = 0; i < games; i++) if (!done.has(i)) pending.push(i);
   const t0 = Date.now(), session = { startedAt: new Date(t0).toISOString(), workers: Math.min(workers, pending.length) || 0, played: pending.length };
   const save = (status, extra) => {
-    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, balanceEffective: T.BAL, ...(sOn ? { skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS) } : {}), ...(playsPerSeat(cfg, T) ? { playsPerSeat: true } : {}), git: gitInfo(), node: process.version }, { status, games }, extra);
+    const m = Object.assign({}, first || { runId, createdAt: session.startedAt, cfg, configHash, engineHash: eHash, balanceHash: bHash, optsDefaults: DEFAULT_OPTS, optsRule: optsInfo.replace ? 'replace' : 'merge', balanceEffective: T.BAL, ...(sOn ? { skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS) } : {}), ...(playsPerSeat(cfg, T) ? { playsPerSeat: true } : {}), git: gitInfo(), node: process.version }, { status, games }, extra);
     m.sessions = prevSessions.concat(session); // one entry per invocation of the run (resumes add one)
     fs.writeFileSync(mf + '.tmp', JSON.stringify(m, null, 2) + '\n'); fs.renameSync(mf + '.tmp', mf);
     return m;
@@ -292,4 +324,4 @@ async function main(argv) {
 
 if (require.main === module && isMainThread) main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error('error: ' + e.message); process.exit(2); });
 
-module.exports = { simulate, replay, gameSeed, loadGames, loadEngine, normalize, parseArgs, engineHash, balanceHash, skillsHash, skillsEffective, configHashOf };
+module.exports = { DEFAULT_OPTS, parseOpts, resolveOpts, optsHint, sameOpts, sameCfg, simulate, replay, gameSeed, loadGames, loadEngine, normalize, parseArgs, engineHash, balanceHash, skillsHash, skillsEffective, configHashOf };

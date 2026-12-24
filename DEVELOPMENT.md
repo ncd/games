@@ -129,7 +129,14 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   order: seed, winner, how, round, turns, hash, characters, bankrupt seats `out`, step counts; not the full `G`) and `manifest.json`
   (settings, engine and balance hashes, git commit, counts, timings of each session). Running again with the
   same `--run-id` skips finished games and appends the rest (other settings or engine: refused).
-  `--balance file.json` plays with balance overrides. Replay one game and check its hash:
+  `--balance file.json` plays with balance overrides. `--opts <json>` (freshGame options, e.g. `'{"mode":"team"}'`) is MERGED over the Lab
+  defaults `{"mortOn":true,"aucOn":true,"loanOn":true}` (since 2026-12-24; before, it replaced them and `'{"mode":"team"}'` silently played without
+  mortgage / auction / loan): name a default to switch it off (`'{"mortOn":false}'`), or pass `--opts-replace` to use `--opts` exactly as given. One helper
+  (`resolveOpts` in `simulate.js`) serves simulate, compare (`--opts`, `--a-opts`, `--b-opts`, `--opts-replace`, `--a-opts-replace`; a side taken from a run dir keeps
+  its options as they are), bots and skillreport (always adds `skills: true`). The manifest keeps `cfg.opts` (effective), `optsDefaults` and `optsRule`
+  (`merge` | `replace`). A default switch must be a boolean (`"mortOn":"false"` is an error). The config hash does not contain the options (it covers files, balance and skills); the settings check of a resume does (whatever the order of the keys; the stored order is defaults first, then the keys given), so a run dir made
+  with the old replace rule is refused with a message that names `--opts-replace` (continue it with the same `--opts` plus the flag, or use a new `--run-id`).
+  Replay one game and check its hash:
 
   ```sh
   npm run balance:simulate -- --board tycoon2:hex --games 200 --seed 7 --players 2-6 --run-id demo
@@ -232,7 +239,7 @@ Server tests may need `NODE_PATH=<repo>/node_modules`.
   teammate started (`yieldGroup`; monopoly win is per player), buys an open group, its own or one that blocks a foe, takes over only to complete its
   group or break a foe's, aims a skill that can target the teammate at the teammate (`aid`, Team skills) and any other at the richest foe.
   Weights: `skillRate reserve maxLv tourReserve takeoverReserve yieldGroup aid`; everything else is the built-in computer. It cannot gift (outside
-  `legalActions`). Team Mode runs: `--opts '{"mortOn":true,"aucOn":true,"loanOn":true,"mode":"team"}'` with `--players 4|6|8` (one size per run; the square
+  `legalActions`). Team Mode runs: `--opts '{"mode":"team"}'` (merged over mortOn / aucOn / loanOn) with `--players 4|6|8` (one size per run; the square
   board 4). Records then carry `teams`, `winTeam`, `teamWorth`; seat / character win rates count the team win (fair share 1 / teams); the report has
   a "Team Mode" section (`win_by_team`, `team_by_players` CSV): win rate per team number and table size (team 0 plays first), teams with both
   members bankrupt, round-limit share and mean margin; a team number whose 99% interval excludes the fair share is flagged `team-win-high / low`.

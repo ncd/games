@@ -11,9 +11,9 @@
 // "--a <run dir> --b-balance candidate.json" is the same table played with another balance), the shared options, the
 // options of the side (--a-<name> / --b-<name>).
 // Shared options (simulate.js, see --help there):
-//   --board --games --seed --players --chars --max-round --cash --opts --balance --workers
+//   --board --games --seed --players --chars --max-round --cash --opts [--opts-replace] --balance --workers   (--opts is merged over the defaults, as in simulate.js)
 // Options of one side (the table setup, i.e. board, seed, players and characters, must be the same on both sides):
-//   --a-balance <file> --a-cash <mode> --a-opts <json> --a-max-round <n>      (and --b-...)
+//   --a-balance <file> --a-cash <mode> --a-opts <json> [--a-opts-replace] --a-max-round <n>      (and --b-...)
 // Other options:
 //   --out <dir>         parent directory of the compare dir                                 default balance/runs
 //   --compare-id <id>   name of the compare dir; an existing one is resumed                 default compare-board-time-seed
@@ -32,7 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const { simulate, loadGames, loadEngine, normalize, parseArgs } = require('./simulate.js');
-const { wilson, CI_Z, isFinished, hasWinner } = require('./metrics.js');
+const { wilson, CI_Z, isFinished, hasWinner, isTeam, fairOf } = require('./metrics.js');
 const { toCsv, pct, num, level, table } = require('./report.js');
 
 // Flag thresholds: the only place to tune what the comparison marks as significant.
@@ -43,7 +43,7 @@ const THRESHOLDS = {
   listMax: 10,    // game indices listed as examples
 };
 const FORMATS = ['md', 'json', 'csv'];
-const PAIR_FIELDS = { seed: true, players: true, chars: true }; // fields that must be equal in the two records of a game
+const PAIR_FIELDS = { seed: true, players: true, chars: true, teams: true }; // fields that must be equal in the two records of a game
 
 // ══ pure core: no I/O ══
 
@@ -96,10 +96,10 @@ function checkPairing(recsA, recsB, pair = {}) {
   const shared = [...mA.keys()].filter(i => mB.has(i)).sort((a, b) => a - b);
   if (!shared.length) problems.push('no game is in both A and B');
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  for (const f of ['seed', 'players', 'chars']) {
+  for (const f of ['seed', 'players', 'chars', 'teams']) {
     if (!need[f]) continue;
     const bad = shared.filter(i => !same(mA.get(i)[f], mB.get(i)[f]));
-    if (bad.length) problems.push(`${bad.length} game(s) differ in ${f === 'chars' ? 'characters / seats' : f === 'seed' ? 'seed' : 'table size'} (index ${list(bad)}; game ${bad[0]}: A ${JSON.stringify(mA.get(bad[0])[f])}, B ${JSON.stringify(mB.get(bad[0])[f])})`);
+    if (bad.length) problems.push(`${bad.length} game(s) differ in ${f === 'chars' ? 'characters / seats' : f === 'seed' ? 'seed' : f === 'teams' ? 'teams' : 'table size'} (index ${list(bad)}; game ${bad[0]}: A ${JSON.stringify(mA.get(bad[0])[f])}, B ${JSON.stringify(mB.get(bad[0])[f])})`);
   }
   return { ok: problems.length === 0, games: shared.length, problems };
 }
@@ -120,8 +120,10 @@ function comparePaired(recsA, recsB, { roster = null, thresholds = null, pair = 
   const rate = (x, y, z, extra = {}) => { const r = Object.assign(extra, pairedRate(x, y, z)); r.z = z; r.significant = flagOf(r); return r; };
   const mean = (x, y, z, extra = {}) => { const r = Object.assign(extra, pairedMean(x, y, z)); r.z = z; r.significant = flagOf(r); return r; };
 
-  // winner changes (seat of the winner; a game that finished on one side only counts as changed)
-  const win = r => (hasWinner(r) ? r.winner : null);
+  // winner changes (seat of the winner, in Team Mode the winning TEAM like report / skillreport; a game that finished on one side only counts as changed)
+  const win = r => (isTeam(r) ? (isFinished(r) && Number.isInteger(r.winTeam) ? 't' + r.winTeam : null) : (hasWinner(r) ? r.winner : null));
+  // does seat s win game r: Solo = the seat is the winner, Team Mode = the seat's team is the winning team (metrics.js)
+  const seatWon = (r, s) => (isTeam(r) ? Number.isInteger(r.winTeam) && r.teams[s] === r.winTeam : r.winner === s);
   const changed = all.filter(([a, b]) => (isFinished(a) || isFinished(b)) && (isFinished(a) !== isFinished(b) || win(a) !== win(b)));
   const nChanged = fin.filter(([a, b]) => win(a) !== win(b)).length;
   const winnerChanges = { games: all.length, bothFinished: fin.length, changed: nChanged, share: fin.length ? nChanged / fin.length : null, ci: fin.length ? wilson(nChanged, fin.length) : null,
@@ -134,18 +136,22 @@ function comparePaired(recsA, recsB, { roster = null, thresholds = null, pair = 
   const bankruptcies = mean(withSteps.map(([a]) => a.steps.bankrupt || 0), withSteps.map(([, b]) => b.steps.bankrupt || 0), th.z);
 
   // win rate per seat and per character, over the games finished on both sides (per-seat: the seat is taken in both; characters are unique per game)
-  const bySeat = new Map(), byChar = new Map(), push = (map, key, x, y) => { if (!map.has(key)) map.set(key, [[], []]); map.get(key)[0].push(x); map.get(key)[1].push(y); };
+  // Team Mode only: `fair` = mean fair share of the games of the row (1 / teams). A Solo comparison has neither `fair` nor `team`: its files stay as they were
+  const team = all.some(([a]) => isTeam(a));
+  const bySeat = new Map(), byChar = new Map(), push = (map, key, x, y, f) => { if (!map.has(key)) map.set(key, [[], [], []]); const e = map.get(key); e[0].push(x); e[1].push(y); e[2].push(f); };
+  const fairMean = f => (f && f.length ? f.reduce((q, v) => q + v, 0) / f.length : null);
   for (const [a, b] of fin) (a.chars || []).forEach((c, s) => {
     if (!c) return;
-    const x = +(win(a) === s), y = +(win(b) === s);
-    push(bySeat, s, x, y); push(byChar, c, x, y);
+    const x = +seatWon(a, s), y = +seatWon(b, s), f = fairOf(a);
+    push(bySeat, s, x, y, f); push(byChar, c, x, y, f);
   });
-  const seatRows = [...bySeat.keys()].sort((p, q) => p - q).map(s => rate(...bySeat.get(s), th.zRows, { seat: s }));
+  const row = (map, key, extra) => { const e = map.get(key) || [[], [], []]; return rate(e[0], e[1], th.zRows, team ? Object.assign(extra, { fair: fairMean(e[2]) }) : extra); };
+  const seatRows = [...bySeat.keys()].sort((p, q) => p - q).map(s => row(bySeat, s, { seat: s }));
   const ids = new Set([...byChar.keys(), ...(roster || [])]);
-  const charRows = [...ids].map(c => rate(...(byChar.get(c) || [[], []]), th.zRows, { char: c }))
+  const charRows = [...ids].map(c => row(byChar, c, { char: c }))
     .sort((p, q) => (q.diff ?? -2) - (p.diff ?? -2) || (p.char < q.char ? -1 : 1));
 
-  const res = { games: all.length, pairing, thresholds: th, winnerChanges, finished, length, bankruptcies, bySeat: seatRows, byChar: charRows };
+  const res = { games: all.length, ...(team ? { team } : {}), pairing, thresholds: th, winnerChanges, finished, length, bankruptcies, bySeat: seatRows, byChar: charRows };
   res.flags = findFlags(res);
   return res;
 }
@@ -168,8 +174,8 @@ function findFlags(c) {
 
 // ══ files and CLI ══
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-const SHARED = ['board', 'seed', 'players', 'chars', 'max-round', 'cash', 'opts', 'balance'];
-const SIDE = ['max-round', 'cash', 'opts', 'balance'];
+const SHARED = ['board', 'seed', 'players', 'chars', 'max-round', 'cash', 'opts', 'opts-replace', 'balance'];
+const SIDE = ['max-round', 'cash', 'opts', 'opts-replace', 'balance'];
 const OPTIONS = new Set(['help', 'a', 'b', 'games', 'workers', 'out', 'compare-id', 'format', ...SHARED, ...SIDE.flatMap(k => ['a-' + k, 'b-' + k])]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const playersOpt = p => (p[0] === p[1] ? p[0] : p[0] + '-' + p[1]);
@@ -197,9 +203,11 @@ function planSides(o) {
   const shared = {}; for (const k of SHARED) if (o[k] !== undefined) shared[k] = o[k];
   for (const s of ['a', 'b']) {
     const sd = sides[s]; if (sd.dir) continue;
-    const fromDir = base ? { board: base.board, seed: base.seed, players: playersOpt(base.players), chars: base.chars, maxRound: base.maxRound, cash: base.cash, opts: base.opts, balance: base.balance } : {};
+    const fromDir = base ? { board: base.board, seed: base.seed, players: playersOpt(base.players), chars: base.chars, maxRound: base.maxRound, cash: base.cash, opts: base.opts, optsReplace: true, balance: base.balance } : {}; // the options of a run dir are already effective: used as they are
     const camel = k => k === 'max-round' ? 'maxRound' : k;
-    const opts = Object.assign({}, fromDir); for (const [k, v] of Object.entries(Object.assign({}, shared, sd.own))) opts[camel(k)] = v;
+    const opts = Object.assign({}, fromDir); const given = Object.assign({}, shared, sd.own);
+    if (given.opts !== undefined) delete opts.optsReplace; // new --opts: merged over the defaults unless --opts-replace
+    for (const [k, v] of Object.entries(given)) opts[camel(k)] = v;
     sd.opts = Object.assign(opts, { games, workers: o.workers });
   }
   return { sides, games };
@@ -240,7 +248,7 @@ async function compareRuns(o, log = () => {}) {
 // ── tables (CSV) and Markdown ──
 const r6 = x => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x);
 function tables(res, names) {
-  const rate = r => ({ games: r.n, wins_a: r.winsA, wins_b: r.winsB, rate_a: r.rateA, rate_b: r.rateB, diff: r.diff, ci_low: r.ci && r.ci[0], ci_high: r.ci && r.ci[1], lost: r.onlyA, gained: r.onlyB, p: r.p, significant: +r.significant });
+  const rate = r => ({ games: r.n, wins_a: r.winsA, wins_b: r.winsB, rate_a: r.rateA, rate_b: r.rateB, diff: r.diff, ci_low: r.ci && r.ci[0], ci_high: r.ci && r.ci[1], lost: r.onlyA, gained: r.onlyB, p: r.p, significant: +r.significant, ...(res.team ? { fair: r.fair ?? null } : {}) });
   const cmpRow = (metric, r) => ({ metric, games: r.n, a: r.rateA ?? r.meanA, b: r.rateB ?? r.meanB, diff: r.diff, ci_low: r.ci && r.ci[0], ci_high: r.ci && r.ci[1], p: r.p, significant: +r.significant });
   const w = res.winnerChanges;
   return {
@@ -272,7 +280,7 @@ function renderMarkdown(res, info, names) {
   o.push('', '## Flags', '', `Flagged: the ${level(th.z)} interval of a metric, or the ${level(th.zRows)} interval of a character / seat win rate (32 characters at once), excludes 0 (rows with at least ${th.minGames} paired games). Thresholds: \`THRESHOLDS\` in balance/compare.js.`, '');
   o.push(res.flags.length ? res.flags.map(f => `- **${f.severity}** \`${f.kind}\`: ${f.message}`).join('\n') : '_No significant difference._');
 
-  o.push('', '## Winner changes', '', `The winner (seat) changed in ${w.changed} of ${w.bothFinished} games finished on both sides (${pct(w.share)}, 95% CI ${ci0(w.ci)}). Finished only in A: ${w.finishedOnlyA}, only in B: ${w.finishedOnlyB}.`
+  o.push('', '## Winner changes', '', `The winner (${res.team ? 'team' : 'seat'}) changed in ${w.changed} of ${w.bothFinished} games finished on both sides (${pct(w.share)}, 95% CI ${ci0(w.ci)}). Finished only in A: ${w.finishedOnlyA}, only in B: ${w.finishedOnlyB}.`
     + (w.examples.length ? ` Examples (game index): ${w.examples.join(', ')}.` : ''));
 
   o.push('', '## Overall', '');
@@ -281,10 +289,11 @@ function renderMarkdown(res, info, names) {
   o.push(table(['Metric', 'Games', 'A', 'B', 'B - A', `${level(th.z)} CI`, 'p', 'Significant'],
     [['Finished rate', f.n, pct(f.rateA), pct(f.rateB), ppc(f.diff), ppci(f.ci), pv(f.p), mark(f)], m('Rounds (mean)', res.length.rounds, 2), m('Turns (mean)', res.length.turns, 2), m('Bankruptcies per game', res.bankruptcies, 3)]));
 
-  const head = first => [first, 'Games', 'A wins', 'B wins', 'A rate', 'B rate', 'B - A', 'CI', 'Lost', 'Gained', 'p', 'Significant'];
-  const row = (label, r) => [label, r.n, r.winsA, r.winsB, pct(r.rateA), pct(r.rateB), ppc(r.diff), ppci(r.ci), r.onlyA, r.onlyB, pv(r.p), mark(r)];
+  const fairCol = v => (res.team ? [v] : []); // the fair share column: Team Mode only (a Solo compare.md stays as it was)
+  const head = first => [first, 'Games', 'A wins', 'B wins', 'A rate', 'B rate', ...fairCol('Fair'), 'B - A', 'CI', 'Lost', 'Gained', 'p', 'Significant'];
+  const row = (label, r) => [label, r.n, r.winsA, r.winsB, pct(r.rateA), pct(r.rateB), ...fairCol(r.fair === null || r.fair === undefined ? '-' : pct(r.fair)), ppc(r.diff), ppci(r.ci), r.onlyA, r.onlyB, pv(r.p), mark(r)];
   o.push('', `## Win rate by character (${level(th.zRows)} CI, sorted by B - A)`, '', 'Lost = games a character won in A and not in B, gained = the other way round.', '', table(head('Character'), res.byChar.map(r => row(nm(r.char), r))));
-  o.push('', `## Win rate by seat (${level(th.zRows)} CI)`, '', table(head('Seat'), res.bySeat.map(r => row(r.seat, r))));
+  o.push('', `## Win rate by seat (${level(th.zRows)} CI)`, '', ...(res.team ? ['Team Mode: a seat wins when its team wins; fair share = 1 / teams.', ''] : []), table(head('Seat'), res.bySeat.map(r => row(r.seat, r))));
   return o.join('\n') + '\n';
 }
 function writeCompare(res, info, names, formats, dir) {

@@ -14,13 +14,14 @@
 //   --new-weights <f>   JSON file of weights added to the --new spec (--old-weights: the same for --old)
 //   --seats-new <k>     seats of a game that play the new policy (1 <= k < players)                                  default 1
 //   Table and run options of balance/simulate.js (see --help there; --players may be a range):
-//   --board --games --seed --players --chars --max-round --cash --opts --balance --workers --out                     (same defaults)
+//   --board --games --seed --players --chars --max-round --cash --opts [--opts-replace] --balance --workers --out                     (same defaults)
 //   --run-id <id>       name of the bots dir; an existing one is resumed                                             default bots-board-time-seed
 // Files in <out>/<run-id>/: bots.md, bots.json, and the two tables base/ and mixed/ (games.jsonl + manifest.json, replayable with
 // balance/simulate.js --replay <dir>/mixed --game <i>: the records carry the policy of each seat). A short summary goes to stdout.
 //
 // Statistics (analyzeBots, no I/O, over the games finished in both tables; the new seats = the seats that hold the new policy in game i):
-//   - win rate of the new seat(s) against its fair share (mean of seats/players): Wilson interval, the interval must exclude the fair share
+//   - win rate of the new seat(s) against its fair share (mean of seats/players): Wilson interval, the interval must exclude the fair share.
+//     Team Mode: a new seat wins when its TEAM wins (as report / compare); the fair share is (teams that hold a new seat) / teams
 //   - lift = the same game and the same seat(s) played by the old policy (baseline) vs the new policy (mixed): paired difference of the
 //     win rates with Newcombe's paired interval and the exact McNemar p-value (balance/compare.js)
 //   - game length (rounds, turns), bankruptcies per game and the winner changes: comparePaired of balance/compare.js (baseline = A, mixed = B)
@@ -34,7 +35,7 @@ const path = require('path');
 const { simulate, normalize, parseArgs } = require('./simulate.js');
 const Policies = require('./policies.js');
 const { comparePaired, pairedRate, pairedMean } = require('./compare.js');
-const { wilson, CI_Z, isFinished, hasWinner } = require('./metrics.js');
+const { wilson, CI_Z, isFinished, hasWinner, isTeam } = require('./metrics.js');
 const { pct, num, level, table } = require('./report.js');
 
 const THRESHOLDS = { z: CI_Z, minGames: 30 }; // interval of every rate / mean; fewer paired games than minGames are never called significant
@@ -71,9 +72,13 @@ function analyzeBots(baseRecs, mixRecs, cfg, { thresholds = null } = {}) {
 
   // win rate of the new seat(s) in the games finished in both tables, and the same seat(s) played by the old policy
   const fin = games.filter(g => isFinished(g.a) && isFinished(g.b)), N = fin.length;
-  const wonBy = (r, seats) => (hasWinner(r) && seats.includes(r.winner) ? 1 : 0);
+  // Team Mode: the new seat(s) win when one of their teams is the winning team (the win of a team, like report / compare); Solo: one of the seats is the winner
+  const wonBy = (r, seats) => (isTeam(r) ? +(isFinished(r) && Number.isInteger(r.winTeam) && seats.some(s => r.teams[s] === r.winTeam)) : (hasWinner(r) && seats.includes(r.winner) ? 1 : 0));
+  const teamCount = (r, seats) => new Set((seats || r.teams.map((t, s) => s)).map(s => r.teams[s]).filter(Number.isInteger)).size;
+  const fairGame = g => (isTeam(g.b) ? teamCount(g.b, g.seats) / teamCount(g.b) : g.seats.length / g.n);
+  const team = fin.some(g => isTeam(g.b));
   const lift = pairedRate(fin.map(g => wonBy(g.a, g.seats)), fin.map(g => wonBy(g.b, g.seats)), th.z);
-  const fair = mean(fin.map(g => g.seats.length / g.n));
+  const fair = mean(fin.map(fairGame));
   const vsFair = wins => {
     const rate = N ? wins / N : null, ci = wilson(wins, N, th.z);
     return { n: N, wins, rate, ci, fair, diff: rate === null ? null : rate - fair, significant: N >= th.minGames && sig(ci, fair) };
@@ -97,13 +102,13 @@ function analyzeBots(baseRecs, mixRecs, cfg, { thresholds = null } = {}) {
   if (finished.base < games.length || finished.mixed < games.length) flags.push({ kind: 'unfinished', severity: 'warn', message: `games that never finished: baseline ${games.length - finished.base}, mixed ${games.length - finished.mixed}` });
 
   const verdict = N < th.minGames ? 'too few games to tell' : win.lift.ci[0] > 0 ? 'better than the old policy' : win.lift.ci[1] < 0 ? 'worse than the old policy' : 'no significant difference to the old policy';
-  return { games: games.length, paired: N, seatsNew: pol.alts, policy: pol, thresholds: th, verdict, win, length, bankruptcy,
+  return { games: games.length, paired: N, ...(team ? { team } : {}), seatsNew: pol.alts, policy: pol, thresholds: th, verdict, win, length, bankruptcy,
     bankruptciesPerGame: { n: cmp.bankruptcies.n, old: cmp.bankruptcies.meanA, new: cmp.bankruptcies.meanB, diff: cmp.bankruptcies.diff, ci: cmp.bankruptcies.ci, significant: cmp.bankruptcies.significant },
     winnerChanges: cmp.winnerChanges, refused, finished, flags };
 }
 
 // ══ files and CLI ══
-const SHARED = ['board', 'games', 'seed', 'players', 'chars', 'max-round', 'cash', 'opts', 'balance', 'workers'];
+const SHARED = ['board', 'games', 'seed', 'players', 'chars', 'max-round', 'cash', 'opts', 'opts-replace', 'balance', 'workers'];
 const OPTIONS = new Set(['help', 'out', 'run-id', 'new', 'old', 'new-weights', 'old-weights', 'seats-new', ...SHARED]);
 
 // policy spec + optional weights file → canonical spec
@@ -159,7 +164,8 @@ function renderMarkdown(res, info) {
   o.push(res.flags.length ? res.flags.map(x => `- **${x.severity}** \`${x.kind}\`: ${x.message}`).join('\n') : '_None: no refused action, every game finished._');
 
   o.push('', `## Win rate of the new seat${info.seatsNew > 1 ? 's' : ''} (${level(z)} CI)`, '');
-  o.push(info.seatsNew > 1 ? `The ${info.seatsNew} seats together: a win by any of them counts once; the fair share is seats / players.` : 'One seat per game; the fair share is 1 / players.', '');
+  o.push(res.team ? `Team Mode: the new seat${info.seatsNew > 1 ? 's win when one of their teams wins' : ' wins when its team wins'} (the teammate may play the old policy); the fair share is (teams that hold a new seat) / teams. Winner changes below count the winning team.`
+    : info.seatsNew > 1 ? `The ${info.seatsNew} seats together: a win by any of them counts once; the fair share is seats / players.` : 'One seat per game; the fair share is 1 / players.', '');
   const wr = (name, r) => [name, r.n, r.wins, pct(r.rate), ci0(r.ci), pct(r.fair), ppc(r.diff), mark(r)];
   o.push(table(['', 'Games', 'Wins', 'Win rate', 'CI', 'Fair share', 'Rate - fair', 'Excludes fair'], [wr(`Old policy at those seats (baseline)`, w.old), wr('New policy (mixed table)', w.new)]));
   const l = w.lift;

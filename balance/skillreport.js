@@ -7,7 +7,7 @@
 //   npm run balance:skillreport -- <options>
 //
 // Options (the table setup is the one of balance/simulate.js, see --help there):
-//   --board --games --seed --players --chars --max-round --cash --opts --balance --out --run-id
+//   --board --games --seed --players --chars --max-round --cash --opts [--opts-replace] --balance --out --run-id   (--opts is merged over the defaults, skills: true is always added; see simulate.js)
 //   --policy <spec> --alt <spec> --alts <n>   seat policies (balance/policies.js); default the built-in computer (Thường)
 //   --lift <n|all>        skills of a game that are played again with the skill removed from one seat; default 2 (all = every skill of the table, about 8 per game)
 //   --skills <a,b,..>     picks come from these skills only (default: every wired skill of the mode); a small pool makes pairs and trios dense enough to read
@@ -24,7 +24,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { normalize, loadGames, loadEngine, parseArgs, gameSeed, engineHash, balanceHash, skillsHash, skillsEffective, configHashOf } = require('./simulate.js');
+const { DEFAULT_OPTS, parseOpts, optsHint, sameOpts, sameCfg, normalize, loadGames, loadEngine, parseArgs, gameSeed, engineHash, balanceHash, skillsHash, skillsEffective, configHashOf } = require('./simulate.js');
 const { runGame, botSeats } = require('./runner.js');
 const { makeRng, hash32 } = require('./rng.js');
 const Policies = require('./policies.js');
@@ -38,7 +38,6 @@ const crypto = require('crypto');
 const labHash = () => crypto.createHash('sha256').update('schema' + St.SCHEMA).update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'skillstats.js'))).digest('hex').slice(0, 16);
 const FORMATS = ['md', 'json', 'csv'];
 const MANIFEST = 'manifest.json', GAMES = 'games.jsonl', LIFT = 'lift.jsonl', OUT = 'skillreport';
-const DEFAULT_OPTS = { mortOn: true, aucOn: true, loanOn: true };
 const ROOT = path.join(__dirname, '..');
 const rel = f => path.relative(process.cwd(), f) || '.';
 
@@ -103,7 +102,7 @@ function normalizeSkill(o) {
   const minCombo = o['min-combo'] !== undefined ? Number(o['min-combo']) : (o.minCombo !== undefined ? Number(o.minCombo) : St.THRESHOLDS.minCombo);
   if (!Number.isInteger(minCombo) || minCombo < 1) throw new Error('--min-combo must be an integer >= 1');
   const policy = o.policy === undefined ? undefined : (typeof o.policy === 'object' ? o.policy : { base: o.policy, ...(o.alt ? { alt: o.alt, alts: o.alts === undefined ? 1 : Number(o.alts) } : {}) });
-  const base = Object.assign({}, o, { policy, opts: Object.assign({}, DEFAULT_OPTS, typeof o.opts === 'string' ? JSON.parse(o.opts) : (o.opts || {}), { skills: true }), runId: o.runId || o['run-id'] });
+  const base = Object.assign({}, o, { policy, opts: Object.assign({}, parseOpts(o.opts), { skills: true }), runId: o.runId || o['run-id'] });
   const n = normalize(base);
   if (!n.cfg.opts.skills || !n.T.SKILLS) throw new Error('this board has no optional skills');
   if (skills) for (const id of skills) if (!n.T.SKILLS.byId[id]) throw new Error(`--skills: unknown skill "${id}"`);
@@ -128,13 +127,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // ── run ──
 // → { runDir, manifest, records, lift, session }. An existing run dir is resumed (finished games are not played again) when its settings are the same.
 function run(o, log = () => {}) {
-  const { cfg, T, games, runDir, runId } = normalizeSkill(o);
+  const { cfg, T, optsInfo, games, runDir, runId } = normalizeSkill(o);
   const pool = pickPool(T, cfg), mf = path.join(runDir, MANIFEST), gf = path.join(runDir, GAMES), lf = path.join(runDir, LIFT);
   const configHash = configHashOf(cfg, T);
   let manifest = null;
   if (fs.existsSync(mf)) {
     manifest = readJson(mf);
-    if (manifest.kind !== 'skillreport' || !same(manifest.cfg, cfg)) throw new Error(`${runDir} exists with other settings; use another --run-id`);
+    if (manifest.kind !== 'skillreport' || !sameCfg(manifest.cfg, cfg)) throw new Error(`${runDir} exists with other settings; use another --run-id.${manifest.kind === 'skillreport' && !sameOpts(manifest.cfg.opts, cfg.opts) ? optsHint(manifest.cfg.opts, Object.assign({}, parseOpts(o.opts), { skills: true })) : ''}`);
     if (manifest.configHash !== configHash) throw new Error(`${runDir} was played with another engine or balance; use another --run-id`);
     if (manifest.labHash !== labHash()) throw new Error(`${runDir} was played with another version of balance/skillreport.js / skillstats.js (lab ${manifest.labHash}, now ${labHash()}); use another --run-id`);
   } else if (fs.existsSync(gf) || fs.existsSync(lf)) throw new Error(`${runDir} has games without a manifest; use another --run-id`);
@@ -143,7 +142,7 @@ function run(o, log = () => {}) {
   const session = { startedAt: new Date(t0).toISOString(), played: 0, playedLift: 0 };
   const prev = manifest ? manifest.sessions : [];
   const save = (status, extra) => {
-    const m = Object.assign({}, manifest || { kind: 'skillreport', schema: St.SCHEMA, labHash: labHash(), runId, createdAt: session.startedAt, cfg, configHash, engineHash: engineHash(cfg.board, cfg), balanceHash: balanceHash(T),
+    const m = Object.assign({}, manifest || { kind: 'skillreport', schema: St.SCHEMA, labHash: labHash(), runId, createdAt: session.startedAt, cfg, optsDefaults: DEFAULT_OPTS, optsRule: optsInfo.replace ? 'replace' : 'merge', configHash, engineHash: engineHash(cfg.board, cfg), balanceHash: balanceHash(T),
       balanceEffective: T.BAL, skillsHash: skillsHash(T.SKILLS), skillsEffective: skillsEffective(T.SKILLS), ...(Policies.mixesBuiltin(T, cfg.policy) ? { playsPerSeat: true } : {}), pool, node: process.version }, { status, games }, extra);
     m.sessions = prev.concat(session);
     fs.writeFileSync(mf + '.tmp', JSON.stringify(m, null, 2) + '\n'); fs.renameSync(mf + '.tmp', mf);

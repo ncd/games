@@ -97,6 +97,32 @@ function rec(index, chars, winner, o = {}) {
   const snapshot = JSON.stringify(big); C.comparePaired(big, rigged);
   ok(JSON.stringify(big) === snapshot, 'comparePaired changed its input');
 
+  // 5b. Team Mode records: a seat wins when its TEAM wins (as report / skillreport), the fair share is 1 / teams, a changed winner is a changed winning team.
+  // 6 seats, teams [0,1,2,0,1,2]; A: winning team i % 3 (winner seat = team), B: team 0 always, the winner seat is the teammate (seat 3)
+  const tchars = ['a', 'b', 'c', 'd', 'e', 'f'], tteams = [0, 1, 2, 0, 1, 2];
+  const trec = (i, winTeam, winner, o = {}) => rec(i, tchars, winner, Object.assign({ teams: tteams, winTeam, teamWorth: [1, 1, 1] }, o));
+  const tA = arr(100, i => trec(i, i % 3, i % 3)), tB = arr(100, i => trec(i, 0, 3));
+  const tc = C.comparePaired(tA, tB, { roster: tchars }), tcr = k => tc.byChar.find(q => q.char === k);
+  ok(tc.team === true && tcr('a').n === 100 && tcr('a').winsA === 34 && tcr('a').winsB === 100 && tcr('a').onlyB === 66 && tcr('a').onlyA === 0, 'team paired lift of a: ' + JSON.stringify(tcr('a')));
+  ok(tcr('d').winsA === 34 && tcr('d').winsB === 100 && near(tcr('d').rateA, 0.34) && near(tcr('d').diff, 0.66), 'the teammate d of the winning team must win too (seat 3 never won in A): ' + JSON.stringify(tcr('d')));
+  ok(tcr('b').winsA === 33 && tcr('b').winsB === 0 && tcr('e').winsA === 33 && tcr('c').winsA === 33 && tcr('f').onlyA === 33, 'team rows of the other teams');
+  ok(near(tcr('a').fair, 1 / 3) && tc.bySeat.every(q => near(q.fair, 1 / 3)) && tc.bySeat.find(q => q.seat === 3).winsA === 34, 'fair share is 1 / teams (not 1 / players), by seat: ' + JSON.stringify(tc.bySeat[3]));
+  ok(tc.winnerChanges.bothFinished === 100 && tc.winnerChanges.changed === 66 && near(tc.winnerChanges.share, 0.66), 'winner changed by team (not by seat, which would give 100): ' + JSON.stringify(tc.winnerChanges));
+  ok(tcr('a').significant && tcr('a').ci[0] > 0 && tc.flags.some(f => f.kind === 'char-win-diff' && f.subject === 'a'), 'team lift of a not flagged');
+  ok(C.comparePaired(tA, tA.map(q => Object.assign({}, q)), { roster: tchars }).flags.length === 0, 'identical team sides flagged');
+  // a team game with an unfinished side: the draw (no winTeam) is no win for anybody and a changed winner when the other side has one
+  const tD = tA.map(q => (q.index < 6 ? Object.assign({}, q, { winTeam: null, winner: null }) : q));
+  const td = C.comparePaired(tA, tD, { roster: tchars });
+  ok(td.winnerChanges.changed === 6 && td.byChar.every(q => q.winsB <= q.winsA), 'team game without a winning team: ' + JSON.stringify(td.winnerChanges));
+  throws(() => C.comparePaired(tA, tB.map(q => (q.index === 2 ? Object.assign({}, q, { teams: [0, 0, 1, 1, 2, 2] }) : q))), /differ in teams/, 'different teams accepted');
+  const tmd = C.renderMarkdown(tc, { id: 't', a: { label: 'A', source: 'a', engineHash: 'x', balanceHash: 'y', cfg: { board: 'b', seed: 1, players: [6, 6], chars: [], balance: {} } }, b: { label: 'B', source: 'b', engineHash: 'x', balanceHash: 'y', cfg: { board: 'b', seed: 1, players: [6, 6], chars: [], balance: {} } } }, {});
+  ok(/winner \(team\) changed in 66 of 100/.test(tmd) && /Fair/.test(tmd) && /fair share = 1 \/ teams/.test(tmd) && /33\.3%/.test(tmd), 'team compare.md');
+  ok('fair' in C.tables(tc, {}).win_by_char[0] && 'fair' in C.tables(tc, {}).win_by_seat[0], 'team CSV tables lack the fair column');
+  // a Solo comparison keeps the files it always had: no `team` key, no `fair` key / column (compare.json, the CSV tables, compare.md)
+  const sc = C.comparePaired(big, rigged, { roster: ['a', 'b'] }), smd = C.renderMarkdown(sc, { id: 's', a: { label: 'A', source: 'a', engineHash: 'x', balanceHash: 'y', cfg: { board: 'b', seed: 1, players: [2, 2], chars: [], balance: {} } }, b: { label: 'B', source: 'b', engineHash: 'x', balanceHash: 'y', cfg: { board: 'b', seed: 1, players: [2, 2], chars: [], balance: {} } } }, {});
+  ok(!('team' in sc) && sc.byChar.every(q => !('fair' in q)) && sc.bySeat.every(q => !('fair' in q)), 'Solo comparison carries team / fair keys: ' + JSON.stringify(Object.keys(sc)));
+  ok(!('fair' in C.tables(sc, {}).win_by_char[0]) && !('fair' in C.tables(sc, {}).win_by_seat[0]) && !/Fair/.test(smd) && /winner \(seat\) changed/.test(smd) && /\| Seat \| Games \| A wins \| B wins \| A rate \| B rate \| B - A \|/.test(smd), 'Solo compare.md / CSV changed');
+
   // 6. real comparison: same table, B has another BALANCE value (MC_MULT: salary of the MC character, a real key of BALANCE)
   ok('MC_MULT' in require('../tycoon-hex/engine.js').BALANCE, 'MC_MULT is not a BALANCE key any more; pick another one for this test');
   fs.writeFileSync(path.join(tmp, 'cand.json'), JSON.stringify({ MC_MULT: 6 }));

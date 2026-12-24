@@ -136,6 +136,57 @@ const throws = async (f, m) => { try { await f(); fail(m); } catch (e) { /* expe
     ok(B.replay(path.join(tmp, 'sk-onA'), 0).engineChanged, 'replay does not notice other skill params');
   }
 
+  // 4b. --opts: the keys given are MERGED over the defaults (before 2026-12-24 they replaced them); --opts-replace keeps the old rule; the manifest says both
+  {
+    const S = require('../balance/simulate.js'), DEF = { mortOn: true, aucOn: true, loanOn: true }, js = JSON.stringify;
+    const t4 = { board: 'tycoon-hex', players: '4', games: 2 };
+    const d0 = await run(t4, 'o-def'), m1 = await run(Object.assign({ opts: '{"mode":"team"}' }, t4), 'o-merge'), m2 = await run(Object.assign({ opts: '{"mode":"team","mortOn":false}' }, t4), 'o-off');
+    ok(js(d0.manifest.cfg.opts) === js(DEF) && d0.manifest.optsRule === 'merge' && js(d0.manifest.optsDefaults) === js(DEF), 'no --opts: defaults / manifest: ' + js(d0.manifest.cfg.opts));
+    ok(js(m1.manifest.cfg.opts) === js(Object.assign({}, DEF, { mode: 'team' })) && m1.manifest.optsRule === 'merge' && js(m1.manifest.optsDefaults) === js(DEF), '{"mode":"team"} lost the defaults: ' + js(m1.manifest.cfg.opts));
+    ok(m1.records.every(r => Array.isArray(r.teams)) && m2.manifest.cfg.opts.mortOn === false && m2.manifest.cfg.opts.aucOn === true && m2.manifest.cfg.opts.mode === 'team', 'a default switched off by name: ' + js(m2.manifest.cfg.opts));
+    ok(m1.manifest.configHash === d0.manifest.configHash, 'the config hash must not depend on the options (it covers files / balance / skills)');
+    const rp = await run(Object.assign({ opts: '{"mode":"team"}', optsReplace: true }, t4), 'o-repl');
+    ok(js(rp.manifest.cfg.opts) === js({ mode: 'team' }) && rp.manifest.optsRule === 'replace' && js(rp.manifest.optsDefaults) === js(DEF), '--opts-replace did not keep the options as given: ' + js(rp.manifest.cfg.opts));
+    ok(hashes(rp) !== hashes(m1), 'games without mortgage / auction / loan are the same as with them (the old trap would be invisible)');
+    ok(js(S.normalize({ opts: { noEv: true }, board: 'tycoon-hex' }).cfg.opts) === js(Object.assign({}, DEF, { noEv: true })), 'programmatic opts object is not merged');
+    ok(js(S.normalize({ opts: '{}', 'opts-replace': true, board: 'tycoon-hex' }).cfg.opts) === '{}', '--opts-replace with {} is not empty');
+    for (const badOpts of ['[1]', 'null-not-json', '"x"', '5']) { let e = null; try { S.normalize({ opts: badOpts, board: 'tycoon-hex' }); } catch (x) { e = x; } ok(e && /--opts must be a JSON object/.test(e.message), 'bad --opts accepted: ' + badOpts); }
+    // a run dir made with the old rule is not mixed: resume with the same --opts is refused with a message naming --opts-replace; with the flag it resumes
+    let msg = ''; try { await run(Object.assign({ opts: '{"mode":"team"}', games: 4 }, t4, { games: 4 }), 'o-repl'); } catch (e) { msg = e.message; }
+    ok(/settings differ: opts/.test(msg) && /--opts-replace/.test(msg) && /replaced the defaults/.test(msg), 'old-rule run dir resumed or refused without the hint: ' + msg);
+    const rr = await run(Object.assign({ opts: '{"mode":"team"}', optsReplace: true }, t4, { games: 4 }), 'o-repl');
+    ok(rr.records.length === 4 && rr.session.played === 2 && rr.manifest.optsRule === 'replace', 'the old-rule run dir could not be continued with --opts-replace');
+    let msg2 = ''; try { await run(Object.assign({ opts: '{"mode":"team"}', optsReplace: true, games: 4 }, t4, { games: 4 }), 'o-merge'); } catch (e) { msg2 = e.message; }
+    ok(/settings differ: opts/.test(msg2), 'a merged run resumed with --opts-replace');
+    // the order of the keys of --opts is no setting: a run made with the full options in another order resumes (the stored order stays as it was)
+    const ko = await run(Object.assign({ opts: '{"mode":"team","loanOn":true,"aucOn":true,"mortOn":true}', optsReplace: true }, t4), 'o-order');
+    const ko2 = await run(Object.assign({ opts: '{"mode":"team"}' }, t4, { games: 4 }), 'o-order');
+    ok(ko2.records.length === 4 && ko2.session.played === 2 && js(ko2.manifest.cfg.opts) === js(ko.manifest.cfg.opts) && hashes(ko) === hashes(m1), 'a run dir with the same options in another key order was refused or played other games');
+    ok(S.sameOpts({ a: 1, b: { c: 1, d: 2 } }, { b: { d: 2, c: 1 }, a: 1 }) && !S.sameOpts({ a: 1 }, { a: 1, b: 2 }) && !S.sameOpts({ mortOn: true }, { mortOn: false }), 'sameOpts');
+    ok(js(Object.keys(d0.manifest.cfg.opts)) === js(['mortOn', 'aucOn', 'loanOn']), 'the stored order of the default options changed (old run dirs and manifests would differ)');
+    // a default switch must be a boolean: the string "false" would be read as on
+    for (const badVal of ['{"mortOn":"false"}', '{"aucOn":0}', '{"loanOn":null}']) { let e = null; try { S.normalize({ opts: badVal, board: 'tycoon-hex' }); } catch (x) { e = x; } ok(e && /must be true or false/.test(e.message), 'non-boolean default accepted: ' + badVal); }
+    // CLI: flag without a value, the help text, and compare / skillreport / bots use the same rule
+    const cliSim = args => execFileSync('node', ['balance/simulate.js', ...args], { cwd: path.join(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    cliSim(['--board', 'tycoon-hex', '--players', '4', '--games', '2', '--workers', '0', '--out', tmp, '--run-id', 'o-cli', '--opts', '{"mode":"team"}']);
+    cliSim(['--board', 'tycoon-hex', '--players', '4', '--games', '2', '--workers', '0', '--out', tmp, '--run-id', 'o-cli2', '--opts', '{"mode":"team"}', '--opts-replace']);
+    const mf = id => JSON.parse(fs.readFileSync(path.join(tmp, id, 'manifest.json'), 'utf8'));
+    ok(js(mf('o-cli').cfg.opts) === js(Object.assign({}, DEF, { mode: 'team' })) && js(mf('o-cli2').cfg.opts) === js({ mode: 'team' }), 'CLI --opts / --opts-replace');
+    ok(/--opts-replace/.test(cliSim(['--help'])) && /MERGED over the defaults/.test(cliSim(['--help'])), '--help does not describe the --opts rule');
+    const C = require('../balance/compare.js'), planned = C.planSides({ games: '2', opts: '{"mode":"team"}', board: 'tycoon-hex', players: '4' });
+    ok(js(S.normalize(Object.assign({}, planned.sides.a.opts, { out: '.', runId: 'a' })).cfg.opts) === js(Object.assign({}, DEF, { mode: 'team' })), 'balance:compare does not merge --opts');
+    const planR = C.planSides({ games: '2', 'a-opts': '{"mode":"team"}', 'a-opts-replace': true, board: 'tycoon-hex', players: '4' });
+    ok(js(S.normalize(Object.assign({}, planR.sides.a.opts, { out: '.', runId: 'a' })).cfg.opts) === js({ mode: 'team' }) && js(S.normalize(Object.assign({}, planR.sides.b.opts, { out: '.', runId: 'b' })).cfg.opts) === js(DEF), 'balance:compare --a-opts-replace');
+    // a side taken from a run dir keeps that run's options exactly, even one made with the old rule
+    const fromOld = C.planSides({ a: path.join(tmp, 'o-repl'), 'b-balance': path.join(tmp, 'nope.json') });
+    ok(js(S.normalize(Object.assign({}, fromOld.sides.b.opts, { out: '.', runId: 'b', balance: null })).cfg.opts) === js({ mode: 'team' }), 'compare: the side next to a run dir does not take its options as they are');
+    const SR = require('../balance/skillreport.js');
+    ok(typeof SR.run === 'function', 'skillreport.run missing');
+    const sk = SR.run({ board: 'tycoon-hex', players: '4', games: 1, lift: 0, workers: 0, out: tmp, runId: 'o-sk', opts: '{"mode":"team"}' });
+    ok(js(sk.manifest.cfg.opts) === js(Object.assign({ skills: true }, DEF, { mode: 'team' })) || js(Object.keys(sk.manifest.cfg.opts).sort()) === js(['aucOn', 'loanOn', 'mode', 'mortOn', 'skills']), 'skillreport does not use the shared rule: ' + js(sk.manifest.cfg.opts));
+    ok(js(sk.manifest.optsDefaults) === js(DEF), 'skillreport manifest lacks optsDefaults');
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(bad ? `${bad} FAILED` : 'ALL OK');
   process.exit(bad ? 1 : 0);

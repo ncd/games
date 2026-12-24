@@ -94,6 +94,13 @@ const H = require('../tycoon-hex/engine.js');
   ok(r.bankruptcy.old.k === 4 && r.bankruptcy.new.k === 2 && r.bankruptcy.new.seats === 40 && near(r.bankruptcy.diff, -0.05) && near(r.bankruptcy.new.rate, 0.05) && near(r.bankruptciesPerGame.old, 1.1) && near(r.bankruptciesPerGame.new, 1.05), 'bankruptcies of the new seat: ' + JSON.stringify(r.bankruptcy));
   ok(r.winnerChanges.changed === 8 && r.refused.base + r.refused.mixed === 0 && r.finished.base === 40 && r.finished.mixed === 40 && r.flags.length === 0 && /better/.test(r.verdict), 'winner changes / checks / verdict: ' + JSON.stringify([r.winnerChanges.changed, r.flags, r.verdict]));
   ok(JSON.stringify(B.analyzeBots(A, M, cfg)) === JSON.stringify(r), 'analysis is not repeatable');
+  ok(!('team' in r), 'a Solo bots analysis carries a team key');
+  // Team Mode records (teams [0,1,0,1]): the new seat wins when its TEAM wins, the fair share is 1 / teams, winner changes count the team
+  // baseline: seat k + 1 wins (the other team); mixed: the teammate of the new seat wins (seat k + 2) in the even games
+  const tm = (q, mixed) => { const k = q.index % 4, win = mixed && q.index % 2 === 0 ? (k + 2) % 4 : (k + 1) % 4; return Object.assign({}, q, { teams: [0, 1, 0, 1], winner: win, winnerChar: 'abcd'[win], winTeam: win % 2, teamWorth: [1, 1] }); };
+  const tr0 = B.analyzeBots(A.map(q => tm(q, false)), M.map(q => tm(q, true)), cfg);
+  ok(tr0.team === true && near(tr0.win.fair, 0.5) && tr0.win.old.wins === 0 && tr0.win.new.wins === 20 && near(tr0.win.lift.diff, 0.5) && tr0.winnerChanges.changed === 20, 'team bots analysis (win of the team, fair 1 / teams): ' + JSON.stringify([tr0.team, tr0.win.fair, tr0.win.old.wins, tr0.win.new.wins, tr0.winnerChanges.changed]));
+  ok(/its team wins/.test(B.renderMarkdown(tr0, { id: 't', new: 'strategic', old: 'builtin', seatsNew: 1, board: 'b', seed: 1, players: [4, 4], games: 40, maxRound: 25, cash: 'luck', chars: [], balance: {}, engineHash: 'x' })), 'team bots.md does not say how a win is counted');
   const same = B.analyzeBots(A, A.map(q => Object.assign({}, q, { policies: M[q.index].policies })), cfg);
   ok(same.win.lift.diff === 0 && same.win.lift.onlyA === 0 && same.win.lift.onlyB === 0 && same.length.rounds.diff === 0 && same.bankruptcy.diff === 0 && !same.win.lift.significant && /no significant/.test(same.verdict), 'identical tables must show no lift');
   const fl = B.analyzeBots(A, M.map(q => (q.index === 3 ? Object.assign({}, q, { refused: 2 }) : q)), cfg);

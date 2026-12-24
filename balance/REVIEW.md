@@ -70,6 +70,12 @@ yours to invent: ask the owner to add it.
 - `overrides` holds `BALANCE` keys, and under `skills` the `params` / `variant` of optional skills:
   `"skills": { "kimdan": { "params": { "refundRate": 0.4 } } }`. `balance:simulate --balance` and `balance:compare
   --a-balance / --b-balance` read the file directly.
+- `--opts <json>` of the Lab tools is merged over the defaults `{"mortOn":true,"aucOn":true,"loanOn":true}` (a key you name wins, e.g. `{"mortOn":false}`);
+  `--opts-replace` uses it as given. `'{"mode":"team"}'` therefore keeps mortgage, auction and loan. A manifest lists `cfg.opts` (effective), `optsDefaults` and
+  `optsRule`. Runs made before 2026-12-24 with a partial `--opts` had no defaults: check `cfg.opts` of a manifest before trusting it.
+- `balance:compare` counts a Team Mode win for the team (fair share 1 / teams, shown as a `fair` column in Team comparisons only), like `balance:report` and
+  `skillreport`; a Solo comparison writes the same files as before. `balance:bots` does the same in Team Mode: the new seat wins when its team wins, fair share
+  = (teams that hold a new seat) / teams. A Team compare made before 2026-12-24 counted the winning seat: do not mix its `winner changed` / seat rows with new ones.
 - `reason` and `expected` are required and must be specific: a number, a run id, a direction.
 
 ## Do not
