@@ -39,9 +39,9 @@
     bequan:    E('self-buff',     { use: 'Ẩn thân', effect: 'Không bị mất tiền', end: 'Hết ẩn thân' }),
     kimdan:    E('passive-money', { effect: st => 'Nhận lại ' + money(gain(st)) }),
     nguctrung: E('dice',          { use: st => '+' + st.n + ' ô' }),
-    nhatban:   E('passive-money', { effect: st => '+' + money(gain(st)) + ' (nhóm màu đủ bộ)' }),
+    nhatban:   E('passive-money', { effect: (st, o) => '+' + money(gain(st)) + NHATBAN_WHAT(st, o) }),
     mailo:     E('passive-money', { effect: (st, o) => obj(o, st.s) + ' trả ' + money(gain(st)) + ' phí qua đường' }),
-    thienhang: E('passive-money', { effect: st => 'Ngân hàng thưởng +' + money(gain(st)) + ' (thêm ' + Math.round(par('thienhang', 'bonusRate', 0.5) * 100) + '%)' }),
+    thienhang: E('passive-money', { effect: st => 'Ngân hàng thưởng +' + money(gain(st)) + (st.what === 'start' ? ' (thêm ' + Math.round(par('thienhang', 'startRate', 0.1) * 100) + '% lương)' : ' (thêm ' + Math.round(par('thienhang', 'bonusRate', 0.5) * 100) + '%)') }),
     hoathach:  E('debt',          { use: st => 'Ngân hàng trả +' + money(gain(st)) }),
     sucdia:    E('move',          { use: st => 'Đi tắt ' + st.n + ' ô' }),
     thoikhong: E('dice',          { use: st => st.d ? 'Đổ lại: ' + st.d[0] + ' + ' + st.d[1] : 'Đổ lại' }),
@@ -60,6 +60,12 @@
     songlong:  E('shield',        { use: 'Dựng khiên' }),
     dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
     tamhuu:    E('swap',          { use: (st, o) => 'Nhảy tới ' + obj(o, st.on) }),
+  };
+  // Sưu Tầm Sinh Lời (P5): what 'group' = first full group, 'again' = a full group won back, 'partial' = one city short; n = group index (o.group(n) names it when given)
+  const NHATBAN_WHAT = (st, o) => {
+    const g = Number.isInteger(st.n) && o && o.group ? o.group(st.n) : '';
+    const grp = g ? ' ' + g : ' màu';
+    return st.what === 'partial' ? ' (thiếu một ô của nhóm' + grp + ')' : st.what === 'again' ? ' (lại gom đủ nhóm' + grp + ')' : ' (nhóm' + grp + ' đủ bộ)';
   };
   const LOCK_MODE = { buy: 'Bị khóa: không được mua', upgrade: 'Bị khóa: không được nâng cấp', hack: 'Bị khóa: không được hack', takeover: 'Bị khóa: không được thâu tóm', tour: 'Bị khóa: không được mua điểm du lịch', start: 'Bị khóa đầu tư' };
   const END_WHY = { owner: 'đổi chủ nên tan', bankrupt: 'tan (chủ phá sản)', lap: 'hết hạn', round: 'hết hạn', turn: 'hết hạn' };
@@ -135,6 +141,7 @@
         case 'dongsinh': P.fx = 'flow'; P.tone = 'good'; break;
         case 'tamlinh': P.fx = 'money'; P.tone = 'good'; break;
         case 'hoancot': P.fx = 'self'; P.tone = 'good'; break;
+        case 'nhatban': case 'thienhang': P.fx = 'money'; P.tone = 'good'; break; // bank bonus (start / partial / again / group / bonus): money-in chime
         default: P.fx = P.money.length ? 'money' : 'note'; P.tone = 'good';
       }
       if (id === 'mailo' || id === 'dongsinh') { const neg = P.money.find(e => e[1] < 0), pos = P.money.find(e => e[1] > 0); if (neg) P.actor = neg[0]; if (pos) P.target = pos[0]; }
@@ -179,6 +186,8 @@
           if (give > 0 && got > 0 && give !== got) return `${nm}: ${subj(o, st.s)} chi ${money(give)}, ${obj(o, st.on)} nhận ${money(got)}`;
           return `${nm}: ${subj(o, st.s)} viện trợ ${money(Math.max(0, ...P.money.map(e => Math.abs(e[1]))))} cho ${obj(o, st.on)}`;
         }
+        case 'nhatban': return `${nm}: ${subj(o, st.s)} ${st.what === 'partial' ? 'thiếu một ô là đủ nhóm' : st.what === 'again' ? 'lại gom đủ một nhóm màu' : 'gom đủ một nhóm màu'}, ngân hàng thưởng ${money(gain(st))}`;
+        case 'thienhang': if (st.what === 'start') return `${nm}: ${subj(o, st.s)} qua Bắt Đầu, ngân hàng thưởng thêm ${money(gain(st))} lương`; break;
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }

@@ -135,6 +135,9 @@
   // `check(h, steps, phaseSteps)` (Node only) is a free-form condition on the final state. `keepUses`: the use counters are NOT reset (limit scenarios). Preconditions only: no scenario writes an outcome.
   // `fragile`: the scenario scripts the engine's random streams (dice faces, the trap chance); it breaks loudly in Node if the engine changes the order of its draws.
   const SC = {};
+  // header line of a skill: the one-line summary of tycoon-skills/texts.js when that module is loaded (page, Node), else the fallback given here
+  const TX = (() => { try { return typeof module === 'object' && module.exports ? require('./texts.js') : (typeof self !== 'undefined' ? self.TycoonSkillTexts : null); } catch (e) { return null; } })();
+  const sumOf = (id, fallback) => { try { return (TX && TX.get(id).summary) || fallback; } catch (e) { return fallback; } };
   function skill(id, hint) {
     const e = SC[id] = { id, hint, list: [] };
     return (key, title, see, mode, o) => { e.list.push(Object.assign({ id, skill: id, key, title, see, mode }, o)); };
@@ -191,7 +194,7 @@
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không được hoàn.', 'run', { setup: h => { h.richRent(h.fg[0], h.P, h.me, T0(h) * 1.2); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expectNot: { id: 'kimdan' } });
   }
   {
-    const a = skill('nguctrung', 'Bị động: bước đi bằng xúc xắc đầu tiên sau khi ra Côn Đảo được đi thêm 0 đến 3 ô (mỗi lần dùng xong phải chờ vài vòng mới có lại).');
+    const a = skill('nguctrung', 'Bị động: ' + sumOf('nguctrung', 'mỗi lần xúc xắc ra đôi, được chọn đi thêm 0 đến 1 ô.'));
     const LM = h => (h.T.ISLAND_POS + 4) % h.N; // 4 squares from the island: a Landmark of mine, so the move ends with nothing to decide
     const stage = h => { h.own(LM(h), h.me, 5); };
     const pay = h => h.ctl.doJailPay(h.me);
@@ -201,10 +204,16 @@
       fragile: true, setup: h => { h.jail(h.me); }, run: ph(pay, h => h.throw(h.me, 2, 2)), pick: { opt: 1 }, expect: { id: 'nguctrung', outcome: 'use' } });
     a('between', 'Đi Đường Tắt xen giữa', 'Đi Đường Tắt không dùng xúc xắc nên không kích hoạt; lần tung ra đôi sau đó vẫn được chọn đi thêm.', 'dice', {
       fragile: true, setup: h => { h.jail(h.me); h.skills(h.me, ['nguctrung', 'sucdia']); }, run: ph(pay, h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me), h => h.throw(h.me, 2, 2)), pick: { opt: 1 }, expect: [{ id: 'sucdia', outcome: 'use' }, { id: 'nguctrung', outcome: 'use' }] });
-    a('second-move', 'Lần đi thứ hai thì không', 'Sau khi ra đảo, lần đi xúc xắc thứ hai không còn được đi thêm.', 'run', {
-      fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 1, 3), h => h.go(h.me), h => h.turnOf(h.me), h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
-    a('bonus-roll', 'Lượt tung thêm sau đôi thì không', 'Tung đôi lần đầu rồi tung thêm: lần tung thêm không còn cơ hội.', 'run', {
-      fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 2, 2), h => h.go(h.me), h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
+    // two of my Landmarks, so each move of these scenarios ends with nothing to decide; `leg(k)` throws the double 2+2 so that it ends on Landmark k
+    const two = h => { h.own(h.pool[0], h.me, 5); h.own(h.pool[1], h.me, 5); };
+    const leg = (k, pick) => h => { h.at(h.me, h.back(h.pool[k], 4)); h.throw(h.me, 2, 2); h.use('nguctrung', pick); };
+    const first = h => { h.turnOf(h.me); leg(0, { opt: 0 })(h); };
+    a('no-double', 'Không ra đôi thì không', 'Tung hai xúc xắc khác nhau: không có gì để chọn thêm.', 'run', {
+      fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 1, 3)), expectNot: { id: 'nguctrung' }, check: h => h.G.step !== 'dice' });
+    a('extra-roll', 'Đôi ở lần tung thêm', 'Ra đôi, chọn +0 (không tốn lượt dùng); lần tung thêm lại ra đôi: chọn đi thêm +1 ở lần này.', 'run', {
+      fragile: true, setup: two, run: ph(first, leg(1, { opt: 1 })), expect: { id: 'nguctrung', outcome: 'use', times: 1 } });
+    a('third-double', 'Đôi thứ ba: không còn gì để cộng', 'Ra đôi ba lần liên tiếp: lần thứ ba vào Côn Đảo, không có nước đi để cộng thêm.', 'run', {
+      fragile: true, setup: two, run: ph(first, leg(1, { opt: 0 }), h => { h.at(h.me, h.back(h.pool[2], 4)); h.throw(h.me, 2, 2); }), expectNot: { id: 'nguctrung' }, check: h => h.G.pl[h.me].jail > 0 });
     a('plus-zero', 'Chọn +0', 'Chọn +0: không đi thêm, không tốn lượt dùng, không có bước kỹ năng.', 'run', {
       fragile: true, setup: h => { h.jail(h.me); stage(h); }, run: ph(pay, h => h.throw(h.me, 2, 2), h => h.use('nguctrung', { opt: 0 })), expectNot: { id: 'nguctrung' }, check: h => h.K.usesLeft(h.S, h.REG, h.me, 'nguctrung') === 1 });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: ra đảo rồi tung xúc xắc cũng không được đi thêm.', 'run', {
@@ -225,14 +234,19 @@
   const endToFoe = h => { h.endTurn(h.me, 0); if (h.G.phase === 'play' && h.G.turn !== h.P) h.turnOf(h.P); };
 
   {
-    const a = skill('nhatban', 'Bị động: gom đủ một nhóm màu thì ngân hàng thưởng 20% giá gốc cả nhóm (mỗi nhóm một lần mỗi ván).');
+    const a = skill('nhatban', 'Bị động: ' + sumOf('nhatban', 'gom đủ nhóm màu, hoặc thiếu một ô, thì ngân hàng thưởng một phần giá gốc của nhóm.'));
     const setupLast = h => { const g = h.ug, last = g[g.length - 1]; for (const i of g) { if (i === last) h.free(i); else h.own(i, h.me, 1); } h.land(h.me, last); return last; };
     a('buy-third', 'Mua thành phố cuối của nhóm', 'Bạn mua thành phố thứ ba: tiền mua ra trước, rồi thưởng đủ bộ màu về sau.', 'run', {
-      setup: setupLast, run: h => h.ctl.doBuy(h.me, 1), expect: { id: 'nhatban', outcome: 'effect', what: 'group' },
+      setup: setupLast, run: h => h.ctl.doBuy(h.me, 1), expect: { id: 'nhatban', outcome: 'effect', what: 'group' }, expectNot: { what: 'partial' },
       check: (h, st) => st.findIndex(s => s.k === 'build') >= 0 && st.findIndex(s => s.k === 'build') < st.findIndex(s => s.id === 'nhatban') });
-    a('regain', 'Mất rồi lấy lại: không thưởng lần hai', 'Đối thủ chiếm một ô, bạn mua lại: đủ bộ màu lần nữa nhưng không được thưởng thêm.', 'run', {
-      setup: setupLast, run: ph(h => h.ctl.doBuy(h.me, 1), h => { const L = h.ug[h.ug.length - 1]; h.own(L, h.P, 1); h.turnOf(h.me); h.land(h.me, L); }, h => h.ctl.doTakeover(h.me)),
-      expect: { id: 'nhatban', outcome: 'effect', times: 1 }, check: h => h.G.props[h.ug[h.ug.length - 1]].owner === h.me });
+    a('lose-rebuy', 'Mất rồi lấy lại: thưởng nhỏ hơn', 'Đối thủ mua lại một ô của bạn, bạn mua lại: gom đủ lần nữa được thưởng, nhưng ít hơn lần đầu.', 'run', {
+      setup: setupLast, run: ph(h => h.ctl.doBuy(h.me, 1), h => { const L = h.ug[h.ug.length - 1]; h.turnOf(h.P); h.land(h.P, L); h.ctl.doTakeover(h.P); }, h => { const L = h.ug[h.ug.length - 1]; h.turnOf(h.me); h.land(h.me, L); h.ctl.doTakeover(h.me); }),
+      expect: [{ id: 'nhatban', outcome: 'effect', what: 'group', times: 1 }, { id: 'nhatban', outcome: 'effect', what: 'again', times: 1 }], check: h => h.G.props[h.ug[h.ug.length - 1]].owner === h.me });
+    a('partial', 'Thiếu một ô', 'Bạn đã có mọi thành phố của nhóm trừ một: mua ô kế cuối là được thưởng nhỏ.', 'run', {
+      setup: h => { const g = h.GI[1]; g.forEach((i, k) => { if (k < g.length - 2) h.own(i, h.me, 1); else h.free(i); }); h.land(h.me, g[g.length - 2]); }, run: h => h.ctl.doBuy(h.me, 1), expect: { id: 'nhatban', outcome: 'effect', what: 'partial', times: 1 }, expectNot: { what: 'group' } });
+    a('partial-then-full', 'Thiếu một ô rồi đủ bộ', 'Thưởng nhỏ khi thiếu một ô, rồi thưởng đủ bộ khi mua nốt ô cuối: cả hai đều được trả.', 'run', {
+      setup: h => { const g = h.GI[1]; g.forEach((i, k) => { if (k < g.length - 2) h.own(i, h.me, 1); else h.free(i); }); h.land(h.me, g[g.length - 2]); },
+      run: ph(h => h.ctl.doBuy(h.me, 1), h => { h.turnOf(h.me); h.land(h.me, h.GI[1][h.GI[1].length - 1]); h.ctl.doBuy(h.me, 1); }), expect: [{ id: 'nhatban', what: 'partial', times: 1 }, { id: 'nhatban', what: 'group', times: 1 }] });
     a('takeover-completes', 'Mua lại đất đối thủ để đủ bộ', 'Bạn có hai ô, ô thứ ba của đối thủ: mua lại là đủ bộ màu và được thưởng.', 'run', {
       setup: h => { const g = h.ug, last = g[g.length - 1]; for (const i of g) { if (i === last) h.own(i, h.P, 1); else h.own(i, h.me, 1); } h.land(h.me, last); }, run: h => h.ctl.doTakeover(h.me), expect: { id: 'nhatban', outcome: 'effect' } });
     a('sealed-then-free', 'Bị Khóa Kỹ Năng rồi hết', 'Bị Khóa Kỹ Năng nên mua đủ bộ không được thưởng; qua Bắt Đầu phong ấn hết, lần kiểm tra sau mới được thưởng.', 'run', {
@@ -263,12 +277,15 @@
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không thu phí qua đường.', 'run', { fragile: true, setup: h => { own(h); h.seal(h.me); }, run: pass, expectNot: { id: 'mailo' } });
   }
   {
-    const a = skill('thienhang', 'Bị động: mỗi vòng quanh bàn, tiền nhận từ thẻ Quỹ Thuế hoặc Sinh nhật được cộng thêm 50% từ ngân hàng (một lần mỗi vòng).');
+    const a = skill('thienhang', 'Bị động: ' + sumOf('thienhang', 'tiền từ thẻ Cơ Hội và lương qua Bắt Đầu được ngân hàng cộng thêm.'));
     const toCh = h => h.rollTo(h.me, h.chance, 1, 2);
     a('pot', 'Thẻ Quỹ Thuế', 'Bạn rút thẻ Quỹ Thuế: tiền thuế dồn lại được cộng thêm 50%.', 'run', { setup: h => { h.G.pot = 800; }, run: h => { potCard(h); toCh(h); }, expect: [{ k: 'pot' }, { id: 'thienhang', outcome: 'effect', what: 'bonus' }] });
     a('bday', 'Thẻ Sinh nhật', 'Rút Sinh nhật: tiền nhận từ cả bàn được cộng thêm 50%.', 'run', { run: h => { bday(h); toCh(h); }, expect: { id: 'thienhang', outcome: 'effect' } });
     a('twice', 'Lần hai trong cùng vòng', 'Rút thêm lần nữa trong cùng một vòng: không được cộng thêm.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); toCh(h); }), expect: { id: 'thienhang', outcome: 'effect', times: 1 } });
     a('new-lap', 'Vòng mới', 'Qua Bắt Đầu là vòng mới: thẻ được cộng thêm lần nữa, và lương qua Bắt Đầu cũng được cộng thêm.', 'run', { run: ph(h => { bday(h); toCh(h); }, h => { bday(h); startPass(h); }), expect: [{ id: 'thienhang', outcome: 'effect', what: 'bonus', times: 2 }, { id: 'thienhang', outcome: 'effect', what: 'start', times: 1 }] });
+    const salary = h => h.roll(h.me, h.N - 2, 1, 2); // crosses Bắt Đầu and ends on square 1 (a city): no card
+    a('salary', 'Chỉ có lương', 'Qua Bắt Đầu mà không rút thẻ nào: ngân hàng vẫn cộng thêm vào lương.', 'run', { run: salary, expect: { id: 'thienhang', outcome: 'effect', what: 'start', times: 1 }, expectNot: { what: 'bonus' } });
+    a('salary-each-lap', 'Mỗi lần nhận lương', 'Lương cộng thêm ở mọi lần qua Bắt Đầu, không bị giới hạn một lần mỗi vòng như thẻ.', 'run', { run: ph(salary, salary), expect: { id: 'thienhang', outcome: 'effect', what: 'start', times: 2 } });
     a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có phần cộng thêm.', 'run', { setup: h => h.seal(h.me), run: h => { bday(h); toCh(h); }, expectNot: { id: 'thienhang' } });
   }
   {

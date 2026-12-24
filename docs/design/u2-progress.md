@@ -33,6 +33,12 @@ DONE at the merge (Fable, on main with P1 / P1b / FB1)
 - Sandbox flake `cuucung/ward` (also `cuucung/no-ticket`, `diavong/fires`): the seats between me and the aimed foe are skipped (`endToFoe`); 0 failures in 8,100 targeted runs (12 before).
 - The one-off "view 2900 engine 3200" of `tests/ui_anim.js` was the test's own snapshot (taken before the salary of a move past Start reaches the mirror when that move is the last step of an event), not a display bug: the probe now also snapshots in `passGoFx`.
 
+P5 UI sync (agent uic, uncommitted, worktree games-wt-uic)
+- P5-a: `SKILL_TXT` fallback hints of Cướp Đường / Sưu Tầm Sinh Lời / Lộc Trời in tycoon-hex/index.html now tell the new rules (the tooltip, picker and rules hub already read the summary / when / limits from texts.js; nothing else in the page named the old trigger or "Vượt Ngục").
+- P5-b: tycoon-skills/anim.js: nhatban `what` group / again / partial and thienhang `what: 'start'` have their own label, toast and the good money fx (money-in chime); `o.group(n)` (optional) names the colour group, else "nhóm màu".
+- P5-c: tycoon-skills/sandbox.js: the three header lines come from texts.js `summary` (fallback text if the module is not loaded); nguctrung: no-double, extra-roll (double on the extra roll), third-double (nothing to add) replace the old second-move / bonus-roll; nhatban: lose-rebuy (group, then again after a takeover), partial, partial-then-full; the old `regain` scenario is gone (it only passed because the silent `own` did not lower the level); thienhang: salary (start bonus only, no card), salary-each-lap.
+- P5-d: tycoon-skills/icons.js: Cướp Đường glyph = two dice with dots (group 1 colour).
+
 NOT DONE (pointer = where to do it)
 - Status-badge table for every targeted skill + lifetime rules: `SKA.recent` / `MARKS` in tycoon-skills/anim.js, `skMarkBadges` in index.html (jailExit has no step: needs an engine step).
 - 3-moment life-cycle texts (each skipped turn "bị Đóng Băng: bỏ qua lượt (còn N)", end line): add steps' sentences in `toastOf` (anim.js); the engine emits `frozen` effect per skipped turn and `end` at expiry.
