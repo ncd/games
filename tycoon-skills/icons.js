@@ -26,7 +26,7 @@
   // id -> [num, group, Hán-Việt name, plain Vietnamese name]; own table, no dependency on the registry
   const TABLE = [
     ['hoancot', 1, 'Hoán Cốt Đoạt Thai', 'Bán Đúng Giá'], ['bequan', 1, 'Bế Quan Tu Luyện', 'Tàng Hình'],
-    ['kimdan', 1, 'Cửu Chuyển Kim Đan', 'Hoàn Tiền'], ['nguctrung', 1, 'Ngục Trung Luyện Công', 'Cướp Đường'],
+    ['kimdan', 1, 'Cửu Chuyển Kim Đan', 'Hoàn Tiền'], ['nguctrung', 3, 'Ngục Trung Luyện Công', 'Cướp Đường'],
     ['nhatban', 2, 'Nhất Bản Vạn Lợi', 'Sưu Tầm Sinh Lời'], ['mailo', 2, 'Mãi Lộ Tiền', 'Thu Phí Qua Đường'],
     ['thienhang', 2, 'Thiên Hàng Hoành Tài', 'Lộc Trời'], ['hoathach', 2, 'Hóa Thạch Thành Kim', 'Hóa Vàng'],
     ['sucdia', 3, 'Súc Địa Thành Thốn', 'Đi Đường Tắt'], ['thoikhong', 3, 'Thời Không Nghịch Chuyển', 'Đổi Vận'],

@@ -9,6 +9,7 @@ const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 // maps (Tycoon 2): { key: { engine, joinOrder } } — the room starts on mapKey and the owner can switch board in the lobby
 // ({t:'cfg', map}); G.map tells clients which board to show. Without maps the room uses engine / joinOrder.
 const Strategic = require('../tycoon-bots/strategic.js');
+const SKH = require('../tycoon-skills/skills.js'); // HIDDEN_SKILLS: a human lobby pick of a hidden skill is refused
 
 module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = null, mapKey: firstMap = null, cfgKeys, extraIntents = {} }) {
   // Optional skills (S3): `skill` carries the `seq` the player saw (a stale or repeated message is ignored: no commit, G.seq unchanged); `go` (leave the dice step) carries `seq` too
@@ -221,7 +222,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           // optional skills (S3): the seat's two picks for the next game ([] / null = random), public like the rest of G.seats; checked again at start
           case 'picks':
             if (G.phase === 'lobby' && (d.ids === null || (Array.isArray(d.ids) && d.ids.length === 0))) { delete x.skills; commitLobby(); }
-            else if (G.phase === 'lobby' && Array.isArray(d.ids) && d.ids.every(v => typeof v === 'string') && T.skillPicksOk(d.ids, G.teamMode ? 'team' : 'solo')) { x.skills = d.ids.slice(); commitLobby(); }
+            else if (G.phase === 'lobby' && Array.isArray(d.ids) && d.ids.every(v => typeof v === 'string') && T.skillPicksOk(d.ids, G.teamMode ? 'team' : 'solo') && !d.ids.some(SKH.isHidden)) { x.skills = d.ids.slice(); commitLobby(); }
             return;
           case 'ready': if (G.phase === 'lobby') { x.ready = !!d.v; commitLobby(); } return;
           case 'cfg': if (G.phase === 'lobby' && isOwner(dev)) { applyCfg(d); commitLobby(); } return;

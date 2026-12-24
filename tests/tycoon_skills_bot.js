@@ -163,16 +163,17 @@ for (const board of BOARDS) {
     }
   }
   // S9: Tâm Hữu is rarely picked at random: three Team games where every seat holds it (the jump is proposed whenever the teammate stands on a buyable square)
-  for (const seed of [71, 72, 73]) {
-    const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = ['tamhuu', 'sucdia']; });
+  // Khiên Đồng Đội is in the same position since the pick pool changed (26 skills, Đóng Băng hidden): two Team games where every seat holds it next to an attack skill
+  for (const [seed, pinned] of [[71, ['tamhuu', 'sucdia']], [72, ['tamhuu', 'sucdia']], [73, ['tamhuu', 'sucdia']], [74, ['songlong', 'tietlo']], [75, ['songlong', 'tietlo']]]) {
+    const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = pinned.slice(); });
     const { r, st } = play(T, seed, 4, 'team', { seats });
     all.games++; if (r.phase === 'over') all.finished++; all.refused += st.refused; all.proposals += st.proposals;
     for (const [id, k] of Object.entries(st.uses)) used[id] = (used[id] || 0) + k;
-    ok(r.phase === 'over', `${W} team ${seed} (Tâm Hữu): the game did not finish`);
+    ok(r.phase === 'over', `${W} team ${seed} (${pinned[0]}): the game did not finish`);
   }
   ok(all.refused === 0, `${W} ${all.refused} proposals of the rules were not legal actions`);
   ok(all.proposals > 0, `${W} the computer never wanted a skill`);
-  const missing = T.SKILLS_WIRED.filter(id => !used[id]);
+  const missing = T.SKILLS_WIRED.filter(id => !used[id] && !require('../tycoon-skills/skills.js').isHidden(id)); // hidden skills are never drawn
   ok(missing.length === 0, `${W} wired skills never used by the computers over ${all.games} games: ${missing.join(', ')} (used ${JSON.stringify(used)})`);
   // the same seed plays the same game, with skills (determinism of the rules and of the picks)
   const x = play(T, 7, 4, 'solo').r, y = play(T, 7, 4, 'solo').r;

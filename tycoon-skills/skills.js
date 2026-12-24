@@ -44,7 +44,7 @@
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC } },
     { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
       p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1), ...RC } },
-    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: NGUCTRUNG_NAME_VI, group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
+    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: NGUCTRUNG_NAME_VI, group: 3, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
       p: { uses: I(1, 1, 9), maxExtra: I(1, 1, 6), ...RC } },
     { id: 'nhatban', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
       p: { uses: I(3, 1, 9), rate: F(0.2, 0, 1), partialRate: F(0.08, 0, 1), laterRate: F(0.1, 0, 1) } },
@@ -213,8 +213,12 @@
     if (!HOOKS.includes(hook)) throw new Error('unknown hook ' + hook);
     return reg.list.filter(d => d.hooks.includes(hook) && (!ids || ids.includes(d.id))).sort((a, b) => a.prio - b.prio).map(d => d.id);
   }
-  // pool(reg, mode) → ids a player may pick (Solo 21, Team 25)
-  const pool = (reg, mode) => reg.list.filter(d => mode === 'team' || !d.teamOnly).map(d => d.id);
+  // HIDDEN_SKILLS (owner decision 2026-12-24): skills kept in the registry / engine / tests / sandbox but not offered to players: the lobby picker, the rules hub and the
+  // random draws (engine, computers, Lab pick pools) skip them. To hide or show a skill, edit this list only. Explicit picks (tests, sandbox, Lab `--skills`) still work.
+  const HIDDEN_SKILLS = Object.freeze(['dinhthan']);
+  const isHidden = id => HIDDEN_SKILLS.includes(id);
+  // pool(reg, mode[, { hidden: true }]) → ids a player may pick (Solo 20, Team 24; hidden skills only with { hidden: true })
+  const pool = (reg, mode, o) => reg.list.filter(d => (mode === 'team' || !d.teamOnly) && ((o && o.hidden) || !isHidden(d.id))).map(d => d.id);
   // validatePicks(reg, picks, { mode }) → { ok: true } | { ok: false, error: 'count' | 'type' | 'unknown' | 'duplicate' | 'team-only', id? }
   function validatePicks(reg, picks, opts) {
     const mode = (opts && opts.mode) || 'solo';
@@ -638,7 +642,7 @@
   }
 
   return {
-    REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
+    REGISTRY, RAW_DEFS, HOOKS, GROUPS, HIDDEN_SKILLS, isHidden, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
     addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isInvisible, endTurn, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,

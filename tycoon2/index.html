@@ -5803,11 +5803,12 @@ const SKILL_LIMIT = { match: 'một lần mỗi ván', recharge: 'dùng xong, v�
 const skName = id => SKREG.byId[id].nameVi; // plain-Vietnamese name only (owner: the Han-Viet names are hidden for now; d.name is still in the data)
 const skTip = (id, why) => { const d = SKREG.byId[id]; return `${skName(id)} — ${SKT(id).summary || SKILL_TXT[id] || ''} [${d.kind === 'passive' ? 'bị động' : 'chủ động'}, ${SKILL_LIMIT[d.limit.per] || ''}]` + (why ? ' · ' + why : ''); };
 const skPoolMode = () => (net.on && G ? (G.teamMode ? 'team' : 'solo') : teamMode === 'on' ? 'team' : 'solo');
-const skSelectable = (id, mode) => SK_WIRED.includes(id) && (mode === 'team' || !SKREG.byId[id].teamOnly);
+const skSelectable = (id, mode) => SK_WIRED.includes(id) && !TycoonSkills.isHidden(id) && // HIDDEN_SKILLS: never offered in the picker, the random pool or saved picks
+   (mode === 'team' || !SKREG.byId[id].teamOnly);
 // 2 kỹ năng đã chọn của ghế k lúc tạo ván (chung máy): hợp lệ với chế độ thì dùng, không thì chia ngẫu nhiên trong số kỹ năng đã dùng được
 function localPicks(k, mode) {
   const ids = setupPicks[k];
-  if (Array.isArray(ids) && ids.length === 2 && SKE.skillPicksOk(ids, mode) && ids.every(id => SK_WIRED.includes(id))) return ids.slice();
+  if (Array.isArray(ids) && ids.length === 2 && SKE.skillPicksOk(ids, mode) && ids.every(id => skSelectable(id, mode))) return ids.slice();
   const pool = SKREG.list.filter(d => skSelectable(d.id, mode)).map(d => d.id);
   const i = Math.floor(Math.random() * pool.length); let j = Math.floor(Math.random() * (pool.length - 1)); if (j >= i) j++;
   return [pool[i], pool[j]];
@@ -5884,7 +5885,7 @@ function renderSkillSheet() {
   const grid = $('skGrid'), P = skPick;
   grid.innerHTML = '';
   for (const d of SKREG.list) {
-    if (d.teamOnly && P.mode !== 'team') continue;
+    if ((d.teamOnly && P.mode !== 'team') || TycoonSkills.isHidden(d.id)) continue;
     const id = d.id, ok = skSelectable(id, P.mode), k = P.ids.indexOf(id), why = skWhyNot(id, P.mode);
     const b = document.createElement('button'); b.type = 'button';
     b.className = (k >= 0 ? 'on' : '') + (ok ? '' : ' off'); b.style.setProperty('--sc', SKI.color(id));

@@ -31,7 +31,7 @@ for (const [, num, id, name, nameVi] of rows) {
 ok(new Set(R.list.map(d => d.nameVi)).size === 26, 'display names are unique');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
-eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 4, 26], [5, 6, 7, 8, 21], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất moved from 5 Khống Chế to 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1)');
+eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 26], [5, 6, 7, 8, 21], [4, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất in 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1; skill 4 Cướp Đường in group 3 since 2026-12-24)');
 eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24, 26], 'passive skills');
 eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
@@ -88,7 +88,10 @@ eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the p
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');
 
 // ── 4. picks ──
-eq(K.pool(R, 'solo').length, 22, 'solo pool'); eq(K.pool(R, 'team').length, 26, 'team pool');
+eq(K.pool(R, 'solo').length, 21, 'solo pool (without the hidden skill)'); eq(K.pool(R, 'team').length, 25, 'team pool (without the hidden skill)');
+eq(K.HIDDEN_SKILLS, ['dinhthan'], 'HIDDEN_SKILLS'); ok(K.isHidden('dinhthan') && !K.isHidden('phongan'), 'isHidden');
+eq(K.pool(R, 'solo', { hidden: true }).length, 22, 'solo pool with hidden'); eq(K.pool(R, 'team', { hidden: true }).length, 26, 'team pool with hidden');
+ok(!K.pool(R, 'team').includes('dinhthan'), 'the default pool leaves the hidden skill out'); ok(K.validatePicks(R, ['dinhthan', 'phongtoa']).ok, 'a hidden skill is still a valid explicit pick (tests, sandbox, Lab)');
 ok(K.validatePicks(R, ['kimdan', 'sucdia'], { mode: 'solo' }).ok, 'two solo skills');
 ok(K.validatePicks(R, ['kimdan', 'tamlinh'], { mode: 'team' }).ok, 'team skill in team mode');
 ok(K.validatePicks(R, ['kimdan', 'sucdia']).ok, 'mode defaults to solo');

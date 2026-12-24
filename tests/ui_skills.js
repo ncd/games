@@ -58,13 +58,14 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
         team: SKREG.list.filter(d => d.teamOnly).every(d => skPick && !skSelectable(d.id, 'solo')), wired: SK_WIRED.length, unwiredOff: SKREG.list.filter(d => !SK_WIRED.includes(d.id)).every(d => !skSelectable(d.id, 'team')),
         labels: bs.every(x => x.getAttribute('aria-label') && x.title), noText: bs.every(x => !x.textContent.replace(/\\d/g, '').trim()) }; })()`);
       const nTeam = await p.evaluate(`SKREG.list.filter(d => d.teamOnly).length`);
-      ok(g.n === 25 - nTeam && g.legend === 5, `${tag}: solo picker lists ${g.n} skills (the ${nTeam} Team skills are not shown at all) and a 5-group legend`);
+      const nHid = await p.evaluate(`TycoonSkills.HIDDEN_SKILLS.length`); // HIDDEN_SKILLS (Đóng Băng): never listed in the picker
+      ok(g.n === 25 - nTeam - nHid && g.legend === 5, `${tag}: solo picker lists ${g.n} skills (the ${nTeam} Team skills and the ${nHid} hidden are not shown at all) and a 5-group legend`);
       const gt = await p.evaluate(`(() => { skPick.mode = 'team'; renderSkillSheet(); const r = { n: $('skGrid').children.length, legend: $('skLegend').children.length }; skPick.mode = 'solo'; renderSkillSheet(); return r; })()`);
-      ok(gt.n === 25 && gt.legend === 6, `${tag}: team-mode picker lists all 25 skills and the 6-group legend`);
+      ok(gt.n === 25 - nHid && gt.legend === 6, `${tag}: team-mode picker lists all ${25 - nHid} offered skills and the 6-group legend`);
       ok(g.team && g.unwiredOff, `${tag}: team and not-yet-wired skills are disabled (${g.off} disabled, ${g.wired} wired)`);
       ok(g.labels && g.noText, `${tag}: picker buttons are icons with title + aria-label`);
       // the passives the rules run through hooks are not in the engine's SKILLS_WIRED (no activation) but are implemented: they must be selectable, not "sắp có"
-      const hk = await p.evaluate(`(() => { const hooked = SKREG.list.filter(d => d.kind === 'passive' && !d.window.length).map(d => d.id); return { n: hooked.length, sel: hooked.filter(id => skSelectable(id, 'team') && skWhyNot(id, 'team') === '').length, engine: SKE.SKILLS_WIRED.every(id => skSelectable(id, 'team')), total: SKREG.list.filter(d => skSelectable(d.id, 'team')).length }; })()`);
+      const hk = await p.evaluate(`(() => { const hooked = SKREG.list.filter(d => d.kind === 'passive' && !d.window.length).map(d => d.id); return { n: hooked.length, sel: hooked.filter(id => skSelectable(id, 'team') && skWhyNot(id, 'team') === '').length, engine: SKE.SKILLS_WIRED.every(id => TycoonSkills.isHidden(id) || skSelectable(id, 'team')), total: SKREG.list.filter(d => skSelectable(d.id, 'team')).length }; })()`);
       ok(hk.n > 0 && hk.sel === hk.n && hk.engine, `${tag}: the ${hk.n} hooked passives and every skill with an activation are selectable (${hk.total} of 25 in Team Mode)`);
       const sel = await p.evaluate(`SK_WIRED.filter(id => skSelectable(id, 'solo')).slice(0, 3)`);
       ok(await p.evaluate(`document.querySelector('#setupSeats .sk-st').dataset.st === 'wait' && !!document.querySelector('#setupSeats .sk-st[data-st="bot"]')`), `${tag}: Ván mới shows "đang chọn" for the human and "máy chọn ngẫu nhiên" for the computer`);

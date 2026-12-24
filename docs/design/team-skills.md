@@ -103,7 +103,7 @@ Tương Thông).
 
 - Fixed Skill: the character ability (character picker unchanged; random character mode unchanged).
 - Selected Skills: 2 different skills from the pool. Team skills (22–25) are only offered in Team
-  Mode, so the Solo pool has 21 skills and the Team pool 25.
+  Mode, so the Solo pool has 21 skills and the Team pool 25. Since 2026-12-24 `HIDDEN_SKILLS` (skills.js; now `dinhthan` / Đóng Băng) are kept in the registry, engine, tests and sandbox but are not offered in the picker or rules hub and are never drawn at random: the offered pools are Solo 20 and Team 24. Group sizes: 3, 4, 4, 4, 5, 4 (skill 4 Cướp Đường moved from group 1 to group 3, number unchanged).
 - Lobby setting "Kỹ năng" on/off, independent of the mode (Solo and Team, O3). Off = today's game.
 - Computers (and seats taken over by the computer) pick 2 skills at random from the pool.
 
@@ -213,11 +213,6 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Effect: the bank refunds 30% of that payment.
 - Only payments of at least 10% of V0 trigger it (O6); smaller ones do not spend a charge.
 
-**4 ★ Ngục Trung Luyện Công** (`nguctrung`, passive with a choice, recharging (P5: 1 charge), `self`)
-- Trigger (P5, owner 2026-12-24): any roll that shows a double, the extra roll and a jail double included.
-- Effect: in the `dice` step the player chooses +0 to +1 extra squares (`maxExtra`).
-- Choosing +0 does not use a charge.
-
 **26 ★ Hoãn Nợ Chi Thuật** (`hoanno`, passive, 1 recharging charge, `self`; added 2026-12-24, ENG-5, number 26 so the other numbers stay)
 - Trigger: a forced payment (rent, tax) the holder cannot pay but could settle by selling or borrowing (`charge()` would open the `debt` step). Every time a charge is available. An unpayable debt, a loan due, a sealed holder and a second debt while one is pending are not deferred.
 - Effect: no debt step: the amount becomes a pending debt (the `deferred` mark, no interest, the creditor receives nothing yet) for `rounds` (default 2) of the holder's own turns. Paid automatically at the start of a turn when the cash suffices, or at any time with `payDefer`. At the start of turn `rounds` + 1 it falls due and the normal debt flow runs (Viện Trợ, Hoán Cốt, sell / mortgage / loan / bankruptcy), then the turn goes on.
@@ -275,6 +270,11 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Reflected by Càn Khôn Kính or blocked by a shield: nothing happens (the swap is symmetric) and the
   use is spent.
 
+**4 ★ Ngục Trung Luyện Công** (`nguctrung`, passive with a choice, recharging (P5: 1 charge), `self`)  <!-- moved from group 1 to group 3 (owner 2026-12-24); the number stays 4 -->
+- Trigger (P5, owner 2026-12-24): any roll that shows a double, the extra roll and a jail double included.
+- Effect: in the `dice` step the player chooses +0 to +1 extra squares (`maxExtra`).
+- Choosing +0 does not use a charge.
+
 ### Group 4 – Tấn công
 
 **13 ★ Phong Tỏa Kinh Mạch** (`phongtoa`, active, 1/match, `attack.single`)
@@ -312,7 +312,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - The trap disappears when it fires or at the end of the lap. One trap per square. Never against
   the owner or teammates.
 
-**18 ★ Định Thân Pháp** (`dinhthan`, active, 1/match, `attack.single`)
+**18 ★ Định Thân Pháp** (`dinhthan`, active, 1/match, `attack.single`; HIDDEN since 2026-12-24: not offered to players or bots, still in the sandbox, Lab `--skills dinhthan` and tests)
 - Target: a foe not in Côn Đảo.
 - Effect: the target's next turn has no roll and no move.
 - Start-of-turn effects still happen (Chủ Ngân Hàng interest, events, loans, mortgages). A pending

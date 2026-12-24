@@ -72,7 +72,7 @@
         'Ô đất trống vẫn mua được, đất của bạn vẫn nâng cấp được. Chỉ không mua lại được đất của người khác.',
         'Đứng trên ô Cơ Hội lúc tàng hình thì không rút thẻ nào: không có thẻ tốt, cũng không có thẻ xấu.',
         'Bẫy, Miễn Trả Giá và phí qua đường của đối thủ không bị dùng hết khi bạn đi qua.',
-        'Tăng giá thuê và Chặn lương đối thủ đặt lên bạn chưa có tác dụng lần này, được giữ lại cho sau. Khóa đầu tư không chặn bạn mua trong lượt tàng hình. Đóng Băng vẫn làm bạn mất lượt như thường.',
+        'Tăng giá thuê và Chặn lương đối thủ đặt lên bạn chưa có tác dụng lần này, được giữ lại cho sau. Khóa đầu tư không chặn bạn mua trong lượt tàng hình.',
         'Hết tàng hình khi lượt đi của bạn kết thúc. Tàng hình không bảo vệ bạn trong lượt của người khác.',
         'Không dùng được khi bạn đang có sẵn hiệu ứng tàng hình.',
       ],
@@ -261,7 +261,7 @@
         `Nếu mục tiêu có ${h.nm('cankhon')}: gương quay lại, mục tiêu lấy ${p.reflectCount} thẻ NGẪU NHIÊN của bạn (thẻ nào cũng như nhau; bạn không có thẻ thì không mất gì). Lượt dùng và gương vẫn mất.`,
         `Bị ${h.nm('songlong')} chặn: không thẻ nào bị lấy, lượt dùng vẫn mất.`,
         'Khiên bảo vệ thành phố (thẻ Cơ Hội) khác với khiên của Khiên Đồng Đội. Nó có thể bị trộm, kể cả khiên khởi đầu của nhân vật Thám Tử.',
-        'Mục tiêu đang bị khóa, đóng băng hay đang có khiên vẫn bị trộm thẻ bình thường.',
+        'Mục tiêu đang bị khóa hay đang có khiên vẫn bị trộm thẻ bình thường.',
       ],
     }),
 
@@ -348,7 +348,7 @@
       limits: ['Gương không hết hạn, chỉ mất khi đã phản một đòn.'],
       targets: null,
       notes: [
-        `Phản được: ${h.names(h.reg.list.filter(d => d.tags.includes('attack.single') && d.id !== 'cankhon').map(d => d.id))}.`,
+        `Phản được: ${h.names(h.reg.list.filter(d => d.tags.includes('attack.single') && d.id !== 'cankhon' && !SK.isHidden(d.id)).map(d => d.id))}.`,
         `KHÔNG phản: ${h.names(h.reg.list.filter(d => d.kind === 'active' && (d.tags.includes('debuff.rent') || d.tags.includes('rent.mod') || d.tags.includes('trap'))).map(d => d.id))}, khả năng của nhân vật và thẻ Cơ Hội.`,
         'Đòn đã bị phản không phản lại lần nữa, nhưng có thể bị khiên của kẻ tấn công chặn.',
         'Hoán Đổi bị phản thì không ai di chuyển (kẻ tấn công vẫn mất lượt).',
@@ -381,7 +381,7 @@
       notes: [
         `Chỉ tính phí thuê. Phí qua đường của ${h.nm('mailo')} không phải phí thuê nên không chia.`,
         'Tính trên số tiền thực nhận (đã nhân ×2, ×1,2, giảm nửa bằng vé...).',
-        'Chỉ có tác dụng khi bạn không bị Khóa Kỹ Năng. Đồng đội đang bị khóa hay đóng băng vẫn nhận được.',
+        'Chỉ có tác dụng khi bạn không bị Khóa Kỹ Năng. Đồng đội đang bị khóa vẫn nhận được.',
         'Tiền chia làm tròn đến $10; làm tròn ra 0 thì không có gì xảy ra. Tiền chia không kích hoạt thêm hiệu ứng tiền nào khác.',
       ],
     }),
@@ -411,7 +411,7 @@
       notes: [
         'Đồng đội không bao giờ nhận nhiều hơn số còn thiếu: bạn chỉ chi vừa đủ.',
         'Chuyển được 0 đồng thì không mất lượt dùng.',
-        'Bạn phải còn trong ván và không bị Khóa Kỹ Năng. Đồng đội đang bị đóng băng vẫn được giúp.',
+        'Bạn phải còn trong ván và không bị Khóa Kỹ Năng. Đồng đội đang bị mất lượt vẫn được giúp.',
         'Khoản chuyển không tính là quà tặng nên không dính giới hạn tặng quà giữa đồng đội.',
         'Nếu đã giúp mà vẫn thiếu, đồng đội phải bán đất như thường.',
         'Số tiền làm tròn đến $10.',
@@ -433,7 +433,7 @@
         'Các hiệu ứng của khoản thanh toán (hoàn tiền, chia lộc cho đồng đội của chủ nợ) chỉ xảy ra khi khoản nợ thực sự được trả.',
         'Nếu bạn phá sản vì một khoản nợ khác thì khoản nợ chờ trả mất theo, chủ nợ của nó không nhận gì. Nếu chủ nợ bị loại khỏi ván thì khoản nợ được xóa.',
         'Khoản nợ chờ trả được tính trừ vào tài sản ròng của bạn (tính thuế, xếp hạng khi hết giờ).',
-        'Lượt bị Đóng Băng không kiểm tra khoản nợ (không tự trả, không đến hạn): việc đó dời sang lượt kế tiếp của bạn.',
+        'Lượt bị bỏ qua không kiểm tra khoản nợ (không tự trả, không đến hạn): việc đó dời sang lượt kế tiếp của bạn.',
       ],
     }),
 
@@ -447,7 +447,7 @@
       notes: [
         'Ô của đối thủ thì bạn trả phí; ô trống thì bạn được đề nghị mua.',
         'Đây là di chuyển nhảy: Cảnh Sát, Kẻ Cướp và phí qua đường không kích hoạt; Bẫy cũng không chặn được.',
-        'Không bị chặn hay phản (đồng đội không phải đối thủ). Đồng đội đang bị khóa, đóng băng hay mang hiệu ứng vẫn là mục tiêu hợp lệ và hiệu ứng của họ giữ nguyên.',
+        'Không bị chặn hay phản (đồng đội không phải đối thủ). Đồng đội đang bị khóa hay mang hiệu ứng vẫn là mục tiêu hợp lệ và hiệu ứng của họ giữ nguyên.',
         'Dùng xong thì chuỗi đôi kết thúc.',
         h.replaceRoll,
       ],
@@ -509,7 +509,7 @@
   }
   function h_names(reg, tag) { return reg.list.filter(d => d.tags.includes(tag)).map(d => d.nameVi).join(', '); }
   const ids = () => SK.REGISTRY.ids.slice();
-  const groups = () => [1, 2, 3, 4, 5, 6].map(g => Object.assign({ group: g, ids: SK.REGISTRY.list.filter(d => d.group === g).map(d => d.id) }, GROUPS[g]));
+  const groups = o => [1, 2, 3, 4, 5, 6].map(g => Object.assign({ group: g, ids: SK.REGISTRY.list.filter(d => d.group === g && ((o && o.hidden) || !SK.isHidden(d.id))).map(d => d.id) }, GROUPS[g])); // hidden skills (HIDDEN_SKILLS) only with { hidden: true }
 
   return { ids, get, groups, PROVISIONAL, GROUPS, fmt: { num, pct, mult, times, turns, money, range } };
 });

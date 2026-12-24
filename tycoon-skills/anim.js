@@ -327,6 +327,7 @@
     const truthHas = (seat, mark) => !!(truth && truth.some(m => m.s === seat && m.id === mark));
     if (out === 'use') {
       const on = st.on;
+      if (st.blocked === 'shield' && st.reflected) { dropMark(V, on, 'mirror'); dropMark(V, s, 'shield'); return V; } // mirror turned it back, the user's own shield took it
       if (st.blocked === 'shield') { dropMark(V, on, 'shield'); return V; }
       if (st.reflected || st.blocked === 'mirror') {
         dropMark(V, on, 'mirror');
@@ -360,6 +361,7 @@
     const id = st.id, s = st.s, out = st.outcome;
     if (out === 'use') {
       const on = st.on;
+      if (st.blocked === 'shield' && st.reflected) { addMark(V, on, 'mirror'); addMark(V, s, 'shield'); return V; }
       if (st.blocked === 'shield') { addMark(V, on, 'shield'); return V; }
       if (st.reflected || st.blocked === 'mirror') { addMark(V, on, 'mirror'); if (MARK_OF[id] && !st.wasted) dropMark(V, s, MARK_OF[id]); return V; }
       if (st.wasted) return V;

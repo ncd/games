@@ -14,7 +14,7 @@
 | 1 | `hoancot` | Hoán Cốt Đoạt Thai | Bán Đúng Giá | First debt: properties are sold to the bank at 100% instead of 50% |
 | 2 | `bequan` | Bế Quan Tu Luyện | Tàng Hình | Name changed by the owner 2026-12-24 (ENG-3; was Ẩn Thân). Move as usual; during that one move turn nothing on the road or at the destination touches you (no trap, toll, rent, tax, Côn Đảo), you cannot buy a property another player owns |
 | 3 | `kimdan` | Cửu Chuyển Kim Đan | Hoàn Tiền | The bank refunds 30% of a forced payment (2 times per match) |
-| 4 | `nguctrung` | Ngục Trung Luyện Công | Cướp Đường | Name chosen by the owner 2026-12-24 (P5; was Vượt Ngục Bỏ Trốn). On any double, choose +0 to +1 extra squares (1 charge, recharges) |
+| 4 | `nguctrung` | Ngục Trung Luyện Công | Cướp Đường | Group 3 Di Chuyển since 2026-12-24 (was group 1 Sinh Tồn). Name chosen by the owner 2026-12-24 (P5; was Vượt Ngục Bỏ Trốn). On any double, choose +0 to +1 extra squares (1 charge, recharges) |
 | 5 | `nhatban` | Nhất Bản Vạn Lợi | Sưu Tầm Sinh Lời | Bonus from the bank on a whole colour group (20% first time, 10% later) and on a group one city short (8%) |
 | 6 | `mailo` | Mãi Lộ Tiền | Thu Phí Qua Đường | A foe passing your Landmark pays 10% of its rent |
 | 7 | `thienhang` | Thiên Hàng Hoành Tài | Lộc Trời | +50% on money received from Cơ Hội cards (once per lap), +10% of the salary each time you pass Start |
@@ -28,7 +28,7 @@
 | 15 | `tauhoa` | Tẩu Hỏa Nhập Ma | Tăng Giá Thuê | The next rent a foe pays is ×1.2 |
 | 16 | `tietlo` | Tiệt Lộ Đoạt Lương | Chặn Lương | A foe's next salary is halved and half goes to you |
 | 17 | `diavong` | Địa Võng Phược Tiên | Thiên La Địa Võng | Trap on your property: a passing foe may be stopped there (35%) |
-| 18 | `dinhthan` | Định Thân Pháp | Đóng Băng | A foe cannot roll or move on their next turn |
+| 18 | `dinhthan` | Định Thân Pháp | Đóng Băng | HIDDEN (2026-12-24, `HIDDEN_SKILLS`): not in the picker / rules hub / random draws. A foe cannot roll or move on their next turn |
 | 19 | `phongan` | Phong Ấn Thần Thông | Khóa Kỹ Năng | A foe's skills are sealed until they pass Start (or 3 rounds) |
 | 20 | `cankhon` | Càn Khôn Kính | Phản Đòn | The next single-target attack on you is turned back on the attacker |
 | 21 | `cuucung` | Cửu Cung Trận | Sốt Đất | Heat up one of your properties: the next foe who stops there pays +50% rent (discounts and tickets work at half strength); ends when a foe stops there or when you use it again |

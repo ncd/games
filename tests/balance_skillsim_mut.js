@@ -55,7 +55,7 @@ const M = [
   ['nhatban-later-at-full-rate', E, "amt = SK.share(total, first ? p.rate : p.laterRate, 10);", "amt = SK.share(total, p.rate, 10);", true, 1500],
   ['lowerlevels-off', E, "if (G.skills) lowerLevels();", "if (false) lowerLevels();", false], // invisible to the checker (a missed re-pay is not an invariant); caught by tests/tycoon_skills_p5.js (sale in a debt, then buy back), verified by hand
   ['nhatban-completion-uncounted', E, "if (!(amt > 0 && SK.spend(S, REG, s, 'nhatban', { group: g }))) amt = 0;", "if (!(amt > 0)) amt = 0;", true, 1500],
-  ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true, 800], // a toll above the mover's cash is rare (2 hits in 200 games before ENG-3 / ENG-4, none after): a bigger sample
+  ['mailo-no-cap', E, "const amt = Math.min(Math.max(P.cash, 0), c.toll);", "const amt = c.toll;", true, 800], // a toll above the mover's cash is rare (2 hits in 200 games before ENG-3 / ENG-4, none after; the HIDDEN_SKILLS change moved the sample again): a bigger sample
   ['trap-never-expires', E, "const e = (kind === 'trap' ? S.traps : S.wards)[i];", "const e = (kind === 'trap' ? S.traps : S.wards)[i]; if (e) e.until = 999;", true],
   ['hoancot-sell-double', E, "invested(G, i) * REG.byId.hoancot.params.sellRate", "invested(G, i) * REG.byId.hoancot.params.sellRate * 2", true],
   // ENG-3 (Tàng Hình): every immunity of the move turn is a real engine mutation that the 'invisible' audit (or a mark check) must catch

@@ -11,9 +11,9 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 
 // a room with a fake context: sends are recorded per connection, timers are run by hand (smallest delay first) on a virtual clock
 const engineOf = game => (game === 'tycoon-hex' ? require('../tycoon-hex/engine.js') : require('../tycoon2/engine.js').forMap(game === 'tycoon' ? 'square' : 'hex'));
-let seedNo = 0;
+let seedNo = 0; // seed prefix 'room10': re-picked 2026-12-24, twice (the computers' random picks changed with HIDDEN_SKILLS and again with the 26-skill pool at the merge, which changes the flow of this seeded game; the checks need the foe in a usable state at the first turn)
 function mkRoom(game) {
-  engineOf(game).setRng(makeRng('room/' + game + '/' + ++seedNo)); // the server draws from the engine's random source: seeded, so the test is the same every run
+  engineOf(game).setRng(makeRng('room10/' + game + '/' + ++seedNo)); // the server draws from the engine's random source: seeded, so the test is the same every run
   const timers = [], sent = new Map();
   const ctx = { code: 'x', send: (wc, p) => { (sent.get(wc) || sent.set(wc, []).get(wc)).push(p); }, bcast: () => {}, kick: () => {},
     setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; }, clearTimeout: t => { if (t) t.live = false; } };
@@ -29,7 +29,7 @@ function mkRoom(game) {
   return h;
 }
 
-const ids = ['dinhthan', 'phongtoa'];
+const ids = ['tietlo', 'phongtoa'];
 for (const game of Object.keys(rooms)) {
   const W = `[${game}]`, T = engineOf(game);
   const h = mkRoom(game);
@@ -41,10 +41,12 @@ for (const game of Object.keys(rooms)) {
   h.send('a', { t: 'picks', ids });
   eq(h.G('a').seats[0].skills, ids, `${W} picks stored on the seat (public)`);
   const sa = JSON.stringify(h.G('a').seats[0].skills);
-  for (const bad2 of [['dinhthan'], ['dinhthan', 'dinhthan'], ['dinhthan', 'nope'], ['dinhthan', 'phongtoa', 'bequan'], ['dinhthan', 'tamhuu'], 'dinhthan', [1, 2], { 0: 'dinhthan', 1: 'phongtoa', length: 2 }, ['__proto__', 'constructor']]) {
+  for (const bad2 of [['tietlo'], ['tietlo', 'tietlo'], ['tietlo', 'nope'], ['tietlo', 'phongtoa', 'bequan'], ['tietlo', 'tamhuu'], 'tietlo', [1, 2], { 0: 'tietlo', 1: 'phongtoa', length: 2 }, ['__proto__', 'constructor']]) {
     h.send('a', { t: 'picks', ids: bad2 });
     ok(JSON.stringify(h.G('a').seats[0].skills) === sa, `${W} bad picks ${JSON.stringify(bad2)} are ignored`);
   }
+  h.send('a', { t: 'picks', ids: ['dinhthan', 'phongtoa'] }); // HIDDEN_SKILLS: a hidden skill cannot be picked in the lobby
+  ok(JSON.stringify(h.G('a').seats[0].skills) === sa, `${W} a hidden skill (dinhthan) is refused as a lobby pick`);
   h.send('b', { t: 'cfg', skillsOn: false });
   ok(h.G('a').skillsOn === true, `${W} a guest cannot change skillsOn`);
   h.send('b', { t: 'picks', ids: ['kimdan', 'sucdia'] });
@@ -74,35 +76,35 @@ for (const game of Object.keys(rooms)) {
   // refused messages leave no trace (no commit, G.seq unchanged, nothing sent)
   const refusedMsg = (m, label) => { const s = seq0(), n = (h.sent.get('a') || []).length, gs = JSON.stringify(h.G('a')); h.send('a', m); ok(seq0() === s && (h.sent.get('a') || []).length === n && JSON.stringify(h.G('a')) === gs, `${W} ${label}: left a trace`); };
   const sq = seq0();
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe }, 'no seq');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, seq: sq - 1 }, 'stale seq');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, seq: sq + 1 }, 'future seq');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, seq: String(sq) }, 'seq as a string');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe }, 'no seq');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, seq: sq - 1 }, 'stale seq');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, seq: sq + 1 }, 'future seq');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, seq: String(sq) }, 'seq as a string');
   refusedMsg({ t: 'skill', id: 'cankhon', seq: sq }, 'a skill that was not picked');
   refusedMsg({ t: 'skill', id: 'nope', seq: sq }, 'unknown id');
   refusedMsg({ t: 'skill', id: '__proto__', seq: sq }, '__proto__ id');
-  refusedMsg({ t: 'skill', id: ['dinhthan'], target: foe, seq: sq }, 'id as an array');
+  refusedMsg({ t: 'skill', id: ['tietlo'], target: foe, seq: sq }, 'id as an array');
   refusedMsg({ t: 'skill', seq: sq }, 'no id');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: 0, seq: sq }, 'target = myself');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: -1, seq: sq }, 'target out of range');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: '1', seq: sq }, 'target as a string');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: null, seq: sq }, 'target null');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, i: 3, seq: sq }, 'extra operand');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, opt: 1, seq: sq }, 'extra opt');
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: { toString: 1 }, seq: sq }, 'target as an object');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: 0, seq: sq }, 'target = myself');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: -1, seq: sq }, 'target out of range');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: '1', seq: sq }, 'target as a string');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: null, seq: sq }, 'target null');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, i: 3, seq: sq }, 'extra operand');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, opt: 1, seq: sq }, 'extra opt');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: { toString: 1 }, seq: sq }, 'target as an object');
   refusedMsg({ t: 'go', seq: sq }, 'go outside the dice step');
   // the guest's message out of turn is ignored too (b is a human at another seat)
   { const s = seq0(), gs = JSON.stringify(h.G('a')); h.send('b', { t: 'skill', id: 'sucdia', opt: 2, seq: s }); ok(seq0() === s && JSON.stringify(h.G('a')) === gs, `${W} a skill of a seat that is not on turn is ignored`); }
   // the real thing: fresh seq, accepted once
-  h.send('a', { t: 'skill', id: 'dinhthan', target: foe, seq: sq });
+  h.send('a', { t: 'skill', id: 'tietlo', target: foe, seq: sq });
   ok(seq0() === sq + 1, `${W} a skill with the right seq is accepted`);
-  const used = h.G('a').skills.pl[0].used.dinhthan;
+  const used = h.G('a').skills.pl[0].used.tietlo;
   ok(used === 1 && h.G('a').skills.pl[foe] && h.G('a').pl[foe].sk === undefined, `${W} the skill was spent (used ${used})`);
   const after = JSON.stringify(h.G('a'));
-  h.send('a', { t: 'skill', id: 'dinhthan', target: foe, seq: sq });
+  h.send('a', { t: 'skill', id: 'tietlo', target: foe, seq: sq });
   ok(JSON.stringify(h.G('a')) === after, `${W} the same message again (replay) is ignored`);
   // the current seq with a used-up skill is ignored as well
-  refusedMsg({ t: 'skill', id: 'dinhthan', target: foe, seq: seq0() }, 'used-up skill with the current seq');
+  refusedMsg({ t: 'skill', id: 'tietlo', target: foe, seq: seq0() }, 'used-up skill with the current seq');
   // the other pick, with the current seq, is accepted (same turn, step roll); then the roll continues
   const foe2 = h.G('a').seats.findIndex((x, k) => x && k !== 0 && k !== foe);
   if (foe2 >= 0) { h.send('a', { t: 'skill', id: 'phongtoa', target: foe2, seq: seq0() }); ok(h.G('a').skills.pl[0].used.phongtoa === 1, `${W} the second skill is accepted with the current seq`); }
@@ -136,10 +138,10 @@ for (const game of Object.keys(rooms)) {
   for (const hard of [true, false]) {
     const r = mkRoom(game);
     r.join('a', 'devA', { cfg: { skillsOn: true, noEv: true, botHard: hard } });
-    r.send('a', { t: 'picks', ids: ['dinhthan', 'phongtoa'] });
+    r.send('a', { t: 'picks', ids: ['tietlo', 'phongtoa'] });
     r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
     const g = r.G('a'), bots = g.seats.map((x, k) => (x && x.type === 'bot' ? g.skills.pl[k].ids.join('+') : null)).filter(Boolean);
-    ok(g.botHard === hard && g.skills.pl[0].ids.join('+') === 'dinhthan+phongtoa', `${W} (V5a) botHard ${hard}: the human keeps his picks`);
+    ok(g.botHard === hard && g.skills.pl[0].ids.join('+') === 'tietlo+phongtoa', `${W} (V5a) botHard ${hard}: the human keeps his picks`);
     ok(bots.length > 0 && (hard ? bots.every(x => x === 'thoikhong+mailo') : !bots.every(x => x === 'thoikhong+mailo')), `${W} (V5a) botHard ${hard}: computer picks ${JSON.stringify(bots)}`);
   }
 
@@ -151,7 +153,7 @@ for (const game of Object.keys(rooms)) {
     r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
     const g = r.G('a');
     ok(g.phase === 'play' && !g.skills && !g.roll, `${W} skillsOn off: no G.skills`);
-    r.send('a', { t: 'skill', id: 'dinhthan', target: 1, seq: g.seq }); ok(r.G('a').seq === g.seq, `${W} skillsOn off: a skill intent is ignored`);
+    r.send('a', { t: 'skill', id: 'tietlo', target: 1, seq: g.seq }); ok(r.G('a').seq === g.seq, `${W} skillsOn off: a skill intent is ignored`);
     r.send('a', { t: 'restart', len: 'short', cash: 'base' }); ok(!r.G('a').skills, `${W} skillsOn off: restart keeps skills off`);
     // on -> restart keeps picks of the seat
     const q = mkRoom(game);

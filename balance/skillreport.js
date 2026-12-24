@@ -45,7 +45,8 @@ const rel = f => path.relative(process.cwd(), f) || '.';
 // → { index, seed, n, picks: [[a, b] per seat], specs, targets: [{ skill, seat }] (the lift games of this game) }
 function pickPool(T, cfg) {
   const team = cfg.opts.mode === 'team', all = wiredOf(T).wired.filter(id => team || !T.SKILLS.byId[id].teamOnly);
-  const pool = cfg.sk.skills ? all.filter(id => cfg.sk.skills.includes(id)) : all;
+  // hidden skills (TycoonSkills.HIDDEN_SKILLS) are out of the default pool; `--skills a,b` names them explicitly
+  const pool = cfg.sk.skills ? all.filter(id => cfg.sk.skills.includes(id)) : all.filter(id => !require('../tycoon-skills/skills.js').isHidden(id));
   if (pool.length < 2) throw new Error(`the pick pool has ${pool.length} skill(s); it needs at least 2 wired skills${team ? '' : ' that are not for Team Mode only'}`);
   return pool.sort();
 }
