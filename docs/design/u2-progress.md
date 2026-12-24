@@ -84,3 +84,20 @@ Open
 - Sandbox speed -> `TycoonAnim.speed`: owner decision pending (see UI-B).
 - The "Chạy lượt tiếp theo" sandbox check failed once in two runs: watch it.
 - Missing engine steps listed under UI-A (jailExit is gone with P5; locked-passive step) stay open.
+
+## ENG-1: engine steps the UI was missing (2026-12-24, merged in d5a7038)
+
+Additive step fields, shapes in `docs/design/skills-engine-integration.md` §3.5 "UI step fields (U2)". Engine side only; the UI still has to read them.
+- Miễn Trả Giá: the `cuucung` `what: 'ward'` effect step carries `void` (what was cancelled: free / half / charm / fairy / tourist) and `gain`.
+- Khóa Kỹ Năng: new `outcome: 'blocked', what: 'locked', by` step for a sealed passive that would have fired (kimdan, tamlinh, thienhang, mailo, hoancot, dongsinh, nhatban), once per would-be trigger.
+- Đóng Băng: `frozen` step carries `left`.
+- Lộc Trời: `src`, `base`, `bonus` (+ `from` for the cards). Sưu Tầm Sinh Lời: `g`, `color`, `gname` next to `n`.
+- The six "sealed" sandbox scenarios (hoancot, kimdan, mailo, thienhang, tamlinh, nhatban/sealed-then-free) were changed by the integrator to `expect: { id, outcome: 'blocked', what: 'locked' }` + `expectNot: { id, outcome: 'effect' }`.
+
+Approval (Fable 5.2, 2026-12-24): APPROVE WITH CONDITIONS (follow-ups, not blocking). No independent reviewer ran; the integrator reviewed the diff.
+- Checked: skills off never reaches the new code (golden, legal, sim, team, balance_validate pass; the skills-off `balance_plays` hashes are unchanged); no new random draw (the ward reads `hasSkill` only, Lãng Tử's draw keeps its place); the new steps change no cash, use counter or telemetry. 18 bot games (3 boards x Solo / Team x seeds 4, 11, 23, skills on) played with the previous and the new engine: the final `G` is identical (bot names aside, they are not seeded) and the step stream is identical once the new fields and the `blocked` steps are removed.
+- `told` on the seal mark is the one new piece of state: it lives in `G.skills`, so it is serialised, resynced and replayed with `G`, and it goes away with the mark. Nothing validates the keys of a mark.
+- Condition 1 (queued, ENG-1b): a sealed seat whose skill is ALSO used up still gets a `locked` step (`SK.why` answers 'sealed' before 'limit'; reproduced with Lộc Trời on a second Quỹ Thuế card in the same lap). §3.5 says a used-up skill says nothing: `lockedNote` must check the uses left.
+- Condition 2 (queued, ENG-1b): Mãi Lộ emits one `locked` step per Landmark passed (3 in one move in tycoon-hex Solo seed 4) while `maxPerMove` is 1: cap it like the toll itself. Both fixes change the step stream, so the `balance_plays` hashes are re-recorded again with them.
+- Nit: the comment of `sk` / `lk` in `tests/tycoon_skills_{rent,debt}.js` names `tests/tycoon_skills_steps.js`, which does not exist.
+- Tests on the merged tree: tycoon_skills_* (15 files), golden, legal, team, sim, balance_skillsim (457) / plays (33) / validate / team, tycoon-skills/test/* (sandbox 2674/2674), tycoon_srv, chk_scripts (3 pages), ui_sandbox (1249 ok), ui_anim: all pass.

@@ -367,6 +367,20 @@ the trace must be identical except for the presence of `G.skills` (all hooks ine
 | Online resync | full `G` on every state message, client drops older `seq` | unchanged; `G.skills` and `G.roll` are inside `G` | picks / marks are **public** (the room has one view for everybody; Q12) |
 | `seq` | bumped by `commit` | skill messages carry the `seq` the player saw; the room ignores a mismatch (anti-replay, S3) | other intents stay idempotent by step |
 
+#### UI step fields (U2, 2026-12-24; additive, skills off never produces a `skill` step)
+
+Every field below is optional for a consumer: a client that does not know it ignores it (`tycoon-skills/test/anim.js` keeps that true). The skills-off golden trace is untouched. `outcome: 'blocked'` is new: a `skill` step that is neither a use, an effect nor an end.
+
+| Step | New fields | Meaning |
+|---|---|---|
+| Cửu Cung ward `{ outcome: 'effect', what: 'ward', on, i }` (Miễn Trả Giá) | `void: ['free' \| 'half' \| 'charm' \| 'fairy' \| 'tourist', ...]`, `gain` (the extra rent the payer pays, > 0) | what the ward cancelled for this payment, for a "VÔ HIỆU" stamp: `free` / `half` = a ticket of the payer, kept unspent; `charm` = Lãng Tử free pass; `fairy` / `tourist` = a payer discount. The step is emitted only when something was cancelled (gain > 0), in front of the `pay` step. A ward that cancels nothing emits nothing. |
+| Passive that did not fire because its holder is sealed (Khóa Kỹ Năng) `{ k: 'skill', id, s, outcome: 'blocked', what: 'locked', by }` | `s` = the sealed holder, `by` = the seat that sealed it; `on` / `i` / `n` + `g` + `color` where noted | emitted once per would-be trigger, only when the trigger would really have paid / acted (amount > 0): `kimdan` (the refund of a forced payment, `s` = payer), `tamlinh` (`s` = receiver, `on` = the teammate who would be paid), `thienhang` (a card bonus or a salary bonus), `mailo` (`s` = the landmark owner, `i` = the square, `on` = the mover), `hoancot` (a debt), `dongsinh` (`s` = the teammate, `on` = the debtor, only when the aid would have been more than 0), `nhatban` (a level reached under the seal: `n`, `g`, `color` = the group; once per group and seal, remembered on the seal mark as `told`, so later scans stay silent). A skill that is not picked, used up or in a wrong window says nothing. No money, no telemetry, no state change, no random draw. |
+| Đóng Băng `{ outcome: 'effect', what: 'frozen', by }` (Định Thân) | `left` | frozen turns still to come after this one (0 on the last one; a 3-turn freeze reads 2, 1, 0) |
+| Lộc Trời `{ outcome: 'effect', what: 'bonus' \| 'start', money }` (Thiên Hàng) | `src: 'card' \| 'start'`, `base`, `bonus`, `from: 'pot' \| 'bday'` (card only) | `base` = the amount the bonus is a share of (the card money, or the net salary), `bonus` = the bank's extra (always equal to `money[0][1]`); `src: 'start'` goes with `what: 'start'`, `src: 'card'` with `what: 'bonus'`; `from` says which card (Quỹ Thuế pot or Sinh nhật). The `money` field still holds the bonus only, so cash mirrors are unchanged. |
+| Sưu Tầm Sinh Lời `{ outcome: 'effect', what: 'group' \| 'again' \| 'partial', n, money }` (Nhất Bản) | `g` (= `n`, the index into `GROUPS`), `color` (hex of the group), `gname` (its name on this board) | the colour group of the reward, usable for a name ("nhóm Xanh lá nhạt"); `n` stays as before |
+
+`tests/tycoon_skills_{rent,move,debt,s9,hooks,p5}.js` pin each field; `balance/skillsim.js` (`stepFields`, code `semantic`) audits them in every simulated game and `tests/balance_skillsim.js` injects each fault.
+
 ## 4. Interaction analysis
 
 ### 4.1 The 12 ambiguities from S1 (mapped from the task list and `skills.js` comments) and the ones found here
