@@ -220,6 +220,9 @@
   // the computers other than the targeted foe sit still (in jail, no cash) while the scenario runs, so none of them can buy / take over / force-sell the square under test
   const quiet = h => { for (const s of h.others) { h.jail(s); h.cash(s, 0); } };
   const freeCity = h => h.ug[0];
+  // my turn ends and the targeted foe plays NEXT: the computers seated between us are skipped. Parking them (`quiet`) was not enough: a jailed computer can roll a double, leave,
+  // draw a "forced sale" card on the very square under test (the ward / trap ends: 'owner') or buy / take it over before the foe arrives, and the expected step never happens.
+  const endToFoe = h => { h.endTurn(h.me, 0); if (h.G.phase === 'play' && h.G.turn !== h.P) h.turnOf(h.P); };
 
   {
     const a = skill('nhatban', 'Bị động: gom đủ một nhóm màu thì ngân hàng thưởng 20% giá gốc cả nhóm (mỗi nhóm một lần mỗi ván).');
@@ -358,7 +361,7 @@
     const T0 = h => h.mg[0];
     const trapWalk = { passed: 'P', before: h => { if (h.G.turn === h.P && h.G.step === 'roll') { h.at(h.P, h.back(T0(h), 3)); h.queue('dice', [1, 5]); h.queue('skill', [0]); h.own(T0(h), h.me, 1); } } };
     a('place', 'Đặt bẫy', 'Chạm kỹ năng rồi một ô đất đang sáng: bẫy được đặt.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'diavong', outcome: 'use' } });
-    a('fires', 'Đối thủ vướng bẫy', 'Sau khi đặt bẫy, đối thủ đi ngang ô đó và bị cắt đường, dừng tại ô có bẫy.', 'run', { fragile: true, run: [h => h.use('diavong', { i: T0(h) }), quiet, endMe, trapWalk, toMe], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'effect', what: 'trap' }] });
+    a('fires', 'Đối thủ vướng bẫy', 'Sau khi đặt bẫy, đối thủ đi ngang ô đó và bị cắt đường, dừng tại ô có bẫy.', 'run', { fragile: true, run: [h => h.use('diavong', { i: T0(h) }), quiet, endToFoe, trapWalk, toMe], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'effect', what: 'trap' }] });
     a('stop-on', 'Dừng đúng ô có bẫy', 'Dừng đúng ô có bẫy thì bẫy không bật (chỉ đi ngang mới bị).', 'run', { fragile: true, setup: h => h.place('diavong', { by: h.me, square: T0(h) }), run: h => { h.queue('skill', [0]); h.rollTo(h.P, T0(h), 3, 4); }, expectNot: { id: 'diavong' } });
     a('own', 'Bạn đi ngang bẫy của mình', 'Bẫy không hại chủ: bạn đi ngang thoải mái.', 'run', { fragile: true, setup: h => { h.place('diavong', { by: h.me, square: T0(h) }); h.at(h.me, h.back(T0(h), 3)); }, run: h => { h.queue('skill', [0]); h.roll(h.me, h.back(T0(h), 3), 2, 4); }, expectNot: { id: 'diavong' } });
     a('expires', 'Bẫy hết hạn', 'Bạn đi hết một vòng quanh bàn: bẫy tự biến mất.', 'run', { run: [h => h.use('diavong', { i: T0(h) }), h => startPass(h)], expect: [{ id: 'diavong', outcome: 'use' }, { id: 'diavong', outcome: 'end', what: 'trap' }] });
@@ -397,8 +400,8 @@
     const X = h => h.mg[0];
     const walk = aim(X, 3, 4, h => { h.G.pl[h.P].hold.free = 1; h.richRent(X(h), h.me, h.P, 150); });
     a('place', 'Đặt vùng', 'Chạm kỹ năng rồi một ô đất đang sáng.', 'use', { setup: h => h.own(h.mg[1], h.me, 1), expect: { id: 'cuucung', outcome: 'use' } });
-    a('ward', 'Khách có vé vẫn trả phí', 'Đối thủ giữ vé miễn phí bước vào ô có vùng: vé không dùng được, phải trả đủ.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endMe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'ward' }, { k: 'pay' }] });
-    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí như thường (vùng chỉ chặn vé, phiếu giảm giá và ưu đãi nhân vật).', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endMe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
+    a('ward', 'Khách có vé vẫn trả phí', 'Đối thủ giữ vé miễn phí bước vào ô có vùng: vé không dùng được, phải trả đủ.', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, walk, toMe], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'effect', what: 'ward' }, { k: 'pay' }] });
+    a('no-ticket', 'Khách không có vé', 'Khách không có vé: trả phí như thường (vùng chỉ chặn vé, phiếu giảm giá và ưu đãi nhân vật).', 'run', { fragile: true, setup: h => h.richRent(X(h), h.me, h.P, 150), run: [h => h.use('cuucung', { i: X(h) }), quiet, endToFoe, aim(X, 3, 4, h => h.richRent(X(h), h.me, h.P, 150)), toMe], expect: { k: 'pay' } });
     a('expires', 'Vùng hết hạn', 'Bạn đi hết một vòng: vùng tự biến mất.', 'run', { run: [h => h.use('cuucung', { i: X(h) }), h => startPass(h)], expect: [{ id: 'cuucung', outcome: 'use' }, { id: 'cuucung', outcome: 'end', what: 'ward' }] });
   }
   {
