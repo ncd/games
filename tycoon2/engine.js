@@ -1497,8 +1497,8 @@ function payRent(s, i, steps) {
   charge(s, o, amt, 'rent', steps, i);
 }
 // H17 / H20 (S2-G, design §2.6, team-skills §6.8): seat s cannot pay `amt` (a forced payment in charge(), or a loan due in loanDue()). Fixed order of the `debt` hook
-// (SK.hookOrder), each skill at most once per debt: 1 Đồng Sinh Cộng Tử: the teammate (still in the game, unsealed, use left) transfers min(capV0 x V0 rounded r10, the
-// shortfall, its own cash); a transfer of 0 spends nothing; if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
+// (SK.hookOrder), each skill at most once per debt: 1 Đồng Sinh Cộng Tử: the teammate (still in the game, unsealed, use left) pays up to capV0 x V0 (r10) and the seat receives passRate of it (lossy, SK.aidAmounts: at most the
+// shortfall, the helper pays the least that gives it, within its own cash); a transfer of 0 spends nothing; if s can pay now the debt is over and nothing else fires. 2 Hoán Cốt Đoạt Thai (s itself, unsealed, use left): the
 // use is spent on this debt even if nothing is sold afterwards (O11) and s carries the fullSale mark until clearFullSale. Skill money fires no payment hook (anti-loop)
 function debtAid(s, amt, steps) {
   const S = sk(G), P = G.pl[s];
@@ -1508,10 +1508,10 @@ function debtAid(s, amt, steps) {
     if (id === 'dongsinh') {
       const m = mateOf(G, s);
       if (m === null || !SK.canUse(S, REG, m, 'dongsinh')) continue;
-      const give = Math.min(SK.share(S.v0, REG.byId.dongsinh.params.capV0, 10), amt - P.cash, G.pl[m].cash);
-      if (!(give > 0) || !SK.spend(S, REG, m, 'dongsinh')) continue;
-      G.pl[m].cash -= give; P.cash += give; tele('dongsinh', m, 'trigger', give);
-      steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -give], [s, give]] }));
+      const dp = REG.byId.dongsinh.params, { pay, recv } = SK.aidAmounts(SK.share(S.v0, dp.capV0, 10), dp.passRate, amt - P.cash, G.pl[m].cash, 10);
+      if (!(recv > 0) || !SK.spend(S, REG, m, 'dongsinh')) continue;
+      G.pl[m].cash -= pay; P.cash += recv; tele('dongsinh', m, 'trigger', recv);
+      steps.push(skillStep('dongsinh', m, 'effect', { what: 'aid', on: s, money: [[m, -pay], [s, recv]] }));
     } else if (id === 'hoancot') {
       if (!SK.canUse(S, REG, s, 'hoancot') || !SK.spend(S, REG, s, 'hoancot')) continue;
       SK.addMark(S, s, { id: 'fullSale', extra: 0 });

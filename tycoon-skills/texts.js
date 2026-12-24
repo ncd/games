@@ -76,10 +76,10 @@
     }),
 
     kimdan: (p, h) => ({
-      summary: `Mỗi khoản bắt buộc từ ${pct(p.minPaymentV0)} V0 trở lên được ngân hàng hoàn ${pct(p.refundRate)}.`,
-      when: `Tự động, mỗi khi bạn phải trả một khoản BẮT BUỘC từ ${pct(p.minPaymentV0)} vốn ban đầu (V0) trở lên: phí thuê, thuế, phí qua đường (${h.nm('mailo')}), tiền bị đối thủ lấy bằng nhân vật hay kỹ năng, tiền phải đưa vì thẻ Cơ Hội, lãi khoản vay đến hạn.`,
+      summary: `Mỗi khoản bắt buộc từ ${pct(p.minPaymentV0)} tiền khởi đầu trở lên được ngân hàng hoàn ${pct(p.refundRate)}.`,
+      when: `Tự động, mỗi khi bạn phải trả một khoản BẮT BUỘC từ ${pct(p.minPaymentV0)} tiền khởi đầu trở lên: phí thuê, thuế, phí qua đường (${h.nm('mailo')}), tiền bị đối thủ lấy bằng nhân vật hay kỹ năng, tiền phải đưa vì thẻ Cơ Hội, lãi khoản vay đến hạn.`,
       effect: `Ngân hàng hoàn lại cho bạn ${pct(p.refundRate)} của khoản vừa trả.`,
-      numbers: [`Hoàn lại: ${pct(p.refundRate)} khoản phải trả`, `Chỉ tính từ ${pct(p.minPaymentV0)} V0 trở lên${h.v0of(p.minPaymentV0)}`],
+      numbers: [`Hoàn lại: ${pct(p.refundRate)} khoản phải trả`, `Chỉ tính từ ${pct(p.minPaymentV0)} tiền khởi đầu trở lên${h.v0of(p.minPaymentV0)}`],
       limits: ['Khoản nhỏ hơn ngưỡng không kích hoạt và không mất lượt dùng.'],
       targets: null,
       notes: [
@@ -152,10 +152,10 @@
     }),
 
     hoathach: (p, h) => ({
-      summary: `Bấm để nhận ngay ${pct(p.amountV0)} vốn ban đầu từ ngân hàng.`,
+      summary: `Bấm để nhận ngay ${pct(p.amountV0)} tiền khởi đầu từ ngân hàng.`,
       when: 'Khi bạn muốn: trong lượt của bạn trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi), hoặc khi đang bị nợ.',
-      effect: `Ngân hàng đưa bạn ${pct(p.amountV0)} vốn ban đầu (V0)${h.v0of(p.amountV0)}.`,
-      numbers: [`Số tiền nhận: ${pct(p.amountV0)} V0${h.v0of(p.amountV0)}`],
+      effect: `Ngân hàng đưa bạn ${pct(p.amountV0)} tiền khởi đầu${h.v0of(p.amountV0)}.`,
+      numbers: [`Số tiền nhận: ${pct(p.amountV0)} tiền khởi đầu${h.v0of(p.amountV0)}`],
       limits: [],
       targets: null,
       notes: [
@@ -260,7 +260,7 @@
     tauhoa: (p, h) => ({
       summary: `Khoản phí thuê kế tiếp mục tiêu phải trả bị nhân ${mult(p.rentMult)}.`,
       when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi).',
-      effect: `Khoản phí thuê kế tiếp mà mục tiêu phải trả (cho bất kỳ đối thủ nào của họ) bị nhân ${mult(p.rentMult)}.`,
+      effect: `Khoản phí thuê kế tiếp mà mục tiêu phải trả bị nhân ${mult(p.rentMult)}, dù đó là đất của bạn hay đất của bất kỳ người chơi nào khác không cùng đội với họ. Chỉ một đối thủ bị đánh dấu, không phải cả bàn.`,
       numbers: [`Phí thuê kế tiếp của mục tiêu: ${mult(p.rentMult)}`],
       limits: [],
       targets: 'Một đối thủ còn trong ván, chưa mang dấu tăng giá.',
@@ -394,13 +394,14 @@
     }),
 
     dongsinh: (p, h) => ({
-      summary: `Đồng đội thiếu tiền trả nợ thì bạn tự động chuyển giúp tối đa ${pct(p.capV0)} V0.`,
+      summary: `Đồng đội thiếu tiền trả nợ: bạn chi tối đa ${pct(p.capV0)} tiền khởi đầu, họ nhận ${pct(p.passRate)}.`,
       when: `Tự động, khi đồng đội của bạn không đủ tiền trả một khoản bắt buộc (cùng điều kiện với ${h.nm('hoancot')}).`,
-      effect: `Bạn tự động chuyển cho đồng đội số nhỏ nhất trong ba số: ${pct(p.capV0)} vốn ban đầu (V0)${h.v0of(p.capV0)}, số tiền đồng đội còn thiếu, và số tiền mặt bạn đang có.`,
-      numbers: [`Mức viện trợ tối đa: ${pct(p.capV0)} V0${h.v0of(p.capV0)}`],
+      effect: `Bạn tự động chi tiền giúp đồng đội, nhưng đồng đội chỉ nhận ${pct(p.passRate)} số bạn chi (phần còn lại mất đi), nên giúp nhau không phải là tặng tiền miễn phí. Số bạn chi là số nhỏ nhất trong: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}, số vừa đủ để đồng đội nhận được phần còn thiếu, và số tiền mặt bạn đang có.`,
+      numbers: [`Bạn chi tối đa: ${pct(p.capV0)} tiền khởi đầu${h.v0of(p.capV0)}`, `Đồng đội nhận: ${pct(p.passRate)} số bạn chi`],
       limits: [],
       targets: null,
       notes: [
+        'Đồng đội không bao giờ nhận nhiều hơn số còn thiếu: bạn chỉ chi vừa đủ.',
         'Chuyển được 0 đồng thì không mất lượt dùng.',
         'Bạn phải còn trong ván và không bị Khóa Kỹ Năng. Đồng đội đang bị đóng băng vẫn được giúp.',
         'Khoản chuyển không tính là quà tặng nên không dính giới hạn tặng quà giữa đồng đội.',

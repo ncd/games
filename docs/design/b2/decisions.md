@@ -115,3 +115,43 @@ so that the two strongest skills move in the same step and the texts, rules hub 
 
 B2 is merged as a **preliminary** record (report, scripts, data, 10 candidate files, history entry, these decisions). The roadmap row B2 stays open: its
 dependencies V5 and V9 are not done, and the final B2 / B3 decisions are the re-measure of Q4.
+
+## 6. Owner feedback batch FB1 (2026-12-24): Hóa Vàng, Tăng Giá Thuê, Phản Đòn, Viện Trợ Đồng Đội, "V0"
+
+Lab numbers: `balance:skillreport --lift all --max-round 40`, 4 computers, seed 5101, 3,000 games per cell (hex = tycoon-hex, square = tycoon2:square), the paired lift
+of the seat that holds the skill (95% interval). Base bots only, so PRELIMINARY like B2.
+
+**FB1-A. Hóa Vàng (`hoathach`) shows again after use in a debt: not an engine bug.** Reproduced on hex, square and Tycoon 2 hex, Solo and Team: after `doSkill` in the debt
+step the cash rises once, `legalActions` no longer lists the skill and a second `{ t: 'skill', id: 'hoathach' }` is refused (no money, no commit). Regression test in
+`tests/tycoon_skills_s5.js` (1f). The cause is the sandbox: `resetUses` (tycoon-skills/sandbox.js, "unlimited uses") clears the counters and the recharge clocks after every
+commit, so the button comes back by design. For the UI unit: if the owner wants the button to stay gone in the debt scenario `a('debt', ...)`, give that scenario
+`keepUses: true` (as `twice` does) and rebuild it when the skill is used up, or document that the sandbox refills charges.
+
+**FB1-B. Tăng Giá Thuê (`tauhoa`): what it does today, and a decision for the owner.** Today the skill marks ONE foe (the target, picked in the UI); the next rent that foe
+pays is x1.2 whoever owns the land (the user, or a third player), as long as it is a real rent: a teammate's land has no rent, so the mark is kept, and so it is for a
+free ticket, a Lãng Tử pass or a rent of 0. A shield blocks it, the mirror does not reflect it. The owner expects "any opponent who steps on land that is not his / his
+team's pays more". The engine already does that for the marked foe; what differs is "any opponent" (one mark per use, not one per foe). Text clarified in `texts.js`
+(the mark applies to land of any non-teammate; only one foe is marked) and the teammate case pinned in `tests/tycoon_skills_rent.js`. NOT changed: making it hit every foe
+(`target: null`, a mark on each foe, no target picker) is an effect change (about 3x the power in a 4-player game, UI target flow removed, shield / team rules to redefine),
+so it needs the owner's explicit yes and a variant (D15). Options: (1) keep as is, recommended; (2) variant `all-foes` with `rentMult` 1.1 to keep the power near today's.
+
+**FB1-C. Phản Đòn (`cankhon`) vs Khiên Đồng Đội (`songlong`): the Lab does not show Phản Đòn stronger.** Paired lift of Phản Đòn: hex Solo +0.6 pp [-1.8, +3.0], square Solo
++1.6 [-0.3, +3.6], hex Team +2.4 [+0.4, +4.4], square Team +1.3 [-0.8, +3.4] (the 99% intervals all contain 0). Win rate of its holders 24.1 / 23.3 (fair 25.0) in Solo and
+49.1 / 47.1 (fair 50.0) in Team, so below fair. Khiên Đồng Đội (Team only): hex +1.3 [-1.3, +4.0], square +4.9 [+2.2, +7.6] (flagged high). Phản Đòn is used 1.8 / 1.5 times per
+pick and reflects 1.1 / 0.8 times per pick in Solo (Khiên blocks 2.1 / 1.6 per pick in Team), so it fires often but converts to little. Candidate
+`balance/config/candidates/cankhon-recharge-10.json` (wait 10 / 5 rounds instead of 8 / 4) measured on the same seeds: lift +0.4 / +1.4 / +2.1 / +1.2 pp, i.e. -0.2 / -0.2 / -0.3 / -0.1
+pp: no real change. NOT applied (rule: apply only when it clearly improves balance). Recommendation: leave Phản Đòn as is; if the owner still finds it too strong in
+play, the feeling is about the visible swing of a reflected attack, not the win rate, and a nerf would not move the Lab. Re-measure in Q4 with the V5 bots.
+
+**FB1-D. Viện Trợ Đồng Đội (`dongsinh`) is now a lossy transfer (applied).** New param `passRate` (default 0.75, range 0.1 to 1, 1 = the old equal transfer). The helper pays
+up to `capV0` of V0 (unchanged, r10); the teammate receives floor10(pay x passRate), never more than the shortfall; the helper pays the least that gives that amount, never more
+than its cash (`SK.aidAmounts`). Example (V0 3000): the cap case costs the helper $300 and gives the teammate $220; a $100 shortfall costs $140. Step money is now
+`[[helper, -pay], [debtor, +recv]]` (sum below 0, `MONEY` class `lossy` in `balance/skillsim.js`); a transfer that rounds to 0 spends nothing. Lab, hex Team / square Team, same seeds:
+lift of the holder passRate 1.0 -> 0.75: +1.3 pp [-0.3, +2.8] -> +0.9 pp [-0.5, +2.4] (hex); -0.1 [-1.8, +1.6] -> -0.1 [-1.8, +1.5] (square). It fires 0.8 times per pick, so it was and is
+a small skill; the loss only trims the hex effect by about 0.4 pp. Tests: `tests/tycoon_skills_debt.js` matrix (reference model with passRate), `tests/tycoon_skills_s9.js`
+section 4, `tycoon-skills/test/skills.js` (`aidAmounts`), mutation `dongsinh-lossless`. The picker / hub / sandbox / `tycoon2/index.html` hint line for dongsinh (UI files) still
+say "chuyển giúp tối đa 10% vốn": the UI unit must follow `texts.js` (summary now says the teammate gets 75%).
+
+**FB1-E. "V0" removed from player text.** `texts.js` says "tiền khởi đầu" (it was "vốn ban đầu (V0)" / "V0") in kimdan, hoathach, dongsinh; `tycoon-skills/test/texts.js` now fails on
+`\bV0\b` in any player-visible string. Still to fix by the UI unit (not under tycoon-skills/): root `index.html` line ~771 explains "V0" in the rules hub, and
+`tycoon-skills/sandbox.js` descriptions still quote the old 5% of Hóa Thạch (now 12%) and "10% vốn" for Viện Trợ.

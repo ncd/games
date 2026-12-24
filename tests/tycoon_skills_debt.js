@@ -81,7 +81,10 @@ for (const board of BOARDS) {
   // model of one debt: cash0 own cash, mateCash the teammate's, `props` invested capital of the debtor's properties (the cheapest is kept by the insurer)
   function model(c, amt, cash0, mateCash, props, kind) {
     const m = { aid: 0, hoan: false, kind: null, sales: [], cash: cash0 };
-    if (c.aid) m.aid = Math.max(0, Math.min(CAP, amt - cash0, mateCash));
+    if (c.aid) { // lossy aid (passRate): the helper pays, the debtor gets passRate of it, at most the shortfall
+      const PR = P('dongsinh').passRate, need = amt - cash0, up = x => Math.ceil(x / 10 - 1e-9) * 10, pay0 = Math.min(CAP, up(need / PR), mateCash);
+      m.aid = Math.max(0, Math.min(need, Math.floor(pay0 * PR / 10 + 1e-9) * 10)); m.pay = m.aid > 0 ? Math.min(pay0, up(m.aid / PR)) : 0;
+    }
     m.cash += m.aid;
     if (m.cash >= amt) { m.kind = 'pay'; m.cash -= amt; return m; }
     m.hoan = c.hoan;
@@ -128,7 +131,7 @@ for (const board of BOARDS) {
     const dsS = sk(st, 'dongsinh'), hcS = sk(st, 'hoancot').filter(x => x.outcome === 'effect');
     // aid
     eq(dsS.length, mod.aid > 0 ? 1 : 0, `${tag}: Đồng Sinh steps`);
-    if (mod.aid > 0) { eq(dsS[0], { k: 'skill', id: 'dongsinh', s: MATE, outcome: 'effect', what: 'aid', on: DEB, money: [[MATE, -mod.aid], [DEB, mod.aid]] }, `${tag}: the aid step`); eq(G.pl[MATE].cash, mateBefore - mod.aid, `${tag}: the teammate paid`); eq(h.S.pl[MATE].used.dongsinh, 1, `${tag}: aid use spent`); }
+    if (mod.aid > 0) { eq(dsS[0], { k: 'skill', id: 'dongsinh', s: MATE, outcome: 'effect', what: 'aid', on: DEB, money: [[MATE, -mod.pay], [DEB, mod.aid]] }, `${tag}: the aid step`); ok(mod.pay > mod.aid, `${tag}: the helper pays more than the debtor gets`); eq(G.pl[MATE].cash, mateBefore - mod.pay, `${tag}: the teammate paid`); eq(h.S.pl[MATE].used.dongsinh, 1, `${tag}: aid use spent`); }
     else eq(h.S.pl[MATE].used.dongsinh || 0, 0, `${tag}: aid not spent`);
     // Hoán Cốt
     eq(hcS.length, mod.hoan ? 1 : 0, `${tag}: Hoán Cốt steps`);

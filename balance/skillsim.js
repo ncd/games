@@ -44,8 +44,9 @@ const BASE_OPTS = require('./simulate.js').DEFAULT_OPTS; // the Lab defaults (on
 // skills that attack or defend: a share of the games picks only from them, so mirror / shield / wasted-mark cases happen often enough
 const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 'dieuthu', 'cankhon', 'songlong', 'bequan', 'diavong', 'cuucung'];
 // skill money (steps with a `money` field): who may carry it and how it adds up. create = bank money (all entries > 0), transfer = between players (sums to 0),
+// lossy = a transfer where the receiver gets less than the payer pays (two entries, [payer, -pay] then [receiver, +recv], 0 < recv <= pay; Đồng Sinh, passRate <= 1),
 // redirect = a cut of a bank payment that goes to another player (one positive entry; the salary step shows the net)
-const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'transfer', tietlo: 'redirect' };
+const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'lossy', tietlo: 'redirect' };
 // the passives the engine runs through hooks (they are not in T.SKILLS_WIRED, which lists the skills with an activation)
 const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh'];
 const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
@@ -200,6 +201,7 @@ function playGame(cfg, index, hooks = {}) {
       if (!cls) bad('money-class', `skill ${st.id} has a money step but no money class: ${JSON.stringify(st)}`);
       else if (cls === 'create') { if (!ms.every(m => m[1] > 0)) bad('money-sum', `${st.id} create step with a non-positive entry ${JSON.stringify(st)}`); else { created += sum; const k = st.id + '|' + st.s; (evTele[k] = evTele[k] || { use: 0, createVal: 0 }); stepVal[k] = (stepVal[k] || 0) + sum; } }
       else if (cls === 'transfer') { if (sum !== 0 || ms.length !== 2) bad('money-sum', `${st.id} transfer does not sum to 0: ${JSON.stringify(st)}`); }
+      else if (cls === 'lossy') { if (ms.length !== 2 || !(ms[0][1] < 0) || !(ms[1][1] > 0) || !(ms[1][1] <= -ms[0][1])) bad('money-sum', `${st.id} lossy transfer shape ${JSON.stringify(st)}`); }
       else if (cls === 'redirect') { if (ms.length !== 1 || !(ms[0][1] > 0) || ms[0][0] === st.s) bad('money-sum', `${st.id} cut shape ${JSON.stringify(st)}`); }
       // a non-create passive money effect is counted for the double-trigger check
       if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id)) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }

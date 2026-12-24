@@ -132,6 +132,9 @@ for (const board of BOARDS) {
     eq(st, [{ k: 'skill', id: 'hoathach', s: 0, outcome: 'use', money: [[0, AMT]] }], `${W} debt: the step`);
     eq(h.G.pl[0].cash, cash + AMT, `${W} debt: cash`); eq(h.G.step, 'debt', `${W} debt: still the debt step (PROVISIONAL: the debt is not paid automatically)`); eq(h.G.debt.amt, R, `${W} debt: the debt is unchanged`);
     ok(h.T.legalActions(h.G, 0).some(a => a.t === 'pay'), `${W} debt: pay is listed now`);
+    // owner report 2026-12-24 (sandbox): "after pressing Hóa Vàng in debt the option shows again". The engine is right (one charge, no refill): it is gone from legalActions and a second press is refused. The sandbox refilled the charge itself (resetUses)
+    eq(skillActs(h, 0).filter(a => a.id === 'hoathach'), [], `${W} debt: not listed again after use`); { const n2 = h.log.length, c2 = h.G.pl[0].cash; ok(!use(h, 0, HT) && h.log.length === n2 && h.G.pl[0].cash === c2, `${W} debt: a second press is refused, no money`); }
+    for (const mode of ['solo', 'team']) { const g2 = debtGame(R - AMT_D + 10, { mode, n: 4 }).g; ok(use(g2, 0, HT), `${W} ${mode} debt: first press accepted`); eq([skillActs(g2, 0).filter(a => a.id === 'hoathach').length, use(g2, 0, HT)], [0, false], `${W} ${mode} debt: gone and refused after the press`); }
     n = h.log.length; ok(use(h, 0, { t: 'pay' }), `${W} debt: pay accepted`); st = stepsFrom(h, n);
     eq(h.G.pl[1].cash, foe + R, `${W} debt: the creditor was paid in full`); eq(h.G.pl[0].cash, cash + AMT - R, `${W} debt: cash after`); ok(h.G.step !== 'debt', `${W} debt: closed`);
     eq(sk(st, 'hoathach').length, 0, `${W} debt: the payment fires no Hóa Thạch step`);

@@ -142,6 +142,9 @@ for (const board of BOARDS) {
     // a teammate's property: no rent, no ward effect
     const tm = mk(T, { n: 4, mode: 'team', picks: [null, ['cuucung', 'tauhoa'], null, null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss', 3: 'boss' } }); own(tm, X, 2, 4); tm.S.wards[X] = { owner: 2, until: 99 };
     st = throwAt(tm, 0, D, F); ok(st.some(x => x.k === 'norent' && x.ally) && sk(st, 'cuucung').length === 0, `${W} no rent, no ward effect, for a teammate's property`);
+    // owner question 2026-12-24: whose land raises the rent? The mark of Tẩu Hỏa is on ONE foe (the target) and covers the next rent he pays to ANY owner not on his team: the user, or a third player (the cases above: the user is seat 2, the owner of X is seat 1); a teammate's land has no rent so the mark is kept
+    mark(tm, 0, { id: 'rentUp', by: 1, x: P('tauhoa').rentMult }); tm.G.pl[0].cash = 3000; st = throwAt(tm, 0, D, F);
+    ok(st.some(x => x.k === 'norent' && x.ally) && fxOf(tm, 0, 'rentUp').length === 1 && sk(st, 'tauhoa').length === 0, `${W} Tẩu Hỏa kept on a teammate's property (no rent there)`);
   }
 
   // ═══ 2. Cửu Chuyển and Tâm Linh after every forced payment; anti-loop ═══

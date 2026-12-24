@@ -17,7 +17,7 @@ const FIELDS = ['summary', 'when', 'effect'];
 const strings = t => [...FIELDS.map(f => t[f]), ...t.numbers, ...t.limits, ...(t.targets ? [t.targets] : []), ...t.notes];
 const mainStrings = t => [t.summary, t.when, t.effect, ...t.numbers, ...t.limits, ...(t.targets ? [t.targets] : [])]; // where the registry numbers live (notes may carry fixed rule words)
 const flat = t => strings(t).join('\n');
-const BAD = [/\$\{/, /\bundefined\b/, /\bnull\b/, /\bNaN\b/, /\[object/, /\{\{|\}\}/, /%s|%d/, /<[^>]*>/, /&[a-z#0-9]+;/i, /[<>]/];
+const BAD = [/\$\{/, /\bundefined\b/, /\bnull\b/, /\bNaN\b/, /\[object/, /\{\{|\}\}/, /%s|%d/, /<[^>]*>/, /&[a-z#0-9]+;/i, /[<>]/, /\bV0\b/]; // V0 is a developer's term: the player sees "tiền khởi đầu"
 
 // ── 1. coverage and shape ──
 eq(T.ids(), R.ids, '25 ids = the registry ids, in order');

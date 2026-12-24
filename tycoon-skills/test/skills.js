@@ -61,7 +61,7 @@ const PARAMS = {
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
   diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, laps: 1 },
-  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1 }, tamhuu: { uses: 1 },
+  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 },
 };
 // recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
 for (const id of R.ids) {
@@ -79,6 +79,10 @@ eq(K.hookOrder(R, 'path'), ['diavong', 'mailo', 'tietlo'], 'path: trap, Mãi L�
 eq(K.hookOrder(R, 'rent'), ['cuucung', 'tauhoa'], 'rent: Cửu Cung then Tẩu Hỏa');
 eq(K.hookOrder(R, 'payment'), ['kimdan', 'thienhang', 'tamlinh'], 'payment: Cửu Chuyển, Thiên Hàng, Tâm Linh');
 eq(K.hookOrder(R, 'owner'), ['nhatban'], 'ownership change');
+// Đồng Sinh is a lossy transfer: the helper pays, the teammate gets passRate of it, never more than the shortfall, never more than the helper pays
+eq([[300, .75, 100, 5000], [300, .75, 500, 5000], [300, .7, 140, 5000], [300, .75, 225, 100], [0, .75, 100, 100], [300, 1, 100, 5000], [300, .75, 5, 5000], [300, .75, 400, 15]].map(a => K.aidAmounts(...a, 10)),
+  [{ pay: 140, recv: 100 }, { pay: 300, recv: 220 }, { pay: 200, recv: 140 }, { pay: 100, recv: 70 }, { pay: 0, recv: 0 }, { pay: 100, recv: 100 }, { pay: 0, recv: 0 }, { pay: 0, recv: 0 }], 'aidAmounts: pay > recv, recv <= shortfall, pay <= cap and cash');
+for (const [c, r, n, h] of [[300, .75, 100, 5000], [300, .5, 77, 90], [150, .8, 1000, 1000]]) { const a = K.aidAmounts(c, r, n, h, 10); ok(a.recv <= a.pay && a.recv <= n && a.pay <= c && a.pay <= h, 'aidAmounts bounds ' + JSON.stringify([c, r, n, h, a])); }
 eq(K.hookOrder(R, 'debt'), ['dongsinh', 'hoancot'], 'cannot pay: Đồng Sinh, then Hoán Cốt');
 eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the player\'s picks');
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');

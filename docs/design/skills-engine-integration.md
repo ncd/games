@@ -122,7 +122,7 @@
 | 21 | `cuucung` | active, roll, square, `rent.mod` | H4, H12, H7 (expiry), H23 | 5 | `placeEffect('cuucung')`, `wardAt`, `tickLap` | ward in `rentFor` / `payRent` | applier |
 | 22 | `tamlinh` | passive team | H13 (rent only) | 6 | `paymentHooks`, `canUse`, `share` | new `mateOf(G, s)` helper | share formula |
 | 23 | `songlong` | active, roll, team | H4 | 2.4 | `placeEffect('songlong')`, `resolveTargeted` shield step | shield consumption in the generic path | applier (teammate out → user only) |
-| 24 | `dongsinh` | passive team | H17, H20 | 8.1 | `canUse`, `spend`, `params.capV0` | order before Hoán Cốt | transfer formula |
+| 24 | `dongsinh` | passive team | H17, H20 | 8.1 | `canUse`, `spend`, `params.capV0`, `params.passRate` | order before Hoán Cốt | transfer formula |
 | 25 | `tamhuu` | active, roll, replaces roll, ally | H4, H8 | 2 | `resolveTargeted` (ally: no mirror / shield) | `jumpTo` mate's square | applier |
 
 ### 1.4 Follow-ups needed in `tycoon-skills/skills.js` (small, no rule change)
@@ -720,7 +720,7 @@ Implemented as §1.2 H17–H21 and §2.6 say. `debtAid(s, amt, steps)` runs the 
 
 | Point | What the engine does now | Status |
 |---|---|---|
-| Đồng Sinh amount | `min(share(V0, capV0, 10), shortfall, teammate cash)`; a transfer of 0 spends nothing; the teammate must be in the game and unsealed; the debtor's own seal does not matter | provisional: r10 on the cap (V0 = 3000 gives 300) |
+| Đồng Sinh amount | lossy since 2026-12-24 (`SK.aidAmounts`): the helper pays up to `share(V0, capV0, 10)` and the debtor gets `floor10(pay x passRate)` (0.75), at most the shortfall; a transfer of 0 spends nothing; the teammate must be in the game and unsealed; the debtor's own seal does not matter | provisional: r10 on the cap (V0 = 3000 gives 300) |
 | Hoán Cốt spent | on the first shortfall that Đồng Sinh did not cover, even if nothing is sold (O11); not spent while the debtor is sealed | as the design |
 | Loan due | `debtAid` before the loop; the loop sells the cheapest property while short, so a loan that cannot be covered sells every property before `liquidate` (insure then has nothing left to sell; this is the old behaviour) | as the old loop |
 | Steps | Đồng Sinh `{ k: 'skill', id: 'dongsinh', s: teammate, outcome: 'effect', what: 'aid', on: debtor, money: [[mate, -x], [debtor, +x]] }`; Hoán Cốt `outcome: 'effect', what: 'fullSale'` and, when the mark goes, `outcome: 'end', what: 'fullSale', why: 'paid' | 'bankrupt' | 'rescue' | 'loan'`; payload fields of §3.5 only | provisional |

@@ -257,13 +257,18 @@ for (const board of BOARDS) {
       // reference rent
       const R = (() => { const t = trial(9000, 0); return t.st.find(x => x.k === 'pay' && x.why === 'rent').amt; })();
       ok(R > 2 * CAP, `${W} ${n}p: the test rent (${R}) is more than twice the cap`);
-      // cap binds: aid = CAP
-      let t = trial(0, 5000); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -CAP], [0, CAP]]], `${W} ${n}p: aid = capV0 x V0 (${CAP})`);
+      // lossy aid: the helper pays `pay`, the debtor gets floor10(pay x passRate) at most the shortfall (passRate 0.75 by default)
+      const PR = P('dongsinh').passRate, up10 = x => Math.ceil(x / 10 - 1e-9) * 10, dn10 = x => Math.floor(x / 10 + 1e-9) * 10;
+      ok(PR < 1, `${W} ${n}p: the debtor gets less than the helper pays (passRate ${PR})`);
+      // cap binds: the helper pays CAP, the debtor gets passRate of it
+      let t = trial(0, 5000); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -CAP], [0, dn10(CAP * PR)]]], `${W} ${n}p: aid = pay capV0 x V0 (${CAP}), get ${dn10(CAP * PR)}`);
       ok(t.h.S.pl[t.m].used.dongsinh === 1, `${W} ${n}p: one use spent`);
-      // the shortfall binds
-      t = trial(R - 30, 5000); const want1 = Math.min(CAP, 30); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -want1], [0, want1]]], `${W} ${n}p: aid = shortfall (${want1})`);
+      // the shortfall binds: the debtor gets exactly the shortfall, the helper pays the least that gives it
+      t = trial(R - 30, 5000); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -up10(30 / PR)], [0, 30]]], `${W} ${n}p: aid = shortfall (30), pay ${up10(30 / PR)}`);
       // the teammate's cash binds
-      t = trial(0, 40); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -40], [0, 40]]], `${W} ${n}p: aid = the teammate's whole cash (40)`);
+      t = trial(0, 40); eq(sk(t.st, 'dongsinh').map(x => x.money), [[[t.m, -40], [0, dn10(40 * PR)]]], `${W} ${n}p: aid = the teammate's whole cash (40), get ${dn10(40 * PR)}`);
+      // a teammate with too little cash to send even $10 (floor10(pay x passRate) = 0): nothing happens, nothing spent
+      t = trial(0, 10); eq([sk(t.st, 'dongsinh').length, t.h.S.pl[t.m].used.dongsinh], [0, undefined], `${W} ${n}p: a helper with $10 sends nothing and keeps the use`);
       // teammate frozen: still aids (a frozen seat keeps every obligation... PROVISIONAL: aid is automatic and costs no turn)
       t = trial(0, 5000, (h, m) => mark(h, m, { id: 'freeze', by: 1, until: 99 })); eq(sk(t.st, 'dongsinh').length, 1, `${W} ${n}p: frozen teammate still aids (PROVISIONAL)`);
       // sealed / out teammate: no aid, nothing spent

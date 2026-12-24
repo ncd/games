@@ -1,0 +1,7 @@
+{
+  "id": "cankhon-recharge-10",
+  "kind": "value",
+  "reason": "Owner feeling (2026-12-24): Phản Đòn (cankhon) looks stronger than Khiên Đồng Đội (songlong). Lab baseline (seed 5101, 3,000 games per cell, 4 computers, lift all): Phản Đòn paired lift +0.6 pp hex Solo, +1.6 pp square Solo, +2.5 pp hex Team, +1.5 pp square Team, none significant at 99%; Khiên Đồng Đội +1.3 pp hex Team, +4.9 pp square Team (flagged high). So the Lab does not confirm the feeling. This candidate is the optional lever only: wait 10 rounds (5 from round 20) like the control skills instead of 8 / 4. Not applied.",
+  "expected": "Phản Đòn lift falls by about 0.3 to 1 pp in every cell, still not significant; no other skill moves; game length unchanged",
+  "overrides": { "skills": { "cankhon": { "params": { "rechargeRounds": 10, "rechargeLate": 5 } } } }
+}

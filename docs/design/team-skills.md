@@ -349,7 +349,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 
 **24 Đồng Sinh Cộng Tử** (`dongsinh`, passive, 1/match, `team`)
 - Trigger: the teammate cannot pay a forced amount (same trigger as 1).
-- Effect: the player automatically transfers min(10% of V0, the shortfall, their own cash).
+- Effect: the player automatically pays for the teammate, but the teammate receives only `passRate` (75%) of what the helper pays (lossy, decided 2026-12-24, owner feedback FB1-D). The helper pays at most 10% of V0 and never more than their cash; the teammate never receives more than the shortfall.
 
 **25 Tâm Hữu Linh Tê** (`tamhuu`, active, 1/match, replaces the roll, `team`)
 - Target: the teammate, if not in Côn Đảo and not on the same square.

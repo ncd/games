@@ -82,7 +82,7 @@
     { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'recharge', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
       p: { uses: I(1, 1, 9), shields: I(1, 1, 3), ...RC } },
     { id: 'dongsinh', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'recharge', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
-      p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), ...RC } },
+      p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), passRate: F(0.75, 0.1, 1), ...RC } },
     { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
       p: { uses: I(1, 1, 9), ...RC } },
   ];
@@ -224,6 +224,17 @@
     const u = unit === undefined ? 1 : unit;
     if (typeof u !== 'number' || !Number.isFinite(u) || u <= 0) throw new Error('share: unit must be a positive number');
     return Math.round(base * rate / u) * u;
+  }
+
+  // Viện Trợ Đồng Đội (24): a lossy transfer. The helper pays `pay` and the teammate receives `recv` = floor10(pay x passRate) at most (the rest is lost to the bank), so helping
+  // is never free. cap = most the helper may PAY (a share of V0), need = the teammate's shortfall, cash = the helper's cash. The teammate never receives more than `need`, and the
+  // helper pays the least that gives `recv`. Everything is a multiple of `unit` (10). { pay: 0, recv: 0 } when nothing can be sent.
+  function aidAmounts(cap, rate, need, cash, unit) {
+    const u = unit === undefined ? 1 : unit, up = x => Math.ceil(x / u - 1e-9) * u, down = x => Math.floor(x / u + 1e-9) * u;
+    const pay0 = Math.min(cap, up(need / rate), down(cash));
+    const recv = Math.min(need, down(pay0 * rate));
+    if (!(recv > 0)) return { pay: 0, recv: 0 };
+    return { pay: Math.min(pay0, up(recv / rate)), recv };
   }
 
   // ── state (G.skills) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -598,7 +609,7 @@
 
   return {
     REGISTRY, RAW_DEFS, HOOKS, GROUPS, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
-    buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share,
+    buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
     addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isProtected, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, scanTraps, randomCard,
     tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks,
