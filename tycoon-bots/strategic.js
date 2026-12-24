@@ -378,7 +378,7 @@
     function skillAct(G, s, legal) {
       if (!G.skills.pl[s] || !legal.some(a => a.t === 'skill')) return null;
       if (G.step === 'dice') return G.roll ? diceSkill(G, s, legal) : null;
-      if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || null; // before anything is sold
+      if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || skillOf(legal, 'hoanno')[0] || null; // before anything is sold (Hoãn Nợ: the Hard seat would otherwise sell land, mortgage or go bankrupt)
       if (G.step !== 'roll') return null;
       const a = rollSkill(G, s, legal);
       if (a) return a;

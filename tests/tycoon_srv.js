@@ -17,8 +17,13 @@ function cl(code, dev, create, extra) {
     c.state = () => c.last('state');
   });
 }
+// the server never outlives the test (an uncaught socket error used to leave it behind, holding the port for the next run)
+process.on('exit', () => { try { sv.kill(); } catch (e) { /* already gone */ } });
+process.on('uncaughtException', e => { console.error(e); process.exit(1); });
+// wait until the server listens (a fixed sleep was too short on a busy machine: ECONNREFUSED), at most 30 s
+const up = () => new Promise(res => { const s = require('net').connect(+PORT, 'localhost'); s.on('connect', () => { s.destroy(); res(true); }); s.on('error', () => res(false)); });
 (async () => {
-  await sleep(600);
+  for (let k = 0; k < 300 && !(await up()); k++) await sleep(100);
   const code = prefix + 'abc123';
   const A = await cl(code, 'devA', true, { cfg: { noEv: true, mortOn: true, aucOn: true, loanOn: true, map: mapKey } });
   await sleep(150);

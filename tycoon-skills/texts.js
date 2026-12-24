@@ -32,7 +32,7 @@
   //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
   //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
   //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
-  //  hoanno (ENG-5): the number of grace turns x (default 2) is a proposal for the owner, Lab-sized; the rules around it (no reserve, one pending debt, due at the start of turn x + 1) are the engine's first cut
+  //  hoanno (ENG-5 / ENG-5c): the number of grace turns x (default 2) is a proposal for the owner, Lab-sized; the rules around it (an active use, all debts at once, one deferral state at a time, due at the start of turn x + 1) are the engine's first cut
   const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu', 'hoanno']);
 
   // ── number formatting (the test imports these to know what a value looks like in a text) ──
@@ -419,21 +419,22 @@
     }),
 
     hoanno: (p, h) => ({
-      summary: `Khi vỡ nợ một khoản bắt buộc, được hoãn trả ${turns(p.rounds)} của bạn, không tính lãi.`,
-      when: `Tự động, khi bạn không đủ tiền trả một khoản bắt buộc là phí thuê hoặc thuế mà vẫn còn cách xoay đủ (bán đất, vay). Mỗi khoản nợ dùng một lượt.`,
-      effect: `Khoản nợ không bắt bạn bán đất, thế chấp hay phá sản ngay: nó được ghi lại thành nợ chờ trả, đúng số tiền đó, không tính lãi, và chủ nợ (ngân hàng hoặc người chơi) chưa nhận được đồng nào. Bạn có ${turns(p.rounds)} của mình để xoay tiền. Đầu mỗi lượt của bạn, nếu bạn đã đủ tiền thì khoản nợ tự được trả. Bạn cũng có thể trả sớm bất cứ lúc nào trong lượt khi đủ tiền. Đến đầu lượt thứ ${p.rounds + 1} kể từ lúc được hoãn mà vẫn chưa trả, khoản nợ đến hạn và chạy như một khoản nợ bình thường (bán đất, thế chấp, vay, hoặc phá sản).`,
+      summary: `Bấm để hoãn mọi khoản nợ của bạn ${turns(p.rounds)}: không trả ngay, không tính lãi.`,
+      when: `Bạn tự bấm trong lượt của mình, khi bị nợ (trước khi bán đất hay phá sản), hoặc khi đang có khoản vay ngân hàng hay đất thế chấp (ví dụ ngay sau khi vừa vay).`,
+      effect: `Mọi khoản nợ hiện có của bạn được hoãn cùng lúc, trong ${turns(p.rounds)} của bạn. Nợ phải trả (phí thuê, thuế, tiền phạt): chưa bị trừ tiền, không bán đất, không tính lãi, chủ nợ chưa nhận đồng nào; khoản này tự được trả ở đầu lượt của bạn khi đủ tiền, hoặc bạn trả sớm bất cứ lúc nào. Khoản vay ngân hàng và đất thế chấp: tạm ngừng tính lãi, tiền gốc vẫn đến hạn như cũ. Hết ${turns(p.rounds)}, đến đầu lượt thứ ${p.rounds + 1}, khoản nợ phải trả đến hạn (vẫn thiếu tiền thì phải bán đất hay phá sản như thường) và lãi chạy lại từ chỗ đã dừng.`,
       numbers: [`Thời gian hoãn: ${turns(p.rounds)} của bạn (đến hạn ở đầu lượt thứ ${p.rounds + 1})`],
-      limits: ['Chỉ có một khoản nợ chờ trả cùng lúc: nợ thứ hai trong lúc khoản đầu chưa xong thì xử lý như thường.'],
+      limits: ['Chỉ dùng được khi bạn chưa đang được hoãn: trả hết mọi khoản đã hoãn thì mới có thể dùng lại (và kỹ năng phải hồi xong).'],
       targets: null,
       notes: [
-        'Chỉ áp dụng cho khoản bắt buộc là phí thuê và thuế. Khoản vay đến hạn không được hoãn.',
-        'Không dùng khi bạn hết đường xoay (bán hết đất và vay tối đa vẫn không đủ): khi đó bạn phá sản ngay như thường.',
-        'Tiền vẫn dùng được trong lúc hoãn (mua, xây...), không bị giữ lại. Hết hạn mà thiếu tiền thì bạn phải bán đất.',
+        'Không dùng được khi bán hết đất và vay tối đa vẫn không đủ trả: khi đó bạn phá sản ngay như thường.',
+        'Khoản nợ đã hoãn mà đến hạn vẫn thiếu tiền thì không được hoãn lần nữa.',
+        'Trả hết mọi khoản đã hoãn thì trạng thái hoãn mất ngay (khoản vay trả hết, đất chuộc lại hết). Trả một phần thì vẫn còn hoãn. Trả sớm không được hoàn lại lượt dùng.',
+        'Tiền vẫn dùng được trong lúc hoãn (mua, xây...), không bị giữ lại.',
         `Khi hoãn, ${h.nm('dongsinh')} và ${h.nm('hoancot')} chưa được dùng: chúng chỉ chạy khi khoản nợ đến hạn.`,
         'Các hiệu ứng của khoản thanh toán (hoàn tiền, chia lộc cho đồng đội của chủ nợ) chỉ xảy ra khi khoản nợ thực sự được trả.',
         'Nếu bạn phá sản vì một khoản nợ khác thì khoản nợ chờ trả mất theo, chủ nợ của nó không nhận gì. Nếu chủ nợ bị loại khỏi ván thì khoản nợ được xóa.',
         'Khoản nợ chờ trả được tính trừ vào tài sản ròng của bạn (tính thuế, xếp hạng khi hết giờ).',
-        'Lượt bị bỏ qua không kiểm tra khoản nợ (không tự trả, không đến hạn): việc đó dời sang lượt kế tiếp của bạn.',
+        'Lượt bị Đóng Băng không kiểm tra khoản nợ (không tự trả, không đến hạn): việc đó dời sang lượt kế tiếp của bạn.',
       ],
     }),
 

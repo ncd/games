@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lab sizing of Hoãn Nợ (ENG-5): the paired lift of ONE skill for several values of its `rounds` param, on the same tables.
+// Lab sizing of Hoãn Nợ (ENG-5, ENG-5c: the ACTIVE skill played by the built-in computer rule, balance: botWantsDefer / right after borrowing): the paired lift of ONE skill for several values of its `rounds` param, on the same tables.
 //
 //   node balance/hoanno-lab.js --board tycoon2:hex --mode solo --players 2-6 --pairs 1500 --seed 8301 --rounds 1,2,3 [--json out.json]
 //   node balance/hoanno-lab.js --board tycoon-hex --mode team --players 4 --pairs 1500 --seed 8301 --rounds 1,2,3
@@ -35,7 +35,7 @@ function plan(T, cfg, i) {
 function play(T, cfg, pl, off) {
   const seats = botSeats(T, pl.n);
   seats.forEach((x, s) => { if (x) x.skills = pl.picks[s].slice(); });
-  const ev = { defer: 0, due: 0, paidAuto: 0, paidManual: 0, expired: 0, amt: 0, dueAmt: 0 }, tele = { trigger: 0, wasted: 0 };
+  const ev = { useDebt: 0, useTurn: 0, interest: 0, defer: 0, due: 0, paidAuto: 0, paidManual: 0, expired: 0, amt: 0, dueAmt: 0 }, tele = { trigger: 0, wasted: 0 };
   let first = true, bankruptAt = null;
   const r = runGame(T, { seed: pl.seed, seats, maxRound: 25, cash: 'luck', opts: Object.assign({}, DEFAULT_OPTS, { skills: true }, cfg.mode === 'team' ? { mode: 'team' } : {}),
     onMetric: e => { if (e.id === 'hoanno' && e.seat === pl.focal && tele[e.kind] !== undefined) tele[e.kind]++; },
@@ -43,7 +43,9 @@ function play(T, cfg, pl, off) {
       if (first) { first = false; if (off) { const P = G.skills.pl[pl.focal]; P.ids = P.ids.filter(id => id !== 'hoanno'); } }
       for (const st of e.steps || []) {
         if (st.k === 'bankrupt' && st.s === pl.focal && bankruptAt === null) bankruptAt = G.round;
+        if (st.k === 'skill' && st.id === 'hoanno' && st.outcome === 'use' && st.s === pl.focal) { st.window === 'debt' ? ev.useDebt++ : ev.useTurn++; continue; }
         if (st.k !== 'skill' || st.id !== 'hoanno' || st.outcome !== 'effect' || st.s !== pl.focal) continue;
+        if (st.what === 'interest') { ev.interest++; continue; }
         if (st.what === 'defer') { ev.defer++; ev.amt += st.amt; } else if (st.what === 'due') { ev.due++; ev.dueAmt += st.amt; } else if (st.what === 'paid') { st.how === 'auto' ? ev.paidAuto++ : ev.paidManual++; } else if (st.what === 'expired') ev.expired++;
       }
     } });
@@ -63,10 +65,10 @@ function main(argv) {
   for (const x of rounds) {
     const T = engineOf(board, x), on = plans.map(p => play(T, cfg, p, false)), idx = offOk.filter(i => on[i].finished);
     const lift = pairedRate(idx.map(i => off[i].won), idx.map(i => on[i].won)), bk = pairedRate(idx.map(i => 1 - off[i].out), idx.map(i => 1 - on[i].out));
-    const hold = on.length, fired = on.filter(o => o.ev.defer > 0), sum = k => on.reduce((s, o) => s + o.ev[k], 0), defers = sum('defer');
+    const hold = on.length, fired = on.filter(o => o.ev.defer + o.ev.interest > 0), sum = k => on.reduce((s, o) => s + o.ev[k], 0), defers = sum('defer');
     res.rounds[x] = {
       pairs: idx.length, lift_pp: 100 * lift.diff, ci_pp: lift.ci.map(v => 100 * v), p: lift.p, winOn: lift.rateB, winOff: lift.rateA,
-      gamesWithDeferral: fired.length / hold, deferralsPerGame: defers / hold, deferredMoneyPerDeferral: defers ? sum('amt') / defers : 0,
+      useDebtPerGame: sum('useDebt') / hold, useTurnPerGame: sum('useTurn') / hold, interestPerGame: sum('interest') / hold, gamesWithDeferral: fired.length / hold, deferralsPerGame: defers / hold, deferredMoneyPerDeferral: defers ? sum('amt') / defers : 0,
       ends: { paidAuto: sum('paidAuto') / (defers || 1), paidManual: sum('paidManual') / (defers || 1), due: sum('due') / (defers || 1), expired: sum('expired') / (defers || 1), open: (defers - sum('paidAuto') - sum('paidManual') - sum('due') - sum('expired')) / (defers || 1) },
       dueRate: sum('due') / (defers || 1),
       bankruptOn: mean(on.map(o => o.out)), bankruptOff: res.off.bankrupt, bankruptDiff_pp: 100 * (mean(on.map(o => o.out)) - res.off.bankrupt),
@@ -80,7 +82,7 @@ function main(argv) {
   console.log(`${board} ${mode} players ${players.join('-')} pairs ${cfg.pairs} seed ${cfg.seed}: off win ${f(100 * res.off.winRate)}% bankrupt ${f(100 * res.off.bankrupt)}% rounds ${f(res.off.round)}`);
   for (const x of rounds) {
     const r = res.rounds[x];
-    console.log(`rounds ${x}: lift ${f(r.lift_pp)} pp [${f(r.ci_pp[0])}, ${f(r.ci_pp[1])}] p ${f(r.p, 3)} (n ${r.pairs}); fires in ${f(100 * r.gamesWithDeferral)}% of games, ${f(r.deferralsPerGame, 2)} per game; `
+    console.log(`rounds ${x}: lift ${f(r.lift_pp)} pp [${f(r.ci_pp[0])}, ${f(r.ci_pp[1])}] p ${f(r.p, 3)} (n ${r.pairs}); fires in ${f(100 * r.gamesWithDeferral)}% of games (debt window ${f(r.useDebtPerGame, 2)}, turn window ${f(r.useTurnPerGame, 2)} per game, ${f(r.deferralsPerGame, 2)} debts deferred per game); `
       + `ends: paid ${f(100 * (r.ends.paidAuto + r.ends.paidManual))}% (auto ${f(100 * r.ends.paidAuto)}) due ${f(100 * r.ends.due)}% expired ${f(100 * r.ends.expired)}% open ${f(100 * r.ends.open)}%; `
       + `holder bankrupt ${f(100 * r.bankruptOn)}% vs ${f(100 * r.bankruptOff)}% off (${f(r.bankruptDiff_pp)} pp); rounds ${f(r.roundOn)} vs ${f(r.roundOff)}`);
   }

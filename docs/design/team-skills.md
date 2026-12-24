@@ -213,10 +213,10 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Effect: the bank refunds 30% of that payment.
 - Only payments of at least 10% of V0 trigger it (O6); smaller ones do not spend a charge.
 
-**26 ★ Hoãn Nợ Chi Thuật** (`hoanno`, passive, 1 recharging charge, `self`; added 2026-12-24, ENG-5, number 26 so the other numbers stay)
-- Trigger: a forced payment (rent, tax) the holder cannot pay but could settle by selling or borrowing (`charge()` would open the `debt` step). Every time a charge is available. An unpayable debt, a loan due, a sealed holder and a second debt while one is pending are not deferred.
-- Effect: no debt step: the amount becomes a pending debt (the `deferred` mark, no interest, the creditor receives nothing yet) for `rounds` (default 2) of the holder's own turns. Paid automatically at the start of a turn when the cash suffices, or at any time with `payDefer`. At the start of turn `rounds` + 1 it falls due and the normal debt flow runs (Viện Trợ, Hoán Cốt, sell / mortgage / loan / bankruptcy), then the turn goes on.
-- Hook order (`debt`): Hoãn Nợ (prio 125), Viện Trợ (130), Hoán Cốt (140); the last two act only when the debt falls due. Details, steps, Lab numbers: `docs/design/skills-engine-integration.md` §9.16.
+**26 ★ Hoãn Nợ Chi Thuật** (`hoanno`, ACTIVE, 1 recharging charge, `self`; added 2026-12-24, ENG-5, made active by ENG-5c, number 26 so the other numbers stay)
+- Trigger: the holder activates it, in the debt step (before selling) or on its own turn while it has a bank loan or a mortgage. Not usable while it is already deferring, nor on a debt that just fell due, nor when sealed.
+- Effect: ALL current debts are deferred at once for `rounds` (default 2) of the holder's own turns: the mandatory debt (rent, tax, card fine) becomes a pending debt (same creditor, no interest, paid by itself when the cash suffices, early with `payDefer`, due at the start of turn `rounds` + 1 and then the normal debt flow); the interest of the loan and of every mortgage is paused (principal on its schedule). Everything repaid: the state vanishes at once; the recharge starts at the activation.
+- No hook: Viện Trợ (130) and Hoán Cốt (140) still act before the debt step. Details, steps, Lab numbers: `docs/design/skills-engine-integration.md` §9.16.
 
 ### Group 2 – Tài chính
 

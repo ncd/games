@@ -22,7 +22,7 @@
   // are fractions, `uses` is the count of its limit). Structural single counts (one trap per square, one salary mark per target,
   // one toll per move is `maxPerMove`...) are not tunable unless §5 states a number for them.
   // per: 'recharge' (uses come back, see RC above) | 'lap' | 'group' | 'none' (limit window; 'match' = a fixed number of uses per match is still a valid kind, no skill uses it now); group = §5 group number; window = where an active may be used (§4.5):
-  // 'roll' (own turn, before the roll, first roll, not in jail), 'dice' (after the dice, not in jail for 10), 'debt'.
+  // 'roll' (own turn, before the roll, first roll, not in jail), 'dice' (after the dice, not in jail for 10), 'debt', 'turn' (own turn with an interest-bearing debt, ENG-5c).
   // hooks + prio: where the skill takes part in §6 (HOOKS order); lower prio runs first inside one hook; prio follows the order of §6.
   const I = (v, min, max) => [v, min, max, 1];
   const F = (v, min, max) => [v, min, max];
@@ -88,9 +88,10 @@
       p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), passRate: F(0.75, 0.1, 1), ...RC } },
     { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
       p: { uses: I(1, 1, 9), ...RC } },
-    // ENG-5 (owner spec 2026-12-24): Hoãn Nợ, appended as number 26 (the numbers of the 25 older skills stay). Group 1, passive, one use per recharge. `rounds` = the holder's own turns of grace (x).
-    // prio 125: the first skill of the `debt` hook (before Viện Trợ 130 and Hoán Cốt 140), so a deferred debt wastes none of their uses; they get their turn when the debt falls due.
-    { id: 'hoanno', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 125,
+    // ENG-5 / ENG-5c (owner spec 2026-12-24): Hoãn Nợ, number 26 (the numbers of the 25 older skills stay). Group 1, ACTIVE (the holder chooses), one use per recharge. `rounds` = the holder's own turns of grace (x).
+    // Windows: 'debt' (the debt step is open, before anything is sold) and 'turn' (own turn, steps roll / jail / end, while an interest-bearing loan or mortgage exists, e.g. right after borrowing). It defers ALL
+    // current debts at once (the engine decides how, by kind); it has no hook: nothing fires by itself (prio is kept at 125 for the order of the older ENG-5 notes)
+    { id: 'hoanno', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['debt', 'turn'], target: null, teamOnly: false, hooks: [], prio: 125,
       p: { uses: I(1, 1, 9), rounds: I(2, 1, 4), ...RC } },
   ];
   freezeDeep(RAW_DEFS);
@@ -111,7 +112,7 @@
     salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
     shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
     mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
-    deferred: { max: 1 },   // 26: the pending debt of Hoãn Nợ { to, amt, why, i, turn }: the holder's turn counter at which it falls due; paid or due at the start of the holder's own turns
+    deferred: { max: 1 },   // 26: the deferral state of Hoãn Nợ { to, amt, why, i, turn }: amt = the fixed debt still pending (0 = none, or already paid), turn = the holder's turn counter at which the grace ends (a pending debt falls due, a loan / mortgage interest pause ends)
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
     jailExit: { max: 1 },   // 4 (RETIRED by P5: Ngục Trung triggers on any double, the engine no longer places it; kept so older states and the registry tests still load)
   });

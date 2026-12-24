@@ -52,7 +52,7 @@ const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 
 // redirect = a cut of a bank payment that goes to another player (one positive entry; the salary step shows the net)
 const MONEY = { kimdan: 'create', thienhang: 'create', nhatban: 'create', tamlinh: 'create', hoathach: 'create', mailo: 'transfer', dongsinh: 'lossy', tietlo: 'redirect' };
 // the passives the engine runs through hooks (they are not in T.SKILLS_WIRED, which lists the skills with an activation)
-const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh', 'hoanno'];
+const HOOKED = ['hoancot', 'kimdan', 'nhatban', 'mailo', 'thienhang', 'tamlinh', 'dongsinh'];
 const KINDS = ['use', 'trigger', 'blocked', 'wasted', 'recharge'];
 // passives whose effect step is one use of a limited skill by seat `s` (counted from the steps, besides the use counters of the state)
 const LIMITED_EFFECT = ['kimdan', 'thienhang', 'nhatban', 'dongsinh'];
@@ -164,7 +164,7 @@ function playGame(cfg, index, hooks = {}) {
   const add = (tab, e) => { const c = ((tab[e.id] || (tab[e.id] = {}))[e.kind] || (tab[e.id][e.kind] = { n: 0, value: 0 })); c.n++; c.value += e.value; };
   let refused = 0, created = 0, legalStates = 0, legalActions = 0, prev = null, prevSealed = [], prevLocked = [], prevInv = [];
   const useSteps = {}, teleUse = {}, turnUse = {}, effCount = {}, partialPaid = {}, doneGroup = {};
-  const dpend = {}; let prevPot = 0; // ENG-5: the pending Hoãn Nợ debt of each seat as the STEP LOG says it ({ amt, to, why, due, turns0 }), independent of the `deferred` marks; the pot before the commit
+  const dpend = {}; let prevPot = 0; // ENG-5c: the Hoãn Nợ deferral state of each seat as the STEP LOG says it ({ amt, to, why, due, turns0 }), independent of the `deferred` marks; the pot before the commit
   // recharge cadence (P1, §9.12): steps and telemetry events of recharges per 'id|seat', the state of every recharging skill after the previous commit, and the round it ended in
   const rcSteps = {}, teleRc = {}, rcSnap = {}; let rcPrevRound = null, rcPrevOut = [];
   // usage derived from the step log alone (never from the counters the engine writes): { 'id|seat': n } per match, '|laps' per lap, '|group' per group
@@ -267,44 +267,87 @@ function playGame(cfg, index, hooks = {}) {
       if (st.outcome === 'effect' && LIMITED_EFFECT.includes(st.id) && !(st.id === 'thienhang' && st.what === 'start') && !(st.id === 'nhatban' && st.what === 'partial')) { const k = st.id + '|' + st.s + '|' + (st.id === 'nhatban' ? 'g' + st.n : st.id === 'thienhang' ? 'l' + S.pl[st.s].laps : 'm'); effCount[k] = (effCount[k] || 0) + 1; }
     }
     for (const k of Object.keys(stepVal)) { const t = (evTele[k] || {}).createVal || 0; if (t !== stepVal[k]) bad('money-tele', `${k}: step money ${stepVal[k]} vs telemetry ${t}, seq ${G.seq}`); }
-    // ENG-5 Hoãn Nợ: the life cycle of the pending debt from the step log (code 'defer')
+    // ENG-5c Hoãn Nợ (active): the life cycle of the deferral state from the step log (code 'defer'). dpend[s] = { fixed (the pending fixed debt, 0 = none), to, why, due (turn counter), turns0, hold (an interest pause
+    // runs), owed (the loan's debt at the activation: it must stay that while paused and be that again when the pause ends), mb ({ square: mortgage redemption price at the activation }) } as the STEPS say it, independent of the marks
     {
-      const dsteps = steps.filter(x => x.k === 'skill' && x.id === 'hoanno' && x.outcome === 'effect' && ['defer', 'due', 'paid', 'expired'].includes(x.what)), xr = REG.byId.hoanno.params.rounds;
+      const dsteps = steps.filter(x => x.k === 'skill' && x.id === 'hoanno' && (x.outcome === 'use' || (x.outcome === 'effect' && ['defer', 'interest', 'resume', 'clear', 'due', 'paid', 'expired'].includes(x.what)))), xr = REG.byId.hoanno.params.rounds;
+      const fresh = {}; // seats that activated in this commit
+      const mine = s => { const o = []; if (G.pl[s].loan) o.push(['loan', G.pl[s].loan]); for (const i of T.CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === s) o.push([i, m]); } return o; };
       for (const st of dsteps) {
         const s = st.s, P = S.pl[s], pend = dpend[s];
+        if (st.outcome === 'use') {
+          if (pend) bad('defer', `seat ${s} used Hoãn Nợ while it was still deferring: ${JSON.stringify(pend)}, seq ${G.seq}`);
+          if (!['debt', 'turn'].includes(st.window)) bad('defer', `use step with the window ${st.window}, seq ${G.seq}`);
+          dpend[s] = { fixed: 0, to: -1, why: '', due: P.turns + xr + 1, turns0: P.turns, hold: false, owed: 0, mb: {}, window: st.window }; fresh[s] = true;
+          continue;
+        }
+        if (['defer', 'interest'].includes(st.what) && !fresh[s]) { bad('defer', `${st.what} step without a use step in the commit: ${JSON.stringify(st)}, seq ${G.seq}`); continue; }
+        if (['defer', 'due', 'paid', 'expired'].includes(st.what) && (!Number.isInteger(st.amt) || !(st.amt > 0 || (st.what === 'expired' && st.amt === 0)) || !(st.creditor === -1 || (Number.isInteger(st.creditor) && st.creditor !== s && G.pl[st.creditor])))) bad('defer', `${st.what} step with a bad amount / creditor: ${JSON.stringify(st)}, seq ${G.seq}`);
         const sameDebt = x => x.s === s && x.amt === st.amt && x.to === st.creditor;
-        if (!Number.isInteger(st.amt) || !(st.amt > 0) || !(st.creditor === -1 || (Number.isInteger(st.creditor) && st.creditor !== s && G.pl[st.creditor]))) bad('defer', `${st.what} step with a bad amount / creditor: ${JSON.stringify(st)}, seq ${G.seq}`);
         if (st.what === 'defer') {
-          if (pend) bad('defer', `seat ${s} deferred a second debt while one is pending, seq ${G.seq}`);
-          if (st.left !== xr || st.due !== P.turns + xr + 1 || !['rent', 'tax'].includes(st.why)) bad('defer', `defer step with the wrong due / left / why (turns ${P.turns}, rounds ${xr}): ${JSON.stringify(st)}, seq ${G.seq}`);
-          if (steps.some(x => x.k === 'debt' && x.s === s) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === st.why) || steps.some(x => x.k === 'sell' && x.s === s) || steps.some(x => x.k === 'bankrupt' && x.s === s)) bad('defer', `a deferred debt of seat ${s} also has a debt / pay / sell / bankrupt step in the commit, seq ${G.seq}`);
+          if (st.left !== xr || st.due !== pend.due || typeof st.why !== 'string') bad('defer', `defer step with the wrong due / left / why (turns ${P.turns}, rounds ${xr}): ${JSON.stringify(st)}, seq ${G.seq}`);
+          if (pend.window !== 'debt') bad('defer', `a fixed debt deferred in the window ${pend.window}, seq ${G.seq}`);
+          if (steps.some(x => x.k === 'sell' && x.s === s) || steps.some(x => x.k === 'bankrupt' && x.s === s) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === st.why)) bad('defer', `a deferred debt of seat ${s} was also sold for / paid / bankrupt in the same commit, seq ${G.seq}`);
           if (st.creditor >= 0 && ledger.some(e => e && e[0] === st.creditor && e[1] === st.amt)) bad('defer', `the creditor ${st.creditor} was paid ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
           if (st.creditor === -1 && st.why === 'tax' && (G.pot || 0) - prevPot >= st.amt) bad('defer', `the tax pot received ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
-          if (prevSealed[s] || SKS.isSealed(S, s)) bad('sealed-use', `seat ${s} deferred a debt while sealed, seq ${G.seq}`);
-          dpend[s] = { amt: st.amt, to: st.creditor, why: st.why, due: st.due, turns0: P.turns };
+          Object.assign(pend, { fixed: st.amt, to: st.creditor, why: st.why });
+        } else if (st.what === 'interest') {
+          const now = mine(s), L = G.pl[s].loan;
+          if (st.left !== xr || st.due !== pend.due || st.loan !== !!L || st.mort !== now.filter(x => x[0] !== 'loan').length || (!st.loan && !st.mort) || st.owed !== (L ? T.loanOwed(L, G.round) : 0)) bad('defer', `interest step differs from the state (loan ${!!L}, mortgages ${now.length - (L ? 1 : 0)}): ${JSON.stringify(st)}, seq ${G.seq}`);
+          if (now.some(x => !x[1].pause)) bad('defer', `seat ${s} activated but a loan / mortgage is not under the pause, seq ${G.seq}`);
+          pend.hold = true; pend.owed = st.owed; pend.round0 = G.round;
+          for (const x of now) if (x[0] !== 'loan') pend.mb[x[0]] = T.mortBack(x[1], G.round);
+        } else if (st.what === 'resume') {
+          if (!pend || !pend.hold) { bad('defer', `resume step without an interest pause: ${JSON.stringify(st)}, seq ${G.seq}`); continue; }
+          if (!(P.turns >= pend.due)) bad('defer', `interest of seat ${s} resumed at turn ${P.turns}, before its due turn ${pend.due}, seq ${G.seq}`);
+          if (st.loan && G.pl[s].loan && T.loanOwed(G.pl[s].loan, G.round) !== pend.owed) bad('defer', `the loan of seat ${s} owes ${T.loanOwed(G.pl[s].loan, G.round)} at the resume, ${pend.owed} when it was paused, seq ${G.seq}`);
+          if (mine(s).some(x => x[1].pause)) bad('defer', `resume step but a loan / mortgage of seat ${s} is still paused, seq ${G.seq}`);
+          pend.hold = false;
+        } else if (st.what === 'clear') {
+          if (!pend || pend.fixed > 0 || mine(s).some(x => x[1].pause) || steps.some(x => x.k === 'skill' && x.id === 'hoanno' && x.s === s && ['paid', 'resume', 'expired', 'due'].includes(x.what))) bad('defer', `clear step although something is still deferred: ${JSON.stringify(pend || null)}, seq ${G.seq}`);
+          if (st.why !== 'repaid') bad('defer', `clear step with why ${st.why}, seq ${G.seq}`);
+          if (pend) pend.hold = false;
         } else {
-          if (!pend || pend.amt !== st.amt || pend.to !== st.creditor) { bad('defer', `${st.what} step without a matching pending debt (${JSON.stringify(pend || null)}): ${JSON.stringify(st)}, seq ${G.seq}`); dpend[s] = null; continue; }
+          if (!pend || pend.fixed !== st.amt || (st.amt > 0 && pend.to !== st.creditor)) { bad('defer', `${st.what} step without a matching pending debt (${JSON.stringify(pend || null)}): ${JSON.stringify(st)}, seq ${G.seq}`); if (pend) pend.fixed = 0; continue; }
           if (st.what === 'paid') {
             const pays = steps.filter(x => x.k === 'pay' && sameDebt(x) && x.why === pend.why);
             if (pays.length !== 1) bad('defer', `paid step of seat ${s} with ${pays.length} matching pay steps, seq ${G.seq}`);
             if (st.how === 'auto' && !(P.turns > pend.turns0)) bad('defer', `auto payment in the turn of the deferral, seq ${G.seq}`);
-            if (pend.to >= 0 && ledger.filter(e => e && e[0] === pend.to && e[1] === pend.amt).length !== 1) bad('defer', `creditor ${pend.to} was credited ${ledger.filter(e => e && e[0] === pend.to && e[1] === pend.amt).length} times ${pend.amt} when the deferred debt was paid, seq ${G.seq}`);
-            if (pend.to === -1 && pend.why === 'tax' && (G.pot || 0) - prevPot < pend.amt - (steps.find(x => x.k === 'taxCut') ? 1e9 : 0)) bad('defer', `the tax pot did not receive the deferred ${pend.amt}, seq ${G.seq}`);
+            if (pend.to >= 0 && ledger.filter(e => e && e[0] === pend.to && e[1] === pend.fixed).length !== 1) bad('defer', `creditor ${pend.to} was credited ${ledger.filter(e => e && e[0] === pend.to && e[1] === pend.fixed).length} times ${pend.fixed} when the deferred debt was paid, seq ${G.seq}`);
+            if (pend.to === -1 && pend.why === 'tax' && (G.pot || 0) - prevPot < pend.fixed - (steps.find(x => x.k === 'taxCut') ? 1e9 : 0)) bad('defer', `the tax pot did not receive the deferred ${pend.fixed}, seq ${G.seq}`);
           } else if (st.what === 'due') {
             if (!(P.turns >= pend.due)) bad('defer', `debt of seat ${s} fell due at turn ${P.turns}, before its due turn ${pend.due}, seq ${G.seq}`);
-            if (!steps.some(x => x.k === 'debt' && x.s === s) && !steps.some(x => x.k === 'pay' && sameDebt(x)) && !steps.some(x => x.k === 'bankrupt' && x.s === s) && !steps.some(x => x.k === 'insure' && x.s === s)) bad('defer', `a debt that fell due led to no pay / debt / bankrupt / insure step, seq ${G.seq}`);
+            if (!steps.some(x => x.k === 'debt' && x.s === s) && !steps.some(x => x.k === 'pay' && sameDebt(x)) && !steps.some(x => x.k === 'bankrupt' && x.s === s) && !steps.some(x => x.k === 'insure' && x.s === s)) bad('defer', `a debt that fell due led to neither a payment, a debt step, a bankruptcy nor a rescue, seq ${G.seq}`);
+            if (steps.some(x => x.k === 'skill' && x.id === 'hoanno' && (x.outcome === 'use' || x.what === 'defer') && x.s === s)) bad('defer', `a debt that fell due was deferred again, seq ${G.seq}`);
           } else if (!['bankrupt', 'creditor'].includes(st.why) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === pend.why)) bad('defer', `expired step with why ${st.why} or a payment in the commit, seq ${G.seq}`);
-          dpend[s] = null;
+          pend.fixed = 0;
+          if (st.what === 'due' || st.what === 'expired') { pend.fixedGone = true; if (st.what === 'expired' && st.why === 'bankrupt') pend.hold = false; }
         }
+      }
+      // repayments under a pause cost exactly what they cost when the pause began (no interest in between, none twice)
+      for (const st of steps) {
+        const pend = dpend[st.s];
+        if (!pend || !pend.hold || fresh[st.s]) continue;
+        if (st.k === 'repay' && !st.due && pend.owed && st.amt !== pend.owed) bad('defer', `the loan of seat ${st.s} was repaid for ${st.amt} under the pause, ${pend.owed} when it began, seq ${G.seq}`);
+        if (st.k === 'redeem' && pend.mb[st.i] !== undefined && st.amt !== pend.mb[st.i]) bad('defer', `the mortgage ${st.i} of seat ${st.s} was redeemed for ${st.amt} under the pause, ${pend.mb[st.i]} when it began, seq ${G.seq}`);
       }
       const frz = REG.byId.dinhthan.params.turns; // a frozen turn start checks nothing: a debt may stay up to that many turns after its due turn
       S.pl.forEach((P, s) => {
-        const m = P.fx.find(f => f.id === 'deferred'), pend = dpend[s];
-        if (!m !== !pend) bad('defer', `seat ${s}: the deferred mark ${m ? JSON.stringify(m) : 'is absent'} but the steps say ${pend ? JSON.stringify(pend) : 'nothing is pending'}, seq ${G.seq}`);
-        else if (m && (m.amt !== pend.amt || m.to !== pend.to || m.turn !== pend.due)) bad('defer', `seat ${s}: the deferred mark ${JSON.stringify(m)} differs from the steps ${JSON.stringify(pend)}, seq ${G.seq}`);
-        if (m && G.pl[s] && G.pl[s].out) bad('defer', `seat ${s} is out but still has a pending debt, seq ${G.seq}`);
-        if (m && P.turns >= m.turn + frz) bad('defer', `seat ${s}: the deferral never expired (turns ${P.turns}, due turn ${m.turn}), seq ${G.seq}`);
-        if (P.fx.filter(f => f.id === 'deferred').length > 1) bad('defer', `seat ${s} has two pending debts, seq ${G.seq}`);
+        const m = P.fx.find(f => f.id === 'deferred'), pend = dpend[s], pz = G.pl[s] ? mine(s).filter(x => x[1].pause) : [];
+        if (pend && pend.hold && !pz.length) { // every paused loan / mortgage is gone: it must have been repaid, redeemed, foreclosed or the seat is out
+          if (!steps.some(x => ['repay', 'redeem', 'loanDue', 'foreclose', 'bankrupt', 'insure'].includes(x.k) && (x.s === s)) && !G.pl[s].out) bad('defer', `seat ${s}: the interest pause vanished without a repayment, seq ${G.seq}`);
+          pend.hold = false;
+        }
+        if (pend && !pend.hold && pz.length) bad('defer', `seat ${s}: a loan / mortgage is paused but the steps say no pause, seq ${G.seq}`);
+        const want = !!pend && (pend.fixed > 0 || pend.hold);
+        if (!m !== !want) bad('defer', `seat ${s}: the deferred mark ${m ? JSON.stringify(m) : 'is absent'} but the steps say ${pend ? JSON.stringify(pend) : 'nothing is deferred'}, seq ${G.seq}`);
+        else if (m && (m.amt !== pend.fixed || (pend.fixed > 0 && m.to !== pend.to) || m.turn !== pend.due)) bad('defer', `seat ${s}: the deferred mark ${JSON.stringify(m)} differs from the steps ${JSON.stringify(pend)}, seq ${G.seq}`);
+        if (m && G.pl[s] && G.pl[s].out) bad('defer', `seat ${s} is out but still has a deferral state, seq ${G.seq}`);
+        if (m && P.turns >= m.turn + frz) bad('defer', `seat ${s}: the deferral never ended (turns ${P.turns}, due turn ${m.turn}), seq ${G.seq}`);
+        if (P.fx.filter(f => f.id === 'deferred').length > 1) bad('defer', `seat ${s} has two deferral states, seq ${G.seq}`);
+        // the interest stands still while paused, and a seat that is deferring cannot use the skill again (legalActions never lists it)
+        if (pend && pend.hold) for (const [k, x] of pz) { const now = k === 'loan' ? T.loanOwed(x, G.round) : T.mortBack(x, G.round), was = k === 'loan' ? pend.owed : pend.mb[k]; if (was !== undefined && now !== was) bad('defer', `${k === 'loan' ? 'the loan' : 'mortgage ' + k} of seat ${s} grew from ${was} to ${now} under the pause, seq ${G.seq}`); }
+        if (!want && pend) delete dpend[s];
       });
       prevPot = G.pot || 0;
     }
@@ -357,7 +400,7 @@ function playGame(cfg, index, hooks = {}) {
     for (const st of steps) {
       if (st.k !== 'skill') continue;
       const d = REG.byId[st.id]; if (!d) continue;
-      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale') || (st.id === 'hoanno' && st.what === 'defer')));
+      const owns = st.outcome === 'use' || (st.outcome === 'effect' && ((st.id === 'kimdan' && st.what === 'refund') || (st.id === 'thienhang' && st.what === 'bonus') || (st.id === 'nhatban' && (st.what === 'group' || st.what === 'again')) || (st.id === 'dongsinh' && st.what === 'aid') || (st.id === 'hoancot' && st.what === 'fullSale')));
       if (!owns) continue;
       if (d.limit.per === 'recharge') ownedNow[st.id + '|' + st.s] = (ownedNow[st.id + '|' + st.s] || 0) + 1;
       const L = d.limit, P = S.pl[st.s], lapNow = P ? P.laps - steps.slice(steps.indexOf(st) + 1).filter(x => x.k === 'move' && x.s === st.s && x.passGo).length : '?'; // the lap the use happened in: a move later in the same commit may have passed Start
@@ -383,7 +426,7 @@ function playGame(cfg, index, hooks = {}) {
           const d = REG.byId[st.id], sn = snap;
           const ticket = sn.step === 'pick' && sn.ticket; // ENG-2: the turn-start bus / flight ticket pick counts as the 'roll' window for the skills that leave the roll and the move alone
           if (ticket && d.tags.includes('replaces-roll')) bad('window', `${st.id} (replaces the roll) used at the ticket pick, seq ${G.seq}`);
-          else if (sn.turn !== st.s || !(ticket ? d.window.includes('roll') : d.window.some(w => w === sn.step))) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
+          else if (sn.turn !== st.s || !(ticket ? d.window.includes('roll') : d.window.some(w => w === sn.step) || (st.id === 'hoanno' && st.window === 'turn' && ['roll', 'jail', 'end'].includes(sn.step)))) bad('window', `${st.id} used by seat ${st.s} at turn ${sn.turn} step ${sn.step} (windows ${d.window}), seq ${G.seq}`);
           if (d.tags.includes('replaces-roll') && (sn.again || sn.doubles !== 0)) bad('window', `${st.id} (replaces the roll) used with a double pending, seq ${G.seq}`);
           if (st.id === 'nguctrung' && !(sn.roll && sn.roll.d[0] === sn.roll.d[1])) bad('window', `nguctrung used by seat ${st.s} on a roll that is not a double, seq ${G.seq}`); // P5: any double
           if (d.target === 'foe' && st.on !== undefined && !T.isFoe(G, st.s, st.on)) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is not a foe, seq ${G.seq}`);

@@ -32,8 +32,8 @@ ok(new Set(R.list.map(d => d.nameVi)).size === 26, 'display names are unique');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
 eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 26], [5, 6, 7, 8, 21], [4, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất in 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1; skill 4 Cướp Đường in group 3 since 2026-12-24)');
-eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24, 26], 'passive skills');
-eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'active skills');
+eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
+eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25, 26], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
 const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 1], nhatban: ['group', 3], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
   sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
@@ -48,7 +48,8 @@ for (const d of R.list) eq(d.tags, TAGS[d.id], `${d.id} tags`);
 const inWin = w => R.list.filter(d => d.window.includes(w)).map(d => d.num);
 eq(inWin('roll'), [2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'before-rolling window');
 eq(inWin('dice'), [4, 10, 11], 'dice window');
-eq(inWin('debt'), [8], 'debt window');
+eq(inWin('debt'), [8, 26], 'debt window (Hóa Vàng, Hoãn Nợ)');
+eq(inWin('turn'), [26], 'turn window (Hoãn Nợ, ENG-5c)');
 eq(R.list.filter(d => d.tags.includes('replaces-roll')).map(d => d.num), [9, 12, 25], 'replace-the-roll skills (Tàng Hình, ENG-3, no longer replaces the roll)');
 eq(R.list.filter(d => d.target === 'foe').map(d => d.num), [12, 13, 14, 15, 16, 18, 19], 'foe-targeted skills');
 ok(R.list.every(d => d.variant === null && Object.keys(d.variants).length === 0), 'no variants yet');
@@ -83,7 +84,7 @@ eq(K.hookOrder(R, 'owner'), ['nhatban'], 'ownership change');
 eq([[300, .75, 100, 5000], [300, .75, 500, 5000], [300, .7, 140, 5000], [300, .75, 225, 100], [0, .75, 100, 100], [300, 1, 100, 5000], [300, .75, 5, 5000], [300, .75, 400, 15]].map(a => K.aidAmounts(...a, 10)),
   [{ pay: 140, recv: 100 }, { pay: 300, recv: 220 }, { pay: 200, recv: 140 }, { pay: 100, recv: 70 }, { pay: 0, recv: 0 }, { pay: 100, recv: 100 }, { pay: 0, recv: 0 }, { pay: 0, recv: 0 }], 'aidAmounts: pay > recv, recv <= shortfall, pay <= cap and cash');
 for (const [c, r, n, h] of [[300, .75, 100, 5000], [300, .5, 77, 90], [150, .8, 1000, 1000]]) { const a = K.aidAmounts(c, r, n, h, 10); ok(a.recv <= a.pay && a.recv <= n && a.pay <= c && a.pay <= h, 'aidAmounts bounds ' + JSON.stringify([c, r, n, h, a])); }
-eq(K.hookOrder(R, 'debt'), ['hoanno', 'dongsinh', 'hoancot'], 'cannot pay: Hoãn Nợ (defers, ENG-5), then Đồng Sinh, then Hoán Cốt');
+eq(K.hookOrder(R, 'debt'), ['dongsinh', 'hoancot'], 'cannot pay: Đồng Sinh, then Hoán Cốt (Hoãn Nợ is an active skill since ENG-5c: no hook)');
 eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the player\'s picks');
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');
 
@@ -512,7 +513,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
   for (const [o, why] of bad) throws(() => K.withSkillParams(o), 'rejected: ' + why, /withSkillParams/);
   ok(K.withSkillParams({ kimdan: { variant: null } }).byId.kimdan.variant === null, 'variant null is accepted');
   eq([1, 2, 3, 4].map(r => K.withSkillParams({ hoanno: { params: { rounds: r } } }).byId.hoanno.params.rounds), [1, 2, 3, 4], 'Hoãn Nợ rounds 1..4 accepted (ENG-5)');
-  eq([K.MARKS.deferred, K.REGISTRY.byId.hoanno.hooks, K.REGISTRY.byId.hoanno.prio], [{ max: 1 }, ['debt'], 125], 'Hoãn Nợ: one pending-debt mark, `debt` hook, first in its order (prio 125 < 130 < 140)');
+  eq([K.MARKS.deferred, K.REGISTRY.byId.hoanno.hooks, K.REGISTRY.byId.hoanno.kind, K.REGISTRY.byId.hoanno.window], [{ max: 1 }, [], 'active', ['debt', 'turn']], 'Hoãn Nợ (ENG-5c): one deferral-state mark, no hook, an active skill with the windows debt and turn');
   // variants: only the ones a skill declares (built from a copy of the raw definitions)
   const raw = JSON.parse(JSON.stringify(K.RAW_DEFS));
   raw.find(r => r.id === 'kimdan').variants = { gentle: { text: 'Refund 20% of every payment of 5% V0 or more' } };

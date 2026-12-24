@@ -168,15 +168,15 @@
       expect: [{ id: 'dongsinh', outcome: 'effect' }, { id: 'hoancot', outcome: 'effect' }] });
   }
   {
-    // ENG-5 (minimal scenarios: the engine path only; the pending-debt chip, banner and the countdown scenarios are a UI follow-up)
-    const a = skill('hoanno', 'Bị động: không đủ tiền trả phí thuê / thuế thì được hoãn trả vài lượt của bạn, không tính lãi; hết hạn mới phải bán đất.');
-    a('defer', 'Nợ được hoãn', 'Bạn thiếu tiền nhưng bán đất vẫn đủ trả: khoản nợ được hoãn, chưa phải bán đất, chủ nợ chưa nhận tiền.', 'run', {
-      setup: h => { h.fitDebt('under', 20); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4),
-      expect: { id: 'hoanno', outcome: 'effect', what: 'defer' }, expectNot: { k: 'debt' }, check: h => h.G.step !== 'debt' && !h.G.pl[h.me].out && h.G.skills.pl[h.me].fx.some(f => f.id === 'deferred') });
-    a('hopeless', 'Hết đường xoay: phá sản ngay', 'Bán hết đất vẫn không đủ: không được hoãn, phá sản như thường.', 'run', {
+    // ENG-5 / ENG-5c (minimal scenarios: the engine path only; the debt / interest chips, the button in the debt popup and the countdown scenarios are a UI follow-up)
+    const a = skill('hoanno', 'Chủ động: hoãn mọi khoản nợ vài lượt của bạn (không trả ngay, vay và thế chấp ngừng tính lãi); khi đang nợ, hoặc sau khi vừa vay.');
+    a('defer', 'Hoãn khoản nợ', 'Đang nợ phí mà bán đất mới đủ trả: bấm hoãn thì chưa phải bán đất, chủ nợ chưa nhận tiền, không tính lãi.', 'use', {
+      setup: h => { h.fitDebt('under', 20); h.land(h.me, h.fg[0]); }, expect: [{ id: 'hoanno', outcome: 'use' }, { id: 'hoanno', outcome: 'effect', what: 'defer' }],
+      check: h => h.G.step !== 'debt' && !h.G.pl[h.me].out && h.G.skills.pl[h.me].fx.some(f => f.id === 'deferred') });
+    a('hopeless', 'Hết đường xoay: phá sản ngay', 'Bán hết đất vẫn không đủ: không có bước nợ để hoãn, phá sản như thường.', 'run', {
       setup: h => { h.fitDebt('beyond', 20); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ k: 'bankrupt' }], expectNot: { id: 'hoanno' } });
-    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không được hoãn, vào bước nợ như thường.', 'run', {
-      setup: h => { h.fitDebt('under', 20); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ id: 'hoanno', outcome: 'blocked', what: 'locked' }, { k: 'debt' }], expectNot: { id: 'hoanno', outcome: 'effect' } });
+    a('sealed', 'Bị Khóa Kỹ Năng', 'Bị Khóa Kỹ Năng: không có nút, vào bước nợ như thường.', 'run', {
+      setup: h => { h.fitDebt('under', 20); h.seal(h.me); }, run: h => h.rollTo(h.me, h.fg[0], 3, 4), expect: [{ k: 'debt' }], expectNot: { id: 'hoanno', outcome: 'effect' }, check: h => h.G.step === 'debt' && !h.usable('hoanno') });
   }
   {
     const a = skill('bequan', 'Chủ động, đi như thường: trong lượt đi đó không dính bẫy, phí, tiền thuê, thuế, Côn Đảo, thẻ phạt; không mua lại được đất đã có chủ.');

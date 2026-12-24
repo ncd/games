@@ -108,7 +108,7 @@ const t0 = Date.now();
     let defers = 0, vio = 0;
     for (let i = 0; i < 24; i++) {
       const p = Sim.planGame(dc, i); ok(p.flavor === 'debt' && p.picks.every(x => x[0] === 'hoanno' && x[1] !== 'hoanno'), `debt flavor #${i}: Hoãn Nợ on every seat`);
-      const r = Sim.playGame(dc, i); vio += Object.keys(r.viol).length; defers += (r.byId.hoanno && r.byId.hoanno.trigger ? r.byId.hoanno.trigger.n : 0);
+      const r = Sim.playGame(dc, i); vio += Object.keys(r.viol).length; defers += (r.byId.hoanno && r.byId.hoanno.use ? r.byId.hoanno.use.n : 0);
     }
     ok(vio === 0, 'the debt flavor plays without a violation'); ok(defers > 0, `the debt flavor defers debts (${defers})`);
   }

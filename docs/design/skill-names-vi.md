@@ -36,4 +36,4 @@
 | 23 | `songlong` | Song Long Hợp Bích | Khiên Đồng Đội | Team: both members get one shield |
 | 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |
 | 25 | `tamhuu` | Tâm Hữu Linh Tê | Hội Quân | Team: jump to your teammate's square instead of rolling |
-| 26 | `hoanno` | Hoãn Nợ Chi Thuật | Hoãn Nợ | Passive, first debt of a forced payment: the debt is deferred for 2 of your turns, no interest (1 charge, recharges) |
+| 26 | `hoanno` | Hoãn Nợ Chi Thuật | Hoãn Nợ | Active: defers all your debts for 2 of your turns (a rent / tax is paid later, loan and mortgage interest pauses); in the debt step or with a loan / mortgage (1 charge, recharges) |
