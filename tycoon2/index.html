@@ -5787,7 +5787,7 @@ const SKILL_TXT = {
   dinhthan: 'Lượt tới của đối thủ: không được tung xúc xắc và không di chuyển.',
   phongan: 'Khóa kỹ năng đã chọn của đối thủ tới khi họ qua Xuất phát hoặc 3 vòng bàn.',
   cankhon: 'Dựng sẵn gương: đòn tấn công đơn kế tiếp nhắm vào bạn bị bật ngược lại người đánh.',
-  cuucung: 'Chọn một ô đất của bạn một vòng: đối thủ dừng ở đó trả đủ phí, không dùng được vé và giảm giá.',
+  cuucung: 'Làm nóng một ô đất của bạn: đối thủ đầu tiên dừng ở đó trả thêm 50% phí thuê (vé và giảm giá chỉ còn nửa tác dụng), rồi ô nguội.',
   tamlinh: 'Khi bạn thu phí thuê, ngân hàng thưởng đồng đội 5% số đó.',
   songlong: 'Bạn và đồng đội mỗi người có một khiên chặn đòn tấn công đơn hoặc tăng phí thuê kế tiếp.',
   dongsinh: 'Đồng đội không trả nổi khoản bắt buộc: bạn chuyển giúp tối đa 10% tiền khởi đầu, đồng đội nhận 75% số đó.',
@@ -6567,6 +6567,13 @@ async function skPlayStep(st, tok, ms) {
     skCommit(st);
     await sleep(skT(hold)); return;
   }
+  if (P.soft) { // Sốt Đất nguội (đổi ô, đổi chủ, thế chấp, phá sản): một dòng nhỏ, không băng rôn, không âm; sau khi có khách dừng thì im hẳn (bước hiệu ứng vừa nói rồi). Ô tan đi qua skCommit
+    const hold = P.silent ? 120 : Math.min(ms, reduced ? 600 : 1200);
+    skHistAdd(P);
+    if (!P.silent) { try { skToast(P, c, hold); skLiveSay(P.toast); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
+    skCommit(st);
+    await sleep(skT(hold)); return;
+  }
   if (P.locked) { // ENG-1: a passive did not fire because its holder is under Khóa Kỹ Năng: one line (toast + log) and a short shake of the lock on the holder; no banner, nothing is placed
     const hold = Math.min(ms, reduced ? 600 : 900);
     skHistAdd(P); TycoonAnim.plays++;
@@ -6691,12 +6698,12 @@ async function skPlayStep(st, tok, ms) {
   await sleep(skT(nominal));
   if (tok === animTok) commit();
 }
-// Miễn Trả Giá: dấu "VÔ HIỆU" đỏ trên từng thứ bị vô hiệu (vé, bùa, giảm giá), cạnh thẻ người trả; vé thì ghi "giữ lại"
+// dấu đỏ cạnh thẻ người trả: Miễn Trả Giá cũ = "VÔ HIỆU" trên từng thứ bị vô hiệu (vé thì ghi "giữ lại"); Sốt Đất = "+50% THUÊ", rồi "CÒN MỘT NỬA" trên vé / giảm giá chỉ còn nửa tác dụng
 function skStamps(P, ms) {
   const seat = P.target !== null ? P.target : P.actor, base = skSeatPt(seat, 'card'), c = '#ff4d4d';
   P.stamps.forEach((x, k) => at0(k * 120, () => {
-    const n = skNode('stamp', [base[0], base[1] - 14 + k * 38], P, c, '', 'VÔ HIỆU'), t = document.createElement('small');
-    n.dataset.void = x.code; t.textContent = x.what + (x.code === 'free' || x.code === 'half' ? ' (giữ lại)' : ''); n.appendChild(t);
+    const n = skNode('stamp', [base[0], base[1] - 14 + k * 38], P, c, '', x.text || 'VÔ HIỆU'), t = document.createElement('small');
+    n.dataset.void = x.code; t.textContent = x.what + (P.kept && (x.code === 'free' || x.code === 'half') ? ' (giữ lại)' : ''); n.appendChild(t);
     n.style.left = Math.max(70, Math.min(innerWidth - 70, base[0])) + 'px';
     if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) rotate(-10deg) scale(2)', opacity: 0 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 1, offset: .85 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 0 }], { duration: skT(ms * .8), easing: 'ease-out', fill: 'forwards' });
     skKill(n, ms * .8);

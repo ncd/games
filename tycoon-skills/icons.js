@@ -113,7 +113,7 @@
     // 20 Phản Đòn: a hand mirror with a glint (reflects)
     cankhon: c => `<ellipse cx="16" cy="14" rx="6" ry="7" ${S(c)}/>` + P(c, 'M16 21V24.5M13 24.5H19') + P(c, 'M13 11.5L15 9.5'),
     // 21 Sốt Đất: a flame (a hot square: rent goes up)
-    cuucung: c => P(c, 'M16 7.5C17 11.5 22.5 13.5 22.5 19A6.5 6.5 0 0 1 9.5 19C9.5 15.5 12 14.5 13 11C14 12 15.2 11.5 16 7.5Z') + D(c, 16, 20, 2),
+    cuucung: c => P(c, 'M17.5 6C17.5 10 23 12.5 23 18.5A7 7 0 0 1 9 18.5C9 15.5 10.5 13.5 12.5 11.5C12.7 13.5 13.7 14.5 15 14.8C14.3 11.5 15 8.5 17.5 6Z') + F(c, 'M16 24.5C14 24.5 12.8 23.2 12.8 21.6C12.8 19.9 14.4 19.2 15.2 17.5C17 18.8 19.2 19.8 19.2 21.8C19.2 23.4 18 24.5 16 24.5Z'),
     // 22 Chia Lộc: two heads linked by waves (money shared with the teammate)
     tamlinh: c => C(c, 10.5, 19, 3) + C(c, 21.5, 19, 3) + P(c, 'M11 12Q13.5 8.5 16 12T21 12'),
     // 23 Khiên Đồng Đội: a shield divided in two (one shield for each member)

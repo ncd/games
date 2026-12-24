@@ -56,7 +56,7 @@
     dinhthan:  E('mark-on-token', { use: 'Đóng băng', effect: 'Mất lượt: đóng băng', end: 'Tan băng' }),
     phongan:   E('mark-on-token', { use: 'Khóa kỹ năng', end: st => 'Hết khóa kỹ năng' + (st.why === 'lap' ? ' (qua Xuất phát)' : '') }),
     cankhon:   E('mirror',        { use: 'Dựng gương' }),
-    cuucung:   E('square-marker', { use: 'Đặt Sốt Đất', effect: st => (st.what === 'hot' && st.mult > 1 ? 'Sốt Đất: phí thuê +' + Math.round((st.mult - 1) * 100) + '%' : 'Trả đủ giá'), end: (st, o) => 'Sốt Đất ' + (HOT_WHY[st.why] || END_WHY[st.why] || 'biến mất') }), // ENG-4: Sốt Đất (was Miễn Trả Giá; the old `ward` steps are still read)
+    cuucung:   E('square-marker', { use: (st, o) => HOT_SQ(st, o) ? nameOf('cuucung', o) + ': ' + HOT_SQ(st, o) : 'Đặt Sốt Đất', effect: st => (st.what === 'hot' ? '+' + HOT_PCT(st) + '% thuê' + (st.gain > 0 ? ' (+' + money(st.gain) + ')' : '') : 'Trả đủ giá'), end: (st, o) => st.what === 'hot' ? 'Hết nóng (' + (HOT_WHY[st.why] || 'ô nguội') + ')' : 'Sốt Đất ' + (END_WHY[st.why] || 'biến mất') }), // ENG-4: Sốt Đất (was Miễn Trả Giá; the old `ward` steps are still read)
     tamlinh:   E('passive-money', { effect: (st, o) => 'Chia lộc: ' + obj(o, st.on) + ' nhận +' + money(gain(st)) }),
     songlong:  E('shield',        { use: 'Dựng khiên' }),
     dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
@@ -70,7 +70,10 @@
     return st.what === 'partial' ? ' (thiếu một ô của nhóm' + grp + ')' : st.what === 'again' ? ' (lại gom đủ nhóm' + grp + ')' : ' (nhóm' + grp + ' đủ bộ)';
   };
   const LOCK_MODE = { buy: 'Bị khóa: không được mua', upgrade: 'Bị khóa: không được nâng cấp', hack: 'Bị khóa: không được hack', takeover: 'Bị khóa: không được thâu tóm', tour: 'Bị khóa: không được mua điểm du lịch', start: 'Bị khóa đầu tư' };
-  const HOT_WHY = { used: 'đã dùng (có người dừng)', moved: 'chuyển sang ô khác', mortgage: 'tan (ô bị thế chấp)' }; // ENG-4: the extra reasons a hot square ends
+  // ENG-4 / UI-HOT: why a hot square cooled (one short phrase each, used in the toast and the floating label)
+  const HOT_WHY = { used: 'có khách dừng', moved: 'đổi sang ô khác', owner: 'ô đổi chủ', mortgage: 'ô bị thế chấp', bankrupt: 'chủ phá sản' };
+  const HOT_SQ = (st, o) => (Number.isInteger(st.i) && o && o.sq ? o.sq(st.i) : '');
+  const HOT_PCT = st => Math.round(((st.mult > 1 ? st.mult : 1 + par('cuucung', 'rentUp', 0.5)) - 1) * 100);
   const END_WHY = { owner: 'đổi chủ nên tan', bankrupt: 'tan (chủ phá sản)', lap: 'hết hạn', round: 'hết hạn', turn: 'hết hạn' };
   const obj = (o, s) => { const w = (o && o.who ? o.who(s) : s === undefined || s === null ? '' : 'người ' + (s + 1)) || ''; return w === 'Bạn' ? 'bạn' : w; };
   const subj = (o, s) => (o && o.who ? o.who(s) : s === undefined || s === null ? 'Ai đó' : 'Người ' + (s + 1)) || '';
@@ -161,9 +164,14 @@
       P.target = P.actor;
     }
     P.label = known ? TABLE[id].label(st, o) : generic(st, o);
-    if (out === 'effect' && id === 'cuucung' && what === 'hot') { // ENG-4 Sốt Đất: the stopper pays more; one stamp per ticket / discount that only worked in part (`eased`)
-      P.tone = 'bad'; P.gain = st.gain > 0 ? st.gain : 0; P.hot = st.mult > 1 ? Math.round((st.mult - 1) * 100) : 0;
-      if (Array.isArray(st.eased) && st.eased.length) P.stamps = st.eased.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'GIẢM HIỆU LỰC', what: VOID_NAME[k] }));
+    if (out === 'effect' && id === 'cuucung' && what === 'hot') { // ENG-4 Sốt Đất: the stopper pays more. Good news for the owner (sound), the payer gets a red "+x% THUÊ" stamp, plus one stamp per ticket / discount that only worked in part (`eased`)
+      P.tone = 'good'; P.gain = st.gain > 0 ? st.gain : 0; P.hot = HOT_PCT(st);
+      P.stamps = [{ code: 'hot', text: '+' + P.hot + '% THUÊ', what: 'phí thuê Sốt Đất' }];
+      if (Array.isArray(st.eased)) for (const k of st.eased) if (VOID_NAME[k]) P.stamps.push({ code: k, text: 'CÒN MỘT NỬA', what: VOID_NAME[k] });
+      P.eased = Array.isArray(st.eased) ? st.eased.filter(k => VOID_NAME[k]) : [];
+    }
+    if (out === 'end' && id === 'cuucung' && what === 'hot') { // the mark left the square: a quiet toast (no banner, no sound); silent after a foe's stop (the effect step just said it)
+      P.soft = true; P.silent = st.why === 'used'; P.tone = 'info';
     }
     if (out === 'effect' && id === 'cuucung' && what === 'ward' && Array.isArray(st.void) && st.void.length) { // Miễn Trả Giá cancelled something: one "VÔ HIỆU" stamp per item, bad news for the payer
       P.stamps = st.void.filter(k => VOID_NAME[k]).map(k => ({ code: k, text: 'VÔ HIỆU', what: VOID_NAME[k] }));
@@ -194,6 +202,7 @@
   function toastOf(P, st, o) {
     const nm = nameOf(P.id, o);
     if (P.outcome === 'use') {
+      if (P.id === 'cuucung' && !P.wasted && !st.blocked && !st.reflected && HOT_SQ(st, o)) return `${subj(o, st.s)} dùng ${nm}: ${HOT_SQ(st, o)} (+${Math.round(par('cuucung', 'rentUp', 0.5) * 100)}% phí cho khách đầu tiên)`;
       if (P.wasted) return `${nm} của ${subj(o, st.s)}: không có tác dụng`;
       if (st.blocked === 'shield') return `${nm} của ${subj(o, st.s)} bị khiên của ${obj(o, st.on)} chặn`;
       if (st.reflected || st.blocked === 'mirror') return `${nm} của ${subj(o, st.s)} bị ${obj(o, st.on)} phản lại`;
@@ -213,7 +222,7 @@
         case 'diavong': return `${nm}: ${subj(o, st.s)} dính bẫy của ${by || 'đối thủ'}`;
         case 'tauhoa': return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả thuê tăng ×${num(par('tauhoa', 'rentMult', 1.2))}`;
         case 'cuucung': {
-          if (st.what === 'hot') return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} trả phí thuê` + (P.hot ? ` +${P.hot}%` : ' cao hơn') + (P.gain ? ` (thêm ${money(P.gain)})` : '') + (P.stamps && P.stamps.length ? `; chỉ còn một phần tác dụng: ${P.stamps.map(x => x.what).join(', ')}` : '');
+          if (st.what === 'hot') return `${nm}: ${obj(o, st.on)} trả ${P.label}${HOT_SQ(st, o) ? ' ở ' + HOT_SQ(st, o) : ''}` + (P.eased && P.eased.length ? `; ${P.eased.map(k => VOID_NAME[k]).join(', ')} chỉ còn một nửa tác dụng` : '');
           if (!P.stamps || !P.stamps.length) return `${nm} của ${subj(o, st.s)}: ${obj(o, st.on)} phải trả đủ giá`;
           return `${nm} của ${subj(o, st.s)}: vô hiệu ${P.stamps.map(x => x.what).join(', ')}, ${obj(o, st.on)} phải trả đủ giá` + (P.gain ? ` (thêm ${money(P.gain)})` : '') + (P.kept ? ', vé được giữ lại' : '');
         }
@@ -244,6 +253,7 @@
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }
+    if (P.outcome === 'end' && P.id === 'cuucung') return `${nm} của ${subj(o, st.s)}${HOT_SQ(st, o) ? ' (' + HOT_SQ(st, o) + ')' : ''}: ${P.label}`;
     if (P.outcome === 'end' && END_LINE[st.what]) return `${nm}: ${subj(o, st.s)} ${END_LINE[st.what]}${st.why === 'lap' ? ' (qua Xuất phát)' : ''}`; // moment 3
     return P.label === nm ? nm : `${nm}: ${P.label}`;
   }
@@ -285,7 +295,7 @@
     fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn', until: 'hết khoản nợ này' }),
     salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt', until: 'sau lần nhận lương kế tiếp' }),
   });
-  const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '◎', text: 'SỐT' } });
+  const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '♨', text: 'NÓNG' } });
   const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
 
   const emptyView = () => ({ marks: [], traps: {}, wards: {} });
@@ -437,7 +447,7 @@
     if (!q) return '';
     let left = '';
     try { const P = S.pl[e.owner], f = S[kind === 'trap' ? 'traps' : 'wards'][i]; if (f && P && Number.isFinite(f.until)) { const k = Math.max(1, f.until - P.laps); left = `, còn ${k} vòng (tới khi chủ qua Xuất phát)`; } } catch (er) { left = ''; }
-    return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : 'đối thủ đầu tiên dừng ở đây trả phí thuê cao hơn, rồi hết'}${left}`;
+    return `${nameOf(q.skill, null)}: ${kind === 'trap' ? 'đối thủ đi ngang có thể bị chặn lại' : `ô nóng: đối thủ đầu tiên dừng ở đây trả thêm ${Math.round(par('cuucung', 'rentUp', 0.5) * 100)}% phí thuê (vé và giảm giá chỉ còn một nửa tác dụng), rồi ô nguội`}${left}`;
   }
 
   return { KINDS, TABLE: Object.freeze(TABLE), recent, MARKS, SQUARE_KINDS, MARK_OF, plan, label, toast, viewFromState, applyStep, unapplyStep, rewind, cloneView, emptyView, markTip, cooldown, markLeft, markShort, squareTip, has: id => !!TABLE[id], ids: () => Object.keys(TABLE) };

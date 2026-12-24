@@ -107,6 +107,29 @@ ok(A.plan({ k: 'skill', id: 'tietlo', s: 0, by: 1, outcome: 'effect', money: [[1
   const w2 = T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward', void: ['tourist'], gain: 50 });
   ok(w2.stamps.length === 1 && w2.kept === false && !/giữ lại/.test(w2.toast), 'U2-e ward: a discount is no ticket, no kept note');
   ok(!T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward' }).stamps && /phải trả đủ giá$/.test(T({ id: 'cuucung', s: 1, on: 0, i: 5, what: 'ward' }).toast), 'U2-e ward without void: the old plain text');
+  // (1b) UI-HOT: Sốt Đất steps (hot square: use / effect / end)
+  {
+    const u = T({ id: 'cuucung', s: 0, outcome: 'use', i: 7 });
+    ok(u.fx === 'place' && u.square === 7 && u.label === 'Sốt Đất: Ô 7' && /Sốt Đất: Ô 7/.test(u.toast) && /\+50% phí/.test(u.toast), 'UI-HOT use: place fx, label "Sốt Đất: <ô>": ' + u.toast);
+    const e = T({ id: 'cuucung', s: 0, on: 1, i: 7, what: 'hot', mult: 1.5, gain: 100, eased: [] });
+    ok(e.fx === 'pulse' && e.tone === 'good' && e.hot === 50 && e.gain === 100 && e.actor === 0 && e.target === 1 && e.stamps.length === 1 && e.stamps[0].text === '+50% THUÊ' && e.label === '+50% thuê (+$100)', 'UI-HOT effect: +50% stamp, owner good, label ' + e.label);
+    ok(e.toast === 'Sốt Đất: Yến trả +50% thuê (+$100) ở Ô 7' && !/một nửa/.test(e.toast), 'UI-HOT effect toast: ' + e.toast);
+    const z = T({ id: 'cuucung', s: 0, on: 1, i: 7, what: 'hot', mult: 1.5, gain: 80, eased: ['free', 'tourist', 'nope'] });
+    ok(z.stamps.length === 3 && z.stamps[1].text === 'CÒN MỘT NỬA' && z.stamps[1].code === 'free' && z.stamps[2].code === 'tourist' && !z.kept && /; vé miễn phí, giảm giá của Du Khách chỉ còn một nửa tác dụng$/.test(z.toast), 'UI-HOT eased: stamps per half-ticket, none kept: ' + z.toast);
+    ok(T({ id: 'cuucung', s: 0, on: 1, i: 7, what: 'hot' }).hot === 50 && T({ id: 'cuucung', s: 0, on: 1, i: 7, what: 'hot', mult: 1.25 }).hot === 25 && T({ id: 'cuucung', s: 0, on: 1, i: 7, what: 'hot', gain: 0 }).gain === 0, 'UI-HOT effect: percent from mult, default from the skill param, gain 0 ok');
+    const WHY = { used: 'có khách dừng', moved: 'đổi sang ô khác', owner: 'ô đổi chủ', mortgage: 'ô bị thế chấp', bankrupt: 'chủ phá sản' };
+    for (const why of Object.keys(WHY)) {
+      const d = T({ id: 'cuucung', s: 0, outcome: 'end', what: 'hot', i: 7, why });
+      ok(d.fx === 'dissolve' && d.soft === true && d.silent === (why === 'used') && d.label === `Hết nóng (${WHY[why]})` && d.toast === `Sốt Đất của Bạn (Ô 7): Hết nóng (${WHY[why]})` && !d.quiet, `UI-HOT end ${why}: soft${why === 'used' ? ' + silent' : ''}: ${d.toast}`);
+    }
+    // view: use places the marker, a moved / used / owner / mortgage / bankrupt end removes it, rewind restores it
+    const V = A.emptyView(), use = { k: 'skill', id: 'cuucung', s: 0, outcome: 'use', i: 7 }, use2 = { k: 'skill', id: 'cuucung', s: 0, outcome: 'use', i: 9 }, mv = { k: 'skill', id: 'cuucung', s: 0, outcome: 'end', what: 'hot', i: 7, why: 'moved' };
+    A.applyStep(V, use); ok(V.wards[7] && V.wards[7].owner === 0, 'UI-HOT view: marker placed');
+    A.applyStep(V, use2); A.applyStep(V, mv); ok(!V.wards[7] && V.wards[9], 'UI-HOT view: re-activation moves the marker');
+    ok(JSON.stringify(A.rewind(V, [use, use2, mv]).wards) === '{}', 'UI-HOT view: rewind of the whole turn');
+    for (const why of ['used', 'owner', 'mortgage', 'bankrupt']) { const W = A.emptyView(); A.applyStep(W, use); A.applyStep(W, { k: 'skill', id: 'cuucung', s: 0, outcome: 'end', what: 'hot', i: 7, why }); ok(!W.wards[7], `UI-HOT view: end ${why} removes the marker`); }
+    const SQ = A.SQUARE_KINDS.ward; ok(SQ.skill === 'cuucung' && SQ.text === 'NÓNG' && /ô nóng.*50%.*nửa tác dụng/.test(A.squareTip('ward', 7, { owner: 0 }, { pl: [{}], wards: {} })), 'UI-HOT marker tag + tooltip: ' + A.squareTip('ward', 7, { owner: 0 }, { pl: [{}], wards: {} }));
+  }
   // (2) locked passive
   for (const id of ['kimdan', 'tamlinh', 'thienhang', 'mailo', 'hoancot', 'dongsinh', 'nhatban']) {
     const P = A.plan({ k: 'skill', id, s: 0, outcome: 'blocked', what: 'locked', by: 1 }, names), nm = I.info(id).nameVi;
