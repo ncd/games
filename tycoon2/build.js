@@ -158,4 +158,6 @@ for (const f of ['icon.png', 'sounds', 'voice']) {
   const s = path.join(SRC, f);
   if (fs.existsSync(s)) { fs.rmSync(path.join(OUT, f), { recursive: true, force: true }); fs.cpSync(s, path.join(OUT, f), { recursive: true }); }
 }
-console.log(`tycoon2 + tycoon built from tycoon-hex${warnings ? ` with ${warnings} warning(s)` : ''}`);
+// ═══ PWA: version stamp of sw.js (hash of every file the app is made of, so it must run last) ═══
+const pwa = require('../scripts/pwa-build.js').stamp();
+console.log(`tycoon2 + tycoon built from tycoon-hex${warnings ? ` with ${warnings} warning(s)` : ''}; sw.js build ${pwa.build}`);

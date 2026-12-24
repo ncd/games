@@ -10,7 +10,7 @@ const MIME = {
   '.html': 'text/html;charset=utf-8', '.js': 'application/javascript',
   '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg',
   '.json': 'application/json', '.mjs': 'application/javascript',
-  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon',
 };
 const GAMES = ['tycoon', 'tycoon-hex', 'tycoon2', 'poker', 'thirteen', 'ludo', 'gomoku', 'amongus'];
 

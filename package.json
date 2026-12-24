@@ -12,7 +12,7 @@
     "balance:bots": "node balance/bots.js",
     "balance:skills": "node balance/skillsim.js",
     "balance:skillreport": "node balance/skillreport.js",
-    "build:check": "node tycoon2/build.js && git diff --exit-code -- tycoon2/engine.js tycoon2/index.html tycoon/index.html"
+    "build:check": "node tycoon2/build.js && git diff --exit-code -- tycoon2/engine.js tycoon2/index.html tycoon/index.html sw.js"
   },
   "dependencies": {
     "serve": "^14.2.4",

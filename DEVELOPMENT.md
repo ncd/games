@@ -109,6 +109,7 @@ node tests/tycoon_skills_s8.js             # S8: formula tables and edge cases o
 node tests/tycoon_skills_s9.js             # S9: Team skills 22-25 (Tâm Hữu 25: listing, jump, no rent / salary, limits, seal, computer rule; formula tables and edge cases of Tâm Linh, Song Long, Đồng Sinh at 4 / 6 / 8 players, Team vs Solo), seeded Team games (S9_GAMES=n, default 18 per board)
 node tests/tycoon_skills_s5.js             # S5: Hóa Thạch (8, roll and debt windows, amount, limits, seal, computer rule), formula table of skills 3 / 5 / 6 / 7 / 8 / 1 / 4, 102 seeded computer games with those skills (both boards, Solo and Team)
 node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
+PLAYWRIGHT_CORE=... node tests/pwa.js      # PWA: hub manifest + icons, the 4 pages load pwa.js, service worker, hub link stays in the window, new-version update, offline load, ws / api never cached (browser, own server on 3731 + proxy 3732)
 node tycoon-skills/test/sandbox.js         # skill sandbox scenarios (no browser): every scenario of the 25 skills x 3 boards x 3 target foes runs through the real engine and meets its expectation
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_sandbox.js   # skill sandbox in Chrome: every scenario of the 25 skills through the real UI path on the hex page (5 pages in parallel), a subset on the other pages, 768x1024 / 834x1194 layout, production page without the sandbox, nothing stored, no WebSocket
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout, mostly dropped (needs Chrome)
@@ -118,6 +119,28 @@ PLAYWRIGHT_CORE=<path>/playwright-core node tests/status_xss.js  # player names 
 ```
 
 Server tests may need `NODE_PATH=<repo>/node_modules`.
+
+## Installable app (PWA)
+
+Only the **hub** (`/`, "Kho Game") is the installable app. The games (`/tycoon/`, `/tycoon-hex/`, `/tycoon2/`) have no manifest of their own: they open inside the hub's app window (the hub links are plain same-scope relative links, no `target`), and they still play in a normal Chrome tab with the same URL and code. Target screens stay Full HD+ landscape (manifest `orientation: landscape`).
+
+- **Files.** One `manifest.webmanifest` in the root (name and short name "Kho Game", `display: standalone`, `scope` = `start_url` = `/`, theme `#0d0818`, background `#05030a`, icons `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`). One service worker `sw.js` at the site root (scope `/`), registered by `pwa.js`. The hub links the manifest; the game pages only load `<script src="../pwa.js">` (one line in `tycoon-hex/index.html`, copied to `tycoon/` and `tycoon2/` by the build) so the worker also runs, and the update chip also shows, when a game is open inside the installed app.
+- **Strategy.** HTML, JS, JSON, the manifest: network first, the cache answers only when the network fails. Icons, images, audio, fonts (Google Fonts): cache first. Never touched: non-GET, `/ws` (rooms), `/api`, `/ice.json`, other origins, range requests. The cache key is the path without the query, so `?map=` / `?minscreen=` variants share an entry; pages are precached as `/tycoon-hex/` and `/tycoon-hex/index.html` (the hub links use the second form). Offline: the hub, the pages and a game against the computer work; rooms need the network and fail the way they do without a connection.
+- **Version stamp.** `node tycoon2/build.js` (last step, `scripts/pwa-build.js`) rewrites the block between `BEGIN/END GENERATED` in `sw.js`: `BUILD` = first 12 hex of a SHA-1 over path + bytes of every file of the app (the pages, the scripts they load, `tycoon-skills/`, `tycoon-bots/`, `tycoon2/*.js`, the manifest, the hub icons, sounds, voices, sorted by path) and the `PRECACHE` list. Same inputs give the same stamp (build twice: no diff); any changed byte gives a new `sw.js`, so a new cache `ncd-games-<BUILD>`; `activate` deletes every other `ncd-*` cache (only the font cache `ncd-fonts-v1` stays). **Always run the build after editing any file of the app**, otherwise browsers keep the old stamp (network first still serves fresh files while online, but the offline copy and the update chip lag). `npm run build:check` includes `sw.js`.
+- **Update chip.** A new worker waits (no `skipWaiting` on its own, a game in progress is never reloaded under the player); `pwa.js` shows the chip "Có bản mới — bấm để tải lại" top right, a click posts `SKIP_WAITING` and the page reloads once the new worker controls it. The browser looks for a new `sw.js` on every navigation and when the tab becomes visible again.
+- **Tests and dev never register it.** `pwa.js` does nothing (and unregisters an old worker) with `?nopwa=1`, `?sandbox=1`, `?minscreen=0` and in automated browsers (`navigator.webdriver`, so every Playwright run is unaffected); `?pwa=1` forces it on (only `tests/pwa.js` and manual checks need it; `nopwa=1` still wins). `tycoon2` rewrites its URL to `?map=…`, so open it by hand when testing the worker there.
+- **Icons.** `PLAYWRIGHT_CORE=... node scripts/gen-pwa-icons.js` renders the three hub icons from the SVG favicon of `index.html` (headless Chrome, no new dependency). The PNGs are committed; run it only when the favicon art changes, then rebuild.
+- **HTTPS.** Service workers and installing need a secure context: HTTPS in production, `http://localhost` is exempt for testing. Over plain `http://<LAN ip>` the pages still play, but there is no worker, no offline and no install icon (`pwa.js` returns quietly). A deploy behind a TLS proxy must pass WebSocket upgrades on `/ws` and serve `/sw.js` without a long `Cache-Control` (the browser re-checks the worker script itself, but a CDN in front should not pin it).
+- **Install from Chrome.** Open the hub, `http://localhost:3000/` (or the HTTPS site), click the install icon at the right end of the address bar (or menu, "Cast, save and share", "Install page as app"). It opens in its own window; choosing a game there stays in that window. Uninstall: `chrome://apps`, right click.
+
+Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not add Lighthouse as a dependency):
+
+1. Application, Manifest: no errors or warnings, "Installability" shows no issue; name, short name, start URL, scope, theme / background colours, orientation landscape, the three icons render (the maskable one under "Maskable icon" preview, the art stays inside the circle).
+2. Application, Service workers: `sw.js` activated and running, scope `/`; tick "Update on reload" while developing.
+3. Application, Cache storage: `ncd-games-<BUILD>` plus `ncd-fonts-v1`; no `/ws`, `/api`, `/ice.json` entries; after a rebuild and reload the old `ncd-games-*` cache is gone.
+4. Network, "Offline": reload `/tycoon-hex/` (and the hub `/`), the lobby loads and "Ván mới" with computers starts and plays; room / online buttons may fail but nothing throws in the Console.
+5. Rebuild (`node tycoon2/build.js`), keep the tab open, reload once: the chip "Có bản mới — bấm để tải lại" shows; click it, the page reloads on the new build.
+6. Installed window: the hub opens standalone (no address bar), landscape, correct title and icon in the dock / taskbar; "Offline" / "Online" on a game card opens the game in the same window; in the lighthouse "PWA" audit (Lighthouse panel, Chrome only, run by hand) "Installable" passes.
 
 ## Balance Lab
 
