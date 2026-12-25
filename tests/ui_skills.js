@@ -219,14 +219,16 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       await ctx.close();
     }
     {
-      // plays(G, s): a Thường computer uses its skill by the built-in rules, a Khó computer (a decided seat) plays by the bot: V5a, Bế Quan has no EV rule, so Khó falls back to the same built-in rule and uses it too
+      // plays(G, s): a Thường computer uses its skill by the built-in rules, a Khó computer (a decided seat) plays by the bot, which uses Tàng Hình by expected value (V5e): it needs heavy rents ahead
       for (const hard of [false, true]) {
         const { ctx, p } = await start(b, pg, 1024, 768, false, ['sucdia', 'thienco'], 2);
         const used = await p.evaluate(`(async () => { ctl.stop(); G.botHard = ${hard}; G.skills.pl[1].ids = ['bequan', 'thienco']; G.seats[1].skills = ['bequan', 'thienco'];
-          G.turn = 1; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[1].cash = 100; G.pl[1].jail = 0; animating = false; paint(); drive(null);
+          G.turn = 1; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[1].cash = ${hard ? 5000 : 100}; G.pl[1].jail = 0;
+          if (${hard}) { G.pl[1].pos = 0; for (let k = 2; k <= 12; k++) if (G.props[k]) { G.props[k].owner = 0; G.props[k].lv = SQ[k].t === 'city' ? 5 : 0; } }
+          animating = false; paint(); drive(null);
           for (let i = 0; i < 40 && !(G.skills.pl[1].used.bequan > 0) && G.turn === 1; i++) await new Promise(r => setTimeout(r, 250));
           return G.skills.pl[1].used.bequan || 0; })()`);
-        ok(used === 1, `${tag}: ${hard ? 'Khó' : 'Thường'} computer uses Bế Quan by the built-in fallback rule (the page passes plays): used ${used}x`);
+        ok(used === 1, `${tag}: ${hard ? 'Khó computer uses Tàng Hình before a stretch of heavy rents' : 'Thường computer uses Tàng Hình by the built-in fallback rule (the page passes plays)'}: used ${used}x`);
         await ctx.close();
       }
     }
