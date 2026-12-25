@@ -67,6 +67,10 @@ const M = [
   ['invisible-taxed', E, "if (amt > 0 && invisNow(G, s)) invisNote(s, 'tax', steps, { amt }); else if (amt > 0)", "if (amt > 0)", true, 600],
   ['invisible-island-square', E, "case 'island': if (invisNow(G, s)) invisNote(s, 'island', steps, { why: 'square' }); else toIsland(s, steps); break;", "case 'island': toIsland(s, steps); break;", true, 600],
   ['invisible-draws-card', E, "if (invisNow(G, s)) invisNote(s, 'card', steps, { why: 'square' }); else drawCard(s, steps);", "drawCard(s, steps);", true, 600],
+  // ENG-8: the jail target rule (cash > exit fee) of the foe skills; the 'target' audit reads the cash from the state before the commit
+  ['jail-target-ignores-cash', E, "const jailTargetOk = (G, t) => !G.pl[t].jail || G.pl[t].cash > jailFeeOf(G, t);", "const jailTargetOk = (G, t) => true;", true, 1500],
+  ['jail-target-fee-off-by-one', E, "const jailTargetOk = (G, t) => !G.pl[t].jail || G.pl[t].cash > jailFeeOf(G, t);", "const jailTargetOk = (G, t) => !G.pl[t].jail || G.pl[t].cash >= jailFeeOf(G, t);", true, 3000],
+  ['swap-takes-jailed-foe', E, "if (id === 'dihinh') return !G.pl[t].jail && G.pl[t].pos", "if (id === 'dihinh') return G.pl[t].pos", true, 1500],
   ['invisible-triple-doubles', E, "if (triple && !invisNow(G, s)) {", "if (triple) {", true, 1500],
   ['invisible-takeover-offered', E, "const canTakeover = (G, s, i) => takeoverOk(G, s, i) && !invisNow(G, s);", "const canTakeover = (G, s, i) => takeoverOk(G, s, i);", false], // defense in depth only: the invisible landing never reaches the takeover offer (mutant invisible-still-pays-rent brings it back and is caught); tests/tycoon_skills_invis.js checks canTakeover and doTakeover directly
   ['invisible-salary-cut-bites', E, "  if (invisNow(G, s)) return null; // Tàng Hình: the cut does not bite this turn and the mark is kept (moveBy tells it)\n", "", true, 3000],

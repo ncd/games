@@ -313,7 +313,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
   the owner or teammates.
 
 **18 ★ Định Thân Pháp** (`dinhthan`, active, 1/match, `attack.single`; HIDDEN since 2026-12-24: not offered to players or bots, still in the sandbox, Lab `--skills dinhthan` and tests)
-- Target: a foe not in Côn Đảo.
+- Target: a foe; one in Côn Đảo only while he has more cash than his exit fee (ENG-8, D20).
 - Effect: the target's next turn has no roll and no move.
 - Start-of-turn effects still happen (Chủ Ngân Hàng interest, events, loans, mortgages). A pending
   bus / flight ticket is kept for the following turn.
@@ -467,7 +467,7 @@ Resolved by the rules above (no decision needed):
 |---|---|
 | Thời Không + triple doubles / Ngộ Không / Tay Đua | Consequences of the dice are applied after the final dice only (§6.3) |
 | Thiên Cơ on doubles | Doubles come from the dice faces; the ±1 only changes the distance |
-| Di Hình / Tâm Hữu into Côn Đảo | The target may not be in Côn Đảo |
+| Di Hình / Tâm Hữu into Côn Đảo | The target may not be in Côn Đảo (Di Hình: rich or poor, ENG-8 / D20; Tâm Hữu: the teammate) |
 | Di Hình + Kẻ Cướp / Cảnh Sát | A jump, not a walk: no movement abilities |
 | Mãi Lộ + jumps | Only step moves pay tolls |
 | Trap and Mãi Lộ on the same path | The trap cuts the path first; only Landmarks passed before it pay |
@@ -599,6 +599,7 @@ All accepted as proposed on 2026-12-22 (decision D12); the rules above already i
 | D17 | 2026-12-23 | Owner: play first, tune later. The UI phase (U0–U3) moves BEFORE the tuning work (B1–B3, V8): after the Skill Engine and the base-bot simulation (S5–S9, B0) the owner can play the game with skills; balance tuning of bot and skills follows the UI. Every optional skill gets its own icon (compact, to save space in the game) and the icon colour encodes the skill group (6 groups) | The owner wants to play the game before the numbers are tuned; the UI only needs S3 and the wired skills, so it can start in parallel |
 | D18 | 2026-12-24 | Screen support: ONLY landscape on a Full HD (1920x1080 physical) or larger screen. No phones, no portrait at all (tablets included). Smaller screens, portrait viewports and windows under 1024x720 get a blocking overlay (`#minscreen`, UI-G, commit 3c54443); `?minscreen=0` is the only switch for manual work (the sandbox URL is blocked like any page) | The owner plays on a desktop; one supported layout instead of three keeps the skill UI (U2) and its tests small. Supersedes the phone layout work (U3) |
 | D19 | 2026-12-25 | Throw power rebalanced (ENG-9, owner 'co'): the bell around the aimed total is wider, `POWER_SD` 1.5 -> 3.75 (`POWER_MIX` 0, exported). A skilled aimer (Hard bot) gains +6.2 / +11.6 / +8.5 pp (hex Solo / square Solo / hex Team 4, mean +8.8; 1000 paired games) instead of +28 / +35 / +20; aiming 7 still lands in 6..8 52 % of the time (plain 44 %). Full table and how to re-tune: `docs/design/power.md`. The skill 'Dieu Khien' now removes about +9 pp, not +28 | The aim was worth a double fair share; it should be a lean the player feels, not a win button |
+| D20 | 2026-12-25 | A foe in Côn Đảo can still be targeted by the foe-targeted skills while he can afford the way out: valid iff `!jail || cash > jailFeeOf(G, seat)` (ENG-8, owner; engine `jailTargetOk`, read by `foeOk`). A poor jailed foe (cash <= fee) stays protected; the Tourist (fee 0) and the amnesty event (fee 0) are protected only at cash 0 or less. Affects Đóng Băng and Điều Khiển (the only two that excluded a jailed foe). Hoán Đổi stays closed to every jailed foe, rich or poor (the swap would send the user to the island square = Côn Đảo and leave the target jailed on a free square). Table in `skills-engine-integration.md` 9.18 | A rich jailed seat could not be frozen or controlled while it sat out its jail turns, which made the island a safe place from two control skills; a seat that is able to pay and chooses to sit there is not 'poor' |
 
 ## 11. Roadmap
 

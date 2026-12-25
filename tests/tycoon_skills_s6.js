@@ -70,7 +70,10 @@ for (const board of BOARDS) {
     eq(skillActs(h, 0).filter(a => a.id === 'dihinh'), [DH(1), DH(2), DH(3)], `${W} listed once per foe in the game`);
     eq(skillActs(h, 1).length, 0, `${W} not listed for a seat not on turn`);
     h.G.pl[3].out = true; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [1, 2], `${W} a foe that is out is not a target`); h.G.pl[3].out = false;
-    h.G.pl[1].jail = 1; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [2, 3], `${W} a foe in Côn Đảo is not a target`); h.G.pl[1].jail = 0;
+    h.G.pl[1].jail = 1; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [2, 3], `${W} a poor foe in Côn Đảo is not a target`);
+    // ENG-8 (2026-12-25): Hoán Đổi is the one foe skill that stays closed to a RICH jailed foe too (the swap would put the user on the island square = Côn Đảo, and leave the target jailed on a free square)
+    h.G.pl[1].cash = T.JAIL_FEE + 1000; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [2, 3], `${W} a rich foe in Côn Đảo is still not a target of the swap`);
+    eq(T.skillWhy(h.G, 0, DH(1)), 'target', `${W} skillWhy refuses the swap with a rich jailed foe`); h.G.pl[1].jail = 0;
     h.G.pl[1].pos = T.ISLAND_POS; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [2, 3], `${W} a released foe still standing on the island square is not a target (item 16)`);
     h.G.pl[1].pos = A; eq(skillActs(h, 0).filter(a => a.id === 'dihinh').map(a => a.target), [2, 3], `${W} a foe on my own square is not a target`);
     h.G.pl[1].pos = B;

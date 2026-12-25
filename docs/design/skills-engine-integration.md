@@ -1095,3 +1095,18 @@ Lab (paired lift of the holder, 4 computers Team 4, focal holds Viện Trợ + 1
 | square Team 4 | after | +0.6 [-1.2, +2.4] | 22.9 % / 25.9 % | 41 % | 43 % (0.54 per game, $134 received) |
 
 Reading: the reverse aid fires as often as the forward one and cuts the holder's bankruptcy rate (square -3.4 pp vs off, hex -0.2 pp) but the win-rate lift stays inside noise on both boards (all intervals contain 0).
+
+### 9.18 Foes in Côn Đảo as targets (owner decision 2026-12-25, task ENG-8, team-skills D20)
+
+Rule. `jailTargetOk(G, t) = !G.pl[t].jail || G.pl[t].cash > jailFeeOf(G, t)` is the only copy of the criterion (engine, `foeOk`; `legalSkills` and `skillWhy` read it through `foeOk`; the skillsim audit reads the cash and the fee from the state before the commit). `jailFeeOf` already knows the Tourist and the amnesty event (fee 0, so a jailed Tourist is protected only at cash <= 0). The check is on cash only (loans, mortgages and property do not count).
+
+| skill | foe target before | foe target now | why |
+|---|---|---|---|
+| Phong Tỏa Đầu Tư (`phongtoa`), Trộm Thẻ (`dieuthu`), Tăng Giá Thuê (`tauhoa`), Chặn Lương (`tietlo`), Khóa Kỹ Năng (`phongan`) | any foe in the game, jailed or not | UNCHANGED: any foe in the game (these never excluded a jailed foe, so a poor jailed foe was and stays targetable; the owner rule only relaxes the two skills below, it does not add protection) | DECIDED by the owner 2026-12-25: these five keep targeting jailed players as today, poor ones included (no new protection). The engine list `JAIL_GUARDED` = Đóng Băng, Điều Khiển names the only skills `foeOk` checks with `jailTargetOk`; `tests/tycoon_skills_hooks.js` pins Phong Tỏa on a poor jailed seat |
+| Đóng Băng (`dinhthan`, hidden) | jailed foe refused | jailed foe valid iff cash > fee | the frozen turn skips the jail turn BEFORE the jail block of `nextTurn`: the jail counter does not advance (text note added), the freeze is consumed |
+| Điều Khiển (`dieukhien`) | jailed foe refused | jailed foe valid iff cash > fee | the jail roll is a roll: the server throws, power dropped; a double still leaves the island (text note added) |
+| Hoán Đổi (`dihinh`) | jailed foe refused; also a seat standing on the island square | UNCHANGED, refused for every jailed foe (rich too) | the swap puts the user on the island square (landing there = Côn Đảo for him; only Tàng Hình would keep him out) and leaves the target on a free square with `jail` still set: both outcomes are wrong, and a defined 'swap the jail state' would free one foe and jail the user for a skill that replaces the roll |
+| Phản Đòn (`cankhon`) / Khiên | not targeted skills | unaffected | they only react to an attack that is already valid; a mirrored attack lands on the user, who is never jailed in the 'roll' window |
+| Hội Quân (`tamhuu`, ally) | teammate in jail refused | UNCHANGED | an ally target, not a foe |
+
+Bots. The built-in computer picks from `legalSkills`, so it follows the rule by itself. The Hard bot (`tycoon-bots/strategic.js`) now also sees a jailed foe for Đóng Băng (it asks the engine); its other attack rules keep their own `!jail` filter (a bot choice, not a rule: a jailed foe is off the road and pays no rent). Texts: the shared sentence `jailFoe` in `tycoon-skills/texts.js`. Tests: `tests/tycoon_skills_ctrl.js`, `tests/tycoon_skills_hooks.js` (poor refused / rich accepted, 3 boards), `tests/tycoon_skills_s6.js` (swap refused for rich jailed too), sandbox scenarios `jailed-foe-poor` / `jailed-foe-rich`, skillsim `target` audit and three mutants (`jail-target-ignores-cash`, `jail-target-fee-off-by-one`, `swap-takes-jailed-foe`).

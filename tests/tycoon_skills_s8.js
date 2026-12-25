@@ -176,8 +176,10 @@ for (const board of BOARDS) {
     ok(h.G.turn === 0 && h.G.step === 'roll', `${W} the caster still rolls`);
     ok(!skillActs(h, 0).some(a => a.id === 'dinhthan'), `${W} one use per match`);
     // 2b. listing: every foe in the game, not the user; a seat in Côn Đảo, out of the game, or already frozen is not listed
-    h = mk(T, { n: 4, picks: [FZ, null, null, null] }); h.G.pl[2].jail = 1; h.G.pl[3].out = true;
-    eq(skillActs(h, 0).filter(a => a.id === 'dinhthan').map(a => a.target), [1], `${W} listed: only the foe in the game and not in Côn Đảo`);
+    // ENG-8 (D20): a seat in Côn Đảo is listed only while its cash is above the exit fee
+    h = mk(T, { n: 4, picks: [FZ, null, null, null] }); h.G.pl[2].jail = 1; h.G.pl[2].cash = T.JAIL_FEE; h.G.pl[3].out = true;
+    eq(skillActs(h, 0).filter(a => a.id === 'dinhthan').map(a => a.target), [1], `${W} listed: only the foe in the game and not a poor seat in Côn Đảo`);
+    h.G.pl[2].cash = T.JAIL_FEE + 1; eq(skillActs(h, 0).filter(a => a.id === 'dinhthan').map(a => a.target), [1, 2], `${W} listed: a seat in Côn Đảo that can pay its way out is a target (ENG-8)`);
     // 2c. Team: a teammate is not a target, a foe is; Solo: every other seat
     const tm = mk(T, { n: 4, mode: 'team', picks: [FZ, null, null, null] }), mate = [1, 2, 3].find(x => T.teamOf(tm.G, x) === T.teamOf(tm.G, 0));
     refused(tm, 0, { t: 'skill', id: 'dinhthan', target: mate }, `${W} Team: not a teammate`);
@@ -200,7 +202,7 @@ for (const board of BOARDS) {
     h.G.turn = 1; h.G.step = 'roll'; ok(use(h, 1, { t: 'skill', id: 'phongtoa', target: 2 }), `${W} lock on a frozen seat`);
     passTurn(h); ok(h.G.turn === 0 && !fxOf(h, 2, 'freeze').length, `${W} the frozen turn of seat 2 passes at once`);
     // 2f. validity: not in Côn Đảo, not on yourself, not twice on the same target, sealed user refused, the target out of the game
-    h = mk(T, { n: 3, picks: [FZ, null, null] }); h.G.pl[1].jail = 2; refused(h, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} target in Côn Đảo`);
+    h = mk(T, { n: 3, picks: [FZ, null, null] }); h.G.pl[1].jail = 2; h.G.pl[1].cash = T.JAIL_FEE; refused(h, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} poor target in Côn Đảo (cash = fee, ENG-8)`);
     h = mk(T, { n: 3, picks: [FZ, null, null] }); mark(h, 0, { id: 'seal', by: 1, untilRound: 99 }); refused(h, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} sealed user`); ok(!h.S.pl[0].used.dinhthan, `${W} sealed user: nothing spent`);
     h = mk(T, { n: 3, picks: [FZ, null, null] }); h.G.pl[1].out = true; refused(h, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} target out of the game`);
     // turns = 2 and uses = 2 (registry overrides): two frozen turns in a row; a second cast on a frozen seat is refused (Q3), after the mark is spent it is accepted

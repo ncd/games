@@ -201,7 +201,17 @@ for (const board of BOARDS) {
   // ── targets ──
   {
     const h = setup(); h.G.turn = 0; h.G.step = 'roll';
-    h.G.pl[1].jail = 1; ok(T.skillWhy(h.G, 0, { id: 'dieukhien', target: 1 }) === 'target', `${W} a target in Côn Đảo is refused`);
+    // ENG-8 (2026-12-25): a target in Côn Đảo is valid only while cash > the exit fee (jailFeeOf); the Tourist pays 0, so only a broke Tourist is protected
+    const why = t => T.skillWhy(h.G, 0, { id: 'dieukhien', target: t });
+    h.G.pl[1].jail = 1; h.G.pl[1].cash = T.JAIL_FEE; ok(why(1) === 'target', `${W} a poor target in Côn Đảo (cash = fee) is refused`);
+    h.G.pl[1].cash = 0; ok(why(1) === 'target', `${W} a broke target in Côn Đảo is refused`);
+    h.G.pl[1].cash = T.JAIL_FEE + 1; ok(why(1) === null, `${W} a rich target in Côn Đảo (cash = fee + 1) is valid`);
+    ok(T.legalActions(h.G, 0).some(a => a.t === 'skill' && a.id === 'dieukhien' && a.target === 1), `${W} the rich jailed target is listed in legalActions`);
+    h.G.pl[1].cash = T.JAIL_FEE; ok(!T.legalActions(h.G, 0).some(a => a.t === 'skill' && a.id === 'dieukhien' && a.target === 1), `${W} the poor jailed target is not listed`);
+    h.G.pl[1].cash = 2500;
+    { const th = setup({ chars: { 1: 'tourist' } }); th.G.turn = 0; th.G.step = 'roll'; th.G.pl[1].jail = 1; th.G.pl[1].cash = 0;
+      ok(T.skillWhy(th.G, 0, { id: 'dieukhien', target: 1 }) === 'target', `${W} a broke Tourist in Côn Đảo is refused (fee 0, cash 0)`);
+      th.G.pl[1].cash = 1; ok(T.skillWhy(th.G, 0, { id: 'dieukhien', target: 1 }) === null, `${W} a Tourist with $1 in Côn Đảo is valid (his fee is 0)`); }
     h.G.pl[1].jail = 0; h.G.pl[1].out = true; ok(T.skillWhy(h.G, 0, { id: 'dieukhien', target: 1 }) === 'target', `${W} a target that is out of the game is refused`);
     h.G.pl[1].out = false; ok(T.skillWhy(h.G, 0, { id: 'dieukhien', target: 1 }) === null, `${W} a free foe is valid`);
     K.addMark(h.S, 1, { id: 'freeze', by: 2, turn: 1, last: 1 }); K.addMark(h.S, 1, { id: 'lock', by: 2, turn: 1, last: 1 });

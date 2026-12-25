@@ -265,8 +265,14 @@ for (const board of BOARDS) {
     // target in Côn Đảo is invalid for Định Thân; a released seat standing on the island square is not "in Côn Đảo" (jail 0)
     const j = mk(T, { n: 2, picks: [['dinhthan', 'phongtoa'], null] });
     j.G.pl[1].jail = 1; j.G.pl[1].pos = T.ISLAND_POS;
-    refused(j, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a seat in Côn Đảo`);
-    j.G.pl[1].jail = 0; accepts(j, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a released seat standing on the island square`);
+    // ENG-8 (2026-12-25): a seat in Côn Đảo is a target only while cash > the exit fee (jailFeeOf)
+    j.G.pl[1].cash = T.JAIL_FEE; refused(j, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a poor seat in Côn Đảo (cash = fee)`);
+    j.G.pl[1].cash = 0; refused(j, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a broke seat in Côn Đảo`);
+    // D20 / §9.18: the rule relaxes Đóng Băng and Điều Khiển only. The other foe skills never looked at Côn Đảo: the same poor jailed seat is still a target of Phong Tỏa (j holds it too)
+    ok(T.legalActions(j.G, 0).some(x => x.t === 'skill' && x.id === 'phongtoa' && x.target === 1) && T.JAIL_GUARDED.join() === 'dinhthan,dieukhien', `${W} a poor seat in Côn Đảo is still a target of Phong Tỏa (jail rule = ${T.JAIL_GUARDED})`);
+    j.G.pl[1].cash = T.JAIL_FEE + 1; accepts(j, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a rich seat in Côn Đảo (cash = fee + 1)`);
+    const j2 = mk(T, { n: 2, picks: [['dinhthan', 'phongtoa'], null] }); j2.G.pl[1].pos = T.ISLAND_POS; // (a fresh game: the rich accept above placed the mark)
+    accepts(j2, 0, { t: 'skill', id: 'dinhthan', target: 1 }, `${W} dinhthan on a released seat standing on the island square`);
   }
   {
     // recursion: every seat frozen, no endless loop, each mark consumed once; a frozen seat whose loan comes due still pays it (turn-start effects first)

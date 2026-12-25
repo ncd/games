@@ -28,7 +28,7 @@
 // but still there, or longer than its parameters), sealed-use (a sealed seat used a skill), locked-buy (a locked seat bought / built / took over), orphan (a trap or ward
 // whose owner no longer owns the square or is out), trap-expired, hot-end / hot-kept / hot-lost / hot-new / hot-state (Sốt Đất: a mark leaves only with an end step; a foe's stop uses it up, nothing else does; a new mark has its use step; no `until`, one per owner, never on a mortgaged square), fullsale (the fullSale mark outside its debt step), tele-use (use steps and use telemetry differ),
 // money-ledger (an amount a step declares, skill money or a sale, was not written to that player's cash in the commit, to the unit), stuck (more commits / time than allowed),
-// window (an active skill used outside its window / step / first-roll rule, Ngục Trung without leaving Côn Đảo), target (a skill aimed at a non-foe), semantic (Súc Địa moved
+// window (an active skill used outside its window / step / first-roll rule, Ngục Trung without leaving Côn Đảo), target (a skill aimed at a non-foe, or at a foe in Côn Đảo whose cash is not above the exit fee; Hoán Đổi at any jailed foe, ENG-8), semantic (Súc Địa moved
 // another number of squares than asked, Di Hình did not swap the squares, Diệu Thủ did not move exactly its cards, a sale paid another price than 50 % / the fullSale rate).
 // invisible (Tàng Hình, ENG-3: a seat that is invisible on its own turn is touched by a rent, tax, toll, trap, ward, lock, salary cut, rent mark, takeover, Côn Đảo or card fine; an invisible step on another seat's turn; a zen mark past its move turns).
 // limit is also counted from the step log alone (use / effect steps per seat, skill, match / lap / group), not only from the counters the engine writes.
@@ -452,6 +452,8 @@ function playGame(cfg, index, hooks = {}) {
           if (d.tags.includes('replaces-roll') && (sn.again || sn.doubles !== 0)) bad('window', `${st.id} (replaces the roll) used with a double pending, seq ${G.seq}`);
           if (st.id === 'nguctrung' && !(sn.roll && sn.roll.d[0] === sn.roll.d[1])) bad('window', `nguctrung used by seat ${st.s} on a roll that is not a double, seq ${G.seq}`); // P5: any double
           if (d.target === 'foe' && st.on !== undefined && !T.isFoe(G, st.s, st.on)) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is not a foe, seq ${G.seq}`);
+          // ENG-8 (2026-12-25): a foe in Côn Đảo is a valid target only while his cash is above the exit fee (read from the state BEFORE the commit); Hoán Đổi never takes a jailed foe
+          if (d.target === 'foe' && st.on !== undefined && st.on !== st.s && sn.jailed[st.on] && (st.id === 'dihinh' || ((T.JAIL_GUARDED || []).includes(st.id) && sn.jailed[st.on].cash <= sn.jailed[st.on].fee))) bad('target', `${st.id} by seat ${st.s} aimed at ${st.on}, who is in Côn Đảo with $${sn.jailed[st.on].cash} (fee $${sn.jailed[st.on].fee}), seq ${G.seq}`);
           if (st.id === 'sucdia') {
             const mv = steps.find(x => x.k === 'move' && x.s === st.s), cut = steps.some(x => x.k === 'skill' && x.id === 'diavong');
             if (!(st.n >= REG.byId.sucdia.params.minSteps && st.n <= REG.byId.sucdia.params.maxSteps)) bad('semantic', `sucdia n ${st.n} outside its range`);
@@ -497,7 +499,7 @@ function playGame(cfg, index, hooks = {}) {
       }
     }
     ledger.length = 0;
-    snap = { turn: G.turn, step: G.step, ticket: !!(G.step === 'pick' && G.pick && !G.again && G.doubles === 0 && (G.pick.kind === 'bus' || G.pick.kind === 'fly')), again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
+    snap = { turn: G.turn, step: G.step, ticket: !!(G.step === 'pick' && G.pick && !G.again && G.doubles === 0 && (G.pick.kind === 'bus' || G.pick.kind === 'fly')), again: G.again, doubles: G.doubles, roll: G.roll ? { jail: G.roll.jail, d: G.roll.d.slice() } : null, pos: G.pl.map(p => (p ? p.pos : null)), jailed: G.pl.map((p, k) => (p && p.jail ? { cash: p.cash, fee: T.jailFeeOf(G, k) } : null)), hold: G.pl.map(p => (p ? Object.assign({}, p.hold) : null)),
       props: G.props.map(p => (p ? { lv: p.lv, owner: p.owner, mort: !!p.mort } : null)), fullSale: G.pl.map((p, s) => !!(S.pl[s] && S.pl[s].fx.some(f => f.id === 'fullSale'))), wards: JSON.parse(JSON.stringify(S.wards)),
       inv: G.pl.map((p, s) => !!(p && G.phase === 'play' && G.turn === s && SKS.isInvisible(S, s))) }; // Tàng Hình: invisible right now
     // traps and wards

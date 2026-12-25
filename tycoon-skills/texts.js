@@ -318,9 +318,10 @@
       effect: `Trong ${turns(p.turns)} kế tiếp của mục tiêu, họ không tung xúc xắc và không di chuyển.`,
       numbers: [`Thời gian: ${turns(p.turns)} kế tiếp của mục tiêu`],
       limits: [],
-      targets: 'Một đối thủ còn trong ván, không ở Côn Đảo, chưa bị đóng băng.',
+      targets: `Một đối thủ còn trong ván, chưa bị đóng băng. ${h.jailFoe}`,
       notes: [
         'Các việc bắt buộc đầu lượt vẫn diễn ra (lãi của Chủ Ngân Hàng, sự kiện, khoản vay đến hạn). Vé xe, vé bay đang chờ được giữ cho lượt sau.',
+        'Mục tiêu đang ở Côn Đảo bị đóng băng thì bộ đếm tù của họ không tăng trong lượt bị bỏ.',
         'Mục tiêu không đi nên không thể mua hay xây thêm trong lượt đó, nhưng vẫn dùng được kỹ năng không cần đi.',
         'Nếu mục tiêu bị bắt vào Côn Đảo sau khi bạn đóng băng, lượt đóng băng vẫn bị tính và bộ đếm tù không tăng.',
         'Các lượt tính là những lượt đầy đủ bắt đầu SAU khi bạn dùng kỹ năng.',
@@ -427,8 +428,9 @@
       effect: `Ở ${p.turns === 1 ? 'lượt tung kế tiếp' : `${turns(p.turns)} tung kế tiếp`} của mục tiêu, họ không còn giữ nút ĐỔ để chọn lực nữa: dù họ bấm thế nào thì máy tung hai viên xúc xắc ngẫu nhiên, như tung thường. Mọi lần tung trong lượt đó đều bị khóa, kể cả lần tung thêm sau khi ra đôi.`,
       numbers: [`Thời gian: ${p.turns === 1 ? 'lượt tung kế tiếp' : `${turns(p.turns)} tung kế tiếp`} của mục tiêu`],
       limits: [],
-      targets: 'Một đối thủ còn trong ván, không ở Côn Đảo, chưa bị điều khiển.',
+      targets: `Một đối thủ còn trong ván, chưa bị điều khiển. ${h.jailFoe}`,
       notes: [
+        'Mục tiêu đang ở Côn Đảo vẫn bị khóa: lần tung để tìm đôi ra đảo cũng do máy tung ngẫu nhiên.',
         'Chỉ khóa cách tung. Sau khi xúc xắc đã tung, kỹ năng của mục tiêu (Thần Xúc Xắc, Đổi Vận, Cướp Đường...) vẫn dùng bình thường.',
         'Lượt không có lần tung nào (bị Đóng Băng, hoặc dùng kỹ năng thay lần tung như Đi Đường Tắt) không bị tính: hiệu ứng đợi đến lượt tung kế tiếp.',
         'Mục tiêu đang Tàng Hình vẫn bị khóa lực tung: Tàng Hình chỉ chặn các thứ xấu trên đường đi, không chặn việc máy tung giúp.',
@@ -509,6 +511,8 @@
       reg, nm: x => reg.byId[x].nameVi,
       names: ids => ids.map(x => reg.byId[x].nameVi).join(', '),
       v0of: r => (v0 ? ` (= ${money(SK.share ? SK.share(v0, r, 10) : v0 * r)} ở bàn này)` : ''),
+      // ENG-8 (2026-12-25): the one sentence about a foe in Côn Đảo, for every foe-targeted skill that names it (the engine rule is jailTargetOk: cash > jailFeeOf). Hoán Đổi keeps its own, stricter sentence
+      jailFoe: 'Người ở Côn Đảo chỉ bị nhắm khi còn tiền đủ trả phí ra đảo (nhiều hơn mức phí đó); người nghèo hơn thì được bảo vệ.',
       replaceRoll: `Là kỹ năng thay lần tung: mỗi lượt chỉ dùng được một kỹ năng loại này (${h_names(reg, 'replaces-roll')}), và dùng xong thì chuỗi đôi kết thúc.`,
     };
     const e = ENTRIES[id](p, h);

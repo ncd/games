@@ -462,7 +462,7 @@
         for (const i of T.PROPS) { const o = G.props[i].owner; if (o >= 0 && o !== v && !G.props[i].mort && !(T.isFoe ? T.isFoe(G, s, o) : o !== s)) r += f[i] * T.rentFor(G, i, v); }
         return r;
       };
-      const on = id => skillOf(legal, id).filter(a => hit(a.target) && !G.pl[a.target].jail);
+      const on = id => skillOf(legal, id).filter(a => hit(a.target) && (id === 'dinhthan' || !G.pl[a.target].jail)); // ENG-8: a rich jailed foe is a legal Đóng Băng target, the engine decides (legal); the other attacks stay off a jailed foe as before (a bot choice: he is not on the road, pays no rent, passes no Start)
       for (const a of on('dinhthan')) add(a, W.skFreeze * (1 + lead(a.target)) + (nearWinFoe(a.target) ? W.skStop : 0) - rentFromV(a.target, 1), W.skAtk);
       for (const a of on('phongtoa')) add(a, W.skLock * Math.min(G.pl[a.target].cash, V0) * (1 + lead(a.target)) + (nearWinFoe(a.target) ? W.skStop : 0), W.skAtk);
       for (const a of on('tietlo')) {
