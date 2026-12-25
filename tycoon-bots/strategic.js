@@ -58,7 +58,8 @@
     skFreeze: 250,       // Đóng Băng: what a lost turn costs a foe (× 1 + its lead), a foe one step from a win counts skStop more
     skLock: 0.12,        // Phong Tỏa: share of the foe's cash (up to the starting capital) it cannot invest this turn (× 1 + its lead)
     skStop: 400,         // control skills: extra value against a foe one step from a monopoly win
-    skSeal: 70,          // Khóa Kỹ Năng: per skill of the foe that is ready to act
+    skSeal: 110,         // Khóa Kỹ Năng (V5f, was 70): per active skill of the foe that is ready to act (V5a: two ready skills made 140, below skAtk, so it was never used)
+    skSealPassive: 40,   // Khóa Kỹ Năng (V5f): per passive skill of the foe (a passive fires only on some events; the seal switches it off too)
     skSwap: 120,         // Hoán Đổi: the landing on the foe's square must beat the normal roll by this much
     skTrap: 80,          // Thiên La Địa Võng: the expected rent of the trap must reach this much
     skLowCash: 0.4,      // Hóa Vàng: use before a roll when the cash is below this share of the starting capital (in a debt it is always used first)
@@ -376,6 +377,13 @@
       for (const i of T.PROPS) { const o = G.props[i].owner; if (o >= 0 && o !== w && !G.props[i].mort && !G.pl[o].out && hostile(G, w, o)) r += f[i] * T.rentFor(G, i, w); }
       return r;
     };
+    // V5f: what a seal costs seat w (money, public information): the seal stops its ready active skills (skSeal each) and every passive skill it holds (skSealPassive each, they fire only now and then)
+    // until it passes Start or 3 rounds; the leader loses more (it is the seat whose skills decide the game). Before V5f only 2 ready skills x 70 = 140 < skAtk 150: never reached
+    function sealGain(G, w) {
+      let n = 0;
+      for (const x of G.skills.pl[w].ids) n += REGS.byId[x].kind === 'active' ? (SKM.usesLeft(G.skills, REGS, w, x) > 0 ? W.skSeal : 0) : W.skSealPassive;
+      return n * (1 + Math.max(0, leadOf(G, w)));
+    }
     // what the attack skill id costs seat w when it hits (the same figures the attacker's EV uses in rollSkill, seen from the victim)
     function attackDmg(G, w, id) {
       const V0 = G.skills.v0, ld = leadOf(G, w), P = G.pl[w];
@@ -384,7 +392,7 @@
         case 'phongtoa': return W.skLock * Math.min(P.cash, V0) * (1 + ld);
         case 'tietlo': { const dist = N - P.pos, p1 = reachP(dist); return T.SALARY * (p1 + (dist <= 24 ? 0.4 * (1 - p1) : 0)) * skp('tietlo').cutRate; }
         case 'tauhoa': return (skp('tauhoa').rentMult - 1) * rentOwed(G, w, 2);
-        case 'phongan': { let n = 0; for (const x of G.skills.pl[w].ids) if (REGS.byId[x].kind === 'active' ? SKM.usesLeft(G.skills, REGS, w, x) > 0 : x === 'mailo') n++; return W.skSeal * n; }
+        case 'phongan': return sealGain(G, w);
         case 'dieuthu': return Math.max(0, ...Object.keys(CARD_VALUE).filter(c => P.hold[c] > 0).map(c => CARD_VALUE[c]));
         default: return 0; // Hoán Đổi (a swap turned back is the same swap) and the rest
       }
@@ -487,9 +495,7 @@
       for (const a of on('tauhoa')) add(a, (skp('tauhoa').rentMult - 1) * rentFromV(a.target, 2), W.skAtk);
       for (const a of skillOf(legal, 'phongan')) {
         if (!hit(a.target)) continue;
-        let n = 0;
-        for (const id of G.skills.pl[a.target].ids) if (REGS.byId[id].kind === 'active' ? SKM.usesLeft(G.skills, REGS, a.target, id) > 0 : id === 'mailo') n++;
-        add(a, W.skSeal * n, W.skAtk);
+        add(a, sealGain(G, a.target), W.skAtk);
       }
       for (const a of skillOf(legal, 'dieuthu')) if (hit(a.target)) add(a, (CARD_VALUE[a.opt] || 0) * Math.min(skp('dieuthu').takeCount, G.pl[a.target].hold[a.opt]), W.skAtk);
       // Hoán Đổi replaces the roll: worth the foe's square against what a normal roll is worth on average (no salary, nothing resolved on the way). V5b: the foe is moved
@@ -689,7 +695,7 @@
     }
     decide.pickSkills = mode => pickSkills(mode, W);
     decide.aimPower = aimPower; // V5c: the power the bot would throw with now (null = plain), for the tests and the Lab
-    decide.v5e = { cloakGain, ctrlGain, deferDebt, deferInterest, cashAfter, raiseCost }; // V5e: the values behind the three rules, for the tests and the Lab
+    decide.v5e = { cloakGain, ctrlGain, deferDebt, deferInterest, cashAfter, raiseCost, sealGain }; // V5e / V5f: the values behind the rules, for the tests and the Lab
     decide.bidMax = bidMax; // auctions are not turns, so the controller has no hook for them yet (see docs/design/team-skills.md V3)
     return decide;
   }

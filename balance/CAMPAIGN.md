@@ -91,7 +91,8 @@ Ctrl-C an toàn: mỗi chunk (200 ván, hoặc 100 cặp ở giai đoạn 2) là
 ## 7. Giới hạn đã biết
 
 - Số liệu là **cách chơi của bot**, không phải người thật.
-- Bot Khó **chưa có luật riêng** cho Tàng Hình (`bequan`), Hoãn Nợ (`hoanno`), Điều Khiển (`dieukhien`, khi có trong registry): luôn gắn `không đo được / bot hạn chế`. Bot không tính phối hợp nhân vật - kỹ năng; mục tương tác chỉ là dấu hiệu từ dữ liệu ngẫu nhiên.
+- (V5f) Điều Khiển và Khóa Kỹ Năng từng có usage 0% trong pilot1 (bot không nhận ra đối thủ là Khó trong harness chiến dịch; ngưỡng Khóa Kỹ Năng không bao giờ đạt). Đã sửa: pilot lại (300 ván mỗi bàn, chỉ hex-solo và hex-team4) cho usage 90-98%, cả hai không còn bị gắn `không đo được` vì usage. Tăng Giá Thuê / Trộm Thẻ / Phản Đòn (21-72%) là usage thấp hợp lý (phụ thuộc vị trí), không phải lỗi bot; bàn nào dưới 40% vẫn bị gắn nhãn. Pilot cũ (pilot1) cần chạy lại.
+- Hoãn Nợ (`hoanno`) luôn gắn `không đo được / bot hạn chế`: bot Khó đã có luật riêng (V5e) nhưng ở Team dùng dưới 40% số ván (ít khi có nợ). Bot không tính phối hợp nhân vật - kỹ năng; mục tương tác chỉ là dấu hiệu từ dữ liệu ngẫu nhiên.
 - Kỹ năng bị động không bị loại vì tỉ lệ dùng thấp; cột "Used by" của chúng là tỉ lệ kích hoạt.
 - Lift hồi quy = chênh lệch tỉ lệ thắng so với một ghế giữ kỹ năng (hoặc nhân vật) trung bình, nên cộng lại bằng 0. Lift cặp mặc định dùng `swap` (cùng thang). Gợi ý chỉnh nhân vật giả định "tăng giá trị = mạnh hơn" (trừ vài hằng số được đánh dấu "chưa rõ hướng"); luôn kiểm tra file ứng viên bằng `node balance/validate.js` (D15: chỉ đổi giá trị, giữ hướng).
 - Nhìn 20+ kỹ năng và 32 nhân vật cùng lúc: cỡ 1/20 khoảng tin cậy 95% lệch do ngẫu nhiên; độ lệch chuẩn dùng cho "cân bằng" gồm cả nhiễu lấy mẫu, nên chạy ngắn thường cho "chưa".

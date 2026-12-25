@@ -120,7 +120,8 @@ function instance(T, spec) {
 function makeDecide(T, seatSpecs) {
   const per = seatSpecs.map(spec => (spec ? instance(T, spec) : null));
   if (!per.some(Boolean)) return null;
-  return (G, s, legal) => (per[s] ? per[s](G, s, legal) : null);
+  const hard = seatSpecs.map(spec => !!spec && hasPicks(spec) && !!instance(T, spec)); // V5f: a seat of a policy that owns its picks is a Hard computer: say so on the seat, the bot reads it to know who throws by power (Điều Khiển)
+  return (G, s, legal) => { if (G.seats) hard.forEach((h, k) => { if (h && G.seats[k] && !G.seats[k].hard) G.seats[k].hard = true; }); return per[s] ? per[s](G, s, legal) : null; };
 }
 
 // Who plays the skills of a seat (optional skills on). A seat whose policy has a decide function is `decided`: only its policy chooses skills

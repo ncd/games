@@ -59,7 +59,7 @@ const DEFAULTS = {
   full: { games: 20000, pairs: 2000, sanity: 600 },
 };
 // skills the Hard bot has no expected-value rule for (it plays the built-in fallback rules): their numbers measure the bot, not the skill.
-// V5e (2026-12-25) gave Hard rules for Tàng Hình (bequan) and Điều Khiển (dieukhien): measured usage share 99-100% / 91-100% of holder games (600 paired games, 4 Hard seats), so they left the list.
+// V5e (2026-12-25) gave Hard rules for Tàng Hình (bequan) and Điều Khiển (dieukhien): measured usage share 99-100% / 91-100% of holder games (600 paired games, 4 Hard seats), so they left the list. V5f (2026-12-25): Khóa Kỹ Năng (phongan) and the campaign path of Điều Khiển (Hard foes were not recognised, usage 0% in pilot1) fixed: both ~90-98% now.
 // Hoãn Nợ (hoanno) has a rule too, but its measured usage share is 47% Solo and only 32% Team 4 (it is a reaction to debts, they are rarer in Team): kept in the list until it reaches 40% everywhere.
 const BOT_LIMITED = {
   hoanno: 'Hoãn Nợ: Hard has a V5e rule but uses it in under 40% of holder games in Team Mode (debts are rare there)',
