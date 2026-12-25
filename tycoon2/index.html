@@ -22,6 +22,19 @@
 const PHONE = Math.min(screen.width, screen.height) < 600;
 if (PHONE) document.documentElement.classList.add('is-phone');
 const phoneUi = () => PHONE && matchMedia('(orientation: landscape)').matches;
+// phone in landscape: hide the system bars when a game starts. Called only from the tap that starts / joins a game, so leaving full screen is respected
+// until the next one. iPhone Safari has no page full screen (fullscreenEnabled is missing there): nothing happens.
+function phoneFull() {
+  try {
+    if (!phoneUi() || !document.fullscreenEnabled || document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches) return;
+    const r = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {});
+  } catch (e) { /* not allowed: play in the window */ }
+}
+// Safe area (notch, rounded corners, system bars): --sat / --sar / --sab / --sal in the CSS. .stage lies inside the body padding, so what is positioned
+// in it is already safe; only position: fixed elements and code that measures the window need the insets. ?fakeinset=T,R,B,L (px) simulates them (tests).
+{ const m = /[?&]fakeinset=(\d+),(\d+),(\d+),(\d+)(&|$)/.exec(location.search); if (m) ['--sat', '--sar', '--sab', '--sal'].forEach((v, k) => document.documentElement.style.setProperty(v, m[k + 1] + 'px')); }
+// the usable part of the window, in viewport coordinates
+const safeBox = () => { const cs = getComputedStyle(document.documentElement), v = k => parseFloat(cs.getPropertyValue(k)) || 0; return { l: v('--sal'), t: v('--sat'), r: innerWidth - v('--sar'), b: innerHeight - v('--sab') }; };
 </script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -29,6 +42,7 @@ const phoneUi = () => PHONE && matchMedia('(orientation: landscape)').matches;
   --desk1: #1b6b4f; --desk2: #06261c; --ink: #23324a; --muted: #6b7a90;
   --paper: #fffdf6; --line: #cfd9e5; --card: #ffffff; --green: #2e9d4f; --red: #e8323c;
   --c0: #e53935; --c1: #1e6fd8; --c2: #f5b700; --c3: #2e9d4f;
+  --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
 }
 html, body { width: 100%; height: 100%; overflow: hidden; }
 @supports (height: 100dvh) { html, body { height: 100dvh; } }
@@ -38,7 +52,7 @@ body {
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
   touch-action: manipulation; overscroll-behavior: none;
   display: flex; flex-direction: column;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
 }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 button:disabled { opacity: .4; cursor: default; }
@@ -105,7 +119,7 @@ a.set-btn { text-decoration: none; }
 /* bảng chọn kỹ năng (U0) */
 .panel.sk-panel { max-width: 780px; }
 .sk-body { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (min-width: 640px) { .sk-body { grid-template-columns: minmax(270px, 6fr) 6fr; align-items: start; } .sk-detail { max-height: calc(100vh - 190px); overflow-y: auto; } }
+@media (min-width: 640px) { .sk-body { grid-template-columns: minmax(270px, 6fr) 6fr; align-items: start; } .sk-detail { max-height: calc(100vh - 190px - var(--sat) - var(--sab)); overflow-y: auto; } }
 .sk-rules { display: inline-block; font-weight: 800; font-size: 13px; color: var(--ink, #23324a); }
 .panel.sk-panel > .row { position: sticky; bottom: -12px; padding: 6px 0 4px; background: var(--card); z-index: 2; }
 .sk-detail { background: #f5f8fc; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; }
@@ -137,13 +151,13 @@ a.set-btn { text-decoration: none; }
 .qbtn.on { background: #ffd23f; color: #5a3a00; border-color: #fff; box-shadow: 0 0 0 3px rgba(255,210,63,.55), 0 3px 10px rgba(0,0,0,.3); }
 .qbtn.loan { background: #fff6d6; color: #5a3a00; border-color: #ffd23f; }
 /* thông báo ngắn */
-.toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 45; max-width: 92vw; padding: 8px 16px; border-radius: 999px; background: rgba(4,24,18,.92); color: #fff; font-weight: 700; font-size: 14px; line-height: 1.3; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.18); animation: fade .2s ease-out; pointer-events: none; }
+.toast { position: fixed; left: calc(50% + (var(--sal) - var(--sar)) / 2); bottom: calc(76px + var(--sab)); transform: translateX(-50%); z-index: 45; max-width: calc(92vw - var(--sal) - var(--sar)); padding: 8px 16px; border-radius: 999px; background: rgba(4,24,18,.92); color: #fff; font-weight: 700; font-size: 14px; line-height: 1.3; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.18); animation: fade .2s ease-out; pointer-events: none; }
 @keyframes pingbtn { 50% { transform: scale(1.1); } }
 .ping-ring { animation: pingblink .4s ease-in-out infinite alternate; }
 @keyframes pingblink { from { opacity: 1; } to { opacity: .15; } }
 .ping-pin { animation: pingbob .6s ease-in-out infinite alternate; }
 @keyframes pingbob { to { transform: translateY(-8px); } }
-.emo-pop { position: fixed; z-index: 30; top: 54px; right: 10px; display: grid; grid-template-columns: repeat(6, 40px); gap: 4px; padding: 8px; border-radius: 16px; background: rgba(255,255,255,.96); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.emo-pop { position: fixed; z-index: 30; top: calc(54px + var(--sat)); right: calc(10px + var(--sar)); display: grid; grid-template-columns: repeat(6, 40px); gap: 4px; padding: 8px; border-radius: 16px; background: rgba(255,255,255,.96); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .emo-pop button { width: 40px; height: 40px; border-radius: 10px; font-size: 25px; line-height: 1; }
 .emo-pop button:hover, .emo-pop button:active { background: #eef3f9; transform: scale(1.12); }
 .round-tag { background: rgba(0,0,0,.35); border: 1px solid rgba(255,210,63,.45); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 14px; white-space: nowrap; color: #ffd23f; }
@@ -476,9 +490,9 @@ a.set-btn { text-decoration: none; }
    (the second query: a phone narrower than 600px in landscape, e.g. 568x320; a screen that small is always a phone) */
 @media (orientation: landscape) and (min-width: 600px), (orientation: landscape) and (max-width: 599px) and (max-device-height: 599px) {
   .stage { display: block; }
-  .top { position: absolute; z-index: 6; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); padding: 6px 12px 0; pointer-events: none; }
+  .top { position: absolute; z-index: 6; top: 0; left: 50%; transform: translateX(-50%); padding: 6px 12px 0; pointer-events: none; }
   .top > * { pointer-events: auto; }
-  .status { position: absolute; z-index: 6; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 48px); transform: translateX(-50%); margin: 0; max-width: min(44%, 560px); font-size: 13.5px; }
+  .status { position: absolute; z-index: 6; left: 50%; top: 48px; transform: translateX(-50%); margin: 0; max-width: min(44%, 560px); font-size: 13.5px; }
   .board-wrap { position: absolute; left: 0; right: 0; top: 36px; bottom: 46px; padding: 0 12px; justify-content: center; }
   /* khung bàn lệch tâm 5px (trên 36 / dưới 46); nút hành động nằm ngay dưới nút ĐỔ (cụm cao ≈ 3.55 × --s) */
   .actions { position: absolute; z-index: 5; left: 50%; top: calc(50% - 5px + var(--s) * 1.78 + 14px); transform: translateX(-50%); width: max-content; max-width: min(60vw, 480px); min-height: 0; padding: 0; }
@@ -491,7 +505,7 @@ a.set-btn { text-decoration: none; }
   .pl { top: calc((var(--q, 0) + .5) / var(--n, 3) * (100% - 16px) + 8px); transform: translateY(-50%); }
   .pl.L { left: 10px; } .pl.R { right: 10px; }
   /* the ⚙️ button lives in the header band (top centre, next to the round tag), so it never covers a card */
-  .dock { position: absolute; left: 50%; bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%); z-index: 6; padding: 0 0 6px; flex-wrap: nowrap; }
+  .dock { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 6; padding: 0 0 6px; flex-wrap: nowrap; }
   .dock button { padding: 5px 12px; min-height: 34px; font-size: 13.5px; white-space: nowrap; }
 }
 /* màn ngang rộng (máy tính, iPad ngang): thẻ gọn để 5 thẻ vừa một cột mỗi bên. fit() chừa chỗ hai cột thẻ hai bên bàn */
@@ -537,7 +551,7 @@ a.set-btn { text-decoration: none; }
 .skfx { position: absolute; pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
 .skfx svg { display: block; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); }
 .skfx.ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; border: 4px solid var(--c); }
-.sk-hist { position: fixed; z-index: 44; top: 56px; right: 10px; width: min(340px, calc(100vw - 20px)); max-height: min(60vh, 440px); display: flex; flex-direction: column; border-radius: 14px; background: rgba(4,24,18,.96); color: #fff; border: 1px solid rgba(255,255,255,.25); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.sk-hist { position: fixed; z-index: 44; top: calc(56px + var(--sat)); right: calc(10px + var(--sar)); width: min(340px, calc(100vw - 20px - var(--sal) - var(--sar))); max-height: min(60vh, 440px, calc(100vh - 66px - var(--sat) - var(--sab))); display: flex; flex-direction: column; border-radius: 14px; background: rgba(4,24,18,.96); color: #fff; border: 1px solid rgba(255,255,255,.25); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .sk-hist[hidden] { display: none; }
 .sk-hist header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 14px; font: 800 14px system-ui, sans-serif; border-bottom: 1px solid rgba(255,255,255,.15); }
 .sk-hist header button { min-width: 38px; min-height: 38px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; border: 0; font-size: 16px; }
@@ -615,26 +629,27 @@ a.set-btn { text-decoration: none; }
   .pl-skcol .ski { width: 30px; height: 30px; } #players.many5 .pl-skcol { gap: 2px; } #players.many5 .pl-skcol .ski { width: 25px; height: 25px; }
   .pl-skcol .ski.ready { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); } .pl-skcol .ski.wait { opacity: .55; filter: none; }
   .pl-skcol .ski.can { border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 10px 3px #ffd23f; } .pl-skcol .ski.sel { box-shadow: 0 0 0 3px #ffd23f; }
-  html.is-phone #skillBar, html.is-phone #bFull, html.is-phone #bRules { display: none; }
+  html.is-phone #skillBar, html.is-phone #bRules { display: none; }
+  html.is-phone .ev-tag { display: block; overflow: hidden; text-overflow: ellipsis; max-width: calc(34vw - 60px - var(--sal) - var(--sar)); } /* the header stays between the card columns */
   /* quick buttons: bottom centre of the screen, the dock steps up */
   html.is-phone #quick { left: 50%; right: auto; bottom: 4px; transform: translateX(-50%); }
   html.is-phone .dock { bottom: 44px; }
   /* option buttons: smaller, between the skill pairs, right above the quick buttons (over the idle dice); while the dice can be thrown (Côn Đảo) above the dice */
-  html.is-phone .actions { top: auto; bottom: 44px; gap: 6px; max-width: calc(100vw - 440px); max-height: calc(100% - 90px); overflow-y: auto; } html.is-phone .actions:not(:empty) { padding: 4px 4px 6px; }
+  html.is-phone .actions { top: auto; bottom: 44px; gap: 6px; max-width: calc(100vw - 440px - var(--sal) - var(--sar)); max-height: calc(100% - 90px); overflow-y: auto; } html.is-phone .actions:not(:empty) { padding: 4px 4px 6px; }
   html.is-phone .stage:has(.dice-stage.ready) .actions:not(:has(.sk-hint)) { bottom: calc(50px + var(--s) * 2.95); }
   html.is-phone .actions button { min-height: 34px; padding: 3px 10px; font-size: 13px; } html.is-phone .actions button small { font-size: 10.5px; } html.is-phone .actions button.lv { padding: 2px 10px; }
   html.is-phone .actions .act-hint { padding: 3px 10px; font-size: 12.5px; } html.is-phone .actions .debt-opts { padding: 4px 6px 6px; }
   /* the auction box stays between the skill pairs, in the middle of the screen */
-  html.is-phone .auc-box { top: 50%; width: min(440px, calc(100vw - 440px)); min-width: 250px; max-height: calc(100% - 16px); overflow-y: auto; transform: translate(-50%, -50%); padding: 8px 10px; }
+  html.is-phone .auc-box { top: calc(50% + (var(--sat) - var(--sab)) / 2); width: min(440px, calc(100vw - 440px - var(--sal) - var(--sar))); min-width: 250px; max-height: calc(100% - 16px - var(--sat) - var(--sab)); overflow-y: auto; transform: translate(-50%, -50%); padding: 8px 10px; }
   /* skill picker: more room for the grid and the description on a low screen */
   html.is-phone .panel.sk-panel { padding: 10px 14px 6px; } html.is-phone .panel.sk-panel > .row { bottom: -6px; } html.is-phone .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; }
-  html.is-phone .sk-detail { max-height: calc(100vh - 112px); } html.is-phone .sk-detail .sd-pick { padding: 5px; } html.is-phone .sk-grid button svg { width: 32px; height: 32px; }
+  html.is-phone .sk-detail { max-height: calc(100vh - 112px - var(--sat) - var(--sab)); } html.is-phone .sk-detail .sd-pick { padding: 5px; } html.is-phone .sk-grid button svg { width: 32px; height: 32px; }
 }
 
 /* ── bảng ── */
 .overlay {
   position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
-  background: rgba(35,50,74,.35); padding: 16px; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade .2s ease-out;
+  background: rgba(35,50,74,.35); padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade .2s ease-out;
 }
 @keyframes fade { from { opacity: 0; } }
 /* bảng chọn nhân vật mở từ phòng chờ online (nằm sau trong DOM) nên phải nổi lên trên */
@@ -761,7 +776,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
 @keyframes mortpulse { 50% { transform: scale(1.18); } }
 .mort-num { text-anchor: middle; dominant-baseline: central; pointer-events: none; font: 900 15px 'Baloo 2', system-ui, sans-serif; fill: #fff; }
 /* phiên đấu giá Biểu tượng: ai cũng thấy, ghế không phải người bán thì trả giá */
-.auc-box { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 40; width: min(94vw, 440px); background: rgba(16,32,58,.96); color: #fff; border: 2px solid #ffd23f; border-radius: 16px; padding: 12px 14px 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); text-align: center; font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+.auc-box { position: fixed; left: calc(50% + (var(--sal) - var(--sar)) / 2); top: calc(64px + var(--sat)); transform: translateX(-50%); z-index: 40; width: min(calc(94vw - var(--sal) - var(--sar)), 440px); background: rgba(16,32,58,.96); color: #fff; border: 2px solid #ffd23f; border-radius: 16px; padding: 12px 14px 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); text-align: center; font-weight: 700; font-size: 14.5px; line-height: 1.35; }
 .auc-box[hidden] { display: none; }
 .auc-box small { display: block; font-weight: 600; opacity: .8; font-size: 12.5px; margin-top: 3px; }
 .auc-box .lead { margin-top: 8px; font-size: 16px; color: #ffd23f; }
@@ -3155,14 +3170,14 @@ function cardMoney(s, delta) {
   const d = document.createElement('div');
   d.textContent = (loose ? who(s) + ' ' : '') + (delta >= 0 ? '+' : '−') + fmt(delta);
   d.style.setProperty('--c', col(s).main);
-  let x, y, down, k;
+  let x, y, down, k; const S = safeBox();
   if (!loose) { k = moneyLive[s]++; down = r.top + r.height / 2 < innerHeight / 2; x = r.left + r.width / 2; y = r.top + r.height / 2 + (down ? 1 : -1) * k * 30; }
-  else { k = moneyLoose++; down = false; const dock = document.querySelector('.dock').getBoundingClientRect(); x = innerWidth / 2; y = dock.top - 22 - k * 34; }
+  else { k = moneyLoose++; down = false; const dock = document.querySelector('.dock').getBoundingClientRect(); x = (S.l + S.r) / 2; y = dock.top - 22 - k * 34; }
   d.className = 'money-fly ' + (delta >= 0 ? 'plus' : 'minus') + (down ? ' down' : '') + (loose ? ' loose' : '');
   d.style.top = y + 'px';
   document.body.appendChild(d);
   const w = d.offsetWidth;
-  d.style.left = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, x)) + 'px';
+  d.style.left = Math.max(S.l + w / 2 + 6, Math.min(S.r - w / 2 - 6, x)) + 'px';
   setTimeout(() => { d.remove(); if (loose) moneyLoose = Math.max(0, moneyLoose - 1); else moneyLive[s] = Math.max(0, moneyLive[s] - 1); }, MONEY_MS);
 }
 // xu bay giữa quân và hòm Quỹ Thuế (vào: nộp thuế, ra: nhận quỹ), hòm nảy lên khi xu rơi vào
@@ -4456,8 +4471,8 @@ let debtTab = { key: -1, tab: null };
 function liftActions(box) {
   if (getComputedStyle(box).position !== 'absolute' || phoneUi()) return; // phone: anchored to the bottom by the CSS
   const dock = document.querySelector('.dock'), r = box.getBoundingClientRect();
-  const limit = dock && dock.offsetParent ? dock.getBoundingClientRect().top - 6 : innerHeight - 6;
-  const over = Math.min(r.bottom - limit, r.top - 60);
+  const limit = dock && dock.offsetParent ? dock.getBoundingClientRect().top - 6 : safeBox().b - 6;
+  const over = Math.min(r.bottom - limit, r.top - safeBox().t - 60);
   if (over > 0) box.style.marginTop = (parseFloat(getComputedStyle(box).marginTop) || 0) - over + 'px';
 }
 function renderActions() {
@@ -5144,10 +5159,10 @@ function onlineMenu(val = '') {
     const c = parseCode($('oCode').value);
     if (!c) { $('oCodeErr').hidden = false; $('oCode').focus(); return; }
     history.replaceState(null, '', location.pathname + location.search + '#room=' + c);
-    joinOnline(c);
+    phoneFull(); joinOnline(c);
   };
   netSheet('🌐', 'Chơi online', 'Tạo phòng mới rồi gửi mã cho bạn bè, hoặc nhập mã bạn bè gửi để vào chơi cùng.', [
-    [{ label: 'Tạo phòng mới', go: true, fn: () => hostOnline() }],
+    [{ label: 'Tạo phòng mới', go: true, fn: () => { phoneFull(); hostOnline(); } }],
     box,
     [{ label: 'Huỷ', fn: hideNetSheet }, { label: 'Vào phòng', go: true, fn: go }],
   ]);
@@ -5256,8 +5271,8 @@ function leaveOnline() {
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const lobbyCfg = () => ({ map: MAP_KEY, charRand: charMode === 'rand', noEv: evMode === 'off', mortOn: mortMode === 'on', aucOn: aucMode === 'on', loanOn: loanMode === 'on', teamMode: teamMode === 'on', skillsOn: SK_ON && skillsMode === 'on', botHard: botMode === 'hard' });
 const hostKick = s => { if (net.on && net.owner) netSend({ t: 'kick', s }); };
-function hostStart() { if (net.on && net.owner) netSend({ t: 'start', fill: $('lbFill').checked, len: gameLen, cash: cashMode }); }
-function hostRestart() { if (net.on && net.owner) netSend({ t: 'restart', len: gameLen, cash: cashMode }); }
+function hostStart() { phoneFull(); if (net.on && net.owner) netSend({ t: 'start', fill: $('lbFill').checked, len: gameLen, cash: cashMode }); }
+function hostRestart() { phoneFull(); if (net.on && net.owner) netSend({ t: 'restart', len: gameLen, cash: cashMode }); }
 
 // ── vào / tạo phòng ──
 // again > 0: đang tự nối lại sau khi mất kết nối (giữ bàn cờ đang hiện); thử REJOIN_MAX lần, mỗi lần cách REJOIN_MS
@@ -6171,10 +6186,10 @@ function skPlaceBar() {
   if (phoneUi()) return; // hidden: the skill pairs beside the cards replace it
   const bar = skBarEl, box = $('actions');
   bar.classList.remove('side'); bar.style.left = bar.style.top = '';
-  if (getComputedStyle(box).position !== 'absolute') { if (bar.getBoundingClientRect().bottom > innerHeight) bar.scrollIntoView({ block: 'nearest' }); return; }      // màn dọc: #actions nằm trong luồng (trang cuộn được: đưa nút vào tầm nhìn)
+  if (getComputedStyle(box).position !== 'absolute') { if (bar.getBoundingClientRect().bottom > safeBox().b) bar.scrollIntoView({ block: 'nearest' }); return; }      // màn dọc: #actions nằm trong luồng (trang cuộn được: đưa nút vào tầm nhìn)
   const rs = sel => [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
   const obs = rs('#dice, .par-btn, #players .pl, .qbtn, .settings-btn');
-  const hit = () => { const r = bar.getBoundingClientRect(); return r.bottom > innerHeight - 2 || r.right > innerWidth - 2 || r.left < 2 || obs.some(o => r.left < o.right - 1 && r.right > o.left + 1 && r.top < o.bottom - 1 && r.bottom > o.top + 1); };
+  const S = safeBox(), hit = () => { const r = bar.getBoundingClientRect(); return r.bottom > S.b - 2 || r.right > S.r - 2 || r.left < S.l + 2 || obs.some(o => r.left < o.right - 1 && r.right > o.left + 1 && r.top < o.bottom - 1 && r.bottom > o.top + 1); };
   if (!hit()) return;
   bar.classList.add('side');
   const par = rs('.par-btn'), d = $('dice').getBoundingClientRect(), br = box.getBoundingClientRect(), w = bar.getBoundingClientRect().width;
@@ -6254,11 +6269,12 @@ let skFarT = 0;
 const skUnderRow = row => skSel.sqs.filter(o => { if (row.querySelector(`button[data-sq="${o.i}"]`)) return false; const [x, y] = skSquarePt(o.i), e = document.elementFromPoint(x, y); return !!e && row.contains(e); });
 function skFarSquares(own) {
   if (!skSel || skSel.kind !== 'sqopt') return [];
+  const S = safeBox();
   if (own) own.style.visibility = 'hidden';   // phần tử ẩn không bị elementFromPoint trả về
   try {
     return skSel.sqs.filter(o => {
       const [x, y] = skSquarePt(o.i);
-      if (!(x >= 8 && y >= 8 && x <= innerWidth - 8 && y <= innerHeight - 8)) return true;
+      if (!(x >= S.l + 8 && y >= S.t + 8 && x <= S.r - 8 && y <= S.b - 8)) return true;
       const e = document.elementFromPoint(x, y);
       return !(e && (e.closest('#board') || (e.closest('#actions') && !e.closest('button, #skillBar'))));   // phần không phải nút của khung #actions: chạm xuyên qua được (overHint)
     });
@@ -6467,8 +6483,8 @@ function skRing(P, pt, c, ms = 600) {
   skKill(n, ms); return n;
 }
 function skLabel(P, pt, c, text, ms = 800) {
-  const n = skNode('lbl', pt, P, c, '', text), w = n.offsetWidth || 120, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pt[0]));
-  n.style.left = x + 'px'; n.style.top = Math.max(18, pt[1] - 30) + 'px';
+  const S = safeBox(), n = skNode('lbl', pt, P, c, '', text), w = n.offsetWidth || 120, x = Math.max(S.l + w / 2 + 6, Math.min(S.r - w / 2 - 6, pt[0]));
+  n.style.left = x + 'px'; n.style.top = Math.max(S.t + 18, pt[1] - 30) + 'px';
   if (phoneUi()) { // centred in the camera view, right above the banner when there is one
     phoneCentre(n); const b = document.querySelector('#skFx .sk-banner'), r = $('boardBox').getBoundingClientRect();
     if (b) n.style.top = Math.max(r.top + n.offsetHeight / 2, r.top + r.height / 2 - b.offsetHeight / 2 - n.offsetHeight / 2 - 4) + 'px';
@@ -6505,21 +6521,21 @@ function skGlow(btn, c, ms = 600) {
 }
 // chỗ đặt dòng toast: dưới bàn cờ nếu trống, không thì lần lên / sang bên tới chỗ không đè thẻ người chơi và nút nào (màn hình nhỏ: bàn chiếm gần hết)
 function skToastSpot(w, h) {
-  const r = $('boardBox').getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const r = $('boardBox').getBoundingClientRect(), S = safeBox(), vw = innerWidth;
   const obs = [...document.querySelectorAll('button, .pl, .top > *, .qbtn, .dock')].filter(e => !e.closest('#skFx')).map(e => e.getBoundingClientRect()).filter(q => q.width > 0 && q.height > 0 && q.width < vw * .9);
   const area = (x, y) => obs.reduce((a, q) => a + Math.max(0, Math.min(x + w / 2, q.right + 4) - Math.max(x - w / 2, q.left - 4)) * Math.max(0, Math.min(y, q.bottom + 4) - Math.max(y - h, q.top - 4)), 0);
-  const cx0 = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, r.left + r.width / 2));
+  const cx0 = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, r.left + r.width / 2));
   let best = null;
-  for (let y = Math.min(vh - 4, r.bottom - 6); y >= Math.max(h + 4, r.top + h); y -= 10) {
+  for (let y = Math.min(S.b - 4, r.bottom - 6); y >= Math.max(S.t + h + 4, r.top + h); y -= 10) {
     for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
-      const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, cx0 + k * 40)), a = area(x, y);
+      const x = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, cx0 + k * 40)), a = area(x, y);
       if (!best || a < best.a) best = { x, y, a };
       if (a === 0) return [x, y];
     }
   }
   if (best && best.a > 0) { // fallback: bất kỳ chỗ trống nào trên màn hình
-    for (let y = vh - 4; y >= h + 4; y -= 10) for (let k = -8; k <= 8; k++) {
-      const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, cx0 + k * 50)), a = area(x, y);
+    for (let y = S.b - 4; y >= S.t + h + 4; y -= 10) for (let k = -8; k <= 8; k++) {
+      const x = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, cx0 + k * 50)), a = area(x, y);
       if (a < best.a) best = { x, y, a };
       if (a === 0) return [x, y];
     }
@@ -6554,19 +6570,19 @@ function skBanner(P, st, c, ms, hold0) {
   if (ws !== null) who0.style.setProperty('--w', col(ws).main);
   l2.className = 'sk-bn-l'; l2.textContent = line; tx.append(h, who0, l2);
   n.style.width = 'max-content'; n.style.maxWidth = Math.max(220, Math.min(r.width * .8, 460)) + 'px';   // đo đúng bề rộng thật trước khi chọn chỗ
-  const obs = skObstacles();
+  const obs = skObstacles(), S = safeBox();
   const place = () => {
-    const w = n.offsetWidth, hh = n.offsetHeight, cx = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, r.left + r.width / 2));
+    const w = n.offsetWidth, hh = n.offsetHeight, cx = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, r.left + r.width / 2));
     let best = null;
-    for (let y = Math.max(hh / 2 + 4, r.top + hh / 2 + 6); y <= Math.min(innerHeight - hh / 2 - 4, r.bottom - hh / 2); y += 10) for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
-      const x = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, cx + k * 40)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
+    for (let y = Math.max(S.t + hh / 2 + 4, r.top + hh / 2 + 6); y <= Math.min(S.b - hh / 2 - 4, r.bottom - hh / 2); y += 10) for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const x = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, cx + k * 40)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
       if (!best || a < best.a) best = { x, y, a };
       if (a === 0) break;
     }
     if (best && best.a > 0) { // không chỗ nào trống trong khung bàn: tìm khắp màn hình, ưu tiên gần tâm bàn
       const by = r.top + r.height / 2;
-      for (let y = hh / 2 + 4; y <= innerHeight - hh / 2 - 4; y += 10) for (let k = -8; k <= 8; k++) {
-        const x = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, cx + k * 50)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
+      for (let y = S.t + hh / 2 + 4; y <= S.b - hh / 2 - 4; y += 10) for (let k = -8; k <= 8; k++) {
+        const x = Math.max(S.l + w / 2 + 4, Math.min(S.r - w / 2 - 4, cx + k * 50)), a = skAreaAt(obs, x - w / 2, y - hh / 2, w, hh);
         if (a < best.a || (a === best.a && Math.abs(y - by) + Math.abs(x - cx) < best.d)) best = { x, y, a, d: Math.abs(y - by) + Math.abs(x - cx) };
       }
     }
@@ -6755,7 +6771,7 @@ async function skPlayStep(st, tok, ms) {
       const pt = P.square !== null ? phonePt(skSquarePt(P.square)) : skSeatPt(P.actor, 'token');
       if (P.square !== null) flashSquare(P.square, c, hold * .6);
       skRing(P, skSeatPt(P.actor, 'token'), c, hold * .6);
-      const x = P.stamps[0], n = skNode('stamp ok', [Math.max(70, Math.min(innerWidth - 70, pt[0])), pt[1] - 18], P, c, '', x.text), t = document.createElement('small');
+      const x = P.stamps[0], n = skNode('stamp ok', [Math.max(safeBox().l + 70, Math.min(safeBox().r - 70, pt[0])), pt[1] - 18], P, c, '', x.text), t = document.createElement('small');
       n.dataset.void = x.code; t.textContent = x.what; n.appendChild(t);
       if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) rotate(-10deg) scale(2)', opacity: 0 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -50%) rotate(-6deg) scale(1)', opacity: 0 }], { duration: skT(hold), easing: 'ease-out', fill: 'forwards' });
       skKill(n, hold);
@@ -6902,7 +6918,7 @@ function skStamps(P, ms) {
   P.stamps.forEach((x, k) => at0(k * 120, () => {
     const n = skNode('stamp', [base[0], base[1] - 14 + k * 38], P, c, '', x.text || 'VÔ HIỆU'), t = document.createElement('small');
     n.dataset.void = x.code; t.textContent = x.what + (P.kept && (x.code === 'free' || x.code === 'half') ? ' (giữ lại)' : ''); n.appendChild(t);
-    n.style.left = Math.max(70, Math.min(innerWidth - 70, base[0])) + 'px';
+    n.style.left = Math.max(safeBox().l + 70, Math.min(safeBox().r - 70, base[0])) + 'px';
     if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) rotate(-10deg) scale(2)', opacity: 0 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 1, offset: .85 }, { transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', opacity: 0 }], { duration: skT(ms * .8), easing: 'ease-out', fill: 'forwards' });
     skKill(n, ms * .8);
   }));
@@ -6937,7 +6953,7 @@ $('bNew').onclick = () => {
   clearTimeout(newArmed); newArmed = 0; $('bNew').textContent = '＋ Ván mới';
   hostRestart();
 };
-$('bStart').onclick = () => { store.set((T2.KP + 'setup'), setup); $('setupSheet').hidden = true; newLocalGame(); };
+$('bStart').onclick = () => { phoneFull(); store.set((T2.KP + 'setup'), setup); $('setupSheet').hidden = true; newLocalGame(); };
 $('setupSheet').onclick = e => { if (e.target === $('setupSheet')) $('setupSheet').hidden = true; };
 $('bOnline').onclick = () => onlineMenu();
 $('bInvite').onclick = () => openLobby();
@@ -6991,8 +7007,8 @@ $('bAway').onclick = () => {
   for (const e of EMOJIS) { const b = document.createElement('button'); b.textContent = e; b.onclick = () => { pop.hidden = true; sendEmote(e); }; pop.appendChild(b); }
   // mở bảng ngay dưới nút 😊 (canh giữa theo nút, không tràn ra ngoài màn hình)
   const place = () => {
-    const r = $('bEmo').getBoundingClientRect(), w = pop.offsetWidth, vw = document.documentElement.clientWidth;
-    pop.style.left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    const r = $('bEmo').getBoundingClientRect(), w = pop.offsetWidth, S = safeBox();
+    pop.style.left = Math.max(S.l + 8, Math.min(S.r - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
     pop.style.top = (phoneUi() ? r.top - 8 - pop.offsetHeight : r.bottom + 8) + 'px'; pop.style.right = 'auto'; // phone: the button is at the bottom of the screen
   };
   $('bEmo').onclick = ev => { ev.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { place(); playTap(); } };
@@ -7000,7 +7016,7 @@ $('bAway').onclick = () => {
   document.addEventListener('pointerdown', ev => { if (!pop.hidden && !pop.contains(ev.target) && ev.target !== $('bEmo')) pop.hidden = true; });
 })();
 $('bView').onclick = () => { $('resultSheet').hidden = true; };
-$('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) hostRestart(); else newLocalGame(); };
+$('bAgain').onclick = () => { $('resultSheet').hidden = true; if (net.on) hostRestart(); else { phoneFull(); newLocalGame(); } };
 
 fit();
 fitSquareNames(); fitNames();
@@ -7019,7 +7035,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
 <script src="t2-ui.js"></script>
 
 <style>
-#_om{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s}
+#_om{position:fixed;inset:0;padding:var(--sat) var(--sar) var(--sab) var(--sal);z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s}
 #_om.on{opacity:1;pointer-events:all}
 #_om_box{background:linear-gradient(150deg,rgba(28,18,52,.97),rgba(12,8,28,.98));border:1px solid rgba(255,215,0,.2);border-radius:22px;padding:36px 28px 26px;width:min(320px,calc(100vw - 40px));box-shadow:0 32px 80px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06);transform:translateY(20px) scale(.95);transition:transform .28s cubic-bezier(.34,1.4,.64,1)}
 #_om.on #_om_box{transform:none}
@@ -7066,7 +7082,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
 <script src="../mobile.js"></script>
 <!--MINSCREEN-BEGIN: "screen too small" block (owner decision 2026-12-24: Full HD 1920x1080 physical or larger only; phones in landscape are let through since 2026-12-25, D21) + landscape-only block + softer "browser window too small" block. ?minscreen=0 disables both (sandbox / tests); ?fakescreen=WxH simulates the physical resolution.-->
 <style>
-#minscreen{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:24px;box-sizing:border-box;
+#minscreen{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:calc(24px + var(--sat)) calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));box-sizing:border-box;
   background:linear-gradient(160deg,#2a1a5e,#5b2a86);color:#fff;font-family:'Baloo 2','Nunito',system-ui,sans-serif;text-align:center}
 #minscreen.on{display:grid}
 #minscreen .ms-box{max-width:420px;display:grid;gap:12px;justify-items:center}

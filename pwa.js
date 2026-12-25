@@ -23,7 +23,7 @@
     if (chip || !worker) return;
     chip = document.createElement('button');
     chip.type = 'button'; chip.id = 'pwaUpdate'; chip.textContent = 'Có bản mới — bấm để tải lại';
-    chip.setAttribute('style', 'position:fixed;top:10px;right:10px;z-index:9999;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);' +
+    chip.setAttribute('style', 'position:fixed;top:calc(10px + var(--sat, 0px));right:calc(10px + var(--sar, 0px));z-index:9999;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);' +
       'background:rgba(4,24,18,.92);color:#fff;font:700 13px/1.4 "Baloo 2",Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4)');
     chip.onclick = function () { chip.disabled = true; worker.postMessage({ type: 'SKIP_WAITING' }); };
     document.body.appendChild(chip);

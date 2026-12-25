@@ -745,7 +745,7 @@
     function css() {
       const s = document.createElement('style');
       s.textContent = `
-#sbx{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:4px;width:min(840px,calc(100vw - 440px));font:600 12px/1.3 system-ui,sans-serif;color:#e8eef7;background:rgba(15,23,42,.94);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.45);display:flex;gap:10px;align-items:flex-start}
+#sbx{position:fixed;z-index:30;left:calc(50% + (var(--sal) - var(--sar)) / 2);transform:translateX(-50%);bottom:calc(4px + var(--sab));width:min(840px,calc(100vw - 440px - var(--sal) - var(--sar)));font:600 12px/1.3 system-ui,sans-serif;color:#e8eef7;background:rgba(15,23,42,.94);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.45);display:flex;gap:10px;align-items:flex-start}
 #sbx.cover{visibility:hidden}
 #sbx .sbx-l{flex:0 1 250px;display:flex;flex-direction:column;gap:3px;min-width:0} #sbx .sbx-r{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 #sbx button,#sbx select,#sbx input,#sbxList button{font:inherit;color:inherit}
@@ -755,7 +755,7 @@
 #sbx .sbx-hint{font-weight:500;color:#cbd5e1} #sbx .sbx-t{font-weight:800;display:flex;gap:6px;align-items:center}
 #sbx .sbx-s{display:none} #sbx.min .sbx-det{display:none}
 @media (max-width:1100px){#sbx{width:min(840px,calc(100vw - 12px));bottom:4px}}
-#sbxList{position:fixed;z-index:31;right:6px;top:6px;bottom:6px;width:min(340px,calc(100vw - 12px));background:rgba(15,23,42,.97);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;font:600 12px/1.3 system-ui,sans-serif;color:#e8eef7;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#sbxList{position:fixed;z-index:31;right:calc(6px + var(--sar));top:calc(6px + var(--sat));bottom:calc(6px + var(--sab));width:min(340px,calc(100vw - 12px));background:rgba(15,23,42,.97);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;font:600 12px/1.3 system-ui,sans-serif;color:#e8eef7;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #sbxList[hidden],#sbx[hidden]{display:none}
 #sbxList input[type=search]{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:5px 8px;color:inherit}
 #sbxItems{overflow:auto;display:flex;flex-direction:column;gap:3px;min-height:0;flex:1}

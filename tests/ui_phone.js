@@ -49,7 +49,7 @@ const LAYOUT = `(() => {
     ok(Math.abs((L.quick.l + L.quick.r) / 2 - L.vw / 2) < 2 && L.quick.w > 0 && L.quick.b <= L.vh && L.quick.b > L.vh - 12, `${T}: quick buttons at the bottom centre`);
     const cam = await p.evaluate(`(() => { const t = document.querySelector('.token.turn').getBoundingClientRect(), b = $('boardBox').getBoundingClientRect(); return { dx: t.left + t.width / 2 - b.left - b.width / 2, dy: t.top + t.height / 2 - b.top - b.height / 2, zoom: $('board').getBoundingClientRect().width / b.width, price: document.querySelectorAll('#tmPrice text').length, btn: getComputedStyle($('tmZoom')).display }; })()`);
     ok(/\btm-on\b/.test(L.cls) && cam.zoom > 1.2 && Math.abs(cam.dx) < 40 && Math.abs(cam.dy) < 60 && cam.price > 10 && cam.btn !== 'none', `${T}: camera on the active token, zoomed, ${cam.price} prices on the board`);
-    ok(await p.evaluate(`['bFull', 'bRules', 'skillBar'].every(id => !$(id) || !$(id).getClientRects().length)`), `${T}: full-screen button, rules link and skill bar are hidden`);
+    ok(await p.evaluate(`['bRules', 'skillBar'].every(id => !$(id) || !$(id).getClientRects().length) && (!document.fullscreenEnabled || $('bFull').getClientRects().length > 0)`), `${T}: rules link and skill bar are hidden, full-screen button is shown`);
     await p.screenshot({ path: `${out}/phone-${tag}-${n}-${w}x${h}.png` });
 
     // states: jail and auto-play icons on the avatar, debts and marks in the last row, numbers only
@@ -118,6 +118,33 @@ const LAYOUT = `(() => {
     ok(!/is-phone|tm-on/.test(r.cls) && !r.extra && r.names && r.icons && r.full && !r.block, `${tag} @${w}x${h}: cards unchanged, no phone element`);
     ok(r.bar.includes('sucdia'), `${tag} @${w}x${h}: the skill bar shows the usable skill (${r.bar})`);
     await p.click('#skillBar .sk-btn[data-skill="sucdia"]'); await wait(p, 200); ok(await p.evaluate(`!!skSel && skSel.id === 'sucdia'`) && !p.errs.length, `${tag} @${w}x${h}: the skill bar works ${p.errs.join(' | ')}`);
+    await ctx.close();
+  }
+  // safe area (notch, system bars): ?fakeinset=T,R,B,L simulates env(safe-area-inset-*); nothing may reach into the inset bands
+  const BANDS = (sels, [t, r, bt, l]) => `(() => ${JSON.stringify(sels)}.flatMap(q => { const v = [...document.querySelectorAll(q)].filter(e => e.getClientRects().length); return v.length ? v.map(e => [q, e.getBoundingClientRect()]).filter(([, x]) => x.left < ${l} - .5 || x.top < ${t} - .5 || x.right > innerWidth - ${r} + .5 || x.bottom > innerHeight - ${bt} + .5).map(([n, x]) => n + ' ' + [x.left, x.top, x.right, x.bottom].map(Math.round)) : [q + ' missing']; }))()`;
+  const FIXED = ['#players .pl', '#quick .qbtn', '.top > :not([hidden])', '#boardBox', '#toast', '#skHist', '#emoPop', '#skFx .sk-banner', '#skFx .sk-toast'];
+  for (const ins of [[0, 44, 0, 44], [24, 0, 16, 0], [0, 44, 21, 0]]) for (const [w, h, tag, pg, n] of [[844, 390, 'hex', '/tycoon-hex/', 6], [844, 390, 'square', '/tycoon/', 4], [755, 360, 'hex', '/tycoon-hex/', 10], [755, 360, 'square', '/tycoon/', 4], [1920, 1080, 'hex', '/tycoon-hex/', 10], [1920, 1080, 'square', '/tycoon/', 4]]) {
+    const ph = w < 1000, T = `insets ${ins} ${tag} ${n} players @${w}x${h}`, { ctx, p } = await start(b, `${pg}?fakeinset=${ins}`, w, h, ph ? PHONE : {}, n);
+    await p.evaluate(`(() => { toast('Thông báo thử vùng an toàn'); skHistToggle(true); $('emoPop').hidden = true; $('bEmo').click(); skToast({ id: 'phongan', toast: 'Thông báo kỹ năng', kind: 'skill', fx: '' }, '#fff', 4000); void skPlayLoose({ k: 'skill', id: 'phongan', s: 0, on: ${n - 1}, outcome: 'use' }); })()`); await wait(p, 500);
+    let bad = await p.evaluate(BANDS([...FIXED, ...(ph ? ['.pl-skcol .ski', '#tmZoom'] : [])], ins)); const L = await p.evaluate(LAYOUT);
+    const q = await p.evaluate(`[...document.querySelectorAll('#quick .qbtn, #tmZoom, .top > *')].filter(e => e.getClientRects().length).filter(e => { const a = e.getBoundingClientRect(); return [...document.querySelectorAll('#players .pl, .pl-skcol')].some(x => { const c = x.getBoundingClientRect(); return Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1; }); }).map(e => e.id)`);
+    ok(!bad.length && !L.bad.length && !q.length, `${T}: all inside the safe area, nothing overlaps ${[...bad, ...L.bad, ...q].join(' | ')}`);
+    await p.screenshot({ path: `${out}/phone-inset-${ins.join('_')}-${tag}-${n}-${w}x${h}.png` });
+    // option buttons, dock, sheets and the auction box (shown empty)
+    await p.evaluate(`(() => { skHistToggle(false); $('emoPop').hidden = true; G.turn = 0; G.pl[0].pos = 1; G.step = 'visit'; G.visit = { i: 1, mode: 'buy' }; paint(); $('setupSheet').hidden = false; $('aucBox').hidden = false; $('aucBox').innerHTML = '<p>Đấu giá</p>'; })()`); await wait(p, 400);
+    bad = await p.evaluate(`($('aucBox').hidden = false, ${BANDS(['#actions button', '.dock', '#setupSheet .panel', '#aucBox'], ins)})`); // a repaint hides the empty auction box
+    ok(!bad.length && !p.errs.length, `${T}: option buttons, dock, sheet and auction box are inside too ${[...bad, ...p.errs].join(' | ')}`);
+    await ctx.close();
+  }
+  // full screen: asked once by the tap that starts a game, on phones only, and not again after the player left it
+  for (const [w, h, opts, want] of [[844, 390, PHONE, 1], [1920, 1080, {}, 0]]) {
+    const { ctx, p } = await start(b, '/tycoon-hex/', w, h, opts, 4);
+    const go = () => p.evaluate(`renderSetup(); $('setupSheet').hidden = false`).then(() => p.click('#bStart'));
+    await p.evaluate(`(() => { window.fsAsked = 0; Object.defineProperty(document, 'fullscreenEnabled', { get: () => true, configurable: true }); document.documentElement.requestFullscreen = () => { window.fsAsked++; return Promise.reject(new Error('no')); }; })()`);
+    await go(); await wait(p, 300); const one = await p.evaluate('fsAsked');
+    await p.evaluate(`document.dispatchEvent(new Event('fullscreenchange'))`); await p.mouse.click(w / 2, h / 2); await wait(p, 600); await p.evaluate(`$('propSheet').hidden = true`); const still = await p.evaluate('fsAsked');
+    await go(); await wait(p, 300); const two = await p.evaluate('fsAsked');
+    ok(one === want && still === want && two === 2 * want && !p.errs.length, `full screen @${w}x${h}: ${one} request at the start, ${still} after leaving it, ${two} after the next start ${p.errs.join(' | ')}`);
     await ctx.close();
   }
   await b.close(); sv.kill(); console.log(fails ? `${fails} FAILED` : 'all ok'); process.exit(fails ? 1 : 0);
