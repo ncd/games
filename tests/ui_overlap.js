@@ -1,5 +1,5 @@
 // Browser check: floating controls never overlap player cards. For every layout the bounding boxes of .settings-btn, the #quick buttons
-// (all three forced visible) and every visible player card (#players .pl, phone rows .tm-c) must be pairwise disjoint.
+// (all three forced visible) and every visible player card (#players .pl) must be pairwise disjoint.
 // The gear lives in the header band (never over a card). Also checks the ⚙️ sheet: dialog role, Esc closes, 📖 Luật link opens /#luat in a new tab, the show-prices box follows showRent.
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/ui_overlap.js [PORT] [OUT_DIR]
 // Starts the server itself; needs Google Chrome (channel 'chrome'); screenshots of failures go to OUT_DIR.
@@ -10,7 +10,7 @@ const sv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: 
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 // [tag, page, player counts]: hex up to 10 players, square boards up to 4
 const PAGES = [['hex', '/tycoon-hex/', [2, 6, 10]], ['square', '/tycoon/', [2, 4]]];
-const VIEWPORTS = [[667, 375, true], [844, 390, true], [1024, 768, false], [1440, 900, false]]; // dropped: portrait not supported (owner decision 2026-12-24, landscape only): 768x1024 and 834x1194 tablets in portrait
+const VIEWPORTS = [[1024, 768, false], [1280, 800, false], [1440, 900, false], [1920, 1080, false]]; // landscape only (owner decision D18)
 const MEASURE = `(() => {
   for (const id of ['bEmo', 'bAway', 'bLoan']) $(id).hidden = false;   // force the three quick buttons on
   placeQuick();
@@ -19,12 +19,11 @@ const MEASURE = `(() => {
   for (const e of document.querySelectorAll('#quick .qbtn')) items.push(box('quick#' + e.id, e));
   // what the floating controls must also keep clear of: header buttons / round tag, parity buttons, dice
   for (const e of document.querySelectorAll('#roundTag, #bFull, #evTag, #roomTag, .par-btn, #dice')) items.push(box('ctl ' + (e.id || e.className), e));
-  for (const e of document.querySelectorAll('#players .pl, .tm-c')) items.push(box('card' + (e.dataset.s !== undefined ? ' s' + e.dataset.s : ''), e));
+  for (const e of document.querySelectorAll('#players .pl')) items.push(box('card' + (e.dataset.s !== undefined ? ' s' + e.dataset.s : ''), e));
   return items.filter(i => i.w > 0 && i.h > 0);
 })()`;
-// Card vs card: must be 0 px everywhere except hex with 10 players on a phone in landscape, where the cards of the original layout already overlap
-// (HEAD 07614e3, measured with `git archive 07614e3` + this test's metric = deepest vertical overlap of any card pair): the gate there is "not worse than HEAD".
-const CARD_BASELINE = { 'hex 10 @667x375': 6.6, 'hex 10 @844x390': 3.6 };
+// Card vs card: must be 0 px everywhere (the phone baselines are gone with the phone layout, D18)
+const CARD_BASELINE = {};
 const cardDepth = items => {
   const c = items.filter(i => i.name.startsWith('card')); let d = 0;
   for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {

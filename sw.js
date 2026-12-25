@@ -7,7 +7,7 @@
 // a hash of every file listed there, so each build changes this file and the browser installs it as a new version.
 'use strict';
 // BEGIN GENERATED (scripts/pwa-build.js) — do not edit
-const BUILD = 'c08432a31a4c';
+const BUILD = '72594583bc9b';
 const PRECACHE = [
   './icon-192.png',
   './icon-512.png',
@@ -15,7 +15,6 @@ const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './mobile.js',
   './pwa.js',
   './tycoon-bots/async.js',
   './tycoon-bots/board-model.js',

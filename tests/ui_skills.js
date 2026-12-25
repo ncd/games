@@ -17,7 +17,7 @@ const sv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: 
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 ok(!stale.length, `generated pages are up to date with the build output${stale.length ? ' (were STALE, now rebuilt: ' + stale.join(', ') + ')' : ''}`);
 const PAGES = [['hex', '/tycoon-hex/'], ['square', '/tycoon/']];
-const VIEWPORTS = [[1280, 800, false], [844, 390, true], [667, 375, true], [1024, 768, false]]; // desktop, phones in landscape, tablet landscape. dropped: portrait not supported (owner decision 2026-12-24, landscape only): 768x1024 and 834x1194 tablets in portrait
+const VIEWPORTS = [[1920, 1080, false], [1280, 800, false], [1024, 768, false]]; // landscape only (owner decision D18): Full HD, laptop, small window
 const wait = (p, ms) => p.waitForTimeout(ms);
 // a fresh local game with skills on: seat 0 human with `picks`, `bots` computers; seat 0 to move at the roll step
 async function start(b, pg, w, h, mobile, picks, bots = 3, team = false) {
@@ -198,7 +198,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
     }
     {
       // everybody's skills on the cards; computers too; state from G.skills; one away toggle
-      for (const [w, h, mob] of [[1024, 768, false], [844, 390, true]]) {
+      for (const [w, h, mob] of [[1024, 768, false], [1920, 1080, false]]) {
         const { ctx, p } = await start(b, pg, w, h, mob, ['sucdia', 'thienco'], 3);
         await p.evaluate(`(() => { ctl.stop(); TycoonSkills.countUse(G.skills, SKREG, 1, 'bequan'); G.skills.pl[1].ids = ['bequan', 'phongan']; G.seats[1].skills = ['bequan', 'phongan']; paint(); })()`);
         const k = await p.evaluate(`(() => { const cards = [...document.querySelectorAll('#players .pl')]; return { cards: cards.length, withIcons: cards.filter(c => c.querySelectorAll('.pl-sk .ski').length === 2).length,
@@ -326,7 +326,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       const { ctx, p } = await start(b, pg, w, h, mobile, ['phongtoa', 'songlong'], n - 1, true);
       await p.evaluate(`(() => { for (const id of ['bEmo', 'bAway', 'bLoan']) $(id).hidden = false; placeQuick(); })()`); await wait(p, 300);
       const MEAS = `(() => { const bx = (name, e) => { const r = e.getBoundingClientRect(); return { name, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-        const it = []; for (const [nm, sel] of [['ctl', '.settings-btn, #roundTag, #bFull, #evTag, #roomTag, .par-btn, #dice'], ['quick', '#quick .qbtn, #skillBar .sk-btn'], ['card', '#players .pl, .tm-c']]) for (const e of document.querySelectorAll(sel)) it.push(bx(nm, e));
+        const it = []; for (const [nm, sel] of [['ctl', '.settings-btn, #roundTag, #bFull, #evTag, #roomTag, .par-btn, #dice'], ['quick', '#quick .qbtn, #skillBar .sk-btn'], ['card', '#players .pl']]) for (const e of document.querySelectorAll(sel)) it.push(bx(nm, e));
         return it.filter(i => i.w > 0 && i.h > 0); })()`;
       const items = await p.evaluate(MEAS);
       // floating controls (gear, quick row, skill bar) vs cards must be disjoint; card x card is checked relative to the skills-off layout below (tests/ui_overlap.js has the HEAD baseline)

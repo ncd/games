@@ -231,7 +231,6 @@ html, body {
 .card-tag { order: 2; margin: 0; gap: 5px; justify-content: center; text-align: center; }
 .card-tag span { font-size: 10.5px; padding: 4px 9px; color: #e8dcff; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); }
 .card-footer { display: none; } /* chỉ còn dòng thông số đang ẩn — cả thẻ là link, bấm vào là chơi */
-@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 12px 80px; } .card-title { font-size: 15px; } .card-tag span { font-size: 9.5px; padding: 3px 7px; } .card-body { padding: 0 11px 12px; } .card-thumb > svg:not(.card-thumb-ring) { width: 70px; height: 70px; } }
 
 /* ── coming soon card ── */
 .card.card--soon {
@@ -261,18 +260,12 @@ footer {
   .card { transition: none; }
 }
 
-@media (max-width: 420px) {
-  .hero { padding: 48px 16px 36px; }
-  .grid { padding: 0 16px 72px; gap: 16px; }
-}
-
 .card-btns { display: flex; gap: 8px; padding: 0 14px 14px; margin-top: 2px; }
 .card-btns a { flex: 1; display: block; text-align: center; text-decoration: none; padding: 9px 4px; border-radius: 10px; font: 700 13px 'Nunito', sans-serif; letter-spacing: .02em; transition: opacity .15s, transform .15s; }
 .card-btns a:hover { opacity: .85; transform: translateY(-1px); }
 .card-btns .btn-offline { background: rgba(255,255,255,.1); color: #e8d5b0; border: 1px solid rgba(255,255,255,.15); }
 .card-btns .btn-online  { background: rgba(56,189,248,.15); color: #38bdf8;  border: 1px solid rgba(56,189,248,.35); }
 div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba(255,190,60,.1), 0 4px 14px rgba(0,0,0,.6); transform: none; }
-@media (max-width: 520px) { .card-btns { padding: 0 10px 10px; gap: 6px; } .card-btns a { font-size: 11.5px; padding: 8px 2px; } }
 
 
 /* ── luật Cờ Tỷ Phú (Tycoon 4 / Tycoon 6) ── */

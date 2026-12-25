@@ -3,7 +3,7 @@
 //   turns of the real engine) or shows the dimmed button with its reason, the page's step log satisfies the scenario's expectation (TycoonSandbox.verdict: use / effect / end /
 //   blocked / reflected, or must-not-happen), no refused action, no JS error, and "Dùng lại" works a second time.
 //   Also: the production page without ?sandbox has no sandbox script / global / panel; nothing is written to local / session storage, no WebSocket, no request to a game endpoint;
-//   the menu entry loads it lazily; /tycoon2/?sandbox=1 (no map) keeps the flag; the bar never covers the option buttons (768x1024, 834x1194, 844x390, 1280x800); "Thoát" stays reachable.
+//   the menu entry loads it lazily; /tycoon2/?sandbox=1 (no map) keeps the flag; the bar never covers the option buttons (1920x1080, 1280x800); "Thoát" stays reachable.
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/ui_sandbox.js [PORT] [OUT_DIR]
 // Starts the server itself; needs Google Chrome (channel 'chrome'); screenshots are written to OUT_DIR (they are always taken, read them).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
@@ -53,7 +53,7 @@ async function useByUi(p, sc) {
   if (sel) {
     if (sel.kind === 'foe' || sel.kind === 'foeopt') {
       const prim = await p.evaluate(`TycoonSandbox.state.primary`), t = sel.tg.includes(prim) ? prim : sel.tg[0];
-      const pt = await p.evaluate(`(() => { const e = [...document.querySelectorAll('.pl.sk-tgt[data-s="${t}"], .tm-c.sk-tgt[data-s="${t}"]')].find(x => x.getBoundingClientRect().width); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      const pt = await p.evaluate(`(() => { const e = [...document.querySelectorAll('.pl.sk-tgt[data-s="${t}"]')].find(x => x.getBoundingClientRect().width); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
       await p.mouse.click(pt[0], pt[1]);
       if (sel.kind === 'foeopt') { // Trộm Thẻ: second step, the card type (the scenario's pick, else the first listed)
         const want = (sc.pick || {}).opt;
@@ -256,7 +256,7 @@ async function runScenario(p, sc, tag, shot) {
   }
 
   // ── layout: the bar never covers the option buttons; screenshots ──
-  for (const [w, h] of [[1280, 800], [844, 390]]) { // dropped: portrait not supported (landscape only): 768x1024, 834x1194
+  for (const [w, h] of [[1920, 1080], [1280, 800]]) { // landscape Full HD+ only (D18)
     const { ctx, p } = await newPage(b, '/tycoon-hex/?sandbox=1', w, h);
     await p.waitForSelector('#sbx'); await idleP(p);
     await p.screenshot({ path: `${out}/sandbox-list-${w}x${h}.png` });
@@ -278,7 +278,7 @@ async function runScenario(p, sc, tag, shot) {
     const box = await p.evaluate(`(() => { const b = $('sbx').getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, vw: innerWidth, vh: innerHeight }; })()`);
     ok(box.l >= 0 && box.r <= box.vw + 1 && box.b <= box.vh + 1 && box.t >= 0, `${w}x${h}: the sandbox bar is inside the viewport`);
     if (h < 500) {
-      const cards = await p.evaluate(`[...document.querySelectorAll('#players .pl, .tm-c')].filter(e => e.getBoundingClientRect().width).map(e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; })`);
+      const cards = await p.evaluate(`[...document.querySelectorAll('#players .pl')].filter(e => e.getBoundingClientRect().width).map(e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; })`);
       const over = cards.filter(c => c.l < box.r && c.r > box.l && c.t < box.b && c.b > box.t);
       ok(!over.length, `${w}x${h}: the collapsed bar covers no player card (${over.length} overlaps)`);
       await p.click('#sbxMin'); await p.screenshot({ path: `${out}/sandbox-bar-open-${w}x${h}.png` });

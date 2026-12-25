@@ -1,6 +1,6 @@
 // Browser check of the tap-the-square selection of the distance skills (U2): Thần Xúc Xắc (+1 / -1), Đi Đường Tắt (1-4 squares), Vượt Ngục Bỏ Trốn (+0..+3).
 //   highlighted squares == the engine's legal options' destinations (from + dice total + option), tap on a lit square performs the right option, a tap on another
-//   square does nothing, Esc cancels without using the skill, wrap-around past Start, keyboard (arrows + Enter), fallback buttons, hit area on phone landscape.
+//   square does nothing, Esc cancels without using the skill, wrap-around past Start, keyboard (arrows + Enter), fallback buttons (landscape Full HD+ only, D18).
 //   PLAYWRIGHT_CORE=/path/to/playwright-core node tests/ui_sqpick.js [PORT] [OUT_DIR]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { spawn } = require('child_process'), path = require('path');
@@ -27,7 +27,7 @@ const pickVisible = async (p, list) => { for (const i of list) if (await visible
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
-  for (const [tag, pg] of [['hex', '/tycoon-hex/'], ['square', '/tycoon/']]) for (const [w, h, mobile] of [[1280, 800, false], [844, 390, true]]) {
+  for (const [tag, pg] of [['hex', '/tycoon-hex/'], ['square', '/tycoon/']]) for (const [w, h, mobile] of [[1280, 800, false], [1920, 1080, false]]) {
     const T = `${tag} ${w}x${h}`;
     // ── Súc Địa: 4 landing squares, wrap past Start ──
     {
@@ -189,6 +189,5 @@ const pickVisible = async (p, list) => { for (const i of list) if (await visible
     }
   }
   await b.close(); sv.kill();
-  ok(offscreenUsed > 0, `phone landscape: an off-screen lit square was chosen through its fallback button (${offscreenUsed} times)`);
   console.log(fails ? `\nFAILED: ${fails}` : '\nall ok'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); sv.kill(); process.exit(1); });

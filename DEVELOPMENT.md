@@ -59,16 +59,6 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
 - `?minscreen=0` disables all blocks (sandbox, manual testing). `?fakescreen=WxH` pretends the physical resolution is WxH (tests).
   The browser tests switch the block off for every context with `window.NCD_MINSCREEN_OFF = true` (init script); `tests/ui_minscreen.js` covers the block itself.
 
-## Phone layout (`mobile.js`) (dead code: phones and portrait are no longer supported)
-
-- `mobile.js` at the repo root, loaded with one `<script src="../mobile.js"></script>` just before
-  `</body>` of `tycoon-hex/index.html` (tycoon and tycoon2 get it through the build).
-- Portrait: tilted board, zoom with a camera following the active token, 🔍 overview, prices painted
-  on the squares, player rows above and below the board. Landscape: zoom + camera between the two
-  card columns. It only wraps global game functions (`setView`, `fit`, `renderPlayers`) and reads
-  `G`, `MODE`, `proj`, `toB`…; if one is missing it switches itself off.
-- Research notes: `docs/spikes/mobile-board-rendering.md`.
-
 ## Tests
 
 ```sh
@@ -117,7 +107,6 @@ node tests/chk_scripts.js tycoon2/index.html   # inline scripts of a page parse
 PLAYWRIGHT_CORE=... node tests/pwa.js      # PWA: hub manifest + icons, the 4 pages load pwa.js, service worker, hub link stays in the window, new-version update, offline load, ws / api never cached (browser, own server on 3731 + proxy 3732)
 node tycoon-skills/test/sandbox.js         # skill sandbox scenarios (no browser): every scenario of the 26 skills x 3 boards x 3 target foes runs through the real engine and meets its expectation
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_sandbox.js   # skill sandbox in Chrome: every scenario of the 26 skills through the real UI path on the hex page (5 pages in parallel), a subset on the other pages, 768x1024 / 834x1194 layout, production page without the sandbox, nothing stored, no WebSocket
-PLAYWRIGHT_CORE=<path>/playwright-core node tests/mobile_ui.js   # phone layout, mostly dropped (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_minscreen.js  # the screen / rotate / window block (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/status_xss.js  # player names in the status line are text, never HTML (needs Chrome)
@@ -469,7 +458,7 @@ Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not ad
   Empty = random: offline the page picks 2 random selectable (wired, valid for the mode) skills for each human; computers get the engine's random picks; online the server's random pick (whole pool) applies.
   *U1:* `#skillBar` sits inside `#quick`, so `placeQuick()` keeps it clear of the cards; one icon-only `.sk-btn` per pick (title + aria-label = name, effect, status), classes `ready` / `idle` (not usable now) /
   `used` / `blocked` (sealed, "sắp có") / `target` (waiting for a target) / `passive`. What is usable comes from `legalActions(G, me)` (`t: 'skill'`), never from the page's own rules. A tap uses a targetless skill
-  (`act('skill', a)`: `controller.doSkill` offline, `{t:'skill', ...a, seq: G.seq}` online); a targeted one sets `skSel` and shows the picker: foe cards (`.sk-tgt`, `data-s` on the phone `.tm-c` cards too),
+  (`act('skill', a)`: `controller.doSkill` offline, `{t:'skill', ...a, seq: G.seq}` online); a targeted one sets `skSel` and shows the picker: foe cards (`.sk-tgt`, `data-s` on the cards),
   the squares through `paintPicks`, or option buttons in `#actions` (Súc Địa steps, Thiên Cơ +1 / -1, Ngục Trung +0..+3). Esc, the Huỷ button or a tap elsewhere cancels; `skSel` is dropped when `G.seq` moves.
   At `G.step === 'dice'` `#actions` shows a hint and "Đi tiếp" (`act('go')`, `{t:'go', seq}` online). Other seats' skill use is not animated yet (U2). Test: `node tests/ui_skills.js` (browser, see the header).
   Later in the same unit: the picker shows the full description from `tycoon-skills/texts.js` (`TycoonSkillTexts`, optional: without it the registry effect line is shown) and only the plain name `nameVi`; every seat card shows its 2 skills with their state (`skillMini`, also on the phone cards);
@@ -533,7 +522,7 @@ global, no panel and the timers / `Element.prototype.animate` are the native one
 - Adding an animation for a new skill: add it to the registry and `icons.js`, add its row in `RAW` of `anim.js` (kind + label per outcome), if it places a mark add it to `MARK_OF` / `MARKS`; run `node tycoon-skills/test/anim.js` (fails until the table covers the registry) and `tests/ui_anim.js`.
 - Money carried by a skill step (`money: [[seat, delta]]`) feeds the page's cash mirror through `moneyDelta`; `tests/ui_anim.js` checks displayed cash == engine cash.
 - Recharge steps (P1: `{ k: 'skill', outcome: 'effect', what: 'recharge', n }`, one per regained use) are NOT activations: `plan()` returns `fx: 'ready'`, `quiet: true`, label "Dùng lại được", toast "<skill>: <who> dùng lại được", no target / money; `applyStep` / `unapplyStep` / `recent` ignore them. The page writes the log line for every seat and, for the local player's own skill only, a short toast and a glow on its button; no banner, no sound, no mark.
-- Distance skills (Thần Xúc Xắc, Đi Đường Tắt, Vượt Ngục) are chosen by tapping a lit square. A lit square the player cannot tap (centre outside the viewport, or under a card / button: phone landscape clips the board) gets a button with the same label in `#actions .sk-far` (`skFarSquares`, re-checked while the camera settles); tappable squares get none. The text part of `#actions` lets taps through to the lit square under it (`overHint` in the document click handler).
+- Distance skills (Thần Xúc Xắc, Đi Đường Tắt, Vượt Ngục) are chosen by tapping a lit square. A lit square the player cannot tap (centre outside the viewport, or under a card / button) gets a button with the same label in `#actions .sk-far` (`skFarSquares`, re-checked while the camera settles); tappable squares get none. The text part of `#actions` lets taps through to the lit square under it (`overHint` in the document click handler).
 - A Team skill that needs a living teammate (passive, or `target: 'ally'`) is dimmed on the cards once the teammate is bankrupt (`skNoMate`); Khiên Đồng Đội is not (it still shields its user).
 - Tests: `node tycoon-skills/test/anim.js`, `PLAYWRIGHT_CORE=... node tests/ui_anim.js [PORT] [OUT_DIR]`, `PLAYWRIGHT_CORE=... node tests/ui_sqpick.js [PORT] [OUT_DIR]` (tap-the-square selection, fallback buttons, hint tap-through).
 

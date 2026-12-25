@@ -5,7 +5,7 @@
 //     animation, still an icon + a label, <= 0.7 s), stress run (no DOM / animation leak), other seats' steps, skills-off games run none of this code
 //   - persisted indicators from the real controller path: trap / ward markers on squares (appear when the step plays, stay, vanish on `end`), marks on tokens and
 //     cards (freeze, lock, zen, seal, shield, mirror) with duration tooltips; the toast and every overlay never cover a card or a button, pointer-events: none
-//   - screenshots in the middle of the animation for 6 kinds at 1280x800 and 844x390 (always taken: read them)
+//   - screenshots in the middle of the animation for 6 kinds at 1280x800 and 1920x1080 (always taken: read them)
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/ui_anim.js [PORT] [OUT_DIR]
 // Starts the server itself; needs Google Chrome (channel 'chrome').
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
@@ -64,12 +64,12 @@ const HELPERS = `(() => {
 })()`;
 const OVERLAP = `(() => {
   const rs = [...document.querySelectorAll('#skFx .skfx.sk-toast, #skFx .skfx.sk-banner')].map(n => n.getBoundingClientRect());
-  const obs = [...document.querySelectorAll('button, .pl, .tm-c, .qbtn, .dice-stage, .par-btn')].filter(e => !e.closest('#skFx')).map(e => ({ r: e.getBoundingClientRect(), t: e.className || e.tagName, id: e.id })).filter(o => o.r.width > 0 && o.r.height > 0);
+  const obs = [...document.querySelectorAll('button, .pl, .qbtn, .dice-stage, .par-btn')].filter(e => !e.closest('#skFx')).map(e => ({ r: e.getBoundingClientRect(), t: e.className || e.tagName, id: e.id })).filter(o => o.r.width > 0 && o.r.height > 0);
   const bad = [];
   for (const r of rs) for (const o of obs) if (r.left < o.r.right - 1 && r.right > o.r.left + 1 && r.top < o.r.bottom - 1 && r.bottom > o.r.top + 1) bad.push(String(o.t).slice(0, 30) + '@' + Math.round(o.r.left) + ',' + Math.round(o.r.top) + (o.id ? '#' + o.id : ''));
   return { toasts: document.querySelectorAll('#skFx .sk-toast').length, banners: document.querySelectorAll('#skFx .sk-banner').length, bad };
 })()`;
-const SCR = [[1280, 800, false], [844, 390, true]];
+const SCR = [[1280, 800, false], [1920, 1080, false]];
 
 // ── steps used by the tests: every skill with the outcomes it can produce ──
 const OUTCOMES = id => [
