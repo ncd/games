@@ -2,6 +2,7 @@
 // intent with its `seq` anti-replay and the `go` intent, on the room that serves the three Tycoon games (engines/_tycoon_room.js), driven through onMsg with a fake
 // server context and a virtual clock (no sockets, no real timers). Forged, repeated, stale, wrong-seat, wrong-window and used-up messages are ignored without a trace.
 // usage: node tests/tycoon_skills_room.js
+const SKH = require('../tycoon-skills/skills.js');
 const { makeRng } = require('../balance/rng.js');
 const rooms = { 'tycoon-hex': require('../engines/tycoon-hex.js'), tycoon: require('../engines/tycoon.js'), tycoon2: require('../engines/tycoon2.js') };
 let bad = 0, checks = 0;
@@ -157,7 +158,10 @@ for (const game of Object.keys(rooms)) for (seedK = 0; seedK < SEEDS; seedK++) {
     r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
     const g = r.G('a'), bots = g.seats.map((x, k) => (x && x.type === 'bot' ? g.skills.pl[k].ids.join('+') : null)).filter(Boolean);
     ok(g.botHard === hard && g.skills.pl[0].ids.join('+') === 'tietlo+phongtoa', `${W} (V5a) botHard ${hard}: the human keeps his picks`);
-    ok(bots.length > 0 && (hard ? bots.every(x => x === 'thoikhong+mailo') : !bots.every(x => x === 'thoikhong+mailo')), `${W} (V5a) botHard ${hard}: computer picks ${JSON.stringify(bots)}`);
+    // V5d: Khó computers are drawn at random like Thường ones (no fixed pair), valid and not hidden, and no pair repeats on two Khó seats
+    ok(bots.length > 0 && bots.every(x => { const ids = x.split('+'); return ids.length === 2 && ids[0] !== ids[1] && T.skillPicksOk(ids, 'solo') && !ids.some(SKH.isHidden); }), `${W} (V5d) botHard ${hard}: computer picks are valid, distinct and not hidden ${JSON.stringify(bots)}`);
+    ok(!bots.every(x => x === 'thoikhong+mailo'), `${W} (V5d) botHard ${hard}: no fixed thoikhong+mailo ${JSON.stringify(bots)}`);
+    if (hard) ok(new Set(bots.map(x => x.split('+').sort().join('+'))).size === bots.length, `${W} (V5d) Khó: no identical pair on two computer seats ${JSON.stringify(bots)}`);
   }
 
   // ── restart keeps the cfg; a game without skills drops G.skills ──

@@ -4,7 +4,7 @@
 //        [--loads normal,contention] [--busy 12] [--qos utility] [--timeout 400] [--out file.json] [--skills] [--hardpicks] [--from 1] [--worker file.js]
 // --skills: skills-ON games (freshGame skills: true = 2 random picks per seat, stream 'skillpick'); the output adds the skill use / coverage numbers.
 //   Hard itself uses no skill: the table is mixed through the controller's `plays` (even seats Hard, odd seats the built-in computer, which uses skills by its simple rules), so Hard decides on states with marks / traps / wards.
-// --hardpicks: with --skills, the Hard (even) seats hold the bot's own pair (TycoonStrategicBot.pickSkills('solo')) as in the page with Khó, so Hard decides AND uses skills (V5a / V5b); the odd seats keep the engine's random picks.
+// --hardpicks: with --skills, the Hard (even) seats follow the page with Khó (V5d: a random draw of the engine like the others but never the same pair on two Hard seats; the old fixed thoikhong+mailo only with weights skillPicks), so Hard decides AND uses skills (V5a / V5b); the odd seats keep the engine's random picks.
 // --from <seed>: the games are seeds from .. from + games - 1 (default 1), so a long run can be split into chunks run one after the other (the per-chunk JSONs hold quantiles only, so chunks are reported side by side, not merged).
 // --worker <file>: serve this file as the page's Worker script instead of tycoon-bots/worker.js (a control: a deliberately broken copy; see v9-benchmark-report.md).
 // Contention = --busy CPU-bound `node` loops (default: one per logical CPU) at normal priority, while Chrome (browser, renderer and Worker threads)

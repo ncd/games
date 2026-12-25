@@ -51,7 +51,7 @@ function playAll(client, k, seeds) {
       return r.action;
     };
     const seats = botSeats(T, N);
-    if (SKILLS) seats[me].skills = require('./strategic.js').pickSkills('solo');
+    if (SKILLS) { const ids = require('./strategic.js').pickSkills('solo'); if (ids) seats[me].skills = ids; } // V5d: null = drawn by the engine (random, the default); a fixed pair only with weights skillPicks
     const r = runGame(T, { seed, seats, opts: OPTS, decide, ...(SKILLS ? { plays: (G, s) => s === me } : {}) });
     const c1 = process.cpuUsage(c0);
     out.wins.push(r.winner === me ? 1 : 0);

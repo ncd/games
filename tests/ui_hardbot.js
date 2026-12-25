@@ -28,7 +28,9 @@ async function game(b, page, mode, team) {
     for (const [name, page] of [['hex', '/tycoon-hex/']]) for (const team of [false, true]) {
       const { ctx, p, errs } = await game(b, page, 'hard', team), W = `[${name} ${team ? 'team' : 'solo'}]`;
       const picks = await p.evaluate(`G.seats.map((x, k) => x ? { type: x.type, ids: G.skills.pl[k].ids } : null).filter(Boolean)`);
-      ok(picks.length === 4 && picks.every(x => x.type === 'bot' && x.ids.length === 2 && x.ids.includes('thoikhong') && x.ids.includes('mailo')), `${W} Khó: every computer seat holds thoikhong + mailo: ${JSON.stringify(picks.map(x => x.ids))}`);
+      const valid = await p.evaluate(`G.seats.map((x, k) => x ? G.skills.pl[k].ids : null).filter(Boolean).every(ids => ids.length === 2 && ids[0] !== ids[1] && TycoonHexEngine.skillPicksOk(ids, G.mode === 'team' ? 'team' : 'solo') && !ids.some(id => TycoonSkills.isHidden(id)))`);
+      ok(picks.length === 4 && picks.every(x => x.type === 'bot') && valid, `${W} Khó (V5d): every computer seat holds 2 distinct valid, non-hidden skills: ${JSON.stringify(picks.map(x => x.ids))}`);
+      ok(new Set(picks.map(x => x.ids.slice().sort().join('+'))).size === picks.length, `${W} Khó (V5d): no identical pair on two Hard seats`);
       ok(await p.evaluate('G.botHard === true'), `${W} G.botHard is on`);
       let uses = [], t0 = Date.now();
       // the game runs in real time and the page's picks / dice are not seeded: wait for the first Hard use (or round 12) with a generous budget instead of a fixed 150 s that a loaded machine does not reach
@@ -40,7 +42,7 @@ async function game(b, page, mode, team) {
     }
     { const { ctx, p, errs } = await game(b, '/tycoon-hex/', 'normal', false);
       const picks = await p.evaluate(`G.seats.map((x, k) => x ? G.skills.pl[k].ids.join('+') : null).filter(Boolean)`);
-      ok(!(picks.length === 4 && picks.every(x => x === 'thoikhong+mailo')), `[hex normal] Thường computers keep random picks: ${JSON.stringify(picks)}`);
+      ok(picks.length === 4 && picks.every(x => x.split('+').length === 2), `[hex normal] Thường computers hold 2 random picks each: ${JSON.stringify(picks)}`);
       await wait(p, 4000); ok(errs.length === 0, '[hex normal] no page errors'); await ctx.close(); }
   } finally { await b.close(); sv.kill(); }
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);

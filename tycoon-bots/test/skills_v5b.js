@@ -113,18 +113,37 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
   { const off = S.make(T, { weights: { skills: false } }), G = mk(T, [['cankhon', 'hoancot'], ['dinhthan', 'hoancot'], NONE]); const a = off(G, 0, T.legalActions(G, 0)); ok(!a || a.t !== 'skill', `${W} skills:false never uses a skill`); }
 }
 
-// picks stay valid in both modes (the hidden skills never appear); Team: documented complementary pair
-for (const mode of ['solo', 'team']) {
-  const p = S.pickSkills(mode), v = SKM.validatePicks(SKM.REGISTRY, p, { mode });
-  ok(Array.isArray(p) && v.ok, `pickSkills(${mode}) is a valid pair: ${JSON.stringify(p)}`);
-  ok(!p.some(id => SKM.isHidden(id)), `pickSkills(${mode}) has no hidden skill`);
+// V5d: a Hard seat draws its picks at random like a normal computer (engine stream 'skillpick', seat flag skillsDistinct), no pair repeated on two Hard seats;
+// pickSkills itself only returns a pair when the weights force one (the Lab option skillPicks)
+eq(S.pickSkills('solo'), null, 'pickSkills default: the engine draws'); eq(S.pickSkills('team'), null, 'pickSkills team default: the engine draws');
+eq(S.pickSkills('solo', { skillPicks: 'thoikhong,mailo' }), ['thoikhong', 'mailo'], 'skillPicks forces the V5a pair (Lab)');
+{
+  const draw = (T, mode, seed) => { T.setRng(makeRng('v5d/' + seed));
+    const seats = Array.from({ length: T.NS }, (_, k) => (k < 4 ? { type: 'bot', name: 'P' + k, char: null, skillsDistinct: true } : null));
+    const G = T.freshGame(seats, 25, 'base', Object.assign({ skills: true, noEv: true }, mode === 'team' ? { mode: 'team' } : {}));
+    return G.skills.pl.slice(0, 4).map(p => p.ids.slice()); };
+  for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) for (const mode of ['solo', 'team']) {
+    const seen = new Set(); let dup = 0, sawTeam = false;
+    for (let seed = 1; seed <= 60; seed++) {
+      const a = draw(T, mode, seed), b = draw(T, mode, seed);
+      eq(a, b, `[${name}/${mode}] seed ${seed}: the Hard draw is deterministic`);
+      for (const p of a) {
+        ok(SKM.validatePicks(SKM.REGISTRY, p, { mode }).ok && p[0] !== p[1], `[${name}/${mode}] a Hard pair is valid and distinct: ${JSON.stringify(p)}`);
+        ok(!p.some(id => SKM.isHidden(id)), `[${name}/${mode}] a Hard pair has no hidden skill: ${JSON.stringify(p)}`);
+        if (p.some(id => (SKM.REGISTRY.list.find(d => d.id === id) || {}).teamOnly)) sawTeam = true;
+        seen.add(p.slice().sort().join('+'));
+      }
+      if (new Set(a.map(p => p.slice().sort().join('+'))).size !== a.length) dup++;
+    }
+    ok(seen.size > 20, `[${name}/${mode}] the picks vary across seeds (${seen.size} different pairs in 60 tables)`);
+    ok(dup === 0, `[${name}/${mode}] no identical pair on two Hard seats of a table (${dup} of 60 tables repeat)`);
+    ok(mode === 'team' ? sawTeam : !sawTeam, `[${name}/${mode}] team skills only in team mode (seen: ${sawTeam})`);
+  }
 }
-eq(S.pickSkills('solo'), ['thoikhong', 'mailo'], 'pickSkills solo');
-ok(S.pickSkills('team').includes('thoikhong'), 'pickSkills team keeps the personal engine');
 eq(S.pickSkills('solo', { skillPicks: 'thoikhong,tamhuu' }), null, 'a team-only skill is refused in Solo (falls back to the engine draw)');
 eq(S.pickSkills('team', { skillPicksTeam: 'thoikhong,tamhuu' }), ['thoikhong', 'tamhuu'], 'a team pair is accepted in Team Mode');
 eq(S.pickSkills('team', { skillPicksTeam: '', skillPicks: '' }), null, 'empty = engine draw');
-eq(S.pickSkills('team', { skillPicksTeam: '' }), ['thoikhong', 'mailo'], 'an empty team pick uses the Solo pick');
+eq(S.pickSkills('team', { skillPicksTeam: '', skillPicks: 'thoikhong,mailo' }), ['thoikhong', 'mailo'], 'an empty team pick uses the Solo pick');
 { const hid = SKM.HIDDEN_SKILLS[0]; ok(!!hid && SKM.isHidden(hid), 'the registry has a hidden skill (HIDDEN_SKILLS)'); eq(S.pickSkills('solo', { skillPicks: hid + ',mailo' }), null, 'a hidden skill is never picked (isHidden of the registry)'); eq(S.pickSkills('team', { skillPicksTeam: 'thoikhong,tamhuu' }), ['thoikhong', 'tamhuu'], 'the rest stays valid'); }
 
 // full games with Hard on every seat: finish, no refused action, same seed same game, the V5b skills are used

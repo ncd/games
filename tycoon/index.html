@@ -5704,8 +5704,9 @@ function newLocalGame() {
   seats.forEach((x, k) => { if (!x || x.type !== 'human') return; if (!x.char || used.has(x.char)) x.char = CHARS.map(c => c.id).find(id => !used.has(id)); used.add(x.char); });
   gaSrc = seats.map((x, k) => !x ? null : x.type !== 'human' ? 'bot' : (Array.isArray(setupPicks[k]) && setupPicks[k].length === 2 ? 'lobby' : 'random')); // analytics only
   if (skillsMode === 'on' && SK_ON) seats.forEach((x, k) => { if (x && x.type === 'human') x.skills = localPicks(k, teamMode === 'on' ? 'team' : 'solo'); }); // người chọn (hoặc ngẫu nhiên); máy để engine chia
-  // Khó (V5a): máy chơi Khó chọn cặp kỹ năng mạnh của bot (TycoonStrategicBot.pickSkills); máy Thường vẫn được engine chia ngẫu nhiên
-  if (skillsMode === 'on' && SK_ON && botMode === 'hard' && typeof TycoonStrategicBot !== 'undefined') { const ids = TycoonStrategicBot.pickSkills(teamMode === 'on' ? 'team' : 'solo'); if (ids) seats.forEach(x => { if (x && x.type === 'bot') x.skills = ids.slice(); }); }
+  // Khó (V5d): máy Khó cũng được engine chia ngẫu nhiên như máy Thường (cùng luồng 'skillpick' có seed), chỉ thêm skillsDistinct: hai máy Khó không trùng cặp.
+  // TycoonStrategicBot.pickSkills chỉ trả cặp cố định khi weights ép (skillPicks, tuỳ chọn của Lab)
+  if (skillsMode === 'on' && SK_ON && botMode === 'hard') { const ids = typeof TycoonStrategicBot !== 'undefined' ? TycoonStrategicBot.pickSkills(teamMode === 'on' ? 'team' : 'solo') : null; seats.forEach(x => { if (x && x.type === 'bot') { if (ids) x.skills = ids.slice(); else x.skillsDistinct = true; } }); }
   G = freshGame(seats, roundsOf(gameLen), cashMode);
   ctl.setG(G);
   statusEv = '';

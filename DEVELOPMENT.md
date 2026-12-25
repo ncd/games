@@ -319,6 +319,10 @@ Lighthouse-style manual checklist (Chrome DevTools, Application panel; do not ad
   mortgage before sale, repays only with spare cash, bid cap). Measure a change with the Balance Lab (`npm run balance:bots`). To
   compare two variants of the bot directly, run both with the same `--seed --games` and diff the new seat's wins game by game (both
   mixed tables share the table setup): that interval is 3-5 times tighter than the difference of the two lifts.
+- Hard skill picks (V5d): with skills on, a Hard ('Khó') computer draws its 2 skills at random like a Thường one (engine stream `skillpick`, seeded; hidden skills
+  excluded, team skills only in Team Mode). Seats flagged `seats[s].skillsDistinct` (set by `newLocalGame`, `engines/_tycoon_room.js`, `balance/simulate.js` for policies
+  with `picks`) never get the same pair as another flagged seat (up to 5 redraws). The old fixed pair is a Lab option: weight `skillPicks` / `skillPicksTeam`
+  of the strategic policy (`''` = random, the default; `'thoikhong,mailo'` = the V5a pair); `TycoonStrategicBot.pickSkills` returns null when random.
 - Hard in a Web Worker (V9): `createController` takes an optional `decideAsync(G, s, legal)` -> Promise<action | null> next to the unchanged
   synchronous `decide`; it wins when both are given. The controller applies the answer only if the game is still at the same `G.seq`, turn and
   controller (a late answer is dropped, `stop()` drops pending ones); a rejection or null = the built-in computer. `tycoon-bots/worker.js` runs

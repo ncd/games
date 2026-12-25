@@ -145,4 +145,5 @@ function mixesBuiltin(T, policy) {
   return decides(T, policy.base) !== decides(T, policy.alt);
 }
 
-module.exports = { register, usesSkills, seatPicks, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };
+const hasPicks = spec => !!spec && !!REGISTRY.get(parseSpec(spec).name).picks; // a policy that owns its lobby picks (strategic = Hard): its seats are flagged skillsDistinct when the engine draws them
+module.exports = { register, usesSkills, seatPicks, hasPicks, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };

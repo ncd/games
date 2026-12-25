@@ -166,8 +166,9 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         const skillsOn = !!G.skillsOn && !!T.SKILLS, fresh = Object.assign({}, f, skillsOn ? { skills: { picks: 'random' } } : {});
         delete G.skills; delete G.roll;
         const cleanPicks = seats => { for (const x of seats) if (x && x.skills && !T.skillPicksOk(x.skills, f.mode)) delete x.skills; return seats; };
-        // V5a: a computer seat of a Khó table picks the strong pair of the bot (pickSkills); a Thường computer is drawn by the engine (computers have no lobby picks of their own)
-        const botPicks = seats => { const ids = skillsOn && G.botHard ? Strategic.pickSkills(f.mode) : null; for (const x of seats) if (x && x.type === 'bot') { if (ids) x.skills = ids.slice(); else delete x.skills; } return seats; };
+        // V5d: a computer seat is drawn by the engine from the seeded 'skillpick' stream (computers have no lobby picks of their own); on a Khó table it is flagged skillsDistinct
+        // (no identical pair on two Khó seats). Strategic.pickSkills(mode) is only non-null when the weights force a fixed pair (skillPicks, the Lab option; V5a pair)
+        const botPicks = seats => { const hard = skillsOn && G.botHard, ids = hard ? Strategic.pickSkills(f.mode) : null; for (const x of seats) if (x && x.type === 'bot') { delete x.skillsDistinct; if (ids) x.skills = ids.slice(); else { delete x.skills; if (hard) x.skillsDistinct = true; } } return seats; };
         if (restart) {
           Object.assign(G, T.freshGame(botPicks(cleanPicks(G.seats)), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         } else {

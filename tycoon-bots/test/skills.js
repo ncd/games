@@ -65,7 +65,8 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
   { const off = S.make(T, { weights: { skills: false } }), G = mk(T, [['hoathach', 'thoikhong'], NONE, NONE]); G.pl[0].cash = 300; const a = off(G, 0, T.legalActions(G, 0)); ok(!a || a.t !== 'skill', `${W} skills:false never uses a skill`); }
   // an action the bot returns is always one of the legal actions
   // picks
-  eq(S.pickSkills('solo'), ['thoikhong', 'mailo'], 'pickSkills solo'); eq(S.pickSkills('team'), ['thoikhong', 'mailo'], 'pickSkills team'); eq(S.pickSkills('solo', { skillPicks: '' }), null, 'pickSkills empty = random');
+  eq(S.pickSkills('solo'), null, 'pickSkills default (V5d) = random draw by the engine'); eq(S.pickSkills('team'), null, 'pickSkills team default = random');
+  eq(S.pickSkills('solo', { skillPicks: 'thoikhong,mailo' }), ['thoikhong', 'mailo'], 'pickSkills forced pair (Lab option skillPicks)'); eq(S.pickSkills('team', { skillPicks: 'thoikhong,mailo' }), ['thoikhong', 'mailo'], 'pickSkills forced pair in Team'); eq(S.pickSkills('solo', { skillPicks: '' }), null, 'pickSkills empty = random');
   eq(S.pickSkills('solo', { skillPicks: 'thoikhong,nosuch' }), null, 'pickSkills unknown id rejected');
 }
 // full games with Hard on every seat, skills on: finish, no refused action, same seed same game, skills are used

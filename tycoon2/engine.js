@@ -612,7 +612,7 @@ const TAX_POS = ALL.find(i => SQ[i].t === 'tax');
 // freshGame(…, { skills }): falsy = off (the default: no new key on G, nothing is drawn, no step). true or { picks: 'random' | 'none' } = on:
 // G.skills = TycoonSkills.newState(…) and G.skillsOn = true. The picks of a seat are seats[s].skills = [idA, idB] (validated, throws on a bad pick),
 // null / [] = this seat has no skills, undefined = follow `picks`: 'random' (default) takes 2 different skills of the mode's pool with one
-// shuffle of the dedicated random stream 'skillpick' per seat that needs it (seat order), 'none' gives nobody any. Empty seats get null.
+// shuffle of the dedicated random stream 'skillpick' per seat that needs it (seat order; a seat with skillsDistinct (Hard computer, V5d) redraws up to 5 times to avoid a pair another such seat holds), 'none' gives nobody any. Empty seats get null.
 function initSkills(G, seats, spec) {
   if (!SK || !REG) throw new Error('freshGame: skills requested but TycoonSkills (tycoon-skills/skills.js) is not loaded');
   const o = spec === true ? {} : spec;
@@ -620,7 +620,7 @@ function initSkills(G, seats, spec) {
   for (const k of Object.keys(o)) if (k !== 'picks') throw new Error('freshGame: unknown opts.skills key ' + k);
   const how = o.picks === undefined ? 'random' : o.picks;
   if (how !== 'random' && how !== 'none') throw new Error("freshGame: opts.skills.picks must be 'random' or 'none'");
-  const pool = SK.pool(REG, G.mode);
+  const pool = SK.pool(REG, G.mode), drawnHard = new Set();
   const picks = Array.from({ length: NS }, (_, s) => {
     const x = seats[s];
     if (!x) return null;
@@ -631,8 +631,13 @@ function initSkills(G, seats, spec) {
       return x.skills.slice();
     }
     if (how === 'none') return null;
-    const a = shuffled(pool.length, 'skillpick');
-    return [pool[a[0]], pool[a[1]]];
+    let a = shuffled(pool.length, 'skillpick'), pair = [pool[a[0]], pool[a[1]]];
+    if (x.skillsDistinct) { // V5d: a Hard seat draws like a normal computer, but never the same pair as another such seat (up to 5 redraws of the same stream)
+      const key = p => p.slice().sort().join('+');
+      for (let t = 0; t < 5 && drawnHard.has(key(pair)); t++) { a = shuffled(pool.length, 'skillpick'); pair = [pool[a[0]], pool[a[1]]]; }
+      drawnHard.add(key(pair));
+    }
+    return pair;
   });
   G.skills = SK.newState(REG, { mode: G.mode, v0: startCapital(G), picks, round: G.round });
   G.skillsOn = true;

@@ -122,7 +122,7 @@ function playOne(T, cfg, index) {
   let refused = 0;
   const sk = skillsOn(cfg) ? {} : null; // skill telemetry of this game (B0): seat -> skill id -> kind -> { n, value }; a game without skills collects nothing
   const seats = botSeats(T, n, cfg.chars);
-  if (seatSpecs && skillsOn(cfg)) Policies.seatPicks(seatSpecs, cfg.opts && cfg.opts.mode).forEach((ids, s) => { if (ids && seats[s]) seats[s].skills = ids; }); // V5a: a Hard seat picks its 2 skills (the others are drawn by the engine)
+  if (seatSpecs && skillsOn(cfg)) Policies.seatPicks(seatSpecs, cfg.opts && cfg.opts.mode).forEach((ids, s) => { if (!seats[s]) return; if (ids) seats[s].skills = ids; else if (Policies.hasPicks(seatSpecs[s])) seats[s].skillsDistinct = true; }); // V5a / V5d: a Hard seat with a forced pair (skillPicks) holds it, otherwise it is drawn by the engine like the others but never the pair of another Hard seat
   const r = runGame(T, { seed, seats, maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
     decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, plays: seatSpecs && skillsOn(cfg) ? Policies.makePlays(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
     onMetric: sk ? e => { const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; } : null });

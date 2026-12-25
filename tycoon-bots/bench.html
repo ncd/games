@@ -64,7 +64,7 @@ async function game(seed, n, mode) {
   try {
     ctl = T.createController(hooks);
     const seats = Array.from({ length: T.NS }, (_, k) => (k < n ? { type: 'bot', name: 'B' + k, char: null } : null));
-    if (CFG.skills && CFG.hardpicks) seats.forEach((x, k) => { if (x && k % 2 === 0) x.skills = TycoonStrategicBot.pickSkills('solo').slice(); }); // Hard seats hold the bot's pair (as the page does for Khó)
+    if (CFG.skills && CFG.hardpicks) seats.forEach((x, k) => { if (x && k % 2 === 0) { const ids = TycoonStrategicBot.pickSkills('solo'); if (ids) x.skills = ids.slice(); else x.skillsDistinct = true; } }); // Hard seats: the forced pair when the weights set one, else the engine's random draw without a repeated pair (as the page does for Khó)
     G = T.freshGame(seats, 25, 'luck', CFG.skills ? Object.assign({ skills: true }, OPTS) : OPTS); // skills: true = random picks (stream 'skillpick')
     ctl.setG(G); ctl.commit({ type: 'start', steps: T.startSteps(G) });
     let guard = 0;
