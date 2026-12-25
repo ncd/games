@@ -61,7 +61,7 @@
     songlong:  E('shield',        { use: 'Dựng khiên' }),
     dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
     tamhuu:    E('swap',          { use: (st, o) => 'Nhảy tới ' + obj(o, st.on) }),
-    dieukhien: E('mark-on-token', { use: 'Điều khiển', effect: 'Máy tung giúp', end: 'Hết điều khiển' }), // ENG-7 Điều Khiển (27): minimal entry; the padlock on the power bar and the banner are a UI task
+    dieukhien: E('mark-on-token', { use: 'Điều khiển', effect: (st, o) => 'Server tung thay ' + obj(o, st.s), end: 'Hết điều khiển' }), // ENG-7 / UI-DK Điều Khiển (27): `use` puts the public mark `ctrl`, each `server-roll` effect is one controlled throw, `end` (why: turn | bankrupt) takes the mark off
   };
   // Sưu Tầm Sinh Lời (P5): what 'group' = first full group, 'again' = a full group won back, 'partial' = one city short; n = group index (o.group(n) names it when given)
   const groupName = (st, o) => (typeof st.gname === 'string' && st.gname ? st.gname : Number.isInteger(st.n) && o && o.group ? o.group(st.n) : '');
@@ -173,13 +173,15 @@
         case 'nhatban': case 'thienhang': P.fx = 'money'; P.tone = 'good'; break; // bank bonus (start / partial / again / group / bonus): money-in chime
         default: P.fx = P.money.length ? 'money' : 'note'; P.tone = 'good';
       }
+      if (id === 'dieukhien' && what === 'server-roll') { P.fx = 'ctrlroll'; P.soft = true; P.tone = 'bad'; P.target = st.s; P.actor = Number.isInteger(st.by) ? st.by : null; P.money = []; P.left = Number.isInteger(st.left) ? st.left : null; } // UI-DK: one controlled throw: a quiet line + a padlock pulse on the dice, no banner
       if (id === 'mailo' || id === 'dongsinh') { const neg = P.money.find(e => e[1] < 0), pos = P.money.find(e => e[1] > 0); if (neg) P.actor = neg[0]; if (pos) P.target = pos[0]; }
       if (id === 'dongsinh' && P.money.length) P.fx = 'flow';
     } else if (out === 'end') {
-      if (what === 'trap' || what === 'ward' || what === 'hot') P.fx = 'dissolve';
+      if (id === 'dieukhien' && what === 'ctrl') { P.fx = 'unmark'; P.soft = true; P.tone = 'info'; P.target = Number.isInteger(st.s) ? st.s : null; } // the mark is off: a quiet line, the badge goes
+      else if (what === 'trap' || what === 'ward' || what === 'hot') P.fx = 'dissolve';
       else if (what === 'seal' || what === 'zen' || what === 'lock' || what === 'freeze') P.fx = 'unmark';
       else P.fx = 'note';
-      P.target = P.actor;
+      if (!(id === 'dieukhien' && what === 'ctrl')) P.target = P.actor;
     }
     if (id === 'hoanno') hoannoPlan(P, st);
     P.label = known ? TABLE[id].label(st, o) : generic(st, o);
@@ -267,6 +269,7 @@
       if (P.wasted) return `${nm} của ${subj(o, st.s)}: không có tác dụng`;
       if (st.blocked === 'shield') return `${nm} của ${subj(o, st.s)} bị khiên của ${obj(o, st.on)} chặn`;
       if (st.reflected || st.blocked === 'mirror') return `${nm} của ${subj(o, st.s)} bị ${obj(o, st.on)} phản lại`;
+      if (P.id === 'dieukhien') { const k = Number.isInteger(st.left) && st.left > 0 ? st.left : par('dieukhien', 'turns', 1); return `${subj(o, st.s)} Điều Khiển ${obj(o, st.on)}: ${k > 1 ? k + ' lượt tung kế tiếp' : 'lượt tung kế tiếp'} do server tung`; } // UI-DK: the user's line
       const dur = USE_DUR(P.id); // moment 1 of the life-cycle: say how long the mark lasts
       const act = P.kind === 'mark-on-token' || P.kind === 'attack-card' || P.kind === 'steal' ? ` lên ${obj(o, st.on)}` : P.fx === 'place' && P.square !== null ? ' lên ' + (o && o.sq ? o.sq(P.square) : 'một ô') : '';
       return `${subj(o, st.s)} dùng ${nm}${act}${P.money.some(e => e[1] > 0) ? ': ' + P.label : dur ? ' (' + dur + ')' : ''}`;
@@ -314,6 +317,7 @@
           if (st.what === 'resume') return `${nm}: lãi của ${subj(o, st.s)} chạy lại`;
           if (st.what === 'clear') return `${nm}: ${subj(o, st.s)} đã trả hết nợ hoãn`;
         } break;
+        case 'dieukhien': if (st.what === 'server-roll') return `Server tung thay ${obj(o, st.s)}` + (Number.isInteger(st.left) && st.left > 1 ? ` (còn ${st.left} lượt tung)` : ''); break;
         case 'mailo': return `${nm}: ${subj(o, st.s)} trả ${obj(o, st.by)} ${money(gain(st))} phí qua đường`;
       }
     }
@@ -321,7 +325,7 @@
     if (P.outcome === 'end' && END_LINE[st.what]) return `${nm}: ${subj(o, st.s)} ${END_LINE[st.what]}${st.why === 'lap' ? ' (qua Xuất phát)' : ''}`; // moment 3
     return P.label === nm ? nm : `${nm}: ${P.label}`;
   }
-  const END_LINE = { freeze: 'hết bị đóng băng', lock: 'hết bị khóa đầu tư', seal: 'hết bị khóa kỹ năng', zen: 'hết tàng hình', shield: 'hết khiên', mirror: 'hết gương', fullSale: 'hết bán đúng giá', rentUp: 'hết tăng thuê', salaryCut: 'hết bị cắt lương' };
+  const END_LINE = { freeze: 'hết bị đóng băng', lock: 'hết bị khóa đầu tư', seal: 'hết bị khóa kỹ năng', ctrl: 'hết bị điều khiển', zen: 'hết tàng hình', shield: 'hết khiên', mirror: 'hết gương', fullSale: 'hết bán đúng giá', rentUp: 'hết tăng thuê', salaryCut: 'hết bị cắt lương' };
   // how long a freshly placed mark lasts (a param of the skill): used in the "applied" line
   function USE_DUR(id) {
     if (id === 'dinhthan' || id === 'phongtoa') { const k = par(id, 'turns', 0); return k ? `${k} lượt` : ''; }
@@ -358,10 +362,11 @@
     mirror:    Object.freeze({ skill: 'cankhon', glyph: '◈', text: 'GƯƠNG', tip: 'bật ngược đòn tấn công đơn kế tiếp', until: 'khi phản một đòn' }),
     rentUp:    Object.freeze({ skill: 'tauhoa', glyph: '▲', text: '×' + num(par('tauhoa', 'rentMult', 1.2)), tip: 'Lần trả thuê kế tiếp bị tăng', until: 'sau lần trả thuê kế tiếp' }),
     fullSale:  Object.freeze({ skill: 'hoancot', glyph: '$', text: '100%', tip: 'đất bán trong khoản nợ này được 100% vốn', until: 'hết khoản nợ này' }),
+    ctrl:      Object.freeze({ skill: 'dieukhien', glyph: '🔒', text: 'ĐIỀU KHIỂN', tip: 'lực tung bị khóa: máy tung ngẫu nhiên thay trong các lượt tung được ghi', until: 'hết số lượt tung bị điều khiển' }),
     salaryCut: Object.freeze({ skill: 'tietlo', glyph: '✂', text: 'LƯƠNG', tip: 'Lương Xuất phát kế tiếp bị cắt', until: 'sau lần nhận lương kế tiếp' }),
   });
   const SQUARE_KINDS = Object.freeze({ trap: { skill: 'diavong', glyph: '⚠', text: 'BẪY' }, ward: { skill: 'cuucung', glyph: '♨', text: 'NÓNG' } });
-  const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
+  const MARK_OF = Object.freeze({ phongtoa: 'lock', dinhthan: 'freeze', phongan: 'seal', dieukhien: 'ctrl', tauhoa: 'rentUp', tietlo: 'salaryCut' }); // placed on the target (or the attacker when reflected)
 
   const emptyView = () => ({ marks: [], traps: {}, wards: {} });
   // the live view of a state: marks of every seat, traps and wards that can still act. o.live(kind, i, entry) -> bool decides stale entries (the page passes the engine's squareEffectOf)
@@ -477,6 +482,7 @@
       const P = S && S.pl && S.pl[seat], f = P && P.fx.find(x => x.id === m.id);
       if (!f) return { n: null, unit: '' };
       if (m.id === 'freeze' || m.id === 'lock' || m.id === 'zen') { const last = f.last === undefined ? f.turn : f.last; return { n: Math.max(1, last - P.turns + (P.turns >= f.turn ? 1 : 0)), unit: 'lượt' }; }
+      if (m.id === 'ctrl') return { n: Math.max(1, Number.isInteger(f.left) ? f.left : 1), unit: 'lượt' };   // Điều Khiển: throwing turns still to cover (the engine's `left`)
       if (m.id === 'seal') return { n: Math.max(1, f.untilRound - S.round), unit: 'vòng' };
     } catch (e) { /* no state: no number */ }
     return { n: null, unit: '' };

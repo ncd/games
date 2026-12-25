@@ -442,6 +442,8 @@
   {
     const a = skill('dieukhien', 'Chủ động: ở lượt tung kế tiếp của đối thủ, máy tung xúc xắc ngẫu nhiên thay họ (họ không chọn được lực tung). Dùng xong, vài vòng sau mới dùng lại được.');
     a('use', 'Điều khiển một đối thủ', 'Chạm kỹ năng rồi thẻ đối thủ: thẻ họ có dấu Điều Khiển.', 'use', { expect: { id: 'dieukhien', outcome: 'use' } });
+    a('watch', 'Xem server tung thay', 'Tới lượt đối thủ: ổ khóa hiện cạnh xúc xắc, server tung thay họ; tung xong dấu Điều Khiển biến mất.', 'run', {
+      fragile: true, run: [h => h.use('dieukhien'), endMe, aim(freeCity, 2, 3, keepFree), toMe], expect: [{ id: 'dieukhien', outcome: 'use' }, { id: 'dieukhien', outcome: 'effect', what: 'server-roll', times: 1 }, { id: 'dieukhien', outcome: 'end', what: 'ctrl' }] });
     a('mirror', 'Bị Phản Đòn', 'Đối thủ có gương: bạn bị điều khiển thay (từ lượt tung kế tiếp của bạn).', 'use', { setup: h => h.mirror(h.P), expect: { id: 'dieukhien', outcome: 'use', reflected: true } });
     a('shield', 'Bị khiên chặn', 'Đối thủ có khiên: không điều khiển được.', 'use', { setup: h => h.shield(h.P), expect: { id: 'dieukhien', outcome: 'use', blocked: 'shield' } });
     a('jailed-foe-poor', 'Đối thủ nghèo ở Côn Đảo', 'Đối thủ ở Côn Đảo mà hết tiền (không nhiều hơn phí ra đảo) thì được bảo vệ: không có nút.', 'limit', { setup: h => { for (const f of h.foes) { h.jail(f); h.cash(f, 0); } }, why: MS.idle });

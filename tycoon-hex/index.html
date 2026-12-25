@@ -164,6 +164,16 @@ a.set-btn { text-decoration: none; }
 .power-arc .shine { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 2.5; stroke-linecap: round; }
 .power-arc .spark { fill: #fffbe0; filter: drop-shadow(0 0 4px #ffe066); }
 .power-arc .num { font: 900 15px 'Baloo 2', system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #3a2614; stroke-width: 3.5; }
+.dice-stage.ctrl .power-arc { opacity: 1; }
+.dice-stage.ctrl .power-arc path { filter: grayscale(1) brightness(.7); }
+.power-arc .plock { font-size: 30px; dominant-baseline: central; }
+.roll-lbl { position: relative; }
+.roll-lock { display: none; position: absolute; right: -4px; top: -4px; width: calc(var(--s) * .7); height: calc(var(--s) * .7); border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: calc(var(--s) * .42); text-shadow: none; background: #26323f; border: 2px solid #ffd27a; line-height: 1; }
+.dice.ctrl .roll-lock { display: flex; }
+.ctrl-lbl { position: absolute; left: 50%; bottom: calc(100% + var(--s) * 1.25); transform: translateX(-50%); z-index: 4; white-space: nowrap; pointer-events: none; padding: 3px 12px; border-radius: 999px; background: rgba(38,50,63,.94); border: 2px solid #ffd27a; color: #fff; font: 800 calc(var(--s) * .34) 'Baloo 2', system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.ctrl-lbl[hidden] { display: none; }
+.dice-stage.ctrl-pulse::after { content: '🔒'; position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%); font-size: calc(var(--s) * 1.5); pointer-events: none; z-index: 5; animation: ctrlpulse .8s ease-out both; }
+@keyframes ctrlpulse { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; } 70% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -60%) scale(1); opacity: 0; } }
 .dice { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Lẻ (trái) / Chẵn (phải): nút tròn xanh ngọc bóng trên đế gỗ, thẻ đếm số lượt còn lại phía trên */
 .par-side { position: absolute; bottom: calc(var(--s) * .65); display: flex; flex-direction: column; align-items: center; }
@@ -549,6 +559,7 @@ a.set-btn { text-decoration: none; }
 .sk-sqm-t, .sk-bd-t { font: 800 9px system-ui, sans-serif; fill: #fff; dominant-baseline: central; pointer-events: none; }
 .sk-sqlayer, .sk-tm { pointer-events: none; }
 /* Tàng Hình: quầng mờ lấp lánh quanh quân (nét chấm, khác vòng lượt liền của trang); thân quân mờ đi */
+.sk-aura-ctrl { opacity: .95; }
 .sk-aura-zen .zen-o { animation: skshimmer 2.4s ease-in-out infinite; } .sk-aura-zen .zen-i { animation: skshimmer 2.4s ease-in-out -1.2s infinite; }
 .token.sk-ghost .tbody { opacity: .55; }
 @keyframes skshimmer { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
@@ -846,7 +857,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
   <div class="mid" id="mid">
     <div class="afk-cd" id="afkCd" hidden></div>
     <div class="dice-stage" id="diceStage">
-      <button class="dice" id="dice" aria-label="Tung xúc xắc"><div class="cubes"><div class="die"></div><div class="die"></div></div><span class="roll-lbl">ĐỔ</span></button>
+      <button class="dice" id="dice" aria-label="Tung xúc xắc"><div class="cubes"><div class="die"></div><div class="die"></div></div><span class="roll-lbl">ĐỔ<i class="roll-lock" aria-hidden="true">🔒</i></span></button>
       <svg class="power-arc" id="powerArc" viewBox="0 0 200 95" aria-hidden="true">
         <defs><linearGradient id="powerGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fd62f"/><stop offset=".55" stop-color="#e3f04a"/><stop offset="1" stop-color="#fff07a"/></linearGradient></defs>
         <path class="rim" d="M14 88 A 86 80 0 0 1 186 88"/>
@@ -854,8 +865,10 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
         <path class="fill" id="powerFill" d="M14 88 A 86 80 0 0 1 186 88" pathLength="100" stroke-dasharray="0 200" style="display:none"/>
         <path class="seg" d="M14 88 A 86 80 0 0 1 186 88" pathLength="100"/>
         <path class="shine" d="M22 82 A 78 72 0 0 1 178 82"/>
+        <text id="powerLock" class="plock" x="100" y="62" text-anchor="middle" style="display:none" aria-hidden="true">🔒</text>
         <g id="powerSpark" style="display:none"><path class="spark" d="M0 -11 L2.6 -2.6 L11 0 L2.6 2.6 L0 11 L-2.6 2.6 L-11 0 L-2.6 -2.6 Z"/><text class="num" id="powerVal" y="-20">2</text></g>
       </svg>
+      <div class="ctrl-lbl" id="ctrlLbl" role="status" hidden>🔒 Server tung giúp lượt này</div>
       <div class="par-side l" id="parL"></div><div class="par-side r" id="parR"></div>
     </div>
   </div>
@@ -4227,12 +4240,19 @@ document.addEventListener('visibilitychange', () => {
   // tab vừa hiện lại: trình duyệt hãm bộ đếm giờ lúc ẩn tab nên lượt máy có thể còn treo → cho máy đi tiếp ngay
   if (!net.on && G && G.phase === 'play' && !busy() && seatAuto(G.turn)) drive(null);
 });
+// Điều Khiển (skill 27): it is MY roll and the `ctrl` mark is armed on the seat that throws now = the server throws a plain random pair, so the hold-for-power gesture does nothing
+function ctrlLocked() {
+  try { return !!G && canRoll() && !!G.skills && G.skills.pl[G.turn].fx.some(f => f.id === 'ctrl' && f.armed === true); } catch (e) { return false; }
+}
 const canRoll = () => G.phase === 'play' && canAct(G.turn) && (G.step === 'roll' || G.step === 'jail') && !busy() && !pending;
 function renderDice() {
   const dice = $('dice');
   dice.style.setProperty('--c', G.phase === 'play' && G.seats[G.turn] ? col(G.turn).main : '#ccd');
   dice.disabled = !canRoll();
   $('diceStage').classList.toggle('ready', canRoll());
+  const lk = ctrlLocked();   // Điều Khiển: the server throws for me this turn, the power gesture is off
+  dice.classList.toggle('ctrl', lk); $('diceStage').classList.toggle('ctrl', lk); $('ctrlLbl').hidden = !lk; $('powerLock').style.display = lk ? '' : 'none';
+  dice.setAttribute('aria-label', lk ? 'Tung xúc xắc (server tung giúp lượt này, không chọn được lực)' : 'Tung xúc xắc');
   const dv = Array.isArray(G.dice) ? G.dice : [6, 1];
   if (!busy()) { setDie(0, dv[0], false); setDie(1, dv[1], false); }
   dice.classList.toggle('bonus', !busy() && G.phase === 'play' && G.step === 'roll' && G.again);
@@ -4794,18 +4814,18 @@ function powerFrame() {
 }
 function powerEnd(fire) {
   if (!powerHold) return;
-  const held = performance.now() - powerHold.t0 >= POWER_HOLD, p = held ? powerNow() : null;
+  const locked = powerHold.ctrl, held = !locked && performance.now() - powerHold.t0 >= POWER_HOLD, p = held ? powerNow() : null;
   cancelAnimationFrame(powerHold.raf); powerHold = null;
   $('powerFill').style.display = 'none'; $('powerSpark').style.display = 'none';
   if (!fire || !canRoll()) return;
-  if (held) act('roll', { power: Math.round(p * 1000) / 1000 }); else act('roll');
+  if (held) act('roll', { power: Math.round(p * 1000) / 1000 }); else act('roll');   // locked (Điều Khiển): never send `power`, a tap or a hold-and-release is a plain throw
 }
 $('dice').addEventListener('pointerdown', e => {
   if (!canRoll() || powerHold) return;
   e.preventDefault();
   try { $('dice').setPointerCapture(e.pointerId); } catch (er) {}
-  powerHold = { t0: performance.now(), raf: 0 };
-  powerFrame();
+  powerHold = { t0: performance.now(), raf: 0, ctrl: ctrlLocked() };
+  if (!powerHold.ctrl) powerFrame();
 });
 $('dice').addEventListener('pointerup', () => powerEnd(true));
 $('dice').addEventListener('pointercancel', () => powerEnd(false));
@@ -5751,6 +5771,7 @@ const SKILL_TXT = {
   tamlinh: 'Khi bạn thu phí thuê, ngân hàng thưởng đồng đội 5% số đó.',
   songlong: 'Bạn và đồng đội mỗi người có một khiên chặn đòn tấn công đơn hoặc tăng phí thuê kế tiếp.',
   dongsinh: 'Đồng đội không trả nổi khoản bắt buộc: bạn chuyển giúp tối đa 10% tiền khởi đầu, đồng đội nhận 75% số đó.',
+  dieukhien: 'Lượt tung kế tiếp của đối thủ: họ không chọn được lực tung, máy tung ngẫu nhiên thay họ (dùng xong, vài vòng sau mới dùng lại được).',
   tamhuu: 'Thay vì tung: nhảy tới ô của đồng đội rồi xử lý ô đó (không tính tiền thuê của đồng đội).',
 };
 // mô tả chi tiết: tycoon-skills/texts.js (TycoonSkillTexts.get, số liệu lấy từ registry); thiếu module thì dùng mô tả ngắn có sẵn
@@ -6211,7 +6232,7 @@ function skHistToggle(open) {
   skHistEl.hidden = !open; $('bSkHist').setAttribute('aria-expanded', String(open));
 }
 $('bSkHist').onclick = () => skHistToggle();
-const SK_HOSTILE = ['freeze', 'lock', 'seal', 'rentUp', 'salaryCut'];
+const SK_HOSTILE = ['freeze', 'lock', 'seal', 'ctrl', 'rentUp', 'salaryCut'];
 function skLayer() { let l = $('skFx'); if (!l) { l = document.createElement('div'); l.id = 'skFx'; l.setAttribute('aria-hidden', 'true'); document.body.appendChild(l); } return l; }
 function skNode(cls, pt, P, c, html, text) {
   const n = document.createElement('div');
@@ -6466,6 +6487,7 @@ function skRenderTokenMarks(V, puff) {
       const aura = el('g', { class: 'sk-aura sk-aura-' + m.id }, mk);
       if (m.id === 'freeze') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(190,230,255,.5)', stroke: '#e8f7ff', 'stroke-width': 2.5 }, aura); el('path', { d: 'M-9 -40 L-3 -46 M5 -34 L11 -40 M-10 -14 L-4 -20', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, aura); }
       else if (m.id === 'lock') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(255,183,3,.14)', stroke: '#ffb703', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, aura); }
+      else if (m.id === 'ctrl') { el('rect', { x: -17, y: -50, width: 34, height: 54, rx: 9, fill: 'rgba(38,50,63,.22)', stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': '2 5', 'stroke-linecap': 'round' }, aura); }
       else if (m.id === 'seal') { el('circle', { cx: 0, cy: -24, r: 26, fill: 'rgba(204,121,167,.12)', stroke: c, 'stroke-width': 3 }, aura); el('line', { x1: -18, y1: -42, x2: 18, y2: -6, stroke: c, 'stroke-width': 3 }, aura); }
       else if (m.id === 'zen') { // Tàng Hình: hai vòng chấm mờ lấp lánh (công khai, không liền nét như vòng lượt)
         el('ellipse', { cx: 0, cy: -24, rx: 27, ry: 33, class: 'zen-o', fill: 'rgba(210,235,255,.10)', stroke: c, 'stroke-width': 2, 'stroke-dasharray': '1.5 5', 'stroke-linecap': 'round' }, aura);
@@ -6573,6 +6595,7 @@ async function skPlayStep(st, tok, ms) {
     const hold = P.silent ? 120 : Math.min(ms, reduced ? 600 : 1200);
     skHistAdd(P);
     if (!P.silent) { try { skToast(P, c, hold); skLiveSay(P.toast); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
+    if (P.fx === 'ctrlroll') { try { skCtrlPulse(P, hold); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }   // Điều Khiển: server tung thay: ổ khóa nháy trên xúc xắc
     if (P.coin) { try { playCoin(true); } catch (e) { /* âm thanh hỏng không làm dừng ván */ } } // Hoãn Nợ: đã trả khoản nợ hoãn
     skCommit(st);
     await sleep(skT(hold)); return;
@@ -6713,6 +6736,12 @@ function skStamps(P, ms) {
   }));
 }
 const at0 = (d, fn) => setTimeout(() => { try { fn(); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }, skT(d));
+// Điều Khiển: mỗi lần server tung thay một người, ổ khóa nháy ngắn trên cụm xúc xắc giữa bàn + thẻ người đó rung nhẹ
+function skCtrlPulse(P, ms) {
+  const ds = $('diceStage'); ds.classList.remove('ctrl-pulse'); void ds.offsetWidth; ds.classList.add('ctrl-pulse');
+  setTimeout(() => ds.classList.remove('ctrl-pulse'), skT(Math.max(400, Math.min(ms, 900))));
+  if (P.target !== null) skHitEl(skCardEl(P.target), '#ffd27a');
+}
 // lắc ổ khóa trên quân + huy hiệu ấn của người giữ kỹ năng (Khóa Kỹ Năng = dấu 'seal')
 function skShakeLock(seat, ms) {
   const sh = el => { if (!el) return; el.classList.add('sk-shake'); if (!skReduced() && el.animate) el.animate([{ translate: '0 0' }, { translate: '-5px 0' }, { translate: '5px 0' }, { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' }], { duration: skT(Math.min(ms, 500)) }); setTimeout(() => el.classList.remove('sk-shake'), skT(ms) + 80); };

@@ -321,5 +321,38 @@ console.log('real step kinds seen: ' + Object.keys(seen).sort().join(', '));
   ok(A.pauseChip(fake(3, Object.assign({}, m, { amt: 0 })), 0).text === 'lãi tạm ngừng · còn 2' && A.pauseChip(fake(5, Object.assign({}, m, { amt: 0 })), 0).text === 'lãi tạm ngừng · hết lượt sau' && A.pauseChip(fake(3, null), 0).text === 'lãi tạm ngừng', 'pauseChip: "lãi tạm ngừng · còn N", then "hết lượt sau", no mark: no number');
   ok(A.deferState(fake(3, m), 0).left === 2 && A.deferState(fake(9, m), 0).left === 0, 'deferState: left never negative');
 }
+// UI-DK Điều Khiển (27): one case per step shape: use / blocked / reflected, server-roll, end (turn | bankrupt), the public mark `ctrl` and its remaining turns
+{
+  const nm = { who: s => (s === 0 ? 'Bạn' : 'Yến'), sq: i => 'Ô ' + i, name: id => I.info(id).nameVi };
+  const use = { k: 'skill', id: 'dieukhien', s: 0, on: 1, outcome: 'use', what: 'ctrl', left: 1 };
+  let P = A.plan(use, nm);
+  ok(P.fx === 'attack' && P.tone === 'attack' && P.target === 1 && P.actor === 0 && !P.soft, 'dieukhien use: attack banner on the foe');
+  ok(P.toast === 'Bạn Điều Khiển Yến: lượt tung kế tiếp do server tung', 'dieukhien use toast (' + P.toast + ')');
+  ok(/2 lượt tung kế tiếp do server tung/.test(A.plan(Object.assign({}, use, { left: 2 }), nm).toast), 'dieukhien use toast: 2 turns');
+  ok(/Yến Điều Khiển bạn/.test(A.plan(Object.assign({}, use, { s: 1, on: 0 }), nm).toast), 'dieukhien use toast: seen from the target');
+  P = A.plan(Object.assign({}, use, { blocked: 'shield' }), nm); ok(P.fx === 'guard' && /khiên/.test(P.toast), 'dieukhien blocked by the shield');
+  P = A.plan(Object.assign({}, use, { blocked: 'mirror', reflected: true }), nm); ok(P.fx === 'reflect' && /phản lại/.test(P.toast), 'dieukhien reflected');
+  const rl = { k: 'skill', id: 'dieukhien', s: 1, by: 0, outcome: 'effect', what: 'server-roll', left: 1 };
+  P = A.plan(rl, nm);
+  ok(P.fx === 'ctrlroll' && P.soft === true && P.target === 1 && P.actor === 0 && P.toast === 'Server tung thay Yến' && P.label === 'Server tung thay Yến' && !P.money.length, 'dieukhien server-roll: quiet line + dice padlock pulse (' + P.toast + ')');
+  ok(A.plan(Object.assign({}, rl, { s: 0 }), nm).toast === 'Server tung thay bạn', 'dieukhien server-roll: "bạn" for my own seat');
+  for (const why of ['turn', 'bankrupt']) {
+    P = A.plan({ k: 'skill', id: 'dieukhien', s: 1, by: 0, outcome: 'end', what: 'ctrl', why }, nm);
+    ok(P.soft === true && P.fx === 'unmark' && P.target === 1 && /hết bị điều khiển/.test(P.toast), `dieukhien end (${why}): quiet line (${P.toast})`);
+  }
+  // the public mark: from `use` until `end`; reflected: on the user; blocked: nowhere; the view follows the steps and rewinds
+  const view = (...steps) => steps.reduce((V, st) => A.applyStep(V, st), A.emptyView());
+  const has = (V, s) => V.marks.some(m => m.s === s && m.id === 'ctrl');
+  ok(has(view(use), 1) && !has(view(use), 0), 'ctrl mark: on the target after use');
+  ok(has(view(use, rl), 1), 'ctrl mark: a server-roll does not remove it (the turn end does)');
+  ok(!has(view(use, rl, { k: 'skill', id: 'dieukhien', s: 1, outcome: 'end', what: 'ctrl', why: 'turn' }), 1), 'ctrl mark: gone after end');
+  ok(has(view(Object.assign({}, use, { blocked: 'mirror', reflected: true })), 0) && !has(view(Object.assign({}, use, { blocked: 'mirror', reflected: true })), 1), 'ctrl mark: reflected falls on the user');
+  ok(!view(Object.assign({}, use, { blocked: 'shield' })).marks.some(m => m.id === 'ctrl'), 'ctrl mark: a shield-blocked use places none');
+  ok(A.rewind(view(use), [use]).marks.length === 0, 'ctrl mark: rewind of the use');
+  const S = { round: 3, pl: [{ turns: 4, fx: [] }, { turns: 2, fx: [{ id: 'ctrl', by: 0, left: 2, armed: false, thrown: false }] }] };
+  const V = A.viewFromState(S);
+  ok(has(V, 1) && A.markShort({ id: 'ctrl' }, S, 1) === '2 lượt' && /Điều Khiển/.test(A.markTip({ id: 'ctrl' }, S, 1)) && /còn 2 lượt/.test(A.markTip({ id: 'ctrl' }, S, 1)), 'ctrl mark: card chip "2 lượt" + tooltip from the engine left');
+  ok(A.MARKS.ctrl.skill === 'dieukhien' && /🔒/.test(A.MARKS.ctrl.glyph) && A.MARK_OF.dieukhien === 'ctrl', 'ctrl mark: padlock glyph, skill, MARK_OF');
+}
 console.log(bad ? `FAILED ${bad} of ${checks} checks` : `OK ${checks} checks (${plans} plans, ${skillSteps} real skill steps in ${events} events)`);
 process.exit(bad ? 1 : 0);
