@@ -73,6 +73,9 @@
     skHop: 60,           // Đi Đường Tắt: the best of the 1..4 squares must beat a normal roll (its doubles chance included) by this much
     skMuster: 120,       // Hội Quân: the teammate's square must beat a normal roll by this much
     skSwapRel: 1,        // Hoán Đổi: weight of the change of the rent the swapped foe will pay my side from its new place (my square)
+    // V5c: throw power. Before a plain roll the bot aims the dice (the same hold-the-button throw a human has, { t: 'roll', power }): the power whose expected landing value is the best
+    power: true,         // false = the bot never aims (plain random rolls): the Lab switch to measure what power is worth
+    powerMin: 1,         // the best aimed throw must beat a plain throw by this much (money) to be used, otherwise the roll stays plain (ties -> no power)
   });
 
   // the 2 skills a Hard seat picks in the lobby (an array of ids valid for the mode), or null = leave it to the engine's random picks. The lobby of a
@@ -513,6 +516,38 @@
       return b && FALLBACK.includes(b.id) ? b : null;
     }
 
+    // ── V5c: throw power. The dice total of a throw by power (engine rollTotalDist, exact) is known for the 11 aims 2..12 (computed once), so one decision = the value of the 11 totals
+    // (landValue, the same function Thần Xúc Xắc / Đổi Vận use; a foe's trap on the way cuts the move short) × 11 distributions. No copy of the game, no search. The chance of a double is
+    // 1/6 whatever the power (the engine keeps it), so the extra turn does not change which aim is best and is not valued. A jail roll, a ticket turn and an even / odd card stay plain.
+    const AIM = [], PLAIN = T.rollTotalDist ? T.rollTotalDist(null).p : null;
+    if (PLAIN) for (let t = 2; t <= 12; t++) AIM[t] = T.rollTotalDist((t - 2) / 10).p;
+    const aimStat = opts.onAim || null;
+    // value of moving k squares: a live foe trap on the way stops the mover there with the trap's chance (the first trap that fires; Tàng Hình ignores them)
+    function aimVal(G, s, ctx, k, traps) {
+      if (!traps) return valAt(G, s, ctx, k);
+      const pos = G.pl[s].pos; let alive = 1, v = 0;
+      for (let j = 1; j <= k; j++) { const q = (pos + j) % N; if (traps[q]) { v += alive * traps[q] * valAt(G, s, ctx, j); alive *= 1 - traps[q]; } }
+      return v + alive * valAt(G, s, ctx, k);
+    }
+    // the power (0..1) to throw with now, or null = a plain throw
+    function aimPower(G, s) {
+      const P = G.pl[s];
+      if (!W.power || !PLAIN || G.step !== 'roll' || P.jail || P.bus || P.fly) return null;
+      const ctx = { land: foeLandings(G, s), locked: !!G.skills && fx(G, s, 'lock') };
+      let traps = null;
+      if (G.skills && !T.invisNow(G, s)) for (let j = 1; j <= 12; j++) { const q = (P.pos + j) % N, e = T.squareEffectOf(G, 'trap', q); if (e && hostile(G, s, e.owner)) (traps || (traps = {}))[q] = skp('diavong').chance; }
+      const val = [];
+      for (let k = 2; k <= 12; k++) val[k] = aimVal(G, s, ctx, k, traps);
+      const ev = d => { let e = 0; for (let k = 2; k <= 12; k++) e += d[k] * val[k]; return e; };
+      const plain = ev(PLAIN);
+      let bt = 0, best = -Infinity;
+      for (let t = 2; t <= 12; t++) { const e = ev(AIM[t]); if (e > best + 1e-9) { best = e; bt = t; } }
+      const gain = best - plain, use = gain >= W.powerMin;
+      if (aimStat) aimStat({ s, gain: use ? gain : 0, best: gain, aimed: use, total: use ? bt : 0 });
+      return use ? (bt - 2) / 10 : null;
+    }
+    const rollOf = (G, s) => { const par = T.botParity(G, s); if (par) return { t: 'roll', par }; const power = aimPower(G, s); return power === null ? { t: 'roll' } : { t: 'roll', power }; };
+
     function decide(G, s, legal) {
       if (W.skills && G.skills && (G.step === 'dice' || G.step === 'debt' || G.step === 'roll' || (W.v5b && G.step === 'pick'))) { const a = skillAct(G, s, legal); if (a) return a; }
       if (W.jail && G.step === 'jail') return jail(G, s, legal);
@@ -520,7 +555,7 @@
       if (W.repay && (G.step === 'roll' || G.step === 'end')) {
         const a = liquidity(G, s, legal);
         if (a) return a;
-        if (G.step === 'roll') { const par = T.botParity(G, s); return par ? { t: 'roll', par } : { t: 'roll' }; } // the built-in repay / redeem rules are skipped
+        if (G.step === 'roll') return rollOf(G, s); // the built-in repay / redeem rules are skipped
         return null;
       }
       if (G.step === 'visit' && G.visit) return visit(G, s, legal);
@@ -529,8 +564,28 @@
       return null; // the built-in computer plays every other decision
     }
     decide.pickSkills = mode => pickSkills(mode, W);
+    decide.aimPower = aimPower; // V5c: the power the bot would throw with now (null = plain), for the tests and the Lab
     decide.bidMax = bidMax; // auctions are not turns, so the controller has no hook for them yet (see docs/design/team-skills.md V3)
     return decide;
   }
-  return { make, WEIGHTS, pickSkills };
+  // V5c: `powerAim`, the built-in computer that also aims its throws (Lab policy powerAim, off by default). It does exactly what the built-in computer does (the same skill rules, loan repay, redeem,
+  // even / odd card, everything else is null = botAct) and only the plain roll gets a power from the bot's aim. weights: { aim } (false: the policy is the built-in computer, make returns null), powerMin
+  function makeAim(T, weights) {
+    const w = Object.assign({ aim: false, powerMin: WEIGHTS.powerMin }, weights || {});
+    if (!w.aim) return null;
+    const bot = make(T, { weights: { power: true, powerMin: w.powerMin } });
+    return (G, s, legal) => {
+      const P = G.pl[s], sk = !!G.skills && !!T.botSkillPick;
+      if (sk && (G.step === 'roll' || G.step === 'pick' || G.step === 'debt')) { const a = T.botSkillPick(G, s); if (a) return a; }
+      if (sk && G.step === 'dice') return T.botSkillPick(G, s) || { t: 'go' };
+      if (G.step !== 'roll') return null;
+      if (P.loan) { const owe = T.loanOwed(P.loan, G.round); if (P.cash >= owe + 800 || (P.loan.due - G.round <= 1 && P.cash >= owe)) return { t: 'repay' }; }
+      const r = T.botRedeemPick(G, s);
+      if (r >= 0) return { t: 'redeem', i: r };
+      const par = T.botParity(G, s); if (par) return { t: 'roll', par };
+      const power = bot.aimPower(G, s);
+      return power === null ? { t: 'roll' } : { t: 'roll', power };
+    };
+  }
+  return { make, makeAim, WEIGHTS, pickSkills };
 });

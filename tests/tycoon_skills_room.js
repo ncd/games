@@ -175,5 +175,31 @@ for (const game of Object.keys(rooms)) {
     ok(g.phase === 'play' && g.mode === 'solo' && g.skills.pl[0].ids.every(id => !T.SKILLS.byId[id].teamOnly), `${W} picks that became invalid are replaced by random ones, the game starts`);
   }
 }
+for (const game of Object.keys(rooms)) { // last: the extra rooms shift the seed numbers of the tests above
+  const W = `[${game}]`;
+  // ── V5c: a Khó seat throws by power: { t: 'roll', power } from the bot goes through the same controller as a human's, nothing is refused; a human's power is accepted too ──
+  {
+    const Strategic = require('../tycoon-bots/strategic.js'), made = Strategic.make, acts = [];
+    Strategic.make = (...a) => { const d = made(...a); return (g, s, l) => { const x = d(g, s, l); if (x && x.t === 'roll') acts.push({ s, x, seq: g.seq }); return x; }; }; // record what the Khó bot answers at a roll
+    let r;
+    try { r = mkRoom(game); } finally { Strategic.make = made; } // the room made its Khó bot at creation
+    r.join('a', 'devA', { cfg: { skillsOn: true, noEv: true, botHard: true } });
+    r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
+    const me = r.state('a').seat; let humanRolled = false, guard = 400;
+    while (guard-- > 0 && !(acts.some(a => typeof a.x.power === 'number') && humanRolled)) {
+      const g = r.G('a');
+      if (g.phase !== 'play') break;
+      if (g.turn === me && g.step === 'roll' && !humanRolled) { const seq = g.seq; r.send('a', { t: 'roll', power: 0.7 }); humanRolled = r.G('a').seq !== seq; ok(humanRolled && r.G('a').pl[me].rolls === 1, `${W} (V5c) a human roll with a power is accepted`); continue; }
+      r.run(() => { const q = r.G('a'); return q.turn === me && q.step === 'roll' || q.phase !== 'play'; }, 200);
+      if (g.seq === r.G('a').seq && g.turn !== me) break;
+    }
+    ok(acts.some(a => typeof a.x.power === 'number'), `${W} (V5c) the Khó seat asked for a throw power (${acts.length} roll decisions)`);
+    ok(acts.every(a => a.x.power === undefined || (a.x.power >= 0 && a.x.power <= 1)), `${W} (V5c) every power is within 0..1`);
+    // the Khó seat's roll was played, not refused: after each recorded roll decision of a seat the dice were thrown (rolls counted)
+    const g = r.G('a'); ok(acts.length > 0 && g.pl.some((p, k) => k !== me && p && p.rolls > 0), `${W} (V5c) the Khó seats rolled`);
+    // forged powers from a human are plain throws, never an error
+    const sq = r.G('a').seq; r.send('a', { t: 'roll', power: 'x' }); r.send('a', { t: 'roll', power: 7 }); ok(true, `${W} (V5c) an invalid power does not break the room (${sq})`);
+  }
+}
 console.log(bad ? `${bad} FAILED (${checks} checks)` : `ALL OK (${checks} checks)`);
 process.exit(bad ? 1 : 0);

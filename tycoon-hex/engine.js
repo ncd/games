@@ -551,6 +551,25 @@ function pickOptsOf(G, s, kind) {
 }
 
 // ── hằng và hàm dùng chung với giao diện ──
+// the weights of the 36 ordered pairs of a throw by power (the one copy of the formula: rollPair draws from it, rollTotalDist integrates it); null = plain random (power outside 0..1 or missing)
+function pairWeights(power) {
+  if (typeof power !== 'number' || !(power >= 0 && power <= 1)) return null;
+  const T = 2 + 10 * power, pairs = [];
+  let dw = 0, nw = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const w = Math.exp(-((a + b - T) ** 2) / (2 * 1.5 * 1.5)); pairs.push([a, b, w]); if (a === b) dw += w; else nw += w; }
+  // giữ tỉ lệ ra đôi như tung thường (1/6), không để lực max / min thành máy ra đôi
+  const k = nw > 0 ? nw / (5 * dw) : 1;
+  let tot = 0;
+  for (const q of pairs) { if (q[0] === q[1]) q[2] *= k; tot += q[2]; }
+  return { pairs, tot };
+}
+// exact distribution of the dice total of one throw by power (pure, draws nothing): { p, dbl } with p[k] = chance of the total k (2..12), dbl[k] = chance of the total k as a double. A plain throw (no / invalid power) = 2d6
+function rollTotalDist(power) {
+  const p = new Array(13).fill(0), dbl = new Array(13).fill(0), W = pairWeights(power);
+  if (!W) { for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { p[a + b] += 1 / 36; if (a === b) dbl[a + b] += 1 / 36; } return { p, dbl }; }
+  for (const [a, b, w] of W.pairs) { p[a + b] += w / W.tot; if (a === b) dbl[a + b] += w / W.tot; }
+  return { p, dbl };
+}
 const rand6 = () => 1 + (RNG.u8('dice') % 6);
 const STEP_MS = 160;
 // thời lượng hoạt hoạ (máy chủ dùng để biết bao lâu thì người chơi xem xong một nước)
@@ -1311,16 +1330,10 @@ function salaryCut(s, salary) {
 // tung theo lực (0..1, giữ nút ĐỔ): tổng điểm nghiêng về 2 + 10 × lực, vẫn còn may rủi
 // (mỗi cặp xúc xắc nặng theo hình chuông quanh tổng mong muốn); không có lực thì tung ngẫu nhiên
 function rollPair(power) {
-  if (typeof power !== 'number' || !(power >= 0 && power <= 1)) return [rand6(), rand6()];
-  const T = 2 + 10 * power, pairs = [];
-  let dw = 0, nw = 0;
-  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const w = Math.exp(-((a + b - T) ** 2) / (2 * 1.5 * 1.5)); pairs.push([a, b, w]); if (a === b) dw += w; else nw += w; }
-  // giữ tỉ lệ ra đôi như tung thường (1/6), không để lực max / min thành máy ra đôi
-  const k = nw > 0 ? nw / (5 * dw) : 1;
-  let tot = 0;
-  for (const q of pairs) { if (q[0] === q[1]) q[2] *= k; tot += q[2]; }
-  let r = RNG.random('dice') * tot;
-  for (const [a, b, w] of pairs) if ((r -= w) <= 0) return [a, b];
+  const W = pairWeights(power);
+  if (!W) return [rand6(), rand6()];
+  let r = RNG.random('dice') * W.tot;
+  for (const [a, b, w] of W.pairs) if ((r -= w) <= 0) return [a, b];
   return [6, 6];
 }
 // one throw of the two dice of seat s: Ngộ Không's chance of a double on every throw; with an even / odd card it throws again until the total fits
@@ -2725,5 +2738,5 @@ function botAct(s) {
     doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo, jumpTo };
 }
 
-return { BALANCE, BAL, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, botSkillPick, skillPicksOk, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry, invisNow, takeoverOk, roadDanger };
+return { BALANCE, BAL, rollTotalDist, createController, freshGame, setRng, legalActions, teamOf, isFoe, assignTeams, TEAM_SIZES, TEAM_NAMES, teamName, startCapital, TEAM_GIFT_CAP, giftRoom, teamRanking, jailFeeOf, busFeeOf, festFeeOf, PER, N, NS, SEATS, COLORS, BOT_NAMES, botName, assignColors, GROUPS, C, T, CH, CORNERS, CITY_LIST, TOUR_LIST, SIDE_PATTERN, SQ, LEVELS, START_CASH, SALARY, JAIL_FEE, BUS_FEE, FEST_FEE, CASINO_BET, TAX_RATE, LIFT_MULT, START_POS, ISLAND_POS, FEST_POS, BUS_POS, ALL, CITIES, TOURS, PROPS, TOUR_ICON, tourIcon, isProp, GROUP_IDX, SIDES, r10, fmt, LENS, lenHint, BANKER_RATE, BANKER_CAP, ROB_RATE, ROBIN_RATE, CHARM_CHANCE, GAMBLER_CHANCE, AVENGER_CHANCE, PARTIER_CHANCE, WIZARD_CHANCE, INSURE_PREMIUM, INVESTOR_TOP, NEWS_PAY, WIZARD_HITS, FAIRY_OFF, CHEF_BONUS, RACER_ROLLS, PHOENIX_RANK, MC_MULT, BOSS_OFF, RICH_BONUS, DIVA_MULT, TOURIST_OFF, MONKEY_DBL, MONKEY_PAY, DANCER_CHANCE, LANDLORD_CHANCE, HACK_CHANCE, PILOT_LAPS, PHOENIX_MULT, AVENGER_BACK, pct, xTimes, INVESTOR_RATE, CASHIER_CUT, COLLECTOR_OFF, COLLECTOR_BONUS, LAWYER_FINE, INSURE_CASH, POLICE_CHANCE, SCOOP_PAY, MAGNET_RANGE, CHARS, charOf, hasSkill, phoenixOn, BDAY_GIFT, TREAT_PAY, CARDS, HOLD_INFO, EVENT_EVERY, EVENT_CHANCE, EV_ROUNDS, TET_GIFT, EV_INTEREST, EVENTS, evOf, evOn, evLeft, evRent, PARITY_MAX, LUCK_CHANCE, LANDMARK_WIN, GROUP_WIN, GOLD_N, GIFTS, AFK_MS, CASHES, EMOJIS, freshHold, freshProps, shuffled, active, levelCost, cumCost, invested, takeoverPrice, sellValue, MORT_RATE, MORT_INT, MORT_ROUNDS, mortAmt, mortRate, mortBack, mortPct, AUC_FLOOR, AUC_MS, AUC_PCTS, aucFloor, canAuction, aucMin, LOAN_PKGS, LOAN_INT, LOAN_ROUNDS, loanRate, loanOwed, loanNet, canBorrow, canMortgage, tourPrice, ownsGroup, countOwned, groupsOwned, landmarks, effectOn, effectLeft, TOUR_UP, rentBase, festMult, festCity, rentFor, maxLevel, netWorth, mortNet, liquid, monopolyWin, goalsOf, canTakeover, reserve, botBuyLevel, botWantsTakeover, botPickTarget, botCardScore, botSellPick, SUM_WAYS, botMortPick, botAucMax, botRedeemPick, botParity, pickOptsOf, rand6, STEP_MS, THROW_MS, LM_RISE_MS, LM_MS, FLY_MS, BUS_STEP_MS, busMs, PLANE_MS, EV_MS, stepMs, animMs, TAX_POS, startSteps, firstTurn, OFF_GRACE, seatAutoOf, SKILLS: REG, sk, mateOf, windowOpen, okSkill, skillWhy, skillStep, SKILLS_WIRED, botSkillPick, skillPicksOk, dropSquareEffects, dropSeatEffects, lockedSeat, squareEffectOf, setTelemetry, invisNow, takeoverOk, roadDanger };
 });

@@ -18,7 +18,7 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
     return G;
   };
   const own = (G, i, owner, lv) => { G.props[i].owner = owner; G.props[i].lv = lv; };
-  const act = G => { const legal = T.legalActions(G, 0), a = (G.step === 'jail' ? jailer : decide)(G, 0, legal); if (a) ok(legal.some(x => JSON.stringify(x) === JSON.stringify(a)), `${name}: ${JSON.stringify(a)} is not legal at step ${G.step}`); return a; };
+  const act = G => { const legal = T.legalActions(G, 0), a = (G.step === 'jail' ? jailer : decide)(G, 0, legal); const key = x => JSON.stringify(x && x.t === 'roll' && x.power !== undefined ? { t: 'roll' } : x); /* V5c: a throw power is free, the legal list holds the plain roll */ if (a) ok(legal.some(x => key(x) === key(a)), `${name}: ${JSON.stringify(a)} is not legal at step ${G.step}`); return a; };
 
   // ── Côn Đảo ──
   { // quiet board: leave by paying the fee

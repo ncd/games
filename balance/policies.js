@@ -34,6 +34,9 @@ function register(name, def) {
 register('builtin', { make: () => null });
 register('strategic', { picks: (weights, mode) => Strategic.pickSkills(mode, weights), defaults: Strategic.WEIGHTS, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.make(T, { weights }) });
 
+// powerAim (V5c): the built-in computer that aims its throw power by the expected value of the landing square. aim:false (default) = exactly the built-in computer (no decide function); { aim: true } turns it on
+register('powerAim', { defaults: { aim: false, powerMin: Strategic.WEIGHTS.powerMin }, files: ['tycoon-bots/strategic.js', 'tycoon-bots/board-model.js'], make: (T, weights) => Strategic.makeAim(T, weights) });
+
 // Lab personalities (L6, balance/personalities.js): default (= builtin), random, aggressive, conservative, investor, tactical
 for (const [name, def] of Object.entries(PERSONALITIES)) register(name, { defaults: def.defaults, files: ['balance/personalities.js'], make: def.make, usesSkills: def.usesSkills });
 
