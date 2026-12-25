@@ -95,6 +95,8 @@ function gitInfo() {
 function powerSd() {
   try {
     const src = fs.readFileSync(path.join(ROOT, 'tycoon-hex/engine.js'), 'utf8');
+    const c = /const POWER_SD = ([\d.]+)/.exec(src); // ENG-9: the spread is a named constant of the engine
+    if (c) return Number(c[1]);
     const m = /Math\.exp\(-\(\(a \+ b - T\) \*\* 2\) \/ \(2 \* ([\d.]+) \* ([\d.]+)\)\)/.exec(src);
     return m && m[1] === m[2] ? Number(m[1]) : (m ? `${m[1]}*${m[2]}` : 'unknown');
   } catch (e) { return 'unknown'; }

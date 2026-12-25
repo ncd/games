@@ -25,7 +25,7 @@ for (const f of ['report.md', 'report.json', 'skills.csv', 'manifest.json', 'cam
 eq(chunks('a', 's1-').length, 2, 'stage 1 chunks (24 games / 12)');
 eq(chunks('a', 'sa-').length, 2, 'sanity chunks (6 games / 3)');
 const rep = JSON.parse(fs.readFileSync(path.join(dirOf('a'), 'report.json'), 'utf8')), B = rep.boards['hex-solo'];
-ok(rep.header.commit && rep.header.powerSd === 1.5 && rep.header.seed === 20261226, 'report header has commit, POWER sd and seed');
+ok(rep.header.commit && rep.header.powerSd === require('../tycoon-hex/engine.js').POWER_SD && rep.header.seed === 20261226, 'report header has commit, POWER sd and seed');
 ok(rep.header.botWeights && typeof rep.header.botWeights.power === 'boolean', 'header holds the bot weights');
 eq(B.games, 24, 'games in the report'); eq(B.finished, 24, 'all games finished'); eq(B.refused, 0, 'refused actions are 0');
 ok(B.sanity && B.sanity.refused === 0 && B.sanity.hardSkillsVsBuiltin.n > 0, 'sanity block');
@@ -130,7 +130,8 @@ for (const f of ['balance/campaign.js', 'balance/campaign-stats.js']) {
 {
   const W = ['--games', '24', '--boards', 'hex-solo', '--stage2-boards', 'hex-solo', '--pairs', '16', '--round-pairs', '8', '--chunk', '8', '--sanity', '4', '--edge-max', '2', '--jobs', '3'];
   const s2 = id => chunks(id, 's2-'), manifest = id => JSON.parse(fs.readFileSync(path.join(dirOf(id), 'manifest.json'), 'utf8'));
-  r = run(['full', ...W, '--stop-half-width', '0', '--id', 'w']);
+  // --no-early-stop: with 8 pairs a stream can already sit entirely above / below a mark and stop after wave 1, which depends on the game outcomes (it did after ENG-9 changed the dice); the wave counts below must not
+  r = run(['full', ...W, '--stop-half-width', '0', '--no-early-stop', '--id', 'w']);
   eq(r.status, 5, 'full pauses after wave 1 (exit 5): ' + r.stderr.slice(-300));
   ok(fs.existsSync(path.join(dirOf('w'), 'interim-wave1.md')) && fs.existsSync(path.join(dirOf('w'), 'interim-wave1.json')), 'interim-wave1.md/json written');
   ok(/nhắn cho trợ lý: đọc .*interim-wave1\.md/.test(r.stdout), 'prints the path for the assistant');

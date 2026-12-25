@@ -433,7 +433,7 @@
         'Lượt không có lần tung nào (bị Đóng Băng, hoặc dùng kỹ năng thay lần tung như Đi Đường Tắt) không bị tính: hiệu ứng đợi đến lượt tung kế tiếp.',
         'Mục tiêu đang Tàng Hình vẫn bị khóa lực tung: Tàng Hình chỉ chặn các thứ xấu trên đường đi, không chặn việc máy tung giúp.',
         'Hiệu ứng hiện cho mọi người thấy trên mục tiêu, và mất khi hết lượt tung của họ hoặc khi họ phá sản.',
-        `Các bot của máy không bao giờ tung bằng lực nên hiệu ứng này không ảnh hưởng gì tới họ: nó chỉ có ích với người chơi (và bot Khó nếu có tung theo lực).`,
+        'Máy Thường không bao giờ tung bằng lực nên hiệu ứng này không ảnh hưởng gì tới họ: nó chỉ có ích khi dùng lên người chơi và máy Khó (máy Khó có ngắm lực khi tung).',
       ],
     }),
 

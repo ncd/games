@@ -1,5 +1,5 @@
 // Hard bot and the throw power (roadmap V5c): the exact distribution helper against the engine's own sampling, the power the bot picks on hand-built positions
-// (a completing square reachable only with one total, a heavy rent to avoid, a jail roll, a ticket turn, an even / odd card), power:false, the built-in policy powerAim (off = the
+// (the aims follow the engine's POWER_SD; with a wide bell the best aim of a far total is an extreme power: tests check the direction and the gain over a plain throw, not the exact power) (a completing square reachable only with one total, a heavy rent to avoid, a jail roll, a ticket turn, an even / odd card), power:false, the built-in policy powerAim (off = the
 // built-in computer), determinism and no refused action in full games.
 //   node tycoon-bots/test/power.js [games per board]
 const S = require('../strategic.js');
@@ -59,14 +59,14 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
 
   // ── the completing square is reachable with one total only (9): the power aims at 9 = (9 - 2) / 10 ──
   { const G = mk(T); quiet(G); G.props[target].owner = -1; G.props[target].lv = 0; own(G, mine, 0, 5); G.pl[0].pos = wrap(target - 9);
-    const a = decide(G); ok(a && a.t === 'roll' && typeof a.power === 'number' && near(a.power, 0.7, 0.11), `${W} aims at the group-completing square 9 away: ${JSON.stringify(a)}`);
+    const a = decide(G); ok(a && a.t === 'roll' && typeof a.power === 'number' && a.power >= 0.6 && T.rollTotalDist(a.power).p[9] > 4 / 36 + 0.02, `${W} aims at the group-completing square 9 away (high power, a better chance of 9 than a plain throw): ${JSON.stringify(a)}`);
     const k = mk(T); quiet(k); k.props[target].owner = -1; k.props[target].lv = 0; own(k, mine, 0, 5); k.pl[0].pos = wrap(target - 5);
-    const b = decide(k); ok(b && typeof b.power === 'number' && near(b.power, 0.3, 0.11), `${W} aims at 5 for a square 5 away: ${JSON.stringify(b)}`);
+    const b = decide(k); ok(b && typeof b.power === 'number' && b.power <= 0.4 && T.rollTotalDist(b.power).p[5] > 4 / 36 + 0.02, `${W} aims at 5 for a square 5 away (low power, a better chance of 5 than a plain throw): ${JSON.stringify(b)}`);
     eq(S.make(T, { weights: { power: false } })(G, 0, T.legalActions(G, 0)), { t: 'roll' }, `${W} power:false = a plain roll`); }
   // ── a foe's landmark 7 squares ahead: the aim leaves the likely total 7 ──
   { const G = mk(T); quiet(G); const heavy = T.PROPS.find(i => T.SQ[i].t === 'city' && i !== target); G.pl[0].pos = wrap(heavy - 7); own(G, [heavy], 1, 5);
     const a = decide(G); ok(a && a.t === 'roll' && typeof a.power === 'number', `${W} aims away from a heavy rent: ${JSON.stringify(a)}`);
-    if (a && typeof a.power === 'number') ok(T.rollTotalDist(a.power).p[7] < 1 / 6 - 0.03, `${W} the aim lowers the chance of the heavy square (${T.rollTotalDist(a.power).p[7].toFixed(3)} < 1/6)`); }
+    if (a && typeof a.power === 'number') ok(T.rollTotalDist(a.power).p[7] < 1 / 6 - 0.01, `${W} the aim lowers the chance of the heavy square (${T.rollTotalDist(a.power).p[7].toFixed(3)} < 1/6)`); }
   // ── nothing to choose between (every square worth the same): a plain roll (a tie: no power) ──
   { const G = mk(T); for (const i of T.PROPS) { G.props[i].owner = 1; G.props[i].mort = null; G.props[i].lv = 0; } for (let i = 0; i < N; i++) if (!T.isProp(i)) { /* corners stay as they are */ }
     const a = bot.aimPower(G, 0); ok(a === null || typeof a === 'number', `${W} aimPower answers null or a power`); }
