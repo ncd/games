@@ -1,15 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-CBV0HJRM37"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-CBV0HJRM37');
-</script>
+<script src="../analytics.js" async></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1315,7 +1307,7 @@ function hardDecide(g, s, legal) {
   }
   return hardAsync(g, s, legal);
 }
-const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) store.set('typhu6.game', G.phase === 'play' ? G : null); safeShow(G, ev); },
+const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) { store.set('typhu6.game', G.phase === 'play' ? G : null); gaFlow(ev, false); } safeShow(G, ev); },
   decideAsync: hardDecide,
   plays: g => !!(hardBot && g.botHard) }); // only Khó is a 'decided' seat: Thường keeps the built-in computer and its built-in skill rules
 const { commit, drive, doPayDefer, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo } = ctl;
@@ -5001,21 +4993,62 @@ function netFail(title, msg, retry) {
   if (retry) rows[0].push({ label: 'Thử lại', go: true, fn: retry });
   netSheet('😕', title, msg, rows);
 }
-// thống kê nhân vật (Google Analytics) — chỉ ván online, chỉ người thật (không tính máy), chỉ chủ phòng (người đang giữ quyền chủ phòng) gửi để mỗi ván tính một lần
-// tycoon_hex_char_pick: người chơi tự chọn nhân vật (phòng chia ngẫu nhiên thì không tính là "chọn")
-// tycoon_hex_char_game: kết quả ván của từng người thật — result win/lose → tỉ lệ thắng theo nhân vật
-// chỉ tính người có mặt từ đầu tới cuối ván (vào thay máy giữa chừng hay bỏ ngang thì bỏ qua)
 let statRun = (() => { try { return JSON.parse(sessionStorage.getItem('typhu6.stat')); } catch (e) { return null; } })();
 const saveStat = () => { try { sessionStorage.setItem('typhu6.stat', JSON.stringify(statRun)); } catch (e) {} };
-const gaEvent = (name, p) => { try { if (typeof gtag === 'function') gtag('event', name, Object.assign({ game: 'tycoon-hex' }, p)); } catch (e) {} };
+// ── Google Analytics (analytics.js → NcdAnalytics; the allow-list and the privacy rules live there, see "Analytics" in DEVELOPMENT.md) ──
+// Only counts, ids and outcomes are sent: never names, room codes or free text. The same code runs offline (local game) and online (only the room owner reports, so a game counts once).
+const GA_GAME = 'tycoon6', GA_BOARD = 'hex'; // tycoon2/build.js rewrites these two for tycoon/ (tycoon4) and tycoon2/
+const gaT = (name, p) => { try { const a = [name, Object.assign({ game: GA_GAME, board: GA_BOARD }, p)]; if (window.NcdAnalytics) window.NcdAnalytics.track(a[0], a[1]); else (window.ncdGaQ = window.ncdGaQ || []).push(a); } catch (e) {} };
+const skSlug = id => (SKREG.byId[id] && SKREG.byId[id].slug) || String(id).slice(0, 40), skGroupSlug = id => (SKREG.byId[id] && SKREG.byId[id].groupSlug) || 'khac'; // stable analytics names (tycoon-skills/skills.js)
+const GA_USE_CAP = 80;                       // skill_use events per game
+let gaRun = null, gaSrc = null;              // gaSrc: where a local human's skills came from (newLocalGame), null online
+const gaOutcome = st => st.outcome === 'use' ? (st.reflected ? 'reflected' : st.blocked ? 'blocked' : 'use') : st.outcome === 'blocked' ? 'blocked' : '';
+function gaFlow(ev, online) {
+  if (!G) return;
+  try {
+    const seatsIn = () => SEATS.filter(s => G.seats[s]), humansNow = () => seatsIn().filter(s => G.seats[s].type === 'human');
+    const mode = G.mode === 'team' ? 'team' : 'solo', on = !!(G.skillsOn && G.skills && SK_ON);
+    if (ev && ev.type === 'start') {
+      const pl = seatsIn(), hum = humansNow();
+      gaRun = { hum, uses: 0, bank: 0, picks: {}, over: false };
+      gaT('game_start', { mode, players: pl.length, humans: hum.length, skills_on: on, difficulty: G.botHard ? 'hard' : 'normal', win_goal: G.maxRound || 0 });
+      if (on) for (const s of pl) {
+        const ids = (G.skills.pl[s] && G.skills.pl[s].ids) || [], x = G.seats[s];
+        const source = x.type !== 'human' ? 'bot' : online ? (x.skills && x.skills.length ? 'lobby' : 'random') : (gaSrc && gaSrc[s]) || 'random';
+        if (x.type === 'human') gaRun.picks[s] = ids.slice();
+        for (const id of ids) gaT('skill_pick', { skill: skSlug(id), group: skGroupSlug(id), source });
+      }
+      return;
+    }
+    if (!gaRun || gaRun.over) return;
+    for (const st of (ev && ev.steps) || []) {
+      if (st.k === 'bankrupt') gaRun.bank++;
+      else if (st.k === 'skill' && on && gaRun.uses < GA_USE_CAP && gaOutcome(st)) { gaRun.uses++; gaT('skill_use', { skill: skSlug(st.id), group: skGroupSlug(st.id), round: G.round, outcome: gaOutcome(st) }); }
+    }
+    if (G.phase !== 'over') return;
+    gaRun.over = true;
+    const now = humansNow(), won = s => (G.mode === 'team' && Number.isInteger(G.winTeam) ? G.seats[s].team === G.winTeam : G.winner === s);
+    gaT('game_end', { mode, rounds: G.round, win_type: G.winHow || 'none', bankruptcies: gaRun.bank, skills_on: on, humans: gaRun.hum.length });
+    if (on) for (const s of gaRun.hum) {
+      const p = gaRun.picks[s];
+      if (!now.includes(s) || !p || p.length < 2) continue;
+      gaT('skill_game', { skill_a: skSlug(p[0]), skill_b: skSlug(p[1]), result: won(s) ? 'win' : 'lose', mode });
+    }
+  } catch (e) {}
+}
+// thống kê nhân vật — chỉ ván online, chỉ người thật (không tính máy), chỉ chủ phòng (người đang giữ quyền chủ phòng) gửi để mỗi ván tính một lần
+// char_pick: người chơi tự chọn nhân vật (phòng chia ngẫu nhiên thì không tính là "chọn")
+// char_game: kết quả ván của từng người thật — result win/lose → tỉ lệ thắng theo nhân vật
+// chỉ tính người có mặt từ đầu tới cuối ván (vào thay máy giữa chừng hay bỏ ngang thì bỏ qua)
 function charStats(ev) {
   if (!net.on || !net.owner || !G) return;
+  gaFlow(ev, true);
   const humans = () => SEATS.filter(s => G.seats[s] && G.seats[s].type === 'human');
   const base = () => ({ players: SEATS.filter(s => G.seats[s]).length, humans: humans().length, char_mode: G.charRand ? 'rand' : 'pick' });
   if (ev && ev.type === 'start') {
     statRun = { code: net.code, seq: G.seq, hum: humans(), sent: false };
     saveStat();
-    if (!G.charRand) for (const s of statRun.hum) gaEvent('tycoon_hex_char_pick', Object.assign(base(), { char_id: G.pl[s].char, char_name: charOf(G.pl[s].char).name }));
+    if (!G.charRand) for (const s of statRun.hum) gaT('char_pick', Object.assign(base(), { character: G.pl[s].char }));
     return;
   }
   if (G.phase !== 'over' || !statRun || statRun.sent || statRun.code !== net.code || G.seq < statRun.seq) return;
@@ -5023,9 +5056,10 @@ function charStats(ev) {
   const now = humans();
   for (const s of statRun.hum) {
     if (!now.includes(s)) continue;
-    gaEvent('tycoon_hex_char_game', Object.assign(base(), { humans: statRun.hum.length, char_id: G.pl[s].char, char_name: charOf(G.pl[s].char).name, result: G.winner === s ? 'win' : 'lose', win_how: G.winHow || '', rounds: G.round }));
+    gaT('char_game', Object.assign(base(), { humans: statRun.hum.length, character: G.pl[s].char, result: G.winner === s ? 'win' : 'lose', win_type: G.winHow || 'none', rounds: G.round }));
   }
 }
+gaT('game_open', {});
 function closeNet() {
   clearTimeout(net.timer);
   net.dead = true;
@@ -5064,7 +5098,7 @@ function hostOnline(tries = 0) { return joinOnline(randCode(), 0, true, tries); 
 async function joinOnline(code, again = 0, create = false, tries = 0) {
   const n = startNet(create, code);
   n.again = again;
-  if (!again) G = null;
+  if (!again) { G = null; n.gaJoin = create ? 'room_create' : 'room_join'; }
   netSheet('🌐', again ? 'Mất kết nối' : create ? 'Tạo phòng' : 'Vào phòng', again ? `Đang nối lại với phòng (lần ${again})${DOTS}` : create ? `Đang tạo phòng${DOTS}` : `Đang kết nối với phòng${DOTS}`, [[{ label: 'Huỷ', fn: () => leaveOnline() }]]);
   const retry = () => (create ? hostOnline() : joinOnline(code));
   // mất kết nối giữa chừng (mạng chập chờn, máy chủ khởi động lại): tự thử lại, hết lượt mới hỏi người chơi
@@ -5144,6 +5178,7 @@ function guestMsg(d) {
     const wasOwner = net.owner; net.owner = !!d.owner;
     const fresh = !G || net.again > 0, rejoined = net.again > 0;
     const ev = d.ev && typeof d.ev === 'object' ? d.ev : null;
+    if (fresh && net.gaJoin) { gaT(net.gaJoin, { players: d.G.seats.filter(Boolean).length }); net.gaJoin = null; }
     if (fresh) { statusEv = ''; hideNetSheet(); if (rejoined) { net.again = 0; toast('✅ Đã nối lại với phòng'); } }
     if (net.owner) charStats(ev);
     safeShow(d.G, fresh ? null : ev);
@@ -5655,6 +5690,7 @@ function newLocalGame() {
   // hai người chung máy chọn trùng màu thì người sau đổi sang màu khác (assignColors lo)
   const used = new Set();
   seats.forEach((x, k) => { if (!x || x.type !== 'human') return; if (!x.char || used.has(x.char)) x.char = CHARS.map(c => c.id).find(id => !used.has(id)); used.add(x.char); });
+  gaSrc = seats.map((x, k) => !x ? null : x.type !== 'human' ? 'bot' : (Array.isArray(setupPicks[k]) && setupPicks[k].length === 2 ? 'lobby' : 'random')); // analytics only
   if (skillsMode === 'on' && SK_ON) seats.forEach((x, k) => { if (x && x.type === 'human') x.skills = localPicks(k, teamMode === 'on' ? 'team' : 'solo'); }); // người chọn (hoặc ngẫu nhiên); máy để engine chia
   // Khó (V5a): máy chơi Khó chọn cặp kỹ năng mạnh của bot (TycoonStrategicBot.pickSkills); máy Thường vẫn được engine chia ngẫu nhiên
   if (skillsMode === 'on' && SK_ON && botMode === 'hard' && typeof TycoonStrategicBot !== 'undefined') { const ids = TycoonStrategicBot.pickSkills(teamMode === 'on' ? 'team' : 'solo'); if (ids) seats.forEach(x => { if (x && x.type === 'bot') x.skills = ids.slice(); }); }
@@ -6875,6 +6911,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
       document.getElementById('msSize').textContent = 'Kích thước cửa sổ: ' + w + ' × ' + h + ' px';
     }
     if (next === mode) return;
+    if (next) { try { var r = next === 'screen' ? 'small' : next === 'rotate' ? 'portrait' : 'window', a = ['screen_blocked', { reason: r, w: w, h: h }]; if (window.NcdAnalytics) window.NcdAnalytics.track(a[0], a[1]); else (window.ncdGaQ = window.ncdGaQ || []).push(a); } catch (e) {} }
     mode = next; el.classList.toggle('on', !!mode); el.setAttribute('data-mode', mode);
     for (var i = 0; i < document.body.children.length; i++) {
       var c = document.body.children[i];

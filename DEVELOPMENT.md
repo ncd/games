@@ -528,6 +528,48 @@ global, no panel and the timers / `Element.prototype.animate` are the native one
 - A Team skill that needs a living teammate (passive, or `target: 'ally'`) is dimmed on the cards once the teammate is bankrupt (`skNoMate`); Khiên Đồng Đội is not (it still shields its user).
 - Tests: `node tycoon-skills/test/anim.js`, `PLAYWRIGHT_CORE=... node tests/ui_anim.js [PORT] [OUT_DIR]`, `PLAYWRIGHT_CORE=... node tests/ui_sqpick.js [PORT] [OUT_DIR]` (tap-the-square selection, fallback buttons, hint tap-through).
 
+## Analytics (Google Analytics 4)
+
+- **Measurement ID:** `G-98NGELSZYM`, the constant `GA_ID` at the top of `analytics.js` (repo root). It is the only place. Pages carry just `<script src="analytics.js" async></script>` (`../analytics.js` in a game folder; relative, so a sub-path deploy works). The old inline gtag snippets (upstream project's ID) are gone; `tests/ga.js` fails if the old ID comes back.
+- **One module:** `window.NcdAnalytics = { track(name, params), enabled, game, debug }`. Pages never call `gtag` themselves. Events raised before the async script ran are queued in `window.ncdGaQ` and replayed.
+- **Per-game filter:** `analytics.js` derives `game` from the first folder under the site root (hub = `hub`, `404.html` = `not_found`, `tycoon` = `tycoon4`, `tycoon-hex` = `tycoon6`, `tycoon2` = `tycoon2`, any other folder keeps its name; the map is `GAME_IDS` in the file). `gtag('set', { game, content_group })` runs before `config`, so the page_view, scrolls and every custom event carry both.
+- **Off switches** (no script load, `track` is a no-op): automation (`navigator.webdriver`), localhost / 127.0.0.1 / `*.local`, `?sandbox=1`, `?minscreen=0`, `?nopwa=1`, `?noga=1`, `window.NCD_MINSCREEN_OFF`, Do Not Track. Tests only: `window.NCD_GA_FORCE = true` (addInitScript) turns it back on; `tests/ga.js` stubs `googletagmanager.com` with `page.route`.
+- **Privacy:** event names and parameter keys are allow-listed in `analytics.js` (`EVENTS`, `PARAMS`, each key with a type); strings <= 40 chars with no `@`, finite numbers, booleans; everything else is dropped (`console.debug` only). Never sent: player names, room codes, chat, e-mail, free text. Max 200 events per page load, `js_error` max 3 (message cut to 80 chars, URLs removed). Everything runs in try/catch. `anonymize_ip`, Google signals and ad personalization are off. No consent banner (owner decision, mostly Vietnamese users); **EU traffic would need Consent Mode** (default `analytics_storage: 'denied'` until a banner grants it).
+- **Service worker:** `sw.js` never touches other origins except Google Fonts, so gtag.js and the collect requests always go to the network. `analytics.js` is in the precache list (`scripts/pwa-build.js`).
+- **Skill and character names:** the engine skill ids (`bequan`, `cuucung`...) are NOT sent. Every skill has a hand-written `slug` in `tycoon-skills/skills.js` (ASCII snake_case of the display name when it was added, e.g. `tang_hinh`, `sot_dat`, `doi_van`; never changes when a name changes; unique, checked by `tycoon-skills/test/skills.js`) and each group a slug (`GROUP_SLUGS`: sinh_ton, tai_chinh, di_chuyen, tan_cong, khong_che, dong_doi). Characters already have readable ids (`mc`, `boss`, `fairy`...), sent as `character`.
+
+### Events
+
+| Event | Params | When |
+|---|---|---|
+| `page_view` (automatic) | game, content_group | every page load |
+| `game_open` | game, board | a Tycoon page opens |
+| `game_start` | game, board, mode (solo/team), players, humans, skills_on, difficulty (normal/hard), win_goal (round limit) | new local game; online: the room owner when the game starts |
+| `room_create` / `room_join` | game, board, players | first state of a new room / a joined room (no room code) |
+| `skill_pick` | skill, group, source (lobby/random/bot) | once per seat and skill at game start (skills on) |
+| `skill_use` | skill, group, round, outcome (use/blocked/reflected) | each use, max 80 per game. A step with outcome `wasted` is not visible in the step stream, so it is not reported |
+| `game_end` | mode, rounds, win_type (rich/last/...), bankruptcies, skills_on, humans | once per game, by the local game or the room owner |
+| `skill_game` | skill_a, skill_b, result (win/lose), mode | game end, one per human who stayed to the end (skills on) |
+| `char_pick` / `char_game` | character, char_mode, players, humans (+ result, win_type, rounds) | online only, real players only, room owner only, once per game (old `tycoon_hex_char_*`) |
+| `screen_blocked` | reason (small/portrait/window), w, h | the screen block appears |
+| `pwa_install` | game | browser `appinstalled` |
+| `js_error` | message | window `error`, max 3 per page |
+
+All Tycoon events also carry `game` (tycoon4 / tycoon6 / tycoon2) and `board` (square / hex). The hooks are in `tycoon-hex/index.html` (`gaFlow`, called from the controller's `onCommit` for local games and from `charStats` for the online owner; `tycoon2/build.js` rewrites `GA_GAME` / `GA_BOARD` for the generated pages).
+
+### Testing and DebugView
+
+- `node tests/ga.js [PORT]` (needs `PLAYWRIGHT_CORE`): off under automation, per-page `game` / `content_group`, allow-list, rate limit, a quick local Hard-bot game (game_start / game_end / skill_pick / skill_game), no parameter outside the allow-list, every page loads `analytics.js`, precache, no old ID.
+- Live check: open the deployed page with `?ga_debug=1` (adds `debug_mode`) in a normal browser (not automation, not localhost), then GA -> Admin -> DebugView.
+
+### GA admin: custom dimensions (Admin -> Custom definitions -> Create custom dimension, scope **Event**, dimension name = event parameter)
+
+`game`, `board`, `mode`, `skill`, `group`, `skill_a`, `skill_b`, `character`, `result`, `win_type`, `source`, `reason`, `difficulty`, `outcome`. Optional numeric ones become custom metrics only if wanted (`rounds`, `players`, `humans`, `bankruptcies`). `content_group` is built in (no registration). A dimension fills only for events sent after it is registered (up to 24 h to show).
+
+### Reading per-game numbers
+
+Reports -> Engagement -> Pages and screens: add the secondary dimension **Content group** (or the `game` custom dimension). Explore -> Free form: rows = `game`, values = Event count / Active users, filter on the event name. Add a Comparison (Report customization -> Add comparison) per `game` for side-by-side. Skill pick and win rates: Explore with rows `skill`, filters event name `skill_pick` / `skill_game` (`result`). See `docs/design/analytics.md` for the questions.
+
 ## Development plan (decided 2026-12-23)
 
 1. **Skill Engine** (logic and tests, no UI): S1 → S2 → S3 → S5–S9.

@@ -29,6 +29,8 @@ for (const [, num, id, name, nameVi] of rows) {
   ok(d && d.num === +num && d.name === name && d.nameVi === nameVi, `${id}: number / name / nameVi match skill-names-vi.md`);
 }
 ok(new Set(R.list.map(d => d.nameVi)).size === 27, 'display names are unique');
+ok(R.list.every(d => typeof d.slug === 'string' && /^[a-z][a-z0-9_]*$/.test(d.slug)) && new Set(R.list.map(d => d.slug)).size === R.list.length, 'every skill has a unique ASCII snake_case analytics slug');
+ok(R.list.every(d => d.groupSlug && d.groupSlug === K.GROUP_SLUGS[d.group - 1]) && new Set(K.GROUP_SLUGS).size === K.GROUPS.length, 'every group has a unique slug');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
 eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 26], [5, 6, 7, 8, 21], [4, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20, 27], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất in 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1; ENG-7: 27 Điều Khiển in group 5; skill 4 Cướp Đường in group 3 since 2026-12-24)');

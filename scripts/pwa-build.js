@@ -11,7 +11,7 @@ const rd = d => fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(roo
 const walk = d => rd(d).flatMap(f => fs.statSync(path.join(root, d, f)).isDirectory() ? walk(d + '/' + f) : [d + '/' + f]);
 
 function files() {
-  const core = new Set(['index.html', 'pwa.js', 'ws-adapter.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.png', 'favicon-32.png', 'favicon-16.png']);
+  const core = new Set(['index.html', 'pwa.js', 'analytics.js', 'ws-adapter.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.png', 'favicon-32.png', 'favicon-16.png']);
   for (const g of GAMES) {
     for (const f of ['index.html', 'engine.js', 'icon.png', 'maps.js', 't2.js', 't2-ui.js'])
       if (fs.existsSync(path.join(root, g, f))) core.add(g + '/' + f);

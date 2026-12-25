@@ -34,69 +34,71 @@
   const RC_CONTROL = { rechargeRounds: I(10, 1, 40), rechargeLate: I(5, 1, 40), lateRound: I(20, 1, 99) };
   const HOOKS = Object.freeze(['turnStart', 'roll', 'dice', 'path', 'rent', 'payment', 'owner', 'debt']);
   const GROUPS = Object.freeze(['Sinh tồn & phòng thủ', 'Tài chính', 'Di chuyển & xúc xắc', 'Tấn công', 'Khống chế & bẫy', 'Team Mode']);
+  // Stable analytics names (GA): GROUP_SLUGS[group - 1] and each skill's `slug` (hand-written ASCII snake_case of the nameVi at the time) never change when a display name does; the engine ids stay as they are (saved games, room protocol).
+  const GROUP_SLUGS = Object.freeze(['sinh_ton', 'tai_chinh', 'di_chuyen', 'tan_cong', 'khong_che', 'dong_doi']);
   // P5 (owner request): Ngục Trung now triggers on ANY double. Plain name chosen by the owner 2026-12-24: 'Cướp Đường'.
   // This constant is the one place to change it in the registry (texts, tests and the id-keyed tables read the registry; tycoon-skills/icons.js keeps its own copy of the name next to the id).
   const NGUCTRUNG_NAME_VI = 'Cướp Đường';
   const RAW_DEFS = [
-    { id: 'hoancot', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
+    { id: 'hoancot', slug: 'ban_dung_gia', num: 1, name: 'Hoán Cốt Đoạt Thai', nameVi: 'Bán Đúng Giá', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['debt'], prio: 140,
       p: { uses: I(1, 1, 9), sellRate: F(1, 0.5, 1), ...RC } },
-    { id: 'bequan', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Tàng Hình', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
+    { id: 'bequan', slug: 'tang_hinh', num: 2, name: 'Bế Quan Tu Luyện', nameVi: 'Tàng Hình', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['turnStart', 'roll'], prio: 20,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC } },
-    { id: 'kimdan', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
+    { id: 'kimdan', slug: 'hoan_tien', num: 3, name: 'Cửu Chuyển Kim Đan', nameVi: 'Hoàn Tiền', group: 1, kind: 'passive', per: 'recharge', tags: ['self'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 100,
       p: { uses: I(2, 1, 9), refundRate: F(0.3, 0, 1), minPaymentV0: F(0.1, 0, 1), ...RC } },
-    { id: 'nguctrung', num: 4, name: 'Ngục Trung Luyện Công', nameVi: NGUCTRUNG_NAME_VI, group: 3, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
+    { id: 'nguctrung', slug: 'cuop_duong', num: 4, name: 'Ngục Trung Luyện Công', nameVi: NGUCTRUNG_NAME_VI, group: 3, kind: 'passive', per: 'recharge', tags: ['self'], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 170,
       p: { uses: I(1, 1, 9), maxExtra: I(1, 1, 6), ...RC } },
-    { id: 'nhatban', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
+    { id: 'nhatban', slug: 'suu_tam_sinh_loi', num: 5, name: 'Nhất Bản Vạn Lợi', nameVi: 'Sưu Tầm Sinh Lời', group: 2, kind: 'passive', per: 'group', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['owner'], prio: 120,
       p: { uses: I(3, 1, 9), rate: F(0.2, 0, 1), partialRate: F(0.08, 0, 1), laterRate: F(0.1, 0, 1) } },
-    { id: 'mailo', num: 6, name: 'Mãi Lộ Tiền', nameVi: 'Thu Phí Qua Đường', group: 2, kind: 'passive', per: 'none', tags: ['rent.mod'], window: [], target: null, teamOnly: false, hooks: ['path'], prio: 70,
+    { id: 'mailo', slug: 'thu_phi_qua_duong', num: 6, name: 'Mãi Lộ Tiền', nameVi: 'Thu Phí Qua Đường', group: 2, kind: 'passive', per: 'none', tags: ['rent.mod'], window: [], target: null, teamOnly: false, hooks: ['path'], prio: 70,
       p: { tollRate: F(0.1, 0, 1), maxPerMove: I(1, 1, 3) } },
-    { id: 'thienhang', num: 7, name: 'Thiên Hàng Hoành Tài', nameVi: 'Lộc Trời', group: 2, kind: 'passive', per: 'lap', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 105,
+    { id: 'thienhang', slug: 'loc_troi', num: 7, name: 'Thiên Hàng Hoành Tài', nameVi: 'Lộc Trời', group: 2, kind: 'passive', per: 'lap', tags: ['econ'], window: [], target: null, teamOnly: false, hooks: ['payment'], prio: 105,
       p: { uses: I(1, 1, 9), bonusRate: F(0.5, 0, 2), startRate: F(0.1, 0, 2) } },
-    { id: 'hoathach', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'recharge', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
+    { id: 'hoathach', slug: 'hoa_vang', num: 8, name: 'Hóa Thạch Thành Kim', nameVi: 'Hóa Vàng', group: 2, kind: 'active', per: 'recharge', tags: ['econ'], window: ['roll', 'debt'], target: null, teamOnly: false, hooks: ['roll'], prio: 208,
       p: { uses: I(1, 1, 9), amountV0: F(0.12, 0, 1), ...RC } },
-    { id: 'sucdia', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'recharge', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
+    { id: 'sucdia', slug: 'di_duong_tat', num: 9, name: 'Súc Địa Thành Thốn', nameVi: 'Đi Đường Tắt', group: 3, kind: 'active', per: 'recharge', tags: ['replaces-roll'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 209,
       p: { uses: I(1, 1, 9), minSteps: I(1, 1, 12), maxSteps: I(4, 1, 12), ...RC } },
-    { id: 'thoikhong', num: 10, name: 'Thời Không Nghịch Chuyển', nameVi: 'Đổi Vận', group: 3, kind: 'active', per: 'recharge', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 150,
+    { id: 'thoikhong', slug: 'doi_van', num: 10, name: 'Thời Không Nghịch Chuyển', nameVi: 'Đổi Vận', group: 3, kind: 'active', per: 'recharge', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 150,
       p: { uses: I(1, 1, 9), rechargeRounds: I(6, 1, 40), rechargeLate: I(3, 1, 40), lateRound: I(20, 1, 99) } },
-    { id: 'thienco', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'recharge', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
+    { id: 'thienco', slug: 'than_xuc_xac', num: 11, name: 'Thiên Cơ Toán Tận', nameVi: 'Thần Xúc Xắc', group: 3, kind: 'active', per: 'recharge', tags: [], window: ['dice'], target: null, teamOnly: false, hooks: ['dice'], prio: 160,
       p: { uses: I(1, 1, 9), delta: I(1, 1, 3), minMove: I(1, 1, 12), ...RC } },
-    { id: 'dihinh', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'recharge', tags: ['attack.single', 'replaces-roll', 'symmetric'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
+    { id: 'dihinh', slug: 'hoan_doi', num: 12, name: 'Di Hình Hoán Ảnh', nameVi: 'Hoán Đổi', group: 3, kind: 'active', per: 'recharge', tags: ['attack.single', 'replaces-roll', 'symmetric'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 212,
       p: { uses: I(1, 1, 9), ...RC } },
-    { id: 'phongtoa', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
+    { id: 'phongtoa', slug: 'phong_toa_dau_tu', num: 13, name: 'Phong Tỏa Kinh Mạch', nameVi: 'Phong Tỏa Đầu Tư', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 30,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC_CONTROL } },
-    { id: 'dieuthu', num: 14, name: 'Diệu Thủ Không Không', nameVi: 'Trộm Thẻ', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 214,
+    { id: 'dieuthu', slug: 'trom_the', num: 14, name: 'Diệu Thủ Không Không', nameVi: 'Trộm Thẻ', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll'], prio: 214,
       p: { uses: I(1, 1, 9), takeCount: I(1, 1, 3), reflectCount: I(1, 0, 3), parityCap: I(3, 1, 3), ...RC } },
-    { id: 'tauhoa', num: 15, name: 'Tẩu Hỏa Nhập Ma', nameVi: 'Tăng Giá Thuê', group: 4, kind: 'active', per: 'recharge', tags: ['debuff.rent'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'rent'], prio: 90,
+    { id: 'tauhoa', slug: 'tang_gia_thue', num: 15, name: 'Tẩu Hỏa Nhập Ma', nameVi: 'Tăng Giá Thuê', group: 4, kind: 'active', per: 'recharge', tags: ['debuff.rent'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'rent'], prio: 90,
       p: { uses: I(1, 1, 9), rentMult: F(1.2, 1, 3), ...RC } },
-    { id: 'tietlo', num: 16, name: 'Tiệt Lộ Đoạt Lương', nameVi: 'Chặn Lương', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'path'], prio: 80,
+    { id: 'tietlo', slug: 'chan_luong', num: 16, name: 'Tiệt Lộ Đoạt Lương', nameVi: 'Chặn Lương', group: 4, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['roll', 'path'], prio: 80,
       p: { uses: I(1, 1, 9), cutRate: F(0.5, 0, 1), ...RC } },
-    { id: 'diavong', num: 17, name: 'Địa Võng Phược Tiên', nameVi: 'Thiên La Địa Võng', group: 5, kind: 'active', per: 'recharge', tags: ['trap'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'path'], prio: 50,
+    { id: 'diavong', slug: 'thien_la_dia_vong', num: 17, name: 'Địa Võng Phược Tiên', nameVi: 'Thiên La Địa Võng', group: 5, kind: 'active', per: 'recharge', tags: ['trap'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'path'], prio: 50,
       p: { uses: I(1, 1, 9), chance: F(0.35, 0, 1), laps: I(1, 1, 3), ...RC_CONTROL } },
-    { id: 'dinhthan', num: 18, name: 'Định Thân Pháp', nameVi: 'Đóng Băng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 10,
+    { id: 'dinhthan', slug: 'dong_bang', num: 18, name: 'Định Thân Pháp', nameVi: 'Đóng Băng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 10,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), ...RC_CONTROL } },
-    { id: 'phongan', num: 19, name: 'Phong Ấn Thần Thông', nameVi: 'Khóa Kỹ Năng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 40,
+    { id: 'phongan', slug: 'khoa_ky_nang', num: 19, name: 'Phong Ấn Thần Thông', nameVi: 'Khóa Kỹ Năng', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 40,
       p: { uses: I(1, 1, 9), maxRounds: I(3, 1, 10), ...RC_CONTROL } },
-    { id: 'cankhon', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
+    { id: 'cankhon', slug: 'phan_don', num: 20, name: 'Càn Khôn Kính', nameVi: 'Phản Đòn', group: 5, kind: 'active', per: 'recharge', tags: ['self'], window: ['roll'], target: null, teamOnly: false, hooks: ['roll'], prio: 220,
       p: { uses: I(1, 1, 9), ...RC } },
-    { id: 'cuucung', num: 21, name: 'Cửu Cung Trận', nameVi: 'Sốt Đất', group: 2, kind: 'active', per: 'recharge', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
+    { id: 'cuucung', slug: 'sot_dat', num: 21, name: 'Cửu Cung Trận', nameVi: 'Sốt Đất', group: 2, kind: 'active', per: 'recharge', tags: ['rent.mod'], window: ['roll'], target: 'square', teamOnly: false, hooks: ['turnStart', 'roll', 'rent'], prio: 60,
       p: { uses: I(1, 1, 9), rentUp: F(0.5, 0.05, 2), ticketKeep: F(0.5, 0, 1), ...RC } },
-    { id: 'tamlinh', num: 22, name: 'Tâm Linh Tương Thông', nameVi: 'Chia Lộc', group: 6, kind: 'passive', per: 'none', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['payment'], prio: 110,
+    { id: 'tamlinh', slug: 'chia_loc', num: 22, name: 'Tâm Linh Tương Thông', nameVi: 'Chia Lộc', group: 6, kind: 'passive', per: 'none', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['payment'], prio: 110,
       p: { shareRate: F(0.05, 0, 1) } },
-    { id: 'songlong', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'recharge', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
+    { id: 'songlong', slug: 'khien_dong_doi', num: 23, name: 'Song Long Hợp Bích', nameVi: 'Khiên Đồng Đội', group: 6, kind: 'active', per: 'recharge', tags: ['team'], window: ['roll'], target: null, teamOnly: true, hooks: ['roll'], prio: 223,
       p: { uses: I(1, 1, 9), shields: I(1, 1, 3), ...RC } },
-    { id: 'dongsinh', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'recharge', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
+    { id: 'dongsinh', slug: 'vien_tro_dong_doi', num: 24, name: 'Đồng Sinh Cộng Tử', nameVi: 'Viện Trợ Đồng Đội', group: 6, kind: 'passive', per: 'recharge', tags: ['team'], window: [], target: null, teamOnly: true, hooks: ['debt'], prio: 130,
       p: { uses: I(1, 1, 9), capV0: F(0.1, 0, 1), passRate: F(0.75, 0.1, 1), ...RC } },
-    { id: 'tamhuu', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
+    { id: 'tamhuu', slug: 'hoi_quan', num: 25, name: 'Tâm Hữu Linh Tê', nameVi: 'Hội Quân', group: 6, kind: 'active', per: 'recharge', tags: ['team', 'replaces-roll'], window: ['roll'], target: 'ally', teamOnly: true, hooks: ['roll'], prio: 225,
       p: { uses: I(1, 1, 9), ...RC } },
     // ENG-5 / ENG-5c (owner spec 2026-12-24): Hoãn Nợ, number 26 (the numbers of the 25 older skills stay). Group 1, ACTIVE (the holder chooses), one use per recharge. `rounds` = the holder's own turns of grace (x).
     // Windows: 'debt' (the debt step is open, before anything is sold) and 'turn' (own turn, steps roll / jail / end, while an interest-bearing loan or mortgage exists, e.g. right after borrowing). It defers ALL
     // current debts at once (the engine decides how, by kind); it has no hook: nothing fires by itself (prio is kept at 125 for the order of the older ENG-5 notes)
-    { id: 'hoanno', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['debt', 'turn'], target: null, teamOnly: false, hooks: [], prio: 125,
+    { id: 'hoanno', slug: 'hoan_no', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['debt', 'turn'], target: null, teamOnly: false, hooks: [], prio: 125,
       p: { uses: I(1, 1, 9), rounds: I(2, 1, 4), ...RC } },
     // ENG-7 (owner design 2026-12-25): Điều Khiển, number 27. Group 5 (Khống Chế), ACTIVE, one foe. While the mark is on the target the SERVER throws the dice for him (a plain random pair): the throw
     // power he holds the ĐỔ button for is ignored, whatever the client sends. `turns` = how many of the target's THROWING turns it lasts (all throws of such a turn, the extra roll after doubles too).
     // Provisional recharge 12 / 6 (lateRound 20): longer than the other control skills (10 / 5), the owner wants it measured in the Lab (balance/dieukhien-lab.js, candidates dieukhien-*.json).
-    { id: 'dieukhien', num: 27, name: 'Điều Khiển Thân Pháp', nameVi: 'Điều Khiển', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 45,
+    { id: 'dieukhien', slug: 'dieu_khien', num: 27, name: 'Điều Khiển Thân Pháp', nameVi: 'Điều Khiển', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 45,
       p: { uses: I(1, 1, 9), turns: I(1, 1, 3), rechargeRounds: I(12, 1, 40), rechargeLate: I(6, 1, 40), lateRound: I(20, 1, 99) } },
   ];
   freezeDeep(RAW_DEFS);
@@ -149,7 +151,7 @@
     if (raw.per === 'recharge' && !('rechargeRounds' in params && 'rechargeLate' in params && 'lateRound' in params)) throw new Error('skill ' + raw.id + ': a recharging skill needs rechargeRounds, rechargeLate and lateRound');
     if (raw.per !== 'none' && !('uses' in params)) throw new Error('skill ' + raw.id + ': a limited skill needs params.uses');
     const def = {
-      id: raw.id, num: raw.num, name: raw.name, nameVi: raw.nameVi, group: raw.group, kind: raw.kind,
+      id: raw.id, slug: raw.slug, groupSlug: GROUP_SLUGS[raw.group - 1], num: raw.num, name: raw.name, nameVi: raw.nameVi, group: raw.group, kind: raw.kind,
       limit: Object.assign({ per: raw.per, n: raw.per === 'none' ? null : params.uses },
         raw.per === 'recharge' ? { every: params.rechargeRounds, late: params.rechargeLate, from: params.lateRound } : {}),
       tags: raw.tags.slice(), window: raw.window.slice(), target: raw.target || null, teamOnly: !!raw.teamOnly,
@@ -184,7 +186,7 @@
     if (!isObj(overrides)) throw new Error('withSkillParams: overrides must be an object');
     const raws = base.list.map(d => {
       const p = {}; for (const k of Object.keys(d.params)) p[k] = [d.params[k], d.ranges[k].min, d.ranges[k].max, d.ranges[k].int ? 1 : 0];
-      return { id: d.id, num: d.num, name: d.name, nameVi: d.nameVi, group: d.group, kind: d.kind, per: d.limit.per, tags: d.tags, window: d.window, target: d.target,
+      return { id: d.id, slug: d.slug, num: d.num, name: d.name, nameVi: d.nameVi, group: d.group, kind: d.kind, per: d.limit.per, tags: d.tags, window: d.window, target: d.target,
         teamOnly: d.teamOnly, hooks: d.hooks, prio: d.prio, p, variants: d.variants, variant: d.variant };
     });
     for (const id of Object.keys(overrides)) {
@@ -671,7 +673,7 @@
   }
 
   return {
-    REGISTRY, RAW_DEFS, HOOKS, GROUPS, HIDDEN_SKILLS, isHidden, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
+    REGISTRY, RAW_DEFS, HOOKS, GROUPS, GROUP_SLUGS, HIDDEN_SKILLS, isHidden, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
     addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isInvisible, isControlled, noteThrow, endCtrl, endTurn, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,

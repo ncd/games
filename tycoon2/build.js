@@ -132,7 +132,7 @@ const ISO = (dz = 0) => (R45 ? \`matrix(\${S2} \${S2 * KY()} \${-S2} \${S2 * KY(
   P.rep('storage', "'typhu6.", `'${T.store}`, { all: true });
   P.rep('room prefix', "const ROOM_PREFIX = 'typhu6-vibe-';", `const ROOM_PREFIX = '${T.prefix}';`);
   if (T.picker) P.rep('lobby cfg map', 'const lobbyCfg = () => ({ ', 'const lobbyCfg = () => ({ map: MAP_KEY, ');
-  P.rep('analytics', "{ game: 'tycoon-hex' }", `{ game: '${T.dir}', map: MAP_KEY }`);
+  P.rep('analytics ids', "const GA_GAME = 'tycoon6', GA_BOARD = 'hex';", T.picker ? "const GA_GAME = 'tycoon2', GA_BOARD = MAP.ROT45 ? 'square' : 'hex';" : "const GA_GAME = 'tycoon4', GA_BOARD = 'square';");
   P.rep('invite url', "const inviteUrl = () => location.href.split('#')[0] + '#room=' + net.code;", "const inviteUrl = () => T2.pageUrl(MAP_KEY) + '#room=' + net.code;");
   // names & player counts
   P.rep('title', '<title>Cờ Tỷ Phú Lục Giác</title>', `<title>${T.title}</title>`);
