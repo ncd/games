@@ -3,13 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apple-mobile-web-app-title" content="Kho Trò Chơi">
+<meta name="apple-mobile-web-app-title" content="Kho Game">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <meta name="theme-color" content="#0d0818">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="pwa.js"></script>
-<title>Kho Trò Chơi</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%230d0818'/%3E%3Cstop offset='100%25' stop-color='%2305030a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23bg)'/%3E%3Cpolygon points='16,2 28,8.5 28,23.5 16,30 4,23.5 4,8.5' fill='none' stroke='%23ffd700' stroke-width='1.2' opacity='0.6'/%3E%3Cpolygon points='16,5 25,10 25,22 16,27 7,22 7,10' fill='none' stroke='%2338bdf8' stroke-width='0.7' opacity='0.35'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='serif' font-size='14' font-weight='bold' fill='%23ffd700' opacity='0.95'%3E%E9%96%80%3C/text%3E%3C/svg%3E">
+<title>Kho Game</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0818'/%3E%3Cg transform='translate(-1 -1)'%3E%3Crect x='7' y='5' width='17' height='17' rx='4' fill='%2338bdf8' transform='rotate(-12 15.5 13.5)'/%3E%3Crect x='9' y='10' width='19' height='19' rx='4.5' fill='%23ffd24a'/%3E%3Cpath d='M16 15.2v9.6l8-4.8z' fill='%230d0818' stroke='%230d0818' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Share+Tech+Mono&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -51,24 +53,6 @@ html, body {
   text-align: center;
 }
 
-.hero-gate {
-  font-family: serif;
-  font-size: clamp(40px, 8vw, 58px);
-  line-height: 1;
-  color: transparent;
-  background: radial-gradient(ellipse at 40% 35%, #38bdf8 0%, #0a3080 55%, #050a1a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 0 40px rgba(56,189,248,.4)) drop-shadow(0 0 80px rgba(56,189,248,.2));
-  animation: gate-pulse 4s ease-in-out infinite;
-  user-select: none;
-  will-change: filter;
-}
-
-@keyframes gate-pulse {
-  0%, 100% { filter: drop-shadow(0 0 30px rgba(56,189,248,.35)) drop-shadow(0 0 70px rgba(56,189,248,.15)); }
-  50%       { filter: drop-shadow(0 0 55px rgba(56,189,248,.65)) drop-shadow(0 0 110px rgba(56,189,248,.3)); }
-}
 
 .hero-title {
   font-family: 'Cinzel', serif;
@@ -256,7 +240,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-gate, .card-thumb-ring polygon { animation: none; }
+  .card-thumb-ring polygon { animation: none; }
   .card { transition: none; }
 }
 
@@ -323,8 +307,7 @@ div.card:hover { border-color: rgba(255,215,0,.35); box-shadow: 0 10px 32px rgba
 <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
 <header class="hero">
-  <span class="hero-gate" aria-hidden="true">門</span>
-  <h1 class="hero-title">KHO TRÒ CHƠI</h1>
+  <h1 class="hero-title">KHO GAME</h1>
   <button type="button" class="hero-rules" id="rulesBtn">📖 Luật Cờ Tỷ Phú</button>
 </header>
 

@@ -45,6 +45,14 @@ const png = b => b.length > 24 && b.toString('latin1', 1, 4) === 'PNG' ? [b.read
     ok(/^#[0-9a-f]{6}$/i.test(mf.theme_color) && /^#[0-9a-f]{6}$/i.test(mf.background_color) && mf.theme_color === (/theme-color" content="(#[0-9a-f]+)/i.exec(html) || [])[1], 'hub: theme / background colours, theme matches the page meta');
     const want = [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']];
     ok(want.every(([s, pu]) => mf.icons.some(i => i.sizes === s && i.purpose === pu && i.type === 'image/png')), 'hub: icons 192, 512 and maskable 512 declared');
+    ok(mf.short_name === 'Kho Game' && /<title>Kho Game<\/title>/.test(html) && /apple-mobile-web-app-title" content="Kho Game"/.test(html), 'hub: name "Kho Game" in manifest, <title> and apple title');
+    ok(!/門/.test(html) && !/門/.test(JSON.stringify(mf)), 'hub: no 門 in the page or the manifest');
+    for (const [rel, sz] of [['icon', 32], ['icon', 16], ['apple-touch-icon', 180]]) {
+      const lm = [...html.matchAll(/<link rel="([^"]+)"([^>]*)>/g)].find(x => x[1] === rel && (rel === 'apple-touch-icon' || x[2].includes(`sizes="${sz}x${sz}"`)));
+      const lr = lm && await get(new URL(/href="([^"]+)"/.exec(lm[2])[1], A + url).href), ld = lr && png(lr.body);
+      ok(!!ld && ld[0] === sz && ld[1] === sz, `hub: ${rel} ${sz}x${sz} PNG linked and served`);
+    }
+    ok(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,/.test(html), 'hub: SVG favicon linked');
     for (const i of mf.icons) {
       const ir = await get(new URL(i.src, mu).href), d = png(ir.body), [w] = i.sizes.split('x');
       ok(ir.status === 200 && d && d[0] === +w && d[1] === +w, `hub: ${i.src} (${i.purpose}) is a ${w}x${w} PNG`);

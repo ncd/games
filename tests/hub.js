@@ -13,6 +13,8 @@ const sv = spawn('node', ['server.js'], { cwd: root, env: { ...process.env, PORT
     pg.on('pageerror', e => errs.push(String(e)));
     await pg.goto(`http://localhost:${PORT}/`); await pg.waitForTimeout(400);
     ok(errs.length === 0, 'hub: 0 page errors' + (errs.length ? ' (' + errs.join(' | ') + ')' : ''));
+    ok((await pg.title()) === 'Kho Game' && (await pg.locator('h1').first().textContent()).trim().toLowerCase() === 'kho game', 'hub: title and heading say Kho Game');
+    ok(!(await pg.content()).includes('門'), 'hub: no 門 on the page');
     const n = await pg.locator('#filters button').count();
     ok(n >= 2, `hub: filter chips render (${n})`);
     const all = +(await pg.locator('#filters button').first().locator('small').textContent());

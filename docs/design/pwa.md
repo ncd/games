@@ -31,7 +31,7 @@
 
 ```
 /manifest.webmanifest          id "/", scope "/", start_url "/", display standalone, orientation landscape,
-                               name "Kho Trò Chơi", theme/background colours, icons 192 / 512 / maskable 512
+                               name "Kho Game", theme/background colours, icons 192 / 512 / maskable 512
 /sw.js                         the only service worker (scope "/"); build id and precache list are generated into it
 /pwa.js                        shared client module loaded by the launcher and every game (see 2.3)
 /pwa.css                       shared CSS: safe-area variables, rotate overlay, update toast, home button
