@@ -14,7 +14,8 @@ async function start(b, pg, w, h, mobile, picks) {
   await p.goto(base + pg, { waitUntil: 'networkidle' });
   await p.evaluate(`(() => { skillsMode = 'on'; teamMode = 'off'; setupPicks[0] = ${JSON.stringify(picks)}; for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k <= 3 ? 'bot' : 'off'; $('setupSheet').hidden = true; newLocalGame(); })()`);
   await wait(p, 1500);
-  await p.evaluate(`(() => { ctl.stop(); G.turn = 0; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[0].jail = 0; animating = false; window.__acts = []; const o = act; window.act = (k, d) => { __acts.push([k, d]); return o(k, d); }; })()`);
+  // the page refuses a hidden skill (HIDDEN_SKILLS: Đóng Băng) as a lobby pick and draws two others; the target checks below still use it, so the seat's picks are set in the state itself
+  await p.evaluate(`(() => { ctl.stop(); if (G.skills && G.skills.pl[0]) G.skills.pl[0].ids = ${JSON.stringify(picks)}; G.turn = 0; G.step = 'roll'; G.again = false; G.doubles = 0; G.pl[0].jail = 0; animating = false; window.__acts = []; const o = act; window.act = (k, d) => { __acts.push([k, d]); return o(k, d); }; })()`);
   return { ctx, p };
 }
 const lit = p => p.evaluate(`sqEls.map((e, i) => e.classList.contains('pick') ? i : -1).filter(i => i >= 0).sort((a, b) => a - b)`);
