@@ -164,7 +164,7 @@ for (const board of BOARDS) {
   }
   // S9: Tâm Hữu is rarely picked at random: three Team games where every seat holds it (the jump is proposed whenever the teammate stands on a buyable square)
   // Khiên Đồng Đội is in the same position since the pick pool changed (26 skills, Đóng Băng hidden): two Team games where every seat holds it next to an attack skill
-  for (const [seed, pinned] of [[71, ['tamhuu', 'sucdia']], [72, ['tamhuu', 'sucdia']], [73, ['tamhuu', 'sucdia']], [74, ['songlong', 'tietlo']], [75, ['songlong', 'tietlo']]]) {
+  for (const [seed, pinned] of [[71, ['tamhuu', 'sucdia']], [72, ['tamhuu', 'sucdia']], [73, ['tamhuu', 'sucdia']], [74, ['songlong', 'tietlo']], [75, ['songlong', 'tietlo']], [76, ['hoanno', 'kimdan']], [77, ['hoanno', 'kimdan']]]) { // 76 / 77 (ENG-7): the 27-skill pool changed the random picks again, so Hoãn Nợ was no longer drawn by chance on tycoon-hex / tycoon2:hex
     const seats = botSeats(T, 4); seats.forEach(x => { if (x) x.skills = pinned.slice(); });
     const { r, st } = play(T, seed, 4, 'team', { seats });
     all.games++; if (r.phase === 'over') all.finished++; all.refused += st.refused; all.proposals += st.proposals;

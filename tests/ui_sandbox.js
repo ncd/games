@@ -1,4 +1,4 @@
-// Browser check of the skill sandbox (tycoon-skills/sandbox.js): every scenario of all 26 skills on the hex page, a subset on the other pages.
+// Browser check of the skill sandbox (tycoon-skills/sandbox.js): every scenario of all 27 skills on the hex page, a subset on the other pages.
 //   Per scenario: it starts from the panel sub-list, fires through the REAL UI path (skill bar tap + target picking -> ctl.doSkill, the "Kích hoạt tình huống" button, the computer
 //   turns of the real engine) or shows the dimmed button with its reason, the page's step log satisfies the scenario's expectation (TycoonSandbox.verdict: use / effect / end /
 //   blocked / reflected, or must-not-happen), no refused action, no JS error, and "Dùng lại" works a second time.
@@ -166,7 +166,7 @@ async function runScenario(p, sc, tag, shot) {
     await ctx.close();
   }
 
-  // ── the hex page: panel, then every scenario of all 26 skills (5 pages in parallel) ──
+  // ── the hex page: panel, then every scenario of all 27 skills (5 pages in parallel) ──
   {
     const init = `window.__st0 = null;`;
     const { ctx, p } = await newPage(b, '/tycoon-hex/?sandbox=1', 1280, 800, init);

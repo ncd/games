@@ -1,0 +1,7 @@
+{
+  "id": "dieukhien-turns-2",
+  "kind": "value",
+  "reason": "ENG-7 (owner design 2026-12-25): Điều Khiển (dieukhien) locks the target's throw power for his next 1 throwing turn (default). The owner wants to also test 2 throwing turns in the Lab. The mark waits between the two turns (a turn without a throw does not count). Values only (D15).",
+  "expected": "The effect only matters against a seat that aims the dice by power (a player, or a Hard seat once V5c lands): with the built-in computers the lift stays about 0 by construction. With a power-aware opponent the lift should about double compared with turns 1 (twice as many throws are taken away); no other skill moves.",
+  "overrides": { "skills": { "dieukhien": { "params": { "turns": 2 } } } }
+}

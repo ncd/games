@@ -90,6 +90,11 @@ const M = [
   ['hoanno-defers-with-cash-in-hand', E, " || G.pl[s].cash >= G.debt.amt))", "))", true, 600, undefined, ['--flavors', 'debt']], // ENG-5c fix: the debt window is open only while cash < debt (borrow, then defer = free float of the rent)
   ['hoanno-deferring-ignores-pause', E, "return !!m && (m.amt > 0 || interestDebts(G, s).some(x => x.pause));", "return !!m && m.amt > 0;", true, 300, undefined, ['--flavors', 'debt']], // reviewer's M6: the pause branch of deferring() (observable only by a new mortgage during a pause); caught by tests/tycoon_skills_hoanno.js too
   ['hoanno-defers-a-due-debt-again', E, "(G.debt.nd || G.pl[s].cash >= G.debt.amt)", "(G.pl[s].cash >= G.debt.amt)", true, 300, undefined, ['--flavors', 'debt']], // rare: needs the charge back at the due debt step and a bot that wants it; also caught by tests/tycoon_skills_hoanno.js (no second deferral)
+  // ENG-7 Điều Khiển: the decide wrapper of the checker sends power 1 on every roll of a controlled seat; the `ctrl` audit reads the dice stream and the turns the server threw in (flavor ctrl: every seat holds the skill)
+  ['ctrl-power-honoured', E, "if (ctrl) power = undefined;", "", true, 200, undefined, ['--flavors', 'ctrl']],
+  ['ctrl-mark-never-expires', K, "if (f.thrown) f.left--;", "", true, 200, undefined, ['--flavors', 'ctrl']],
+  ['ctrl-mark-never-disarmed', K, "f.armed = false; f.thrown = false;\n    if (f.left > 0)", "f.thrown = false;\n    if (f.left > 0)", true, 200, undefined, ['--flavors', 'ctrl']],
+  ['ctrl-bankrupt-keeps-mark', E, "SK.removeMarks(S, s, 'ctrl'); if (steps)", "if (steps)", true, 400, undefined, ['--flavors', 'ctrl']],
   ['mirror-reflects-onto-self', E, "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i });", "placed = SK.placeEffect(S, REG, id, { by: s, on, square: a.i }); if (id === 'cankhon') SK.addMark(S, s, { id: 'mirror', by: s, turn: 0 });", false], // equivalent mutant: addMark refuses a second mirror, nothing changes
 ];
 const GAMES = process.env.SKILLSIM_MUT_GAMES || '200';

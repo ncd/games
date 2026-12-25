@@ -129,9 +129,12 @@ for (const game of Object.keys(rooms)) for (seedK = 0; seedK < SEEDS; seedK++) {
     // whether a roll opens the dice step depends on the roll and the board (the seed): roll on the owner's free turns until one does (a few turns at most)
     const free = () => { const g = r.G('a'); return g.phase === 'play' && g.turn === 0 && g.step === 'roll' && !g.auc && !g.skills.pl[0].fx.length && !g.pl[0].jail; };
     let rolls = 0;
-    for (; rolls < 25 && r.run(free); rolls++) { r.send('a', { t: 'roll' }); if (r.G('a').step === 'dice') break; }
-    viable.dice[game] += rolls < 25 ? 1 : 0;
-    if (rolls < 25) {
+    // the scenario needs the dice step open with BOTH picks still usable: on some seeds the game is over first, or the turns the computer played for the absent owner already spent one of them.
+    // A dice step without both is left with `go` and the search goes on; a seed that never offers it is skipped (counted in `viable`)
+    const ready = () => { const g = r.G('a'); if (g.phase !== 'play' || g.step !== 'dice' || g.turn !== 0) return false; const la = engineOf(game).legalActions(g, 0); return la.some(x => x.id === 'thoikhong') && la.some(x => x.id === 'thienco'); };
+    for (; rolls < 25 && r.run(free); rolls++) { r.send('a', { t: 'roll' }); if (ready()) break; if (r.G('a').step === 'dice' && r.G('a').turn === 0) r.send('a', { t: 'go', seq: r.G('a').seq }); }
+    const dOk = ready(); viable.dice[game] += dOk ? 1 : 0;
+    if (dOk) {
     const g = r.G('a');
     ok(g.step === 'dice' && !!g.roll && g.roll.d.length === 2, `${W} (dice) a human with a dice skill waits at the dice step`);
     const s1 = g.seq;

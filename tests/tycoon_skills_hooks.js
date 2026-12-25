@@ -19,7 +19,7 @@ const load = (board, ovr) => { const [dir, map] = board.split(':'), mod = requir
 const WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong']; // the S2-C skills (the dice skills of S2-D are tested in tests/tycoon_skills_dice.js)
 const DICE_WIRED = ['thoikhong', 'thienco', 'nguctrung'];
 const MOVE_WIRED = ['sucdia']; // S2-E (tested in tests/tycoon_skills_move.js)
-const S5_WIRED = ['hoathach'], S6_WIRED = ['dihinh'], S7_WIRED = ['dieuthu'], S9_WIRED = ['tamhuu'], ENG5_WIRED = ['hoanno']; // S5 (tested in tests/tycoon_skills_s5.js)
+const S5_WIRED = ['hoathach'], S6_WIRED = ['dihinh'], S7_WIRED = ['dieuthu'], S9_WIRED = ['tamhuu'], ENG5_WIRED = ['hoanno'], ENG7_WIRED = ['dieukhien']; // S5 (tested in tests/tycoon_skills_s5.js)
 
 // ── harness ──
 // seeded random with a script: rng.queue.dice = [0..5, 0..5] feeds the next two dice faces (value + 1), rng.queue.proc = [..] the next chances
@@ -867,7 +867,7 @@ for (const board of BOARDS) {
     eq(m, { k: 'skill', id: 'kimdan', s: 2, outcome: 'effect', money: [[1, -30], [2, 30]], by: 1 }, `${W} skillStep keeps non-zero money deltas, no metric field`);
     ok(!('money' in T.skillStep('kimdan', 2, 'effect', { money: [[1, 0]] })) && !('money' in T.skillStep('kimdan', 2, 'use')) && !('value' in T.skillStep('kimdan', 2, 'use')), `${W} skillStep: an amount that rounds to 0 writes no money`);
     ok(T.stepMs({ k: 'skill', outcome: 'use' }) > 0 && T.stepMs({ k: 'skill', outcome: 'end' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', what: 'frozen' }) > 0 && T.stepMs({ k: 'skill', outcome: 'effect', money: [[0, 1]] }) > T.stepMs({ k: 'skill', outcome: 'use' }), `${W} stepMs of skill steps`);
-    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED, ...MOVE_WIRED, ...S5_WIRED, ...S6_WIRED, ...S7_WIRED, ...S9_WIRED, ...ENG5_WIRED], `${W} wired skills`);
+    eq(T.SKILLS_WIRED, [...WIRED, ...DICE_WIRED, ...MOVE_WIRED, ...S5_WIRED, ...S6_WIRED, ...S7_WIRED, ...S9_WIRED, ...ENG5_WIRED, ...ENG7_WIRED], `${W} wired skills`);
   }
 }
 

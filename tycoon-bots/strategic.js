@@ -502,7 +502,7 @@
       return cand.length ? best(cand).a : repl.length ? best(repl).a : null;
     }
     // skills the Hard bot has no expected-value rule for: the built-in rules of the engine decide those (V5a also left the ones V5b now rates)
-    const FALLBACK = W.v5b ? ['bequan', 'hoanno'] : ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu'];
+    const FALLBACK = W.v5b ? ['bequan', 'hoanno', 'dieukhien'] : ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu', 'dieukhien']; // dieukhien (ENG-7): the built-in rule (the foe who leads) decides
     const ticketWindow = G => G.step === 'pick' && !!G.pick && !G.again && G.doubles === 0 && ((G.pick.kind === 'bus' && !!G.pl[G.turn].bus) || (G.pick.kind === 'fly' && !!G.pl[G.turn].fly));
     function skillAct(G, s, legal) {
       if (!G.skills.pl[s] || !legal.some(a => a.t === 'skill')) return null;

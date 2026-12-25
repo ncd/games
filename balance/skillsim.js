@@ -11,7 +11,7 @@
 //   --games n            games to play (indices 0..n-1; the plan of game i is a pure function of seed and i)         default 120
 //   --boards / --modes   boards and modes cycled over the games (Team Mode needs 4 / 6 / 8 players: the board's TEAM_SIZES)    default all three boards, solo,team
 //   --policies a,b,..    seat policies (balance/policies.js specs); game k plays one policy on every seat or, one game in len + 1, a mix of them
-//   --flavors a,b        pick flavors cycled over the games: all, dense, engine, mirror, dice, debt (ENG-5: Hoãn Nợ with a debt-flow skill on every seat)   default all,dense,engine,all,mirror,dice
+//   --flavors a,b        pick flavors cycled over the games: all, dense, engine, mirror, dice, debt (ENG-5: Hoãn Nợ with a debt-flow skill on every seat), ctrl (ENG-7: Điều Khiển on every seat)   default all,dense,engine,all,mirror,dice
 //   --max-players n      largest Solo table                                                                       default 6
 //   --workers n          worker threads (0 / 1 = in this thread); the games and their hashes do not depend on it   default 1 (the V9 benchmark shares the CPUs)
 //   --legal-samples k    states per game where the engine's accepted actions are compared with legalActions (exact set equality, skills on)   default 1
@@ -34,6 +34,7 @@
 // limit is also counted from the step log alone (use / effect steps per seat, skill, match / lap / group), not only from the counters the engine writes.
 // defer (Hoãn Nợ, ENG-5: the pending-debt life cycle read from the steps: a deferral without a pay / debt / sale of the same debt, the creditor paid at the grant or twice, a paid / due / expired step without a pending debt,
 // a debt that falls due before its turn or is still pending after it (frozen turns excepted), a pending mark that differs from what the steps say, a sealed seat that deferred, a pending debt of a seat that is out),
+// ctrl (Điều Khiển, ENG-7: the server threw for a seat that carries no ctrl mark; a seat thrown for in more turns than params.turns (the mark never expires); a ctrl mark with left outside 1..turns or armed outside its holder's own turn; the dice stream drew a power-weighted throw (a `random` draw) in a controlled throw although the decide wrapper sent power 1 on every roll of a controlled seat: the power was honoured),
 // legal (legalActions differs from what the rules accept), nondeterministic (same seed, other hash).
 'use strict';
 const path = require('path');
@@ -46,7 +47,7 @@ const ALL_BOARDS = ['tycoon-hex', 'tycoon2:square', 'tycoon2:hex'];
 const ALL_POLICIES = ['builtin', 'strategic', 'random', 'aggressive', 'conservative', 'investor', 'tactical', 'team'];
 const BASE_OPTS = require('./simulate.js').DEFAULT_OPTS; // the Lab defaults (one definition)
 // skills that attack or defend: a share of the games picks only from them, so mirror / shield / wasted-mark cases happen often enough
-const DENSE = ['phongtoa', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 'dieuthu', 'cankhon', 'songlong', 'bequan', 'diavong', 'cuucung'];
+const DENSE = ['phongtoa', 'dieukhien', 'dinhthan', 'phongan', 'tauhoa', 'tietlo', 'dihinh', 'dieuthu', 'cankhon', 'songlong', 'bequan', 'diavong', 'cuucung'];
 // skill money (steps with a `money` field): who may carry it and how it adds up. create = bank money (all entries > 0), transfer = between players (sums to 0),
 // lossy = a transfer where the receiver gets less than the payer pays (two entries, [payer, -pay] then [receiver, +recv], 0 < recv <= pay; Đồng Sinh, passRate <= 1),
 // redirect = a cut of a bank payment that goes to another player (one positive entry; the salary step shows the net)
@@ -87,7 +88,7 @@ function normalizeCfg(o = {}) {
   for (const m of cfg.modes) if (m !== 'solo' && m !== 'team') throw new Error(`unknown mode ${m}`);
   for (const p of cfg.policies) Policies.parseSpec(p);
   for (const k of ['seed', 'games', 'maxPlayers', 'maxRound', 'legalSamples', 'maxCommits', 'maxMs']) if (!Number.isInteger(cfg[k]) || cfg[k] < 0) throw new Error(`${k} must be an integer >= 0`);
-  for (const f of cfg.flavors) if (!['all', 'dense', 'engine', 'mirror', 'dice', 'debt'].includes(f)) throw new Error(`unknown pick flavor ${f}`);
+  for (const f of cfg.flavors) if (!['all', 'dense', 'engine', 'mirror', 'dice', 'debt', 'ctrl'].includes(f)) throw new Error(`unknown pick flavor ${f}`);
   if (cfg.maxPlayers < 2) throw new Error('maxPlayers must be >= 2');
   return cfg;
 }
@@ -106,8 +107,12 @@ function planGame(cfg, index) {
   let picks = null;
   if (flavor === 'dice') picks = Array.from({ length: n }, (_, s) => (s % 2 ? ['nguctrung', 'thienco'] : ['thoikhong', 'nguctrung'])); // the three dice-window skills in play, for the window checks
   else if (flavor === 'mirror') { // one attack that places a mark on all seats and the mirror; in Team Mode half of these tables hold the team shield instead
-    const att = [...WASTEABLE, 'tauhoa'], m = att[(index + k) % att.length], def = mode === 'team' && (index + k) % 2 ? 'songlong' : 'cankhon';
+    const att = [...WASTEABLE, 'tauhoa', 'dieukhien'], m = att[(index + k) % att.length], def = mode === 'team' && (index + k) % 2 ? 'songlong' : 'cankhon';
     picks = Array.from({ length: n }, () => [m, def]);
+  }
+  else if (flavor === 'ctrl') { // ENG-7: every seat holds Điều Khiển next to a mirror / a replace-the-roll / a dice skill, so controlled throws, reflected uses and turns without a throw are common
+    const mate = mode === 'team' ? ['cankhon', 'sucdia', 'thoikhong', 'songlong'] : ['cankhon', 'sucdia', 'thoikhong', 'tietlo'];
+    picks = Array.from({ length: n }, (_, s) => ['dieukhien', mate[(index + s) % mate.length]]);
   }
   else if (flavor === 'debt') { // ENG-5: every seat holds Hoãn Nợ with a skill of the debt flow (Hoán Cốt / Hoàn Tiền, Viện Trợ in Team Mode), so deferrals, due debts and their hooks are common
     const mate = mode === 'team' ? ['dongsinh', 'hoancot'] : ['hoancot', 'kimdan'];
@@ -186,10 +191,18 @@ function playGame(cfg, index, hooks = {}) {
   const seats = botSeats(T, plan.n);
   if (plan.picks) seats.forEach((x, s) => { if (x) x.skills = plan.picks[s]; });
   const opts = Object.assign({ skills: true }, BASE_OPTS, plan.mode === 'team' ? { mode: 'team' } : {});
-  const decide0 = Policies.makeDecide(T, plan.specs), decide = hooks.wrapDecide ? hooks.wrapDecide(decide0) : decide0; // wrapDecide: only the checker's own test
+  const decide0 = Policies.makeDecide(T, plan.specs);
+  // ENG-7: a seat that is controlled (armed ctrl mark) asks for the strongest throw on every roll it decides: the rules must drop the power (checked by the `ctrl` audit through the dice stream)
+  const withPower = (G, s, a) => (a && a.t === 'roll' && G.skills && G.skills.pl[s] && G.skills.pl[s].fx.some(f => f.id === 'ctrl' && f.armed === true) ? Object.assign({}, a, { power: 1 }) : a);
+  const decide1 = decide0 && ((G, s, legal) => withPower(G, s, decide0(G, s, legal)));
+  if (decide1) Object.assign(decide1, decide0); // keep the extra members of the hook (pickSkills, bidMax, ...)
+  const decide = hooks.wrapDecide ? hooks.wrapDecide(decide1) : decide1; // wrapDecide: only the checker's own test
 
   const plays = Policies.makePlays(T, plan.specs); // built-in seats of a mixed table use the built-in skill rules (the same rule as simulate.js)
   const gameRng = makeRng(plan.seed);
+  let diceRandom = 0; // ENG-7: draws of random('dice') (the power-weighted pair of rollPair, Ngộ Không's double) since the last commit; a plain pair uses u8 only
+  { const rnd = gameRng.random; gameRng.random = t => { if (t === 'dice') diceRandom++; return rnd(t); }; }
+  const ctrlTurns = {}; // ENG-7: seat -> the set of its turn counters in which the server threw for it since its last ctrl mark began
   const sink = e => { pending.push(e); add(byId, e); add(stats[e.seat] || (stats[e.seat] = {}), e); if (e.kind === 'use') { const k = e.id + '|' + e.seat; teleUse[k] = (teleUse[k] || 0) + 1; } if (e.kind === 'recharge') { const k = e.id + '|' + e.seat; teleRc[k] = (teleRc[k] || 0) + 1; } };
   const lim = id => REG.byId[id].limit;
   // step-stream fields the UI reads (docs/design/skills-engine-integration.md §3.5, "UI step fields"): checked on every skill step of a commit; code 'semantic'
@@ -279,6 +292,7 @@ function playGame(cfg, index, hooks = {}) {
     {
       const dsteps = steps.filter(x => x.k === 'skill' && x.id === 'hoanno' && (x.outcome === 'use' || (x.outcome === 'effect' && ['defer', 'interest', 'resume', 'clear', 'due', 'paid', 'expired'].includes(x.what)))), xr = REG.byId.hoanno.params.rounds;
       const fresh = {}; // seats that activated in this commit
+      const credited = s => ledger.reduce((t, e) => (e && e[0] === s && e[1] > 0 ? t + e[1] : t), 0); // cash that reached the seat in this commit AFTER its action (a round event such as the stimulus, the next turn start): not available to pay the debt it deferred
       const mine = s => { const o = []; if (G.pl[s].loan) o.push(['loan', G.pl[s].loan]); for (const i of T.CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === s) o.push([i, m]); } return o; };
       for (const st of dsteps) {
         const s = st.s, P = S.pl[s], pend = dpend[s];
@@ -294,7 +308,7 @@ function playGame(cfg, index, hooks = {}) {
         if (st.what === 'defer') {
           if (st.left !== xr || st.due !== pend.due || typeof st.why !== 'string') bad('defer', `defer step with the wrong due / left / why (turns ${P.turns}, rounds ${xr}): ${JSON.stringify(st)}, seq ${G.seq}`);
           if (pend.window !== 'debt') bad('defer', `a fixed debt deferred in the window ${pend.window}, seq ${G.seq}`);
-          if (G.pl[s].cash >= st.amt && !G.pl[s].out) bad('defer', `seat ${s} deferred a fixed debt of ${st.amt} while its cash ${G.pl[s].cash} could pay it (the debt window needs cash < debt), seq ${G.seq}`);
+          if (G.pl[s].cash - credited(s) >= st.amt && !G.pl[s].out) bad('defer', `seat ${s} deferred a fixed debt of ${st.amt} while its cash ${G.pl[s].cash} could pay it (the debt window needs cash < debt), seq ${G.seq}`);
           if (steps.some(x => x.k === 'sell' && x.s === s) || steps.some(x => x.k === 'bankrupt' && x.s === s) || steps.some(x => x.k === 'pay' && sameDebt(x) && x.why === st.why)) bad('defer', `a deferred debt of seat ${s} was also sold for / paid / bankrupt in the same commit, seq ${G.seq}`);
           if (st.creditor >= 0 && ledger.some(e => e && e[0] === st.creditor && e[1] === st.amt)) bad('defer', `the creditor ${st.creditor} was paid ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
           if (st.creditor === -1 && st.why === 'tax' && (G.pot || 0) - prevPot >= st.amt) bad('defer', `the tax pot received ${st.amt} when the debt of seat ${s} was only deferred, seq ${G.seq}`);
@@ -534,6 +548,32 @@ function playGame(cfg, index, hooks = {}) {
       }
     });
     rcPrevRound = G.round; rcPrevOut = G.pl.map(p => !p || !!p.out);
+    // ENG-7 Điều Khiển (code 'ctrl'): the server throws for a controlled seat only, in at most params.turns of its turns, the mark is armed only on its holder's own turn and the power of the client is dropped
+    if (REG.byId.dieukhien) {
+      const cp = REG.byId.dieukhien.params;
+      for (const st of steps) {
+        if (st.k !== 'skill' || st.id !== 'dieukhien') continue;
+        if (st.outcome === 'effect' && st.what === 'server-roll') {
+          const P = S.pl[st.s], ends = steps.some(x => x.k === 'skill' && x.id === 'dieukhien' && x.outcome === 'end' && x.s === st.s);
+          if (!P || !(P.fx.some(f => f.id === 'ctrl') || ends)) bad('ctrl', `the server threw for seat ${st.s}, who carries no ctrl mark, seq ${G.seq}`);
+          if (!Number.isInteger(st.by) || !G.pl[st.by] || T.isFoe(G, st.s, st.by) === false) bad('ctrl', `server-roll step without a foe caster: ${JSON.stringify(st)}, seq ${G.seq}`);
+          if (P) { const set = ctrlTurns[st.s] || (ctrlTurns[st.s] = new Set()); set.add(P.turns); if (set.size > cp.turns) bad('ctrl', `the server threw for seat ${st.s} in ${set.size} turns, the mark covers ${cp.turns}, seq ${G.seq}`); }
+          if (diceRandom > 0 && !T.hasSkill(G, st.s, 'monkey')) bad('ctrl', `a controlled throw of seat ${st.s} drew a power-weighted pair (the power of the client was honoured), seq ${G.seq}`);
+        } else if (st.outcome === 'end') delete ctrlTurns[st.s];
+        else if (st.outcome === 'use' && st.what === 'ctrl') {
+          const holder = st.reflected ? st.s : st.on;
+          if (!st.blocked || st.reflected) { if (!S.pl[holder] || !S.pl[holder].fx.some(f => f.id === 'ctrl') || st.left !== cp.turns) bad('ctrl', `use step without the ctrl mark on seat ${holder} (or a wrong left): ${JSON.stringify(st)}, seq ${G.seq}`); }
+        }
+      }
+      S.pl.forEach((P, s) => {
+        for (const f of P.fx) if (f.id === 'ctrl') {
+          if (!(Number.isInteger(f.left) && f.left >= 1 && f.left <= cp.turns)) bad('ctrl', `seat ${s}: ctrl mark with left ${f.left} (params.turns ${cp.turns}), seq ${G.seq}`);
+          if (f.armed === true && G.phase === 'play' && G.turn !== s) bad('ctrl', `seat ${s}: the ctrl mark is armed on seat ${G.turn}'s turn, seq ${G.seq}`);
+          if (G.pl[s] && G.pl[s].out) bad('ctrl', `seat ${s} is out but still carries a ctrl mark, seq ${G.seq}`);
+        }
+      });
+    }
+    diceRandom = 0;
     // double triggers of the passives, counted from the steps
     for (const k of Object.keys(effCount)) {
       const [id] = k.split('|'), L = REG.byId[id] ? REG.byId[id].limit : null;

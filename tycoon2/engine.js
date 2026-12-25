@@ -681,8 +681,8 @@ const festFeeOf = (G, s) => (hasSkill(G, s, 'diva') || evOn(G, 'midautumn') ? 0 
 // ── optional skills: lifecycle and activation (S2-C, docs/design/skills-engine-integration.md §2.1, §2.5, §6) ──
 // Everything here is only reached when sk(G) is set. SKILLS_WIRED = the skills whose activation the engine implements so far (the mark-placing
 // ones, S2-C, the three dice skills, S2-D, and Súc Địa, S2-E); the others are neither listed by legalActions nor accepted by doSkill until their milestone lands.
-const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh', 'dieuthu', 'tamhuu', 'hoanno'];
-const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan' }; // the skill that places each mark
+const SKILLS_WIRED = ['bequan', 'phongtoa', 'tauhoa', 'tietlo', 'diavong', 'dinhthan', 'phongan', 'cankhon', 'cuucung', 'songlong', 'thoikhong', 'thienco', 'nguctrung', 'sucdia', 'hoathach', 'dihinh', 'dieuthu', 'tamhuu', 'hoanno', 'dieukhien'];
+const MARK_SKILL = { zen: 'bequan', lock: 'phongtoa', freeze: 'dinhthan', seal: 'phongan', ctrl: 'dieukhien' }; // the skill that places each mark
 // the teammate of s who is still in the game (Team Mode: teams are pairs), or null (Solo, no teammate, teammate out)
 function mateOf(G, s) {
   const t = teamOf(G, s);
@@ -797,7 +797,7 @@ const squareEffectLive = (G, e, i) => !!G.props[i] && G.props[i].owner === e.own
 function foeOk(G, s, id, t) {
   if (!Number.isInteger(t) || !G.seats[t] || G.pl[t].out || !isFoe(G, s, t)) return false;
   if (id === 'dihinh') return !G.pl[t].jail && G.pl[t].pos !== ISLAND_POS && G.pl[t].pos !== G.pl[s].pos; // S6: not in Côn Đảo (item 16: nor standing on the island square), not on the user's square
-  return !(id === 'dinhthan' && G.pl[t].jail);
+  return !((id === 'dinhthan' || id === 'dieukhien') && G.pl[t].jail); // Định Thân and Điều Khiển: not in Côn Đảo (jail === 0)
 }
 // ── S9 block (Tâm Hữu Linh Tê, skill 25) ──
 // operand validity of the ally target: it is the teammate (mateOf: in the game, same team, Team Mode only), not in Côn Đảo (jail === 0, and item 16: not standing on the island
@@ -1017,6 +1017,9 @@ function botWantsDefer(G, s) {
   const mateJump = has('tamhuu').filter(a => landScore(G, s, G.pl[a.target].pos) >= 0.3);
   if (mateJump.length) return mateJump[0];
   // ── end of S9 block ──
+  // Điều Khiển (ENG-7): the foe who leads by net worth (the built-in computers never aim the dice by power, so this only matters against a player or a Hard seat that does); once per recharge by its limit
+  const ctrlT = has('dieukhien');
+  if (ctrlT.length) return ctrlT.sort((a, b) => netWorth(G, b.target) - netWorth(G, a.target) || a.target - b.target)[0];
   // Tàng Hình: hide when the road ahead looks dangerous (roadDanger, ENG-3), or, as the simple fallback of the other computers, when short of cash; Súc Địa: a short hop that lands on a square worth having
   if (has('bequan').length && ((G.step === 'roll' && roadDanger(G, s) >= INVIS_DANGER) || P.cash < startCapital(G) / 4)) return has('bequan')[0];
   let hop = null, hopScore = 0.25;
@@ -1038,6 +1041,8 @@ function dropSeatEffects(G, s, steps) {
   if (!S) return;
   const r = SK.clearSeat(S, s);
   if (SK.removeMarks(S, s, 'zen') && steps) steps.push(skillStep('bequan', s, 'end', { what: 'zen', why: 'bankrupt' })); // Tàng Hình ends with the seat
+  const ctrl = S.pl[s] && S.pl[s].fx.find(f => f.id === 'ctrl');
+  if (ctrl) { SK.removeMarks(S, s, 'ctrl'); if (steps) steps.push(skillStep('dieukhien', s, 'end', { what: 'ctrl', why: 'bankrupt', by: ctrl.by })); } // Điều Khiển ends with the seat
   if (steps) { for (const i of r.traps) steps.push(skillStep('diavong', s, 'end', { what: 'trap', i, why: 'bankrupt' })); for (const i of r.wards) steps.push(skillStep('cuucung', s, 'end', { what: 'hot', i, why: 'bankrupt' })); }
 }
 
@@ -1360,9 +1365,13 @@ function doRoll(s, par, power) {
   const P = G.pl[s];
   if (par !== 'even' && par !== 'odd') par = null;
   if (par && !(P.hold.parity > 0)) return;
+  // Điều Khiển (27): while the mark is armed the SERVER throws for the seat: a plain random pair, the power of the client is dropped (whatever it sent; an even / odd card still works)
+  const ctrl = sk(G) ? SK.noteThrow(sk(G), s) : null;
+  if (ctrl) power = undefined;
   const d = throwPair(s, par, power);
   if (par) P.hold.parity--;
   const dbl = d[0] === d[1], steps = [{ k: 'dice', s, d, dbl, par }];
+  if (ctrl) { if (Number.isInteger(ctrl.by)) tele('dieukhien', ctrl.by, 'trigger', 0); steps.push(skillStep('dieukhien', s, 'effect', { what: 'server-roll', by: ctrl.by, left: ctrl.left })); }
   G.dice = d; P.rolls++;
   if (sk(G) && openDiceStep(s, power, steps)) return;
   resolveDice(s, steps);
@@ -2339,6 +2348,7 @@ function nextTurn(steps) {
   delete G.resume;
   const prev = G.turn;
   if (sk(G) && SK.endTurn(sk(G), prev)) steps.push(skillStep('bequan', prev, 'end', { what: 'zen', why: 'turn' })); // Tàng Hình: its last move turn is over
+  if (sk(G)) { const cf = G.pl[prev] && sk(G).pl[prev] && sk(G).pl[prev].fx.find(f => f.id === 'ctrl'), r = SK.endCtrl(sk(G), prev); if (r && r.ended) steps.push(skillStep('dieukhien', prev, 'end', { what: 'ctrl', why: 'turn', by: cf.by })); } // Điều Khiển: the last controlled turn is over
   let t = prev;
   do t = (t + 1) % NS; while (!G.seats[t] || G.pl[t].out);
   if (t <= prev) {
@@ -2478,6 +2488,7 @@ function doSkill(s, a) {
     if (out.blocked) more.blocked = out.blocked;
     if (out.reflected) more.reflected = true;
     if (out.applied && id !== 'dihinh' && id !== 'dieuthu') placed = SK.placeEffect(S, REG, id, { by: out.by, on: out.on });
+    if (out.applied && id === 'dieukhien' && placed) Object.assign(more, { what: 'ctrl', left: d.params.turns }); // Điều Khiển: the mark is on `out.on` (the target, or the user when the mirror turned it back)
     if (out.applied && id === 'dieuthu') Object.assign(more, doDieuThu(s, a, out)); // S7: cards move, no mark; metric value = cards the user gained (PROVISIONAL)
     tele(id, s, 'use', id === 'dieuthu' && !out.reflected ? more.n || 0 : 0);
     if (out.reflected) { tele('cankhon', on, 'trigger', 0); tele(id, s, 'blocked', 0); } // the target's mirror turned it back

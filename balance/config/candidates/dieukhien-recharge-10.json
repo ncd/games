@@ -1,0 +1,7 @@
+{
+  "id": "dieukhien-recharge-10",
+  "kind": "value",
+  "reason": "ENG-7 (owner design 2026-12-25): the provisional recharge of Điều Khiển is 12 rounds (6 from round 20). This candidate waits 10 rounds (5 from round 20), the cadence of the other control skills. Values only (D15).",
+  "expected": "More uses per game (about 1.2x compared with 12 / 6); the lift against a power-aware opponent rises in proportion; with the built-in computers it stays about 0 by construction.",
+  "overrides": { "skills": { "dieukhien": { "params": { "rechargeRounds": 10, "rechargeLate": 5 } } } }
+}

@@ -12,7 +12,7 @@ let bad = 0, checks = 0, scen = 0;
 const ok = (c, m) => { checks++; if (!c) { bad++; console.log('FAIL', m); } };
 const load = board => { const [dir, map] = board.split(':'), mod = require(path.join('..', '..', dir, 'engine.js')); return dir === 'tycoon-hex' ? mod : mod.forMap(map); };
 
-ok(SB.IDS.length === 26 && K.REGISTRY.ids.every(id => SB.SCENARIOS[id]), 'a scenario list for each of the 26 skills');
+ok(SB.IDS.length === 27 && K.REGISTRY.ids.every(id => SB.SCENARIOS[id]), 'a scenario list for each of the 27 skills');
 for (const id of SB.IDS) {
   const L = SB.SCENARIOS[id].list;
   ok(L.length >= 3 && L.length <= 12, `${id}: ${L.length} scenarios (3..12)`);

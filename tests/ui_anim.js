@@ -102,7 +102,7 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
     await p.evaluate(HELPERS);
     // ── the table covers the registry; the page and the module agree ──
     const cov = await p.evaluate(`({ ids: SKREG.list.map(d => d.id), table: Object.keys(SKA.TABLE), icons: TycoonSkillIcons.ids(), names: Object.fromEntries(SKREG.list.map(d => [d.id, d.nameVi])), kinds: SKREG.list.map(d => SKA.TABLE[d.id].kind) })`);
-    ok(cov.ids.length === 26 && JSON.stringify([...cov.ids].sort()) === JSON.stringify([...cov.table].sort()), `${tag}: anim.js table covers the 26 registry ids`);
+    ok(cov.ids.length === 27 && JSON.stringify([...cov.ids].sort()) === JSON.stringify([...cov.table].sort()), `${tag}: anim.js table covers the 27 registry ids`);
     ok(cov.kinds.every(k => k && k !== 'generic'), `${tag}: every skill has a real animation kind (${[...new Set(cov.kinds)].join(', ')})`);
 
     // ── every skill x outcome through the real step player (speed x12: functional) ──

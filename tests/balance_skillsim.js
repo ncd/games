@@ -112,6 +112,18 @@ const t0 = Date.now();
     }
     ok(vio === 0, 'the debt flavor plays without a violation'); ok(defers > 0, `the debt flavor defers debts (${defers})`);
   }
+  // ENG-7 Điều Khiển: the `ctrl` pick flavor (every seat holds it next to a mirror / replace-the-roll / dice skill) plays clean and the server really throws for controlled seats; faults of the mark are 'ctrl' violations
+  {
+    const cc = Sim.normalizeCfg({ seed: 5, games: 24, legalSamples: 0, flavors: ['ctrl'] });
+    let rolls = 0, vio = 0;
+    for (let i = 0; i < 24; i++) {
+      const p = Sim.planGame(cc, i); ok(p.flavor === 'ctrl' && p.picks.every(x => x[0] === 'dieukhien' && x[1] !== 'dieukhien'), `ctrl flavor #${i}: Điều Khiển on every seat`);
+      const r = Sim.playGame(cc, i); vio += Object.keys(r.viol).length; rolls += (r.byId.dieukhien && r.byId.dieukhien.trigger ? r.byId.dieukhien.trigger.n : 0);
+    }
+    ok(vio === 0, 'the ctrl flavor plays without a violation'); ok(rolls > 20, `the ctrl flavor has controlled throws (${rolls})`);
+  }
+  inject('ctrl', (ev, G) => { G.skills.pl[0].fx.push({ id: 'ctrl', by: 1, left: 0, armed: false, thrown: false }); });
+  inject('ctrl', (ev, G) => { G.skills.pl[0].fx.push({ id: 'ctrl', by: 1, left: 1, armed: true, thrown: false }); G.turn = 1; });
   inject('defer', (ev, G) => { G.skills.pl[0].fx.push({ id: 'deferred', to: 1, amt: 50, why: 'rent', i: 0, turn: 9 }); });
   inject('cash', (ev, G) => { G.pl[0].cash = -10; });
   inject('cash', (ev, G) => { G.pl[0].cash = 12.5; });
@@ -133,7 +145,7 @@ const t0 = Date.now();
   inject('fullsale', (ev, G) => { if (G.step !== 'debt') G.skills.pl[0].fx.push({ id: 'fullSale', extra: 0 }); });
   inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.traps[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
   inject('orphan', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner !== 0); G.skills.wards[sq] = { owner: 0, until: G.skills.pl[0].laps + 1 }; });
-  inject('hot-new', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) G.skills.wards[sq] = { owner: 0 }; }); // a hot mark with no use step
+  inject('hot-new', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) G.skills.wards[sq] = { owner: 0 }; }, 90); // a hot mark with no use step (injected at commit 90: since ENG-7 changed the random picks of this game, seat 0 owns nothing yet at commit 30)
   inject('hot-state', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) G.skills.wards[sq] = { owner: 0, until: 9 }; }); // a hot mark with an `until`
   inject('hot-lost', (ev, G) => { const S = G.skills; if (!G.__hot) { const sq = T.PROPS.find(i => G.props[i].owner === 0); if (sq !== undefined) { S.wards[sq] = { owner: 0 }; G.__hot = sq; } } else if (S.wards[G.__hot]) { delete S.wards[G.__hot]; } }); // a mark that goes with no end step
   inject('trap-expired', (ev, G) => { const sq = T.PROPS.find(i => G.props[i].owner === 0 || G.props[i].owner === 1 || G.props[i].owner === 2); const o = G.props[sq].owner; G.skills.traps[sq] = { owner: o, until: G.skills.pl[o].laps }; }, 60);

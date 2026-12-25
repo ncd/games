@@ -5,8 +5,8 @@
 - Plan: every skill in the registry (`tycoon-skills/skills.js`, S1) gets `name` (Hán-Việt, used in the design
   doc) and `nameVi` (the display name below). The `id` never changes. All player-facing text (skill picker,
   player info, tooltips, game messages, match history) shows `nameVi`; a UI setting for Hán-Việt can come later.
-- Scope: the 26 optional skills (the 25 approved on 2026-12-23 plus Hoãn Nợ, number 26, added by the owner request of 2026-12-24). Character abilities already have Vietnamese names (Kẻ Báo Thù, Thần Bài, …)
-  and are not part of this table. None of the 26 display names collides with a character or card name in the
+- Scope: the 27 optional skills (the 25 approved on 2026-12-23 plus Hoãn Nợ, number 26, added by the owner request of 2026-12-24, and Điều Khiển, number 27, owner design 2026-12-25). Character abilities already have Vietnamese names (Kẻ Báo Thù, Thần Bài, …)
+  and are not part of this table. None of the 27 display names collides with a character or card name in the
   engines (only "Sưu Tầm" appears, inside the character "Nhà Sưu Tầm", which is a different name).
 
 | # | id | Hán-Việt (`name`) | Display name (`nameVi`, approved) | What it does |
@@ -37,3 +37,4 @@
 | 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |
 | 25 | `tamhuu` | Tâm Hữu Linh Tê | Hội Quân | Team: jump to your teammate's square instead of rolling |
 | 26 | `hoanno` | Hoãn Nợ Chi Thuật | Hoãn Nợ | Active: defers all your debts for 2 of your turns (a rent / tax is paid later, loan and mortgage interest pauses); in the debt step or with a loan / mortgage (1 charge, recharges) |
+| 27 | `dieukhien` | Điều Khiển Thân Pháp | Điều Khiển | Active, group 5: the target cannot throw the dice by power (holding the ĐỔ button) on his next throwing turn, the server throws a plain random pair for him (all throws of that turn, doubles included); his skills still work after the throw (1 charge, recharges 12 / 6 rounds) |

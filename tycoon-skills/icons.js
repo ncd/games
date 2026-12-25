@@ -39,6 +39,7 @@
     ['tamlinh', 6, 'Tâm Linh Tương Thông', 'Chia Lộc'], ['songlong', 6, 'Song Long Hợp Bích', 'Khiên Đồng Đội'],
     ['dongsinh', 6, 'Đồng Sinh Cộng Tử', 'Viện Trợ Đồng Đội'], ['tamhuu', 6, 'Tâm Hữu Linh Tê', 'Hội Quân'],
     ['hoanno', 1, 'Hoãn Nợ Chi Thuật', 'Hoãn Nợ'], // 26 (ENG-5): the table follows the registry numbers, so it comes last although it is a group 1 skill
+    ['dieukhien', 5, 'Điều Khiển Thân Pháp', 'Điều Khiển'], // 27 (ENG-7)
   ];
   const INFO = {};
   TABLE.forEach((r, i) => { INFO[r[0]] = Object.freeze({ id: r[0], num: i + 1, group: r[1], name: r[2], nameVi: r[3] }); });
@@ -123,6 +124,8 @@
     // 25 Hội Quân: a jump arc from one dot to another (go to the teammate)
     // 26 Hoãn Nợ: a small hourglass (time) next to a coin (the debt waits)
     hoanno: c => P(c, 'M9 8.5H17M9 23.5H17M10 8.5C10 14 16 14 16 23.5M16 8.5C16 14 10 14 10 23.5') + C(c, 21.5, 19.5, 3) + D(c, 21.5, 19.5, 1),
+    // 27 Điều Khiển: a die (the throw) with a padlock in front (the thrower's hand is locked)
+    dieukhien: c => R(c, 7.5, 7.5, 12, 12, 2.5) + D(c, 11, 11, 1.3) + D(c, 16, 16, 1.3) + R(c, 15.5, 17.5, 9.5, 7, 1.6) + P(c, 'M17.8 17.5V16A2.45 2.45 0 0 1 22.7 16V17.5'),
     tamhuu: c => D(c, 9.5, 21.5, 2.2) + D(c, 22.5, 21.5, 2.2) + P(c, 'M10 18Q16 5 22 17.5M18.5 16.2L22 17.8L22.6 14'),
   };
 

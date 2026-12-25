@@ -1,10 +1,10 @@
-// Player-facing descriptions of the 26 optional skills (the skill picker and the rules page read them; docs/design/team-skills.md §5, §9 of
+// Player-facing descriptions of the 27 optional skills (the skill picker and the rules page read them; docs/design/team-skills.md §5, §9 of
 // docs/design/skills-engine-integration.md). Plain Vietnamese, plain text (the caller escapes it), no HTML.
 // EVERY number in a text is interpolated from the skill registry (tycoon-skills/skills.js REGISTRY, or the `params` / `registry` option), never typed
 // into a string, so a balance change of a param flows into the texts by itself. The WORDING does not: when a skill's EFFECT changes, edit its entry
 // here (and the rules hub, and run `node tycoon-skills/test/texts.js`). See the maintenance checklist in DEVELOPMENT.md.
 //   const T = TycoonSkillTexts            (window.TycoonSkillTexts in the browser; needs window.TycoonSkills loaded before it)
-//   T.ids() -> the 26 ids (registry order)        T.groups() -> [{ group, name, nameVi, meaning, ids }]     T.PROVISIONAL -> ids whose wording depends on a PROVISIONAL engine choice
+//   T.ids() -> the 27 ids (registry order)        T.groups() -> [{ group, name, nameVi, meaning, ids }]     T.PROVISIONAL -> ids whose wording depends on a PROVISIONAL engine choice
 //   T.get(id, { params, registry, v0 }) -> {
 //     id, num, name (Han-Viet), nameVi, group (1..6), groupName, kind: 'active' | 'passive', teamOnly,
 //     summary (one line, <= 90 chars), when, effect, numbers: [..], limits: [..], targets: string | null, notes: [..],
@@ -32,8 +32,9 @@
   //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
   //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
   //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
+  //  dieukhien (ENG-7, owner design 2026-12-25): the recharge numbers 12 / 6 and `turns` are provisional, to be sized in the Lab (balance/dieukhien-lab.js)
   //  hoanno (ENG-5 / ENG-5c): the number of grace turns x (default 2) is a proposal for the owner, Lab-sized; the rules around it (an active use, all debts at once, one deferral state at a time, due at the start of turn x + 1) are the engine's first cut
-  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu', 'hoanno']);
+  const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu', 'hoanno', 'dieukhien']);
 
   // ── number formatting (the test imports these to know what a value looks like in a text) ──
   const num = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
@@ -417,6 +418,22 @@
         'Khi bạn là người thiếu: đồng đội còn trong ván chi giúp (đồng đội giàu nhất chi nếu có nhiều người, chỉ một người mỗi khoản nợ); kỹ năng của đồng đội, Đóng Băng hay Khóa Kỹ Năng của họ không ngăn được khoản chi này. Lượt dùng tính cho bạn và bạn không bị Khóa Kỹ Năng.',
         'Nếu đồng đội đã giúp bạn bằng kỹ năng của họ thì khoản nợ đó không được giúp thêm lần nữa. Chơi đơn (Solo) thì không có.',
         'Số tiền làm tròn đến $10.',
+      ],
+    }),
+
+    dieukhien: (p, h) => ({
+      summary: `Mục tiêu mất quyền chọn lực tung: máy tung ngẫu nhiên thay họ trong ${turns(p.turns)} tung.`,
+      when: 'Lượt của bạn, trước khi tung xúc xắc (kể cả trước lần tung thêm sau khi ra đôi). Không dùng được khi bạn đang ở Côn Đảo.',
+      effect: `Ở ${p.turns === 1 ? 'lượt tung kế tiếp' : `${turns(p.turns)} tung kế tiếp`} của mục tiêu, họ không còn giữ nút ĐỔ để chọn lực nữa: dù họ bấm thế nào thì máy tung hai viên xúc xắc ngẫu nhiên, như tung thường. Mọi lần tung trong lượt đó đều bị khóa, kể cả lần tung thêm sau khi ra đôi.`,
+      numbers: [`Thời gian: ${p.turns === 1 ? 'lượt tung kế tiếp' : `${turns(p.turns)} tung kế tiếp`} của mục tiêu`],
+      limits: [],
+      targets: 'Một đối thủ còn trong ván, không ở Côn Đảo, chưa bị điều khiển.',
+      notes: [
+        'Chỉ khóa cách tung. Sau khi xúc xắc đã tung, kỹ năng của mục tiêu (Thần Xúc Xắc, Đổi Vận, Cướp Đường...) vẫn dùng bình thường.',
+        'Lượt không có lần tung nào (bị Đóng Băng, hoặc dùng kỹ năng thay lần tung như Đi Đường Tắt) không bị tính: hiệu ứng đợi đến lượt tung kế tiếp.',
+        'Mục tiêu đang Tàng Hình vẫn bị khóa lực tung: Tàng Hình chỉ chặn các thứ xấu trên đường đi, không chặn việc máy tung giúp.',
+        'Hiệu ứng hiện cho mọi người thấy trên mục tiêu, và mất khi hết lượt tung của họ hoặc khi họ phá sản.',
+        `Các bot của máy không bao giờ tung bằng lực nên hiệu ứng này không ảnh hưởng gì tới họ: nó chỉ có ích với người chơi (và bot Khó nếu có tung theo lực).`,
       ],
     }),
 

@@ -9,7 +9,7 @@ const ok = (c, m) => { checks++; if (!c) { bad++; console.log('FAIL', m); } };
 const R = K.REGISTRY, ids = I.ids();
 
 // 1. coverage and groups
-ok(ids.length === 26 && new Set(ids).size === 26, '26 unique ids');
+ok(ids.length === 27 && new Set(ids).size === 27, '27 unique ids');
 ok(JSON.stringify([...ids].sort()) === JSON.stringify([...R.ids].sort()), 'ids equal the registry ids');
 for (const d of R.list) {
   ok(I.has(d.id), 'has ' + d.id);
@@ -25,7 +25,7 @@ for (let g = 1; g <= 6; g++) {
   ok(/^#[0-9A-F]{6}$/i.test(G.color) && /^#[0-9A-F]{6}$/i.test(G.dark) && G.name && G.nameVi && I.groupColor(g) === G.color, 'group fields ' + g);
   ok(R.list.some(d => d.group === g), 'group has skills ' + g);
 }
-ok(I.ids().length === 26 && I.ids() !== I.ids(), 'ids() returns a fresh copy');
+ok(I.ids().length === 27 && I.ids() !== I.ids(), 'ids() returns a fresh copy');
 
 // 2. well-formed SVG
 const count = (s, re) => (s.match(re) || []).length;
@@ -55,7 +55,7 @@ for (const id of ids) {
   // the glyph alone (everything after the badge path) must be distinct per skill, not just the data-skill attribute
 }
 const glyphs = new Set(ids.map(id => I.svg(id).replace(/^<svg[^>]*>/, '').replace(/<path d="[^"]*" fill="#[0-9A-F]{6}" stroke="#[0-9A-F]{6}"[^>]*\/>/i, '').replace(/#[0-9A-F]{6}/gi, '#')));
-ok(glyphs.size === 26, 'glyph drawings are distinct (' + glyphs.size + ')');
+ok(glyphs.size === 27, 'glyph drawings are distinct (' + glyphs.size + ')');
 
 // 3. sizes and states
 for (const id of ['sucdia', 'tamhuu']) {

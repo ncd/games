@@ -93,6 +93,11 @@
     // current debts at once (the engine decides how, by kind); it has no hook: nothing fires by itself (prio is kept at 125 for the order of the older ENG-5 notes)
     { id: 'hoanno', num: 26, name: 'Hoãn Nợ Chi Thuật', nameVi: 'Hoãn Nợ', group: 1, kind: 'active', per: 'recharge', tags: ['self'], window: ['debt', 'turn'], target: null, teamOnly: false, hooks: [], prio: 125,
       p: { uses: I(1, 1, 9), rounds: I(2, 1, 4), ...RC } },
+    // ENG-7 (owner design 2026-12-25): Điều Khiển, number 27. Group 5 (Khống Chế), ACTIVE, one foe. While the mark is on the target the SERVER throws the dice for him (a plain random pair): the throw
+    // power he holds the ĐỔ button for is ignored, whatever the client sends. `turns` = how many of the target's THROWING turns it lasts (all throws of such a turn, the extra roll after doubles too).
+    // Provisional recharge 12 / 6 (lateRound 20): longer than the other control skills (10 / 5), the owner wants it measured in the Lab (balance/dieukhien-lab.js, candidates dieukhien-*.json).
+    { id: 'dieukhien', num: 27, name: 'Điều Khiển Thân Pháp', nameVi: 'Điều Khiển', group: 5, kind: 'active', per: 'recharge', tags: ['attack.single'], window: ['roll'], target: 'foe', teamOnly: false, hooks: ['turnStart', 'roll'], prio: 45,
+      p: { uses: I(1, 1, 9), turns: I(1, 1, 3), rechargeRounds: I(12, 1, 40), rechargeLate: I(6, 1, 40), lateRound: I(20, 1, 99) } },
   ];
   freezeDeep(RAW_DEFS);
   // optional per skill: variants: { name: { text } } = named alternative effects for the Lab (none yet); the selected one is def.variant.
@@ -112,6 +117,7 @@
     salaryCut: { max: 1 },  // 16: the next salary of the holder is cut by rate, the cut goes to `by`
     shield: { max: null },  // 23: blocks the next attack.single / debuff.rent aimed at the holder
     mirror: { max: 1 },     // 20: turns the next attack.single back on the attacker
+    ctrl: { max: 1 },       // 27 (Điều Khiển, ENG-7): the server throws the holder's dice for the next params.turns turns in which he throws { id, by, left, armed, thrown }: left = throwing turns still to cover; armed = it is the holder's own turn now (set at his turn start, so a mark placed on a seat in mid-turn, by a reflected use, waits for his NEXT turn); thrown = the server threw for him in the current turn. A turn without a server throw (frozen, replaced roll) does not use a turn up
     deferred: { max: 1 },   // 26: the deferral state of Hoãn Nợ { to, amt, why, i, turn }: amt = the fixed debt still pending (0 = none, or already paid), turn = the holder's turn counter at which the grace ends (a pending debt falls due, a loan / mortgage interest pause ends)
     fullSale: { max: 1 },   // 1: properties sold during the current debt pay 100% (set / cleared by the engine hooks in S2)
     jailExit: { max: 1 },   // 4 (RETIRED by P5: Ngục Trung triggers on any double, the engine no longer places it; kept so older states and the registry tests still load)
@@ -218,7 +224,7 @@
   // random draws (engine, computers, Lab pick pools) skip them. To hide or show a skill, edit this list only. Explicit picks (tests, sandbox, Lab `--skills`) still work.
   const HIDDEN_SKILLS = Object.freeze(['dinhthan']);
   const isHidden = id => HIDDEN_SKILLS.includes(id);
-  // pool(reg, mode[, { hidden: true }]) → ids a player may pick (Solo 20, Team 24; hidden skills only with { hidden: true })
+  // pool(reg, mode[, { hidden: true }]) → ids a player may pick (Solo 22, Team 26; hidden skills only with { hidden: true })
   const pool = (reg, mode, o) => reg.list.filter(d => (mode === 'team' || !d.teamOnly) && ((o && o.hidden) || !isHidden(d.id))).map(d => d.id);
   // validatePicks(reg, picks, { mode }) → { ok: true } | { ok: false, error: 'count' | 'type' | 'unknown' | 'duplicate' | 'team-only', id? }
   function validatePicks(reg, picks, opts) {
@@ -334,7 +340,7 @@
   // trap / ward and a seat that already has its zen / mirror up is an INVALID target: the action is refused and no use is spent.
   const PLACES = freezeDeep({
     bequan: { mark: 'zen', at: 'self' }, cankhon: { mark: 'mirror', at: 'self' },
-    phongtoa: { mark: 'lock', at: 'target' }, dinhthan: { mark: 'freeze', at: 'target' }, phongan: { mark: 'seal', at: 'target' },
+    phongtoa: { mark: 'lock', at: 'target' }, dinhthan: { mark: 'freeze', at: 'target' }, phongan: { mark: 'seal', at: 'target' }, dieukhien: { mark: 'ctrl', at: 'target' },
     tauhoa: { mark: 'rentUp', at: 'target' }, tietlo: { mark: 'salaryCut', at: 'target' },
     diavong: { table: 'traps', at: 'square' }, cuucung: { table: 'wards', at: 'square' },
   });
@@ -417,6 +423,26 @@
   const isLocked = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'lock' && f.turn <= P.turns && P.turns <= lastOf(f)); };
   // invisible (skill 2, Tàng Hình): the holder's current turn is one of the move turns of its zen mark. The engine also requires that it is the holder's own turn (a foe's turn never sees the aura at work)
   const isInvisible = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'zen' && f.last !== undefined && f.turn <= P.turns && P.turns <= f.last); };
+  // controlled (skill 27, Điều Khiển): the holder's dice are thrown by the server NOW = it is a turn of the holder in which the ctrl mark is armed (tickTurnStart arms it). The engine also requires that it is the holder's own turn
+  const isControlled = (S, seat) => { const P = seatOf(S, seat); return !!P && P.fx.some(f => f.id === 'ctrl' && f.armed === true); };
+  // noteThrow(S, seat) → the ctrl mark when the server threw for the seat (it is remembered: the turn counts as a throwing turn), else null
+  function noteThrow(S, seat) {
+    const P = seatOf(S, seat), f = P && P.fx.find(x => x.id === 'ctrl' && x.armed === true);
+    if (!f) return null;
+    f.thrown = true;
+    return f;
+  }
+  // endCtrl(S, seat) → { ended, left } | null (no ctrl mark): the holder's turn passes. An armed mark that saw a throw loses one turn (left - 1) and ends at 0; a turn without a throw (frozen, replaced roll) costs nothing; the mark is disarmed
+  // until the holder's next turn starts. A mark that is not armed (placed by a reflected use during the holder's own turn) is untouched.
+  function endCtrl(S, seat) {
+    const P = seatOf(S, seat), f = P && P.fx.find(x => x.id === 'ctrl');
+    if (!f || f.armed !== true) return null;
+    if (f.thrown) f.left--;
+    f.armed = false; f.thrown = false;
+    if (f.left > 0) return { ended: false, left: f.left };
+    P.fx = P.fx.filter(x => x !== f);
+    return { ended: true, left: 0 };
+  }
   // endTurn(S, seat): the holder's turn passes. A zen whose last move turn this was is consumed. true = a mark was consumed (the engine writes the `end` step)
   function endTurn(S, seat) {
     const P = seatOf(S, seat); if (!P) return false;
@@ -438,6 +464,7 @@
       case 'phongtoa': { const t = player(S, on).turns; return addMark(S, on, { id: 'lock', by, turn: t + 1, last: t + p.turns }); }
       case 'dinhthan': { const t = player(S, on).turns; return addMark(S, on, { id: 'freeze', by, turn: t + 1, last: t + p.turns }); }
       case 'phongan': return addMark(S, on, { id: 'seal', by, untilRound: S.round + p.maxRounds });
+      case 'dieukhien': return addMark(S, on, { id: 'ctrl', by, left: p.turns, armed: false, thrown: false });
       case 'tauhoa': return addMark(S, on, { id: 'rentUp', by, x: p.rentMult });
       case 'tietlo': return addMark(S, on, { id: 'salaryCut', by, rate: p.cutRate });
       case 'cankhon': return addMark(S, by, { id: 'mirror', by });
@@ -550,6 +577,7 @@
       let keep = true;
       if (f.id === 'freeze') { if (f.turn <= P.turns && P.turns <= lastOf(f)) out.frozen = true; keep = P.turns < lastOf(f); } // each frozen turn is consumed at its start
       else if (f.id === 'lock') keep = P.turns <= lastOf(f);
+      else if (f.id === 'ctrl') { f.armed = true; f.thrown = false; } // Điều Khiển: from this turn start on the server throws for the holder
       else if (f.id === 'zen') keep = f.last !== undefined && P.turns <= f.last; // safety net: endTurn removes it when its last move turn passes
       if (!keep) out.expired.push(f.id);
       return keep;
@@ -646,7 +674,7 @@
     REGISTRY, RAW_DEFS, HOOKS, GROUPS, HIDDEN_SKILLS, isHidden, MARKS, KINDS, MODES, MAX_EVENTS, FORCED_PAYMENTS,
     buildRegistry, withSkillParams, hookOrder, pool, validatePicks, share, aidAmounts,
     newState, usesLeft, why, canUse, spend,
-    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isInvisible, endTurn, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,
+    addMark, hasMark, consumeMark, removeMarks, isSealed, isLocked, isInvisible, isControlled, noteThrow, endCtrl, endTurn, placeEffect, removeSquareEffect, clearSeat, trapAt, wardAt, removeWard, removeWardsOf, scanTraps, randomCard,
     tickRound, nextCharge, countUse, tickLap, tickTurnStart, paymentHooks, groupNote,
     metricEvent, record, drainEvents, resolveTargeted,
   };

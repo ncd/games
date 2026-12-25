@@ -1,4 +1,4 @@
-// Skill system core (roadmap S1): registry of the 26 skills (§5), picks, limits, marks, seals, traps, order of resolution of targeted
+// Skill system core (roadmap S1): registry of the 27 skills (§5), picks, limits, marks, seals, traps, order of resolution of targeted
 // skills (§6), param overrides, metric events; JSON round trip and determinism. No engine involved (hooks are S2).
 //   node tycoon-skills/test/skills.js
 'use strict';
@@ -15,43 +15,43 @@ const R = K.REGISTRY;
 const seq = list => { let i = 0; return () => { if (i >= list.length) throw new Error('rng exhausted'); return list[i++]; }; };
 
 // ── 1. registry ──
-eq(R.ids.length, 26, 'skill count');
-eq(R.list.map(d => d.num), Array.from({ length: 26 }, (_, i) => i + 1), 'numbers 1..26');
-ok(new Set(R.ids).size === 26, 'unique ids');
+eq(R.ids.length, 27, 'skill count');
+eq(R.list.map(d => d.num), Array.from({ length: 27 }, (_, i) => i + 1), 'numbers 1..27');
+ok(new Set(R.ids).size === 27, 'unique ids');
 ok(Object.isFrozen(R) && Object.isFrozen(R.list) && Object.isFrozen(R.byId.kimdan) && Object.isFrozen(R.byId.kimdan.params) && Object.isFrozen(R.byId.kimdan.limit) && Object.isFrozen(R.byId.kimdan.tags), 'registry is deeply frozen');
 throws(() => { R.byId.kimdan.params.refundRate = 1; }, 'frozen params cannot be assigned', /read only|frozen|Cannot assign/i);
 // approved display names (docs/design/skill-names-vi.md) and Hán-Việt names
 const namesDoc = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'design', 'skill-names-vi.md'), 'utf8');
 const rows = [...namesDoc.matchAll(/^\|\s*(\d+)\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/gm)];
-eq(rows.length, 26, 'rows in skill-names-vi.md');
+eq(rows.length, 27, 'rows in skill-names-vi.md');
 for (const [, num, id, name, nameVi] of rows) {
   const d = R.byId[id];
   ok(d && d.num === +num && d.name === name && d.nameVi === nameVi, `${id}: number / name / nameVi match skill-names-vi.md`);
 }
-ok(new Set(R.list.map(d => d.nameVi)).size === 26, 'display names are unique');
+ok(new Set(R.list.map(d => d.nameVi)).size === 27, 'display names are unique');
 // §5 structure: group, kind, limit, teamOnly, tags, windows, target
 const G = n => R.list.filter(d => d.group === n).map(d => d.num);
-eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 26], [5, 6, 7, 8, 21], [4, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất in 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1; skill 4 Cướp Đường in group 3 since 2026-12-24)');
+eq([1, 2, 3, 4, 5, 6].map(n => G(n)), [[1, 2, 3, 26], [5, 6, 7, 8, 21], [4, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20, 27], [22, 23, 24, 25]], 'groups of §5 (ENG-4: Sốt Đất in 2 Tài Chính; ENG-5: 26 Hoãn Nợ in group 1; ENG-7: 27 Điều Khiển in group 5; skill 4 Cướp Đường in group 3 since 2026-12-24)');
 eq(R.list.filter(d => d.kind === 'passive').map(d => d.num), [1, 3, 4, 5, 6, 7, 22, 24], 'passive skills');
-eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25, 26], 'active skills');
+eq(R.list.filter(d => d.kind === 'active').map(d => d.num), [2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27], 'active skills');
 eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only skills');
 const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 1], nhatban: ['group', 3], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
   sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
-  diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1], hoanno: ['recharge', 1] };
+  diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1], hoanno: ['recharge', 1], dieukhien: ['recharge', 1] };
 const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
 const TAGS = { hoancot: ['self'], bequan: ['self'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
   thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
-  dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'], hoanno: ['self'] };
+  dinhthan: ['attack.single'], phongan: ['attack.single'], cankhon: ['self'], cuucung: ['rent.mod'], tamlinh: ['team'], songlong: ['team'], dongsinh: ['team'], tamhuu: ['team', 'replaces-roll'], hoanno: ['self'], dieukhien: ['attack.single'] };
 for (const d of R.list) eq(d.tags, TAGS[d.id], `${d.id} tags`);
 // §4.5 windows
 const inWin = w => R.list.filter(d => d.window.includes(w)).map(d => d.num);
-eq(inWin('roll'), [2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25], 'before-rolling window');
+eq(inWin('roll'), [2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25, 27], 'before-rolling window');
 eq(inWin('dice'), [4, 10, 11], 'dice window');
 eq(inWin('debt'), [8, 26], 'debt window (Hóa Vàng, Hoãn Nợ)');
 eq(inWin('turn'), [26], 'turn window (Hoãn Nợ, ENG-5c)');
 eq(R.list.filter(d => d.tags.includes('replaces-roll')).map(d => d.num), [9, 12, 25], 'replace-the-roll skills (Tàng Hình, ENG-3, no longer replaces the roll)');
-eq(R.list.filter(d => d.target === 'foe').map(d => d.num), [12, 13, 14, 15, 16, 18, 19], 'foe-targeted skills');
+eq(R.list.filter(d => d.target === 'foe').map(d => d.num), [12, 13, 14, 15, 16, 18, 19, 27], 'foe-targeted skills');
 ok(R.list.every(d => d.variant === null && Object.keys(d.variants).length === 0), 'no variants yet');
 ok(R.list.every(d => Object.keys(d.params).every(k => d.params[k] >= d.ranges[k].min && d.params[k] <= d.ranges[k].max)), 'every default is inside its declared range');
 
@@ -62,11 +62,11 @@ const PARAMS = {
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
   diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, rentUp: 0.5, ticketKeep: 0.5 },
-  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 }, hoanno: { uses: 1, rounds: 2 },
+  tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 }, hoanno: { uses: 1, rounds: 2 }, dieukhien: { uses: 1, turns: 1 },
 };
 // recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
 for (const id of R.ids) {
-  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : id === 'thoikhong' ? { rechargeRounds: 6, rechargeLate: 3, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
+  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : id === 'thoikhong' ? { rechargeRounds: 6, rechargeLate: 3, lateRound: 20 } : id === 'dieukhien' ? { rechargeRounds: 12, rechargeLate: 6, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
   eq(R.byId[id].params, Object.assign({}, PARAMS[id], rc), `${id} params`);
   if (rc.lateRound) eq(R.byId[id].limit, { per: 'recharge', n: PARAMS[id].uses, every: rc.rechargeRounds, late: rc.rechargeLate, from: 20 }, `${id}: limit carries the recharge numbers`);
 }
@@ -74,7 +74,7 @@ eq([K.share(2000, R.byId.hoathach.params.amountV0), K.share(3000, R.byId.hoathac
 eq([K.share(2000, R.byId.dongsinh.params.capV0), K.share(3000, R.byId.kimdan.params.minPaymentV0)], [200, 300], 'Đồng Sinh cap / Cửu Chuyển minimum = 10% of V0');
 
 // ── 3. order of the hooks (§6) ──
-eq(K.hookOrder(R, 'turnStart'), ['dinhthan', 'bequan', 'phongtoa', 'phongan', 'diavong', 'cuucung'], 'turn start: Định Thân, Bế Quan, then durations');
+eq(K.hookOrder(R, 'turnStart'), ['dinhthan', 'bequan', 'phongtoa', 'phongan', 'dieukhien', 'diavong', 'cuucung'], 'turn start: Định Thân, Bế Quan, then durations');
 eq(K.hookOrder(R, 'dice'), ['thoikhong', 'thienco', 'nguctrung'], 'dice: Thời Không, Thiên Cơ, Ngục Trung');
 eq(K.hookOrder(R, 'path'), ['diavong', 'mailo', 'tietlo'], 'path: trap, Mãi Lộ, Tiệt Lộ');
 eq(K.hookOrder(R, 'rent'), ['cuucung', 'tauhoa'], 'rent: Cửu Cung then Tẩu Hỏa');
@@ -89,9 +89,9 @@ eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the p
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');
 
 // ── 4. picks ──
-eq(K.pool(R, 'solo').length, 21, 'solo pool (without the hidden skill)'); eq(K.pool(R, 'team').length, 25, 'team pool (without the hidden skill)');
+eq(K.pool(R, 'solo').length, 22, 'solo pool (without the hidden skill)'); eq(K.pool(R, 'team').length, 26, 'team pool (without the hidden skill)');
 eq(K.HIDDEN_SKILLS, ['dinhthan'], 'HIDDEN_SKILLS'); ok(K.isHidden('dinhthan') && !K.isHidden('phongan'), 'isHidden');
-eq(K.pool(R, 'solo', { hidden: true }).length, 22, 'solo pool with hidden'); eq(K.pool(R, 'team', { hidden: true }).length, 26, 'team pool with hidden');
+eq(K.pool(R, 'solo', { hidden: true }).length, 23, 'solo pool with hidden'); eq(K.pool(R, 'team', { hidden: true }).length, 27, 'team pool with hidden');
 ok(!K.pool(R, 'team').includes('dinhthan'), 'the default pool leaves the hidden skill out'); ok(K.validatePicks(R, ['dinhthan', 'phongtoa']).ok, 'a hidden skill is still a valid explicit pick (tests, sandbox, Lab)');
 ok(K.validatePicks(R, ['kimdan', 'sucdia'], { mode: 'solo' }).ok, 'two solo skills');
 ok(K.validatePicks(R, ['kimdan', 'tamlinh'], { mode: 'team' }).ok, 'team skill in team mode');
@@ -595,7 +595,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
     throws(() => K.metricEvent(id, 0, 'use', 1), `metricEvent rejects ${id}`, /skill id/);
     ok(R.byId[id] === undefined, `registry lookup of ${id} is undefined`);
   }
-  ok(Object.getPrototypeOf(R.byId) === null && Object.keys(R.byId).length === 26, 'byId has no prototype and 26 own ids');
+  ok(Object.getPrototypeOf(R.byId) === null && Object.keys(R.byId).length === 27, 'byId has no prototype and 27 own ids');
   ok(({}).polluted === undefined && Object.keys(Object).length === 0, 'no global object was touched');
 }
 
@@ -736,7 +736,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 {
   const sb = {}; sb.self = sb;
   vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sb);
-  ok(sb.TycoonSkills && sb.TycoonSkills.REGISTRY.ids.length === 26 && typeof sb.TycoonSkills.resolveTargeted === 'function', 'TycoonSkills global in a browser-like context');
+  ok(sb.TycoonSkills && sb.TycoonSkills.REGISTRY.ids.length === 27 && typeof sb.TycoonSkills.resolveTargeted === 'function', 'TycoonSkills global in a browser-like context');
   ok(!/Math\.random|Date\.now|new Date|require\(/.test(fs.readFileSync(SRC, 'utf8').replace(/\/\/.*$/gm, '')), 'no randomness, clock or require in the module code');
 }
 

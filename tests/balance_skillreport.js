@@ -185,7 +185,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillreport-'));
 
     // report: tables, files, same win rates as metrics.js and as balance:report on the same directory
     const rep = SR.buildReport(SR.loadRun(path.join(tmp, id + '-a'))), t = rep.tables;
-    eq([t.games, t.finished, t.skills.length, t.abilities.length], [GAMES, GAMES, 26, 32], board + ': report size');
+    eq([t.games, t.finished, t.skills.length, t.abilities.length], [GAMES, GAMES, 27, 32], board + ': report size');
     ok(t.skills.reduce((s, r) => s + r.picked, 0) === 2 * r1.records.reduce((s, r) => s + r.players, 0), board + ': picks = 2 per seat');
     ok(t.skills.filter(r => r.inPool).length === pool.length && t.skills.filter(r => !r.inPool).every(r => r.picked === 0), board + ': pool');
     const mm = computeMetrics(r1.records, { roster: T.CHARS.map(c => c.id) });
@@ -197,8 +197,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillreport-'));
     for (const f of ['skillreport.md', 'skillreport.json', 'skillreport-skills.csv', 'skillreport-skill_lift.csv', 'skillreport-abilities.csv', 'skillreport-ability_events.csv', 'skillreport-combos_pair.csv', 'skillreport-combos_char_skill.csv', 'skillreport-combos_trio.csv', 'skillreport-anomalies.csv']) ok(files.includes(f), `${board}: ${f} not written`);
     const md = read(id + '-a', 'skillreport.md'), js = JSON.parse(read(id + '-a', 'skillreport.json'));
     ok(['## Anomalies', '## Skills: win rate', '## Skills: what they did', '## Skills: paired lift', '## Character abilities: win rate', '## Character abilities: events by kind', '## Pairs and trios', 'Read with care'].every(h => md.includes(h)), board + ': markdown sections');
-    eq([js.skills.length, js.abilities.length, js.run.board, js.lift.length], [26, 32, board, t.lift.length], board + ': json');
-    const csv = read(id + '-a', 'skillreport-skills.csv').trim().split('\n'); eq([csv.length, csv[0].split(',')[0]], [27, 'skill'], board + ': skills csv');
+    eq([js.skills.length, js.abilities.length, js.run.board, js.lift.length], [27, 32, board, t.lift.length], board + ': json');
+    const csv = read(id + '-a', 'skillreport-skills.csv').trim().split('\n'); eq([csv.length, csv[0].split(',')[0]], [28, 'skill'], board + ': skills csv');
     ok(/^skill,/.test(read(id + '-a', 'skillreport-skill_lift.csv')) && Report.summary !== undefined && SR.summary(rep).includes('lift games'), board + ': csv / summary');
     ok(fs.existsSync(path.join(tmp, id + '-a', 'manifest.json')) && Report.buildReport(path.join(tmp, id + '-a')).metrics.finished === GAMES, board + ': balance:report cannot read the run directory');
     // the report is a function of the run directory only

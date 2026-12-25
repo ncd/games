@@ -61,6 +61,7 @@
     songlong:  E('shield',        { use: 'Dựng khiên' }),
     dongsinh:  E('debt',          { effect: st => 'Viện trợ ' + money(Math.max(0, ...(st.money || []).map(e => Math.abs(e[1]))) ) }),
     tamhuu:    E('swap',          { use: (st, o) => 'Nhảy tới ' + obj(o, st.on) }),
+    dieukhien: E('mark-on-token', { use: 'Điều khiển', effect: 'Máy tung giúp', end: 'Hết điều khiển' }), // ENG-7 Điều Khiển (27): minimal entry; the padlock on the power bar and the banner are a UI task
   };
   // Sưu Tầm Sinh Lời (P5): what 'group' = first full group, 'again' = a full group won back, 'partial' = one city short; n = group index (o.group(n) names it when given)
   const groupName = (st, o) => (typeof st.gname === 'string' && st.gname ? st.gname : Number.isInteger(st.n) && o && o.group ? o.group(st.n) : '');

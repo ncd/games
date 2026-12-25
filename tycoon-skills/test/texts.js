@@ -1,4 +1,4 @@
-// Skill texts (tycoon-skills/texts.js): the 26 player-facing descriptions must exist, be clean plain text, and follow the registry numbers (a balance change of a param
+// Skill texts (tycoon-skills/texts.js): the 27 player-facing descriptions must exist, be clean plain text, and follow the registry numbers (a balance change of a param
 // must show up in the text; a param the text forgets to mention fails the test).
 //   node tycoon-skills/test/texts.js
 'use strict';
@@ -20,8 +20,8 @@ const flat = t => strings(t).join('\n');
 const BAD = [/\$\{/, /\bundefined\b/, /\bnull\b/, /\bNaN\b/, /\[object/, /\{\{|\}\}/, /%s|%d/, /<[^>]*>/, /&[a-z#0-9]+;/i, /[<>]/, /\bV0\b/]; // V0 is a developer's term: the player sees "tiền khởi đầu"
 
 // ── 1. coverage and shape ──
-eq(T.ids(), R.ids, '26 ids = the registry ids, in order');
-eq(T.ids().length, 26, 'id count');
+eq(T.ids(), R.ids, '27 ids = the registry ids, in order');
+eq(T.ids().length, 27, 'id count');
 const all = T.ids().map(id => T.get(id));
 for (const t of all) {
   const d = R.byId[t.id];
@@ -50,7 +50,7 @@ for (const t of all) {
   if (d.teamOnly) ok(/Chơi theo đội/.test(t.notes.join(' ')), `${t.id}: notes that it is Team only`);
   ok(d.target !== 'foe' || /không bao giờ nhắm vào đồng đội/.test(t.notes.join(' ')), `${t.id}: foe skills say they never target a teammate`);
 }
-ok(new Set(all.map(t => t.summary)).size === 26, 'summaries are unique');
+ok(new Set(all.map(t => t.summary)).size === 27, 'summaries are unique');
 
 // ── 2. every registry param is used by the text ──
 for (const t of all) {
@@ -146,7 +146,7 @@ ok(T.PROVISIONAL.every(id => R.ids.includes(id)) && new Set(T.PROVISIONAL).size 
 const gs = T.groups();
 eq(gs.map(g => g.group), [1, 2, 3, 4, 5, 6], 'six groups');
 eq(gs.flatMap(g => g.ids).sort(), R.ids.filter(id => id !== 'dinhthan').sort(), 'groups() lists every id but the hidden one'); // the rules hub list
-eq(T.groups({ hidden: true }).flatMap(g => g.ids).sort(), R.ids.slice().sort(), 'groups({ hidden: true }) covers the 26 ids');
+eq(T.groups({ hidden: true }).flatMap(g => g.ids).sort(), R.ids.slice().sort(), 'groups({ hidden: true }) covers the 27 ids');
 ok(gs.every(g => g.nameVi && g.meaning), 'groups carry name and meaning');
 throws(() => T.get('nope'), 'unknown id');
 throws(() => T.get('constructor'), 'prototype key as id');
