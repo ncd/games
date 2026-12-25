@@ -47,17 +47,31 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
 - `tests/split_tycoon.js` was the one-off tool that cut `engine.js` out of the old single-file pages;
   it is no longer part of any workflow.
 
-## Screen block (landscape, Full HD only)
+## Screen block (landscape, Full HD only; phones in landscape)
 
-- Owner decision 2026-12-24: the game supports only landscape on a Full HD (1920x1080 physical) or larger screen. No phones, no portrait (tablets included).
+- Owner decision 2026-12-24 (D18): landscape on a Full HD (1920x1080 physical) or larger screen, no portrait (tablets included). Changed 2026-12-25 (D21): **phones held in landscape are supported** with their own compact layout (next section).
   One self-contained block (`MINSCREEN-BEGIN/END`, CSS + JS, just before `</body>` of `tycoon-hex/index.html`; tycoon and tycoon2 get it through the build) shows a full-screen
   overlay `#minscreen` (z-index above everything) and makes the page `inert` (plus swallowing keyboard / pointer events) while it is shown:
   1. `screen`: physical resolution `screen.width * devicePixelRatio` x `screen.height * devicePixelRatio` below 1920x1080 (max side >= 1900 and min side >= 1070 passes, either orientation).
   2. `rotate`: viewport not landscape (width <= height): "Vui lòng xoay ngang màn hình ...".
   3. `window`: supported screen but the viewport short side < 720 or long side < 1024 CSS px: "Cửa sổ trình duyệt quá nhỏ ...".
+  A **phone** (short side of the real screen < 600 CSS px, `html.is-phone`) skips step 1 and `?fakescreen`; portrait shows `rotate` with a text for phones, and `window` only below 560 x 280 CSS px
+  (a 360 px wide Android phone keeps about 280 px of height next to the browser bars; never while a text field has the focus, because the on-screen keyboard shrinks the window).
   It re-checks (debounced 120 ms) on `resize` / `orientationchange` and disappears by itself.
 - `?minscreen=0` disables all blocks (sandbox, manual testing). `?fakescreen=WxH` pretends the physical resolution is WxH (tests).
   The browser tests switch the block off for every context with `window.NCD_MINSCREEN_OFF = true` (init script); `tests/ui_minscreen.js` covers the block itself.
+
+## Phone layout (landscape only, D21)
+
+- **Gate.** `PHONE` (`Math.min(screen.width, screen.height) < 600`, decided once in the `<head>` script of `tycoon-hex/index.html`, sets `html.is-phone`) and landscape. JS asks `phoneUi()`, CSS uses
+  `html.is-phone` inside `@media (orientation: landscape)`. Nothing else may switch it on, so tablets and small desktop windows keep the normal UI. tycoon and tycoon2 get everything through the build.
+- **Card** (`renderPlayers` + `phoneAvaIcons`, `phoneHoldRow`, `phoneMarksRow`): avatar, cash over worth, rank / 4 goals / held cards / marks and debts (only when there are any). Numbers without units; 🏝️ and 🤖 (and the
+  team letter) sit on the avatar; 🏦 ⏳ 🚌 ✈️ are `.skd` chips, a tap shows the details in a toast. 7-8 seats drop the held-cards row, 9-10 seats the goal row too (both are in the player sheet).
+- **Skills**: `skillPair()` = the two skills beside each card; on my own seat a lit one (`.can`) is used by a tap. `#skillBar` is hidden.
+- **Camera**: `mobile.js` (repo root, `<script src="../mobile.js">`, precached by the service worker): zoom, follow the active token, drag, 🔍 whole board, buy prices. It wraps `fit()` only.
+- **Notices** (`phoneCentre`): Cơ Hội / event / Gián Điệp cards, skill banners, labels, skill toasts and the page toast appear in the middle of the visible board box, shrunk to stay clear of the cards and skill pairs.
+  Rings / icons tied to a square or token the camera does not show use the middle too (`phonePt`). A new notice must do the same.
+- Test: `tests/ui_phone.js`.
 
 ## Tests
 
@@ -110,6 +124,7 @@ PLAYWRIGHT_CORE=... node tests/pwa.js      # PWA: hub manifest + icons, the 4 pa
 node tycoon-skills/test/sandbox.js         # skill sandbox scenarios (no browser): every scenario of the 27 skills x 3 boards x 3 target foes runs through the real engine and meets its expectation
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_sandbox.js   # skill sandbox in Chrome: every scenario of the 27 skills through the real UI path on the hex page (5 pages in parallel), a subset on the other pages, 768x1024 / 834x1194 layout, production page without the sandbox, nothing stored, no WebSocket
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_minscreen.js  # the screen / rotate / window block (needs Chrome)
+PLAYWRIGHT_CORE=<path>/playwright-core node tests/ui_phone.js  # phone in landscape: cards, skill pairs, camera, centred notices (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/team_ui.js     # Team Mode setup, lobby and online start (needs Chrome)
 PLAYWRIGHT_CORE=<path>/playwright-core node tests/status_xss.js  # player names in the status line are text, never HTML (needs Chrome)
 ```

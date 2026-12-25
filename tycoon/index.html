@@ -16,6 +16,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>
+// Phone = the short side of the SCREEN is under 600 CSS px (decided once: tablets and small desktop windows never match).
+// A phone held in landscape gets the compact layout: CSS under html.is-phone, JS under phoneUi(), camera in ../mobile.js.
+const PHONE = Math.min(screen.width, screen.height) < 600;
+if (PHONE) document.documentElement.classList.add('is-phone');
+const phoneUi = () => PHONE && matchMedia('(orientation: landscape)').matches;
+</script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -465,8 +472,9 @@ a.set-btn { text-decoration: none; }
 .dock button:not(:disabled):active { transform: scale(.95); }
 .dock button.primary { background: linear-gradient(180deg, #ffe08a, #ffd23f); color: #5a3a00; border-color: #fff3b0; }
 
-/* màn ngang: bàn cờ chiếm trọn, thẻ người chơi bốn góc, tiêu đề và thanh dưới đè lên mép */
-@media (orientation: landscape) and (min-width: 600px) {
+/* màn ngang: bàn cờ chiếm trọn, thẻ người chơi bốn góc, tiêu đề và thanh dưới đè lên mép
+   (the second query: a phone narrower than 600px in landscape, e.g. 568x320; a screen that small is always a phone) */
+@media (orientation: landscape) and (min-width: 600px), (orientation: landscape) and (max-width: 599px) and (max-device-height: 599px) {
   .stage { display: block; }
   .top { position: absolute; z-index: 6; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); padding: 6px 12px 0; pointer-events: none; }
   .top > * { pointer-events: auto; }
@@ -571,6 +579,56 @@ a.set-btn { text-decoration: none; }
   .pl { padding: 10px 12px 10px 14px; } .pl .nm { font-size: 15.5px; } .pl .cash { font-size: 16px; } .pl .worth { font-size: 14px; } .pl-row { font-size: 13px; } .pl .ava { width: 48px; height: 48px; }
   .status { font-size: 15px; }
   .actions button { font-size: 15.5px; min-height: 48px; } .dock button { font-size: 14.5px; min-height: 38px; }
+}
+
+/* ── phone held in landscape (html.is-phone, see phoneUi()) ──
+   card: [avatar | cash over worth | rank] / [4 goals] / [held cards] / [marks and debts, only when there are any]; the two skills stand beside the card on the board side */
+@media (orientation: landscape) {
+  html.is-phone #players .pl { width: 168px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 4px 6px 4px 7px; gap: 3px 6px; }
+  html.is-phone #players .pl-top { display: contents; }
+  html.is-phone #players .pl-id, html.is-phone #players .hold { display: none; }
+  html.is-phone #players .pl .ava { grid-area: 1 / 1; position: relative; width: 32px; height: 32px; margin: 0; overflow: visible; }
+  html.is-phone #players .pl-row.money { grid-area: 1 / 2; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 0; margin: 0; padding: 2px 8px; font-size: 11px; background: rgba(0,0,0,.34); }
+  html.is-phone #players .pl-row.money .m { gap: 3px; line-height: 1.2; overflow: visible; }
+  html.is-phone #players .pl-row.money .mw { border-left: 0; padding-left: 0; }
+  html.is-phone #players .pl .cash, html.is-phone #players .pl .worth { font-size: 12.5px; overflow: visible; }
+  html.is-phone #players .pl .rank { grid-area: 1 / 3; width: 22px; height: 22px; margin: 0; font-size: 12px; }
+  html.is-phone #players .pl-top .cd { position: absolute; top: -9px; right: 26px; }
+  html.is-phone #players .pl-top .vc { position: absolute; top: -7px; left: 44px; } html.is-phone #players .pl-top .vc + .vc { left: 60px; }
+  html.is-phone #players .pl-goals { grid-area: 2 / 1 / 3 / 4; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  html.is-phone #players .pl-goal { justify-content: center; gap: 1px; min-width: 0; padding: 1px; font-size: 9px; }
+  html.is-phone #players .pl-goal .t { display: none; } html.is-phone #players .pl-goal .gi { display: inline; font-size: 10.5px; }
+  .pl-hold-row { grid-column: 1 / 4; display: flex; align-items: center; gap: 8px; min-height: 16px; padding: 2px 6px; overflow: hidden; white-space: nowrap; border-radius: 8px; background: rgba(0,0,0,.28); color: #fff; font-size: 10px; font-weight: 700; }
+  .pl-hold-row.none { color: rgba(255,255,255,.45); font-weight: 600; }
+  /* 7-8 seats: no held-cards row; 9-10 seats: no goal row either (both are in the player sheet, one tap away) so that 4 / 5 cards fit in a column */
+  html.is-phone #players.many .pl-hold-row, html.is-phone #players.many5 .pl-goals { display: none; }
+  /* icons on the avatar: turns left in Côn Đảo, computer plays for the seat, team */
+  .st-ic { position: absolute; bottom: -4px; z-index: 2; display: inline-flex; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 9px; background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 12px; line-height: 1; }
+  .st-ic i { font-style: normal; font-size: 10.5px; font-weight: 800; }
+  .st-jail { right: -9px; } .st-afk { left: -7px; } .st-team { left: -7px; top: -6px; bottom: auto; background: var(--tc); font-size: 10px; font-weight: 900; }
+  /* marks row: no box at all while the player has no mark and no debt (the skill pair inside it is positioned on the card) */
+  html.is-phone #players .pl-sk { grid-column: 1 / 4; margin: 0; } html.is-phone #players .pl-sk:not(:has(.skm, .skd)) { display: contents; }
+  .skd { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px 0 3px; border-radius: 999px; background: rgba(4,24,18,.7); border: 1.5px solid #ffb347; color: #fff; line-height: 1.35; cursor: pointer; }
+  .skd.due { border-color: #ff6b6b; } .skd i { font-style: normal; font-size: 12px; } .skd u { margin-left: 2px; text-decoration: none; font-size: 11px; font-weight: 800; }
+  .pl-skcol { position: absolute; top: 50%; z-index: 3; transform: translateY(-50%); display: flex; flex-direction: column; gap: 5px; }
+  .pl.L .pl-skcol { left: 100%; margin-left: 4px; } .pl.R .pl-skcol { right: 100%; margin-right: 4px; }
+  .pl-skcol .ski { width: 30px; height: 30px; } #players.many5 .pl-skcol { gap: 2px; } #players.many5 .pl-skcol .ski { width: 25px; height: 25px; }
+  .pl-skcol .ski.ready { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); } .pl-skcol .ski.wait { opacity: .55; filter: none; }
+  .pl-skcol .ski.can { border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 10px 3px #ffd23f; } .pl-skcol .ski.sel { box-shadow: 0 0 0 3px #ffd23f; }
+  html.is-phone #skillBar, html.is-phone #bFull, html.is-phone #bRules { display: none; }
+  /* quick buttons: bottom centre of the screen, the dock steps up */
+  html.is-phone #quick { left: 50%; right: auto; bottom: 4px; transform: translateX(-50%); }
+  html.is-phone .dock { bottom: 44px; }
+  /* option buttons: smaller, between the skill pairs, right above the quick buttons (over the idle dice); while the dice can be thrown (Côn Đảo) above the dice */
+  html.is-phone .actions { top: auto; bottom: 44px; gap: 6px; max-width: calc(100vw - 440px); max-height: calc(100% - 90px); overflow-y: auto; } html.is-phone .actions:not(:empty) { padding: 4px 4px 6px; }
+  html.is-phone .stage:has(.dice-stage.ready) .actions:not(:has(.sk-hint)) { bottom: calc(50px + var(--s) * 2.95); }
+  html.is-phone .actions button { min-height: 34px; padding: 3px 10px; font-size: 13px; } html.is-phone .actions button small { font-size: 10.5px; } html.is-phone .actions button.lv { padding: 2px 10px; }
+  html.is-phone .actions .act-hint { padding: 3px 10px; font-size: 12.5px; } html.is-phone .actions .debt-opts { padding: 4px 6px 6px; }
+  /* the auction box stays between the skill pairs, in the middle of the screen */
+  html.is-phone .auc-box { top: 50%; width: min(440px, calc(100vw - 440px)); min-width: 250px; max-height: calc(100% - 16px); overflow-y: auto; transform: translate(-50%, -50%); padding: 8px 10px; }
+  /* skill picker: more room for the grid and the description on a low screen */
+  html.is-phone .panel.sk-panel { padding: 10px 14px 6px; } html.is-phone .panel.sk-panel > .row { bottom: -6px; } html.is-phone .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; }
+  html.is-phone .sk-detail { max-height: calc(100vh - 112px); } html.is-phone .sk-detail .sd-pick { padding: 5px; } html.is-phone .sk-grid button svg { width: 32px; height: 32px; }
 }
 
 /* ── bảng ── */
@@ -4134,6 +4192,7 @@ function renderPlayers() {
   // hai cột thẻ theo thứ tự chơi kể từ người đi ngay sau mình: nửa đầu bên trái, nửa sau bên phải (mình cuối cùng)
   const seq = SEATS.map(k => (base + 1 + k) % NS).filter(k => G.seats[k]), nl = Math.ceil(seq.length / 2);
   pl.classList.toggle('many', nl >= 4);
+  const ph = phoneUi(); if (PHONE) pl.classList.toggle('many5', nl >= 5);
   for (let s = 0; s < NS; s++) {
     const x = G.seats[s];
     if (!x) continue;
@@ -4146,6 +4205,7 @@ function renderPlayers() {
     d.style.setProperty('--c', col(s).main); d.style.setProperty('--q', qi < nl ? qi : qi - nl); d.style.setProperty('--n', nl);
     const top = document.createElement('div'); top.className = 'pl-top';
     const ava = document.createElement('span'); ava.className = 'ava'; ava.appendChild(chibiSvg(P.char)); top.appendChild(ava);
+    if (ph) phoneAvaIcons(ava, x, P, out);
     const id = document.createElement('div'); id.className = 'pl-id';
     id.innerHTML = '<span class="nm"></span>';
     id.querySelector('.nm').textContent = (x.type === 'bot' ? '🤖 ' : '') + who(s) + (x.remote && !x.online ? ' 📴' : '');
@@ -4181,6 +4241,10 @@ function renderPlayers() {
       }
       d.appendChild(gs);
     }
+    if (ph) { // phone: held cards on one line, then the skill pair + marks + debts; no text badges
+      d.appendChild(phoneHoldRow(out ? {} : P.hold));
+      if (!out) d.appendChild(phoneMarksRow(s, G, P));
+    }
     const props = document.createElement('div'); props.className = 'pl-props';
     // khoản vay ngân hàng đang nợ: số phải trả nếu trả ngay (gốc + lãi hiện tại) và số vòng còn lại
     if (P.loan && !out) {
@@ -4201,8 +4265,8 @@ function renderPlayers() {
     const sm = !out && typeof skillMini === 'function' ? skillMini(s, G) : null;
     // thẻ đang giữ: nếu hàng dưới không có gì khác thì nằm chung hàng với biểu tượng kỹ năng, để thẻ người chơi không cao thêm một hàng (10 người @1280x800)
     if (hold.children.length) (sm && !props.children.length ? sm : props).appendChild(hold);
-    if (props.children.length) d.appendChild(props);
-    if (sm) d.appendChild(sm);
+    if (props.children.length && !ph) d.appendChild(props);
+    if (sm && !ph) d.appendChild(sm);
     d.title = `${x.name} · ${ch.name}: ${ch.skill} · tài sản ${fmt(netWorth(G, s))}`;
     d.onclick = () => openPlayer(s);
     pl.appendChild(d);
@@ -4211,6 +4275,67 @@ function renderPlayers() {
   renderAfkCd();
   placeQuick();
 }
+// ── phone in landscape: parts of the player card ──
+// small icons on the avatar: team letter, turns left in Côn Đảo, "the computer plays for this seat" (away or connection lost)
+function phoneAvaIcons(ava, x, P, out) {
+  const add = (cls, ico, n, tip) => {
+    const b = document.createElement('b'); b.className = 'st-ic ' + cls; b.textContent = ico; b.title = tip; b.setAttribute('role', 'img'); b.setAttribute('aria-label', tip);
+    if (n) { const i = document.createElement('i'); i.textContent = n; b.appendChild(i); }
+    ava.appendChild(b); return b;
+  };
+  if (G.mode === 'team' && Number.isInteger(x.team)) add('st-team', 'ABCD'[x.team], 0, teamName(x.team)).style.setProperty('--tc', TEAM_COLS[x.team]);
+  if (out) return;
+  if (P.jail) { const left = Math.max(1, 4 - P.jail); add('st-jail', '🏝️', left, `Côn Đảo · còn ${left} lượt`); }
+  const lost = x.type === 'human' && x.remote && !x.online;
+  if (x.afk || lost) add('st-afk', '🤖', 0, (lost ? 'Mất kết nối' : 'Vắng mặt') + ' · máy đánh thay');
+}
+function phoneHoldRow(hold) {
+  const row = document.createElement('div'), ks = Object.keys(HOLD_INFO).filter(k => hold[k]);
+  row.className = 'pl-hold-row' + (ks.length ? '' : ' none');
+  if (!ks.length) row.textContent = '🃏 —';
+  for (const k of ks) { const h = document.createElement('span'); h.textContent = HOLD_INFO[k][0] + ' ' + hold[k]; h.title = HOLD_INFO[k][1] + ' ×' + hold[k]; row.appendChild(h); }
+  return row;
+}
+// the .pl-sk box of a card: skill pair and marks from skillMini(), then one chip per debt / pending ride (icon + rounds left; tap = the details in a toast)
+function phoneMarksRow(s, G, P) {
+  let box = typeof skillMini === 'function' ? skillMini(s, G) : null;
+  if (!box) { box = document.createElement('span'); box.className = 'pl-sk'; box.dataset.s = s; }
+  const chip = (cls, ico, left, tip) => {
+    const b = document.createElement('span'); b.className = 'skd ' + cls + (left !== null && left <= 1 ? ' due' : ''); b.title = tip; b.setAttribute('role', 'button'); b.setAttribute('aria-label', tip); b.tabIndex = 0;
+    b.innerHTML = `<i>${ico}</i>` + (left !== null ? `<u>${left}</u>` : '');
+    b.onclick = e => { if (typeof skSel !== 'undefined' && skSel) return; e.stopPropagation(); toast(tip, 3500); }; box.appendChild(b);
+  };
+  if (P.loan) chip('loan', '🏦', Math.max(0, P.loan.due - G.round), `Nợ ngân hàng ${fmt(loanOwed(P.loan, G.round))} (gốc ${fmt(P.loan.amt)}, lãi ${mortPct(loanRate(P.loan, G.round))})`);
+  if (typeof hoannoChips === 'function') for (const c of hoannoChips(s)) chip(c.classList.contains('defer') ? 'defer' : 'pause', '⏳', c.dataset.left === '' ? null : +c.dataset.left, c.title);
+  if (P.bus && !(G.step === 'pick' && G.pick && G.pick.kind === 'bus' && G.turn === s)) chip('ride', '🚌', null, 'Lượt sau đi xe');
+  if (P.fly && !P.bus) chip('ride', '✈️', null, 'Lượt sau bay tới điểm du lịch');
+  return box;
+}
+// phone: centre a notice in the visible board box (the camera view), shrunk so that it never reaches a player card or a skill pair.
+// `ay` = the share of its own height the element's transform lifts it by (translate(-50%, -50%) = .5, translate(-50%, -100%) = 1); `max` = widest it may be
+function phoneCentre(n, ay = .5, max = 460) {
+  const r = $('boardBox').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const W = Math.min(max, 2 * phoneClear(cx) - 8), H = r.height - 8;
+  n.style.maxWidth = W + 'px';
+  const w = n.offsetWidth, h = n.offsetHeight, k = Math.min(1, W / w, H / h);
+  n.style.scale = k < 1 ? k.toFixed(3) : '';
+  n.style.left = cx - (1 - k) * w / 2 + 'px'; n.style.top = cy - h / 2 + k * ay * h + 'px';
+}
+// distance from the middle of the board box to the nearest player card / skill pair on either side
+function phoneClear(cx) {
+  const r = $('boardBox').getBoundingClientRect();
+  let d = r.width / 2;
+  for (const e of document.querySelectorAll('#players .pl, #players .pl-skcol')) { const q = e.getBoundingClientRect(); if (q.width) d = Math.min(d, q.left > cx ? q.left - cx : cx - q.right); }
+  return Math.max(90, d);
+}
+// phone: a point on the board that the camera does not show (or that sits under a card / skill pair) is replaced by the middle of the view, so an effect is always seen
+function phonePt(pt) {
+  if (!phoneUi()) return pt;
+  const r = $('boardBox').getBoundingClientRect(), cx = r.left + r.width / 2, m = phoneClear(cx) - 20;
+  return Math.abs(pt[0] - cx) <= m && pt[1] >= r.top + 20 && pt[1] <= r.bottom - 20 ? pt : [cx, r.top + r.height / 2];
+}
+// turning the phone switches between the two card layouts
+if (PHONE) matchMedia('(orientation: landscape)').addEventListener('change', () => { if (G) renderPlayers(); });
 // ── đếm ngược trước khi máy đánh thay: thẻ người tới lượt hiện ⏳ còn N giây, 10 giây cuối hiện số to giữa bàn (nếu là lượt mình) ──
 // mọi máy tự tính mốc như bộ điều khiển (hoạt hoạ xong + AFK_MS kể từ lúc nhận trạng thái)
 let afkAt = 0;
@@ -4237,6 +4362,7 @@ let toastT = 0;
 function toast(msg, ms = 3500) {
   const t = $('toast');
   t.textContent = msg; t.hidden = false;
+  if (phoneUi()) { t.style.bottom = 'auto'; t.style.transform = 'translate(-50%, -50%)'; t.style.width = 'max-content'; phoneCentre(t); }
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
 }
 // giữ màn hình sáng trong ván (chủ phòng online là máy chạy ván: màn hình tắt là cả phòng đứng)
@@ -4319,7 +4445,7 @@ function btn(label, cls, fn, disabled, sub) {
 let debtTab = { key: -1, tab: null };
 // khung nút treo trên bàn mà dài quá (bước nợ mở hàng chọn): nhích lên cho khỏi đè thanh dưới, nhưng không vượt mép trên màn hình
 function liftActions(box) {
-  if (getComputedStyle(box).position !== 'absolute') return;
+  if (getComputedStyle(box).position !== 'absolute' || phoneUi()) return; // phone: anchored to the bottom by the CSS
   const dock = document.querySelector('.dock'), r = box.getBoundingClientRect();
   const limit = dock && dock.offsetParent ? dock.getBoundingClientRect().top - 6 : innerHeight - 6;
   const over = Math.min(r.bottom - limit, r.top - 60);
@@ -4891,6 +5017,7 @@ function placeQuick() {
   const cards = [...document.querySelectorAll('#players .pl')].filter(shown);
   const mine = cards.filter(e => e.matches('#players .pl.me')), card = mine[mine.length - 1];
   if (!card) return;
+  if (phoneUi()) { q.classList.remove('wrap2', 'col'); q.style.left = q.style.top = q.style.right = q.style.bottom = ''; return; } // the CSS keeps them at the bottom centre
   if (!shown(q)) return;
   const sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   // everything the row must stay clear of: the other cards, the ⚙️ / header buttons / round tag, the parity buttons and the dice
@@ -5807,10 +5934,10 @@ const hoannoDeferText = s => { try { const c = G.skillsOn && G.skills ? SKA.defe
 function hoannoChips(s) {
   const out = [];
   if (!SK_ON || !G.skillsOn || !G.skills || !SKA_ON()) return out;
-  const mk = (cls, text, tip) => { const b = document.createElement('span'); b.className = 'badge ' + cls; b.dataset.skill = 'hoanno'; b.textContent = '⏳ ' + text; b.title = tip; b.setAttribute('aria-label', tip); return b; };
+  const mk = (cls, text, tip, left) => { const b = document.createElement('span'); b.className = 'badge ' + cls; b.dataset.skill = 'hoanno'; b.dataset.left = left === null || left === undefined ? '' : left; b.textContent = '⏳ ' + text; b.title = tip; b.setAttribute('aria-label', tip); return b; };
   const dc = SKA.deferChip(G.skills, s, skNames);
-  if (dc) out.push(mk('defer' + (dc.left <= 0 ? ' soon' : ''), dc.text, dc.tip));
-  if (hoannoPaused(s)) { const pc = SKA.pauseChip(G.skills, s); out.push(mk('pause', pc.text, pc.tip)); }
+  if (dc) out.push(mk('defer' + (dc.left <= 0 ? ' soon' : ''), dc.text, dc.tip, dc.left));
+  if (hoannoPaused(s)) { const pc = SKA.pauseChip(G.skills, s); out.push(mk('pause', pc.text, pc.tip, pc.left)); }
   return out;
 }
 const skName = id => SKREG.byId[id].nameVi; // plain-Vietnamese name only (owner: the Han-Viet names are hidden for now; d.name is still in the data)
@@ -5960,6 +6087,7 @@ function skillMini(s, g) {
   const ids = g.skills.pl[s].ids.filter(id => SKREG.byId[id]);
   if (!ids.length) return null;
   const box = document.createElement('span'); box.className = 'pl-sk'; box.dataset.s = s;
+  if (phoneUi()) { box.appendChild(skillPair(s, g, ids)); skMarkBadges(s, box); return box; }
   for (const id of ids) {
     const r = skOtherStatus(g, s, id), i = document.createElement('span');
     i.className = 'ski ' + r.st + (r.sealed ? ' sealed' : ''); i.dataset.skill = id; i.title = skTip(id, r.why); i.setAttribute('role', 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + r.why);
@@ -5971,11 +6099,26 @@ function skillMini(s, g) {
   skMarkBadges(s, box); // U2: băng / khóa / khiên... đang có trên người chơi
   return box;
 }
+// phone: the two skills as a vertical pair beside the card. They replace the skill bar: on my own seat a usable skill is lit (.can) and a tap uses it; any other tap on my pair opens the description
+function skillPair(s, g, ids) {
+  const col = document.createElement('span'), mine = isMine(s), can = new Set(mine ? skLegal(s).map(a => a.id) : []); col.className = 'pl-skcol';
+  for (const id of ids) {
+    const r = skOtherStatus(g, s, id), i = document.createElement('span'), use = can.has(id), sel = use && !!skSel && skSel.id === id, d = SKREG.byId[id];
+    const idle = mine && !use && r.st === 'ready' && !(d.kind === 'passive' && !d.window.length), why = sel ? 'đang chọn mục tiêu, chạm lần nữa để huỷ' : use ? 'chạm để dùng' : r.why;
+    i.className = 'ski ' + (use ? 'ready can' + (sel ? ' sel' : '') : r.st + (idle ? ' wait' : '')) + (r.sealed ? ' sealed' : '');
+    i.dataset.skill = id; i.title = skTip(id, why); i.setAttribute('role', mine ? 'button' : 'img'); i.setAttribute('aria-label', skName(id) + ' — ' + why);
+    i.innerHTML = SKI.svg(id, { size: 28, state: sel ? 'target' : use ? 'ready' : r.st });
+    if (r.cd && r.cd.text) { const c = document.createElement('b'); c.className = 'sk-cd'; c.textContent = r.cd.text; c.style.setProperty('--c', SKI.color(id)); i.appendChild(c); }
+    if (mine) { const go = () => (use ? skillTap(id) : openSkillDesc(id)); i.style.cursor = 'pointer'; i.tabIndex = 0; i.onclick = e => { e.stopPropagation(); go(); }; i.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); go(); } }; }
+    col.appendChild(i);
+  }
+  return col;
+}
 // ── thanh kỹ năng ──
 const skLegal = me => (G && G.phase === 'play' && G.skillsOn && G.skills && me >= 0 && G.turn === me && canAct(me) && !busy() && !pending
   ? SKE.legalActions(G, me).filter(a => a.t === 'skill') : []);
 function skCancel() { if (!skSel) return; skSel = null; skRefresh(); }
-function skRefresh() { renderSkillBar(); renderActions(); paintPicks(); markSkillTargets(); }
+function skRefresh() { renderSkillBar(); renderActions(); paintPicks(); if (phoneUi()) renderPlayers(); markSkillTargets(); }
 function skSync() { if (skSel && (!G || G.seq !== skSel.seq || !canAct(G.turn) || busy() || pending)) skSel = null; }
 function skStatus(me, id, legalIds) {
   const d = SKREG.byId[id], S = G.skills;
@@ -6016,6 +6159,7 @@ function renderSkillBar() {
 }
 // màn ngang nhỏ: khung #actions là lớp nổi ngay dưới nút ĐỔ, không còn chỗ cho hàng nút kỹ năng -> cột biểu tượng bên phải (hoặc trái) cụm Lẻ / ĐỔ / Chẵn
 function skPlaceBar() {
+  if (phoneUi()) return; // hidden: the skill pairs beside the cards replace it
   const bar = skBarEl, box = $('actions');
   bar.classList.remove('side'); bar.style.left = bar.style.top = '';
   if (getComputedStyle(box).position !== 'absolute') { if (bar.getBoundingClientRect().bottom > innerHeight) bar.scrollIntoView({ block: 'nearest' }); return; }      // màn dọc: #actions nằm trong luồng (trang cuộn được: đưa nút vào tầm nhìn)
@@ -6156,7 +6300,7 @@ document.addEventListener('click', e => {
   const t = e.target;
   // khung gợi ý (#actions) có thể nằm đè lên ô đang sáng (bàn vuông, quân gần Bắt Đầu): chạm vào phần chữ của nó vẫn được tính theo toạ độ trên bàn
   const overHint = skSel.kind === 'sqopt' && !!t.closest('#actions') && !t.closest('button, #skillBar');
-  if (!overHint && t.closest('#skillBar, #actions, .overlay')) return;
+  if (!overHint && t.closest('#skillBar, #actions, .overlay, .pl-skcol .can')) return;
   if ((skSel.kind === 'foeopt' && skSel.foe === null) || skSel.kind === 'foe') {   // chạm quân / ô / đất của người đó trên bàn cũng chọn được mục tiêu
     const sb = t.closest('#board') ? skSeatAtClick(e, skSel.acts.map(x => x.target)) : null;
     if (sb !== null) { const a = skSel.acts.find(x => x.target === sb); e.stopPropagation(); e.preventDefault(); if (skSel.kind === 'foe') skillUse(a); else { skSel.foe = sb; skRefresh(); } return; }
@@ -6272,13 +6416,13 @@ function skTokenPt(s) {
   const t = Number.isInteger(s) && tokenEls[s];
   if (!t || t.style.display === 'none') return null;
   const r = t.getBoundingClientRect();
-  return r.width > 0 ? [r.left + r.width / 2, r.top + r.height * 0.55] : null;
+  return r.width > 0 ? [r.left + r.width / 2, r.top + r.height * 0.55] : null; // real position (also used for taps); effects go through phonePt()
 }
 function skSeatPt(s, pref) {
   const tk = skTokenPt(s), card = skCardEl(s);
-  if (pref === 'token' && tk) return tk;
+  if (pref === 'token' && tk) return phonePt(tk);
   if (card) return skAt(card);
-  if (tk) return tk;
+  if (tk) return phonePt(tk);
   const b = $('boardBox').getBoundingClientRect();
   return [b.left + b.width / 2, b.top + b.height / 2];
 }
@@ -6286,7 +6430,7 @@ function skSquarePt(i) {
   const [X, Y] = centerOf(i), m = $('board').getScreenCTM();
   return [m.a * X + m.c * Y + m.e, m.b * X + m.d * Y + m.f];
 }
-const skBarBtn = (id, s) => (isMine(s) && skKnown(id) ? [...document.querySelectorAll(`#skillBar .sk-btn[data-skill="${id}"]`)].find(b => b.getBoundingClientRect().width > 0) || null : null);
+const skBarBtn = (id, s) => (isMine(s) && skKnown(id) ? [...document.querySelectorAll(`#skillBar .sk-btn[data-skill="${id}"]`)].concat(phoneUi() ? [...document.querySelectorAll(`#players .pl[data-s="${s}"] .pl-skcol .ski[data-skill="${id}"]`)] : []).find(b => b.getBoundingClientRect().width > 0) || null : null);
 // chỗ icon bay ra: nút trên thanh kỹ năng nếu là của mình, không thì thẻ người chơi (hoặc quân)
 function skSrcPt(P) { const b = skBarBtn(P.id, P.actor); return b ? skAt(b) : skSeatPt(P.actor, 'card'); }
 
@@ -6315,6 +6459,10 @@ function skRing(P, pt, c, ms = 600) {
 function skLabel(P, pt, c, text, ms = 800) {
   const n = skNode('lbl', pt, P, c, '', text), w = n.offsetWidth || 120, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pt[0]));
   n.style.left = x + 'px'; n.style.top = Math.max(18, pt[1] - 30) + 'px';
+  if (phoneUi()) { // centred in the camera view, right above the banner when there is one
+    phoneCentre(n); const b = document.querySelector('#skFx .sk-banner'), r = $('boardBox').getBoundingClientRect();
+    if (b) n.style.top = Math.max(r.top + n.offsetHeight / 2, r.top + r.height / 2 - b.offsetHeight / 2 - n.offsetHeight / 2 - 4) + 'px';
+  }
   if (!skReduced()) n.animate([{ transform: 'translate(-50%, -50%) translateY(8px) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -50%) translateY(0) scale(1)', opacity: 1, offset: .2 }, { transform: 'translate(-50%, -50%) translateY(-6px)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -50%) translateY(-18px)', opacity: 0 }], { duration: skT(ms), easing: 'ease-out', fill: 'forwards' });
   skKill(n, ms); return n;
 }
@@ -6373,7 +6521,8 @@ function skToast(P, c, ms) {
   const r = $('boardBox').getBoundingClientRect(), n = skNode('sk-toast', [r.left + r.width / 2, r.bottom - 6], P, c, skIcon(P.id, 22));
   const t = document.createElement('span'); t.textContent = P.toast; n.appendChild(t);
   n.setAttribute('aria-hidden', 'true'); n.style.maxWidth = Math.max(160, Math.min(r.width, innerWidth) - 16) + 'px';  // đã có vùng aria-live #skLive: toast chỉ để nhìn
-  const [x, y] = skToastSpot(n.offsetWidth, n.offsetHeight); n.style.left = x + 'px'; n.style.top = y + 'px';
+  if (phoneUi()) phoneCentre(n, 1);
+  else { const [x, y] = skToastSpot(n.offsetWidth, n.offsetHeight); n.style.left = x + 'px'; n.style.top = y + 'px'; }
   skToastEl = n;
   if (!skReduced()) n.animate([{ opacity: 0, transform: 'translate(-50%, -100%) translateY(12px)' }, { opacity: 1, transform: 'translate(-50%, -100%)', offset: .15 }, { opacity: 1, transform: 'translate(-50%, -100%)', offset: .85 }, { opacity: 0, transform: 'translate(-50%, -100%) translateY(-4px)' }], { duration: skT(ms), fill: 'forwards' });
   setTimeout(() => { if (skToastEl === n) skToastEl = null; }, skT(ms) + 80);
@@ -6413,7 +6562,8 @@ function skBanner(P, st, c, ms, hold0) {
     }
     return best;
   };
-  let best = place();
+  let best = phoneUi() ? null : place();
+  if (phoneUi()) { n.classList.add('small'); ic.innerHTML = skIcon(P.id, 44); phoneCentre(n); }
   if (best && best.a > 0) { n.classList.add('small'); ic.innerHTML = skIcon(P.id, 44); n.style.maxWidth = '300px'; best = place() || best; }  // màn nhỏ: bản gọn để không đè nút / xúc xắc
   if (best) { n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; }
   const hold = hold0 === undefined ? ms : hold0;
@@ -6528,7 +6678,7 @@ function skMarkBadges(s, box, V) {
     b.style.setProperty('--c', skColor(info.skill));
     b.innerHTML = skIcon(info.skill, 16);
     const g = document.createElement('i'); g.textContent = info.glyph + (m.n > 1 ? '×' + m.n : ''); b.appendChild(g);
-    const lf = SKA.markShort(m, G.skills, s); if (lf) { const t = document.createElement('u'); t.textContent = lf; b.appendChild(t); }   // thời gian còn lại nhìn thấy ngay trên thẻ
+    const lf = phoneUi() ? String(SKA.markLeft(m, G.skills, s).n ?? '') : SKA.markShort(m, G.skills, s); if (lf) { const t = document.createElement('u'); t.textContent = lf; b.appendChild(t); }   // thời gian còn lại nhìn thấy ngay trên thẻ
     box.appendChild(b);
   }
   let hostile = V.marks.some(m => m.s === s && SK_HOSTILE.includes(m.id));
@@ -6592,7 +6742,7 @@ async function skPlayStep(st, tok, ms) {
     const hold2 = Math.min(ms, reduced ? 500 : 650), hold = first ? Math.min(ms, reduced ? 700 : 1000) : hold2, toastMs = hold + (first ? (grp.length - 1) * hold2 : 0);
     try {
       if (first) { const line = SKA.waiveLine(grp, skNames) || P.toast, Q = Object.assign({}, P, { toast: line }); skHistAdd(Q); skLiveSay(line); skToast(Q, c, toastMs); skSound(P); }
-      const pt = P.square !== null ? skSquarePt(P.square) : skSeatPt(P.actor, 'token');
+      const pt = P.square !== null ? phonePt(skSquarePt(P.square)) : skSeatPt(P.actor, 'token');
       if (P.square !== null) flashSquare(P.square, c, hold * .6);
       skRing(P, skSeatPt(P.actor, 'token'), c, hold * .6);
       const x = P.stamps[0], n = skNode('stamp ok', [Math.max(70, Math.min(innerWidth - 70, pt[0])), pt[1] - 18], P, c, '', x.text), t = document.createElement('small');
@@ -6628,7 +6778,7 @@ async function skPlayStep(st, tok, ms) {
   const commit = () => { if (!done) { done = true; skCommit(st); for (const r of SKA.recent(st, skNames)) { skRecent = skRecent.filter(x => !(x.seat === r.seat && x.skill === r.skill && x.text === r.text)); skRecent.push(Object.assign({ round: G.round, seq: G.seq }, r)); } skRecent = skRecent.slice(-12); if (skRecent.length) skRenderCardMarks(skView); } };   // đúng một lần mỗi bước: dấu bền tiến tới sau bước này
   const src = () => skSrcPt(P), tgt = () => skSeatPt(P.target !== null ? P.target : P.actor, 'token');
   const tcard = () => skCardEl(P.target), acard = () => skCardEl(P.actor);
-  skToast(P, P.color && /^#[0-9a-f]{3,8}$/i.test(P.color) ? P.color : c, nominal);   // Sưu Tầm Sinh Lời: toast nhuộm màu nhóm
+  if (!phoneUi()) skToast(P, P.color && /^#[0-9a-f]{3,8}$/i.test(P.color) ? P.color : c, nominal);   // Sưu Tầm Sinh Lời: toast nhuộm màu nhóm. Phone: the banner in the middle already says the same line
   const dual = P.outcome === 'use' && (P.fx === 'guard' || P.fx === 'reflect');   // đòn bị chặn / phản: băng rôn của đòn, rồi băng rôn của kỹ năng chặn / phản
   skBanner(P, st, c, dual ? nominal * .5 : nominal, dual ? nominal * .5 : undefined);
   if (dual) at(.5, () => { const Q = skBlockerPlan(P, st), cq = skColor(Q.id); skBanner(Q, st, cq, nominal * .5, nominal * .5); skRing(Q, skSeatPt(Q.actor, 'token'), cq, nominal * .4); });
@@ -6685,20 +6835,20 @@ async function skPlayStep(st, tok, ms) {
       }
       case 'place': {
         skGlow(skBarBtn(P.id, P.actor), c);
-        const from = src(), to = P.square !== null ? skSquarePt(P.square) : tgt();
+        const from = src(), to = P.square !== null ? phonePt(skSquarePt(P.square)) : tgt();
         skFly(P, from, to, c, nominal * .55);
         at(.55, () => { skRing(P, to, c, nominal * .45); commit(); skLabel(P, to, c, P.label, nominal * .45); });
         break;
       }
       case 'fire': case 'pulse': {
-        const sq = P.square !== null ? skSquarePt(P.square) : tgt();
+        const sq = P.square !== null ? phonePt(skSquarePt(P.square)) : tgt();
         if (P.square !== null) flashSquare(P.square, c, nominal * .6);
         skRing(P, sq, c, nominal * .6); skLabel(P, sq, c, P.label, nominal * .8);
         at(.25, () => { if (P.target !== null) { skRing(P, tgt(), c, nominal * .5); skHitEl(tcard(), c); hopToken(P.target); } commit(); });
         break;
       }
       case 'dissolve': case 'unmark': {
-        const p = P.fx === 'dissolve' && P.square !== null ? skSquarePt(P.square) : skSeatPt(P.actor, 'token');
+        const p = P.fx === 'dissolve' && P.square !== null ? phonePt(skSquarePt(P.square)) : skSeatPt(P.actor, 'token');
         skPop(P, p, c, nominal * .6, 34); skLabel(P, p, c, P.label, nominal * .8);
         at(.3, commit);
         break;
@@ -6833,7 +6983,7 @@ $('bAway').onclick = () => {
   const place = () => {
     const r = $('bEmo').getBoundingClientRect(), w = pop.offsetWidth, vw = document.documentElement.clientWidth;
     pop.style.left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-    pop.style.top = r.bottom + 8 + 'px'; pop.style.right = 'auto';
+    pop.style.top = (phoneUi() ? r.top - 8 - pop.offsetHeight : r.bottom + 8) + 'px'; pop.style.right = 'auto'; // phone: the button is at the bottom of the screen
   };
   $('bEmo').onclick = ev => { ev.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { place(); playTap(); } };
   addEventListener('resize', () => { if (!pop.hidden) place(); });
@@ -6903,7 +7053,8 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
   };
 })();
 </script>
-<!--MINSCREEN-BEGIN: "screen too small" block (owner decision 2026-12-24: Full HD 1920x1080 physical or larger only) + landscape-only block + softer "browser window too small" block. ?minscreen=0 disables both (sandbox / tests); ?fakescreen=WxH simulates the physical resolution.-->
+<script src="../mobile.js"></script>
+<!--MINSCREEN-BEGIN: "screen too small" block (owner decision 2026-12-24: Full HD 1920x1080 physical or larger only; phones in landscape are let through since 2026-12-25, D21) + landscape-only block + softer "browser window too small" block. ?minscreen=0 disables both (sandbox / tests); ?fakescreen=WxH simulates the physical resolution.-->
 <style>
 #minscreen{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;padding:24px;box-sizing:border-box;
   background:linear-gradient(160deg,#2a1a5e,#5b2a86);color:#fff;font-family:'Baloo 2','Nunito',system-ui,sans-serif;text-align:center}
@@ -6918,6 +7069,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
 (function () {
   'use strict';
   var MIN_SHORT = 720, MIN_LONG = 1024; // viewport (CSS px) of a supported screen
+  var phone = document.documentElement.classList.contains('is-phone'), PHONE_SHORT = 280, PHONE_LONG = 560; // phone in landscape: no resolution check, only a usable viewport (a 360px wide Android phone keeps about 280px next to the browser bars)
   var FHD_LONG = 1900, FHD_SHORT = 1070; // physical px, 1920x1080 with rounding tolerance
   // ?minscreen=0 turns both blocks off; window.NCD_MINSCREEN_OFF is the same switch for automated tests
   var off = window.NCD_MINSCREEN_OFF === true || /[?&]minscreen=0(&|#|$)/.test(location.search);
@@ -6937,7 +7089,13 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
   }
   function apply() {
     var w = window.innerWidth, h = window.innerHeight, ps = phys(), next = '';
-    if (Math.max(ps[0], ps[1]) < FHD_LONG || Math.min(ps[0], ps[1]) < FHD_SHORT) next = 'screen';
+    if (phone) {
+      // the on-screen keyboard may shrink the window: no window block while the player is typing
+      var f = document.activeElement, typing = !mode && f && /^(INPUT|TEXTAREA)$/.test(f.tagName);
+      if (w <= h) next = 'rotate';
+      else if (!typing && (h < PHONE_SHORT || w < PHONE_LONG)) next = 'window';
+    }
+    else if (Math.max(ps[0], ps[1]) < FHD_LONG || Math.min(ps[0], ps[1]) < FHD_SHORT) next = 'screen';
     else if (w <= h) next = 'rotate'; // landscape only, no portrait anywhere
     else if (Math.min(w, h) < MIN_SHORT || Math.max(w, h) < MIN_LONG) next = 'window';
     if (next === 'screen') {
@@ -6946,7 +7104,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
       document.getElementById('msSize').textContent = 'Độ phân giải phát hiện: ' + ps[0] + ' × ' + ps[1] + ' px';
     } else if (next === 'rotate') {
       document.getElementById('msTitle').textContent = 'Hãy xoay ngang màn hình';
-      document.getElementById('msText').textContent = 'Vui lòng xoay ngang màn hình (chỉ hỗ trợ chế độ ngang, Full HD trở lên)';
+      document.getElementById('msText').textContent = phone ? 'Trò chơi chỉ chơi được khi điện thoại nằm ngang. Hãy xoay ngang điện thoại để tiếp tục nhé!' : 'Vui lòng xoay ngang màn hình (chỉ hỗ trợ chế độ ngang, Full HD trở lên)';
       document.getElementById('msSize').textContent = 'Kích thước cửa sổ: ' + w + ' × ' + h + ' px';
     } else if (next === 'window') {
       document.getElementById('msTitle').textContent = 'Cửa sổ quá nhỏ';
