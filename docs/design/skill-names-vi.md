@@ -29,7 +29,7 @@
 | 16 | `tietlo` | Tiệt Lộ Đoạt Lương | Chặn Lương | A foe's next salary is halved and half goes to you |
 | 17 | `diavong` | Địa Võng Phược Tiên | Thiên La Địa Võng | Trap on your property: a passing foe may be stopped there (35%) |
 | 18 | `dinhthan` | Định Thân Pháp | Đóng Băng | HIDDEN (2026-12-24, `HIDDEN_SKILLS`): not in the picker / rules hub / random draws. A foe cannot roll or move on their next turn |
-| 19 | `phongan` | Phong Ấn Thần Thông | Khóa Kỹ Năng | A foe's skills are sealed until they pass Start (or 3 rounds) |
+| 19 | `phongan` | Phong Ấn Thần Thông | Khóa Kỹ Năng | A foe's skills are sealed until they pass Start (or 4 rounds) |
 | 20 | `cankhon` | Càn Khôn Kính | Phản Đòn | The next single-target attack on you is turned back on the attacker |
 | 21 | `cuucung` | Cửu Cung Trận | Sốt Đất | Heat up one of your properties: the next foe who stops there pays +50% rent (discounts and tickets work at half strength); ends when a foe stops there or when you use it again |
 | 22 | `tamlinh` | Tâm Linh Tương Thông | Chia Lộc | Team: the bank pays your teammate 5% of the rent you receive |
@@ -37,4 +37,4 @@
 | 24 | `dongsinh` | Đồng Sinh Cộng Tử | Viện Trợ Đồng Đội | Team: automatically pays part of your teammate's shortfall |
 | 25 | `tamhuu` | Tâm Hữu Linh Tê | Hội Quân | Team: jump to your teammate's square instead of rolling |
 | 26 | `hoanno` | Hoãn Nợ Chi Thuật | Hoãn Nợ | Active: defers all your debts for 2 of your turns (a rent / tax is paid later, loan and mortgage interest pauses); in the debt step or with a loan / mortgage (1 charge, recharges) |
-| 27 | `dieukhien` | Điều Khiển Thân Pháp | Điều Khiển | Active, group 5: the target cannot throw the dice by power (holding the ĐỔ button) on his next throwing turn, the server throws a plain random pair for him (all throws of that turn, doubles included); his skills still work after the throw (1 charge, recharges 12 / 6 rounds) |
+| 27 | `dieukhien` | Điều Khiển Thân Pháp | Điều Khiển | Active, group 5: the target cannot throw the dice by power (holding the ĐỔ button) on his next throwing turn, the server throws a plain random pair for him (all throws of that turn, doubles included); his skills still work after the throw (1 charge, recharges 10 / 5 rounds) |

@@ -251,7 +251,7 @@ Character defences (Luật Sư fine, city shield card, Thám Tử) are separate 
 | zen (2, Tàng Hình, ENG-3) | self | the end of the holder's last move turn (`turns` own turns from the use) | `nextTurn` | `SK.endTurn` (safety net: `tickTurnStart`) |
 | lock (13) | foe | after the target's next turn (active during it) | H3 | `tickTurnStart`, `isLocked` |
 | freeze (18) | foe | consumed at the target's next turn start (turn skipped) | H3 | `tickTurnStart` → `frozen` |
-| seal (19) | foe | target passes Start **or** table round reaches `untilRound` (3 rounds), whichever comes first (**decided 2026-12-23**, §9.1) | H7 and H2 | `tickLap`, `tickRound`, `isSealed` |
+| seal (19) | foe | target passes Start **or** table round reaches `untilRound` (4 rounds), whichever comes first (**decided 2026-12-23**, §9.1) | H7 and H2 | `tickLap`, `tickRound`, `isSealed` |
 | rentUp (15) | foe | when that rent is charged | H12 | `consumeMark` |
 | salaryCut (16) | foe | when that salary is paid | H7 | `consumeMark` |
 | mirror (20), shield (23) | self / team | when used | `resolveTargeted` | `consumeMark` |
@@ -852,6 +852,8 @@ first turn of the round). The wait is measured in rounds of the table (`G.round`
 | used in round 19 | back in round 27 (the wait is the normal one: it is decided by the round of the use) | back in round 29 |
 | used in round 20 | back in round 24 | back in round 25 |
 | used in round 30 | back in round 34 | back in round 35 |
+
+Since 2026-12-25 (campaign camp1 wave 1): `phongan` is 8 / 4 like the normal skills, `dieukhien` and `thienco` 10 / 5, `thoikhong` 7 / 4, `diavong` 12 / 6.
 
 Why the round of the use decides (and not a mix of the two waits): one number to read, and a test can state it in one line; the price is a jump at round 20 (a use in round 19
 waits 8, one in round 20 waits 4), which the numbers accept: a late wait of 4 is what makes rounds 31 to 40 as active as rounds 11 to 20.

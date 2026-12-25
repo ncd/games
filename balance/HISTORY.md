@@ -16,6 +16,12 @@ Entry format:
 
 ## Entries
 
+### 2026-12-25 camp1-wave1-values - accepted (owner approved after campaign camp1 wave 1; includes phoenix-mult-15 and dieukhien-recharge-10)
+- Kind: value. Change: `PHOENIX_MULT` 2 -> 1.5; mailo `tollRate` 0.1 -> 0.075; recharge (`rechargeRounds` / `rechargeLate`): thienco 8 / 4 -> 10 / 5, thoikhong 6 / 3 -> 7 / 4, diavong 10 / 5 -> 12 / 6, dieukhien 12 / 6 -> 10 / 5, phongan 10 / 5 -> 8 / 4; phongan `maxRounds` 3 -> 4.
+- Reason: wave 1 (regression, 4 boards): phoenix +3.5 to +16.6 pp; mailo +4.8 to +8.5, thienco +5.6 to +8.4, thoikhong +5.1 to +6.7, diavong paired +4.0 / +5.0 (interval contains 0); dieukhien -3.0 (hex Solo), phongan outside the balance band on all four boards.
+- Measured: the new values are NOT measured yet; the next campaign wave (new epoch) does that.
+- Decision: owner. Half of 7 is not a whole number: thoikhong waits 4 late rounds (rounded up, the change is a nerf). Điều Khiển (approver, on the owner's order): `turns` stays 1, one small step to the control-class cadence; `dieukhien-turns-2` is the next step if it stays weak.
+
 ### 2026-12-25 dongsinh-both-ways - accepted (owner request, task ENG-6; numbers provisional)
 - Kind: effect. Change: Viện Trợ Đồng Đội (`dongsinh`) also aids in reverse: when the HOLDER is short for a forced payment, the teammate (no skill needed) pays up to capV0 x V0 and the holder receives `passRate` (0.75) of it; one aid per debt, forward first; no new param.
 - Reason: owner request (a holder who is poorer than his teammate got nothing from his own skill).

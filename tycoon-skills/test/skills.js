@@ -40,7 +40,7 @@ eq(R.list.filter(d => d.teamOnly).map(d => d.num), [22, 23, 24, 25], 'team-only 
 const LIMITS = { hoancot: ['recharge', 1], bequan: ['recharge', 1], kimdan: ['recharge', 2], nguctrung: ['recharge', 1], nhatban: ['group', 3], mailo: ['none', null], thienhang: ['lap', 1], hoathach: ['recharge', 1],
   sucdia: ['recharge', 1], thoikhong: ['recharge', 1], thienco: ['recharge', 1], dihinh: ['recharge', 1], phongtoa: ['recharge', 1], dieuthu: ['recharge', 1], tauhoa: ['recharge', 1], tietlo: ['recharge', 1],
   diavong: ['recharge', 1], dinhthan: ['recharge', 1], phongan: ['recharge', 1], cankhon: ['recharge', 1], cuucung: ['recharge', 1], tamlinh: ['none', null], songlong: ['recharge', 1], dongsinh: ['recharge', 1], tamhuu: ['recharge', 1], hoanno: ['recharge', 1], dieukhien: ['recharge', 1] };
-const CONTROL = ['dinhthan', 'phongan', 'phongtoa', 'diavong'];
+const CONTROL = ['dinhthan', 'phongtoa', 'dieukhien', 'thienco'], OWN_RC = { thoikhong: [7, 4], diavong: [12, 6] }; // 10 / 5: the control class and thienco; own numbers; every other recharging skill 8 / 4 (camp1 wave 1)
 for (const d of R.list) { eq([d.limit.per, d.limit.n], LIMITS[d.id], `${d.id} limit`); ok(d.limit.n === (d.params.uses === undefined ? null : d.params.uses), `${d.id}: limit.n follows params.uses`); }
 const TAGS = { hoancot: ['self'], bequan: ['self'], kimdan: ['self'], nguctrung: ['self'], nhatban: ['econ'], mailo: ['rent.mod'], thienhang: ['econ'], hoathach: ['econ'], sucdia: ['replaces-roll'],
   thoikhong: [], thienco: [], dihinh: ['attack.single', 'replaces-roll', 'symmetric'], phongtoa: ['attack.single'], dieuthu: ['attack.single'], tauhoa: ['debuff.rent'], tietlo: ['attack.single'], diavong: ['trap'],
@@ -60,15 +60,15 @@ ok(R.list.every(d => Object.keys(d.params).every(k => d.params[k] >= d.ranges[k]
 // ── 2. every §5 number is a param ──
 const PARAMS = {
   hoancot: { uses: 1, sellRate: 1 }, bequan: { uses: 1, turns: 1 }, kimdan: { uses: 2, refundRate: 0.3, minPaymentV0: 0.1 }, nguctrung: { uses: 1, maxExtra: 1 },
-  nhatban: { uses: 3, rate: 0.2, partialRate: 0.08, laterRate: 0.1 }, mailo: { tollRate: 0.1, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5, startRate: 0.1 }, hoathach: { uses: 1, amountV0: 0.12 },
+  nhatban: { uses: 3, rate: 0.2, partialRate: 0.08, laterRate: 0.1 }, mailo: { tollRate: 0.075, maxPerMove: 1 }, thienhang: { uses: 1, bonusRate: 0.5, startRate: 0.1 }, hoathach: { uses: 1, amountV0: 0.12 },
   sucdia: { uses: 1, minSteps: 1, maxSteps: 4 }, thoikhong: { uses: 1 }, thienco: { uses: 1, delta: 1, minMove: 1 }, dihinh: { uses: 1 }, phongtoa: { uses: 1, turns: 1 },
   dieuthu: { uses: 1, takeCount: 1, reflectCount: 1, parityCap: 3 }, tauhoa: { uses: 1, rentMult: 1.2 }, tietlo: { uses: 1, cutRate: 0.5 },
-  diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 3 }, cankhon: { uses: 1 }, cuucung: { uses: 1, rentUp: 0.5, ticketKeep: 0.5 },
+  diavong: { uses: 1, chance: 0.35, laps: 1 }, dinhthan: { uses: 1, turns: 1 }, phongan: { uses: 1, maxRounds: 4 }, cankhon: { uses: 1 }, cuucung: { uses: 1, rentUp: 0.5, ticketKeep: 0.5 },
   tamlinh: { shareRate: 0.05 }, songlong: { uses: 1, shields: 1 }, dongsinh: { uses: 1, capV0: 0.1, passRate: 0.75 }, tamhuu: { uses: 1 }, hoanno: { uses: 1, rounds: 2 }, dieukhien: { uses: 1, turns: 1 },
 };
-// recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class 10 / 5, the rest 8 / 4, late from round 20
+// recharge params (pacing decision 2b): every skill that was once-per-match recharges; control class and thienco 10 / 5, thoikhong 7 / 4, diavong 12 / 6, the rest 8 / 4, late from round 20
 for (const id of R.ids) {
-  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : id === 'thoikhong' ? { rechargeRounds: 6, rechargeLate: 3, lateRound: 20 } : id === 'dieukhien' ? { rechargeRounds: 12, rechargeLate: 6, lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
+  const rc = LIMITS[id][0] === 'recharge' ? (CONTROL.includes(id) ? { rechargeRounds: 10, rechargeLate: 5, lateRound: 20 } : OWN_RC[id] ? { rechargeRounds: OWN_RC[id][0], rechargeLate: OWN_RC[id][1], lateRound: 20 } : { rechargeRounds: 8, rechargeLate: 4, lateRound: 20 }) : {};
   eq(R.byId[id].params, Object.assign({}, PARAMS[id], rc), `${id} params`);
   if (rc.lateRound) eq(R.byId[id].limit, { per: 'recharge', n: PARAMS[id].uses, every: rc.rechargeRounds, late: rc.rechargeLate, from: 20 }, `${id}: limit carries the recharge numbers`);
 }
@@ -192,9 +192,9 @@ const clone = x => JSON.parse(JSON.stringify(x));
   eq(SL.pl[0].lapUsed, {}, 'stale lap counters are dropped');
   ok(K.spend(SL, R, 0, 'thienhang') && !K.spend(SL, R, 0, 'thienhang'), 'once in lap 1');
   eq(SL.pl[0].used.thienhang, 2, 'total uses are still counted');
-  // thoikhong (Đổi Vận) recharges 6 / 3 from round 20 (decision 2026-12-24 §R2.4)
+  // thoikhong (Đổi Vận) recharges 7 / 4 from round 20 (camp1 wave 1; 6 / 3 before)
   ok(K.spend(S, R, 1, 'thoikhong', { window: 'dice' }) && !K.canUse(S, R, 1, 'thoikhong', { window: 'dice' }), 'thoikhong spent');
-  eq(K.nextCharge(S, 1, 'thoikhong'), 6, 'thoikhong used in round 0 is back in round 6');
+  eq(K.nextCharge(S, 1, 'thoikhong'), 7, 'thoikhong used in round 0 is back in round 7');
   throws(() => K.tickLap(SL, 0, 0), 'laps cannot go back');
   // once per colour group
   throws(() => K.canUse(S, R, 1, 'nhatban'), 'group limit needs a group');
@@ -221,23 +221,23 @@ const clone = x => JSON.parse(JSON.stringify(x));
   K.spend(S, R, 1, 'cankhon', { window: 'roll' }); K.placeEffect(S, R, 'cankhon', { by: 1 });
   ok(K.placeEffect(S, R, 'phongan', { by: 0, on: 1 }), 'seal placed');
   ok(K.isSealed(S, 1), 'sealed');
-  eq(S.pl[1].fx.find(f => f.id === 'seal').untilRound, 4, 'sealed at round 1 for 3 rounds -> ends when round 4 starts');
+  eq(S.pl[1].fx.find(f => f.id === 'seal').untilRound, 5, 'sealed at round 1 for 4 rounds -> ends when round 5 starts');
   ok(!K.placeEffect(S, R, 'phongan', { by: 0, on: 1 }), 'a seal does not stack (second cast is wasted)');
   ok(!K.canUse(S, R, 1, 'kimdan') && !K.spend(S, R, 1, 'kimdan') && !S.pl[1].used.kimdan, 'sealed: passive does not trigger, no use spent');
   eq(K.why(S, R, 1, 'kimdan'), 'sealed', 'reason sealed');
   ok(K.hasMark(S, 1, 'mirror'), 'a raised mirror stays while sealed');
-  K.tickRound(S, 3); ok(K.isSealed(S, 1), 'still sealed in round 3');
-  K.tickRound(S, 4); ok(!K.isSealed(S, 1) && K.canUse(S, R, 1, 'kimdan'), 'seal ends at round 4');
-  throws(() => K.tickRound(S, 3), 'round cannot go back');
+  K.tickRound(S, 4); ok(K.isSealed(S, 1), 'still sealed in round 4');
+  K.tickRound(S, 5); ok(!K.isSealed(S, 1) && K.canUse(S, R, 1, 'kimdan'), 'seal ends at round 5');
+  throws(() => K.tickRound(S, 4), 'round cannot go back');
   // Start pass ends it first
   K.tickRound(S, 5); K.placeEffect(S, R, 'phongan', { by: 2, on: 1 });
   ok(K.isSealed(S, 1), 'sealed again in round 5');
   const t = K.tickLap(S, 1, 1);
-  ok(t.seal && !K.isSealed(S, 1), 'passing Start ends the seal before 3 rounds');
+  ok(t.seal && !K.isSealed(S, 1), 'passing Start ends the seal before 4 rounds');
   ok(!K.tickLap(S, 1, 2).seal, 'no seal to end');
   // tickTurnStart with a round also ends a seal
-  K.placeEffect(S, R, 'phongan', { by: 0, on: 2 }); K.tickTurnStart(S, 2, { round: 8 });
-  ok(!K.isSealed(S, 2), 'turn start at round 8 ends a seal placed at round 5');
+  K.placeEffect(S, R, 'phongan', { by: 0, on: 2 }); K.tickTurnStart(S, 2, { round: 9 });
+  ok(!K.isSealed(S, 2), 'turn start at round 9 ends a seal placed at round 5');
   // sealed user cannot use an active
   K.placeEffect(S, R, 'phongan', { by: 0, on: 3 });
   eq(K.why(S, R, 3, 'sucdia', { window: 'roll' }), 'sealed', 'sealed seat cannot use an active');

@@ -219,21 +219,21 @@ for (const board of BOARDS) {
   // ═══ 3. Phong Ấn Thần Thông (19) ═══
   {
     const SL = ['phongan', 'bequan'];
-    eq([P('phongan').uses, P('phongan').maxRounds], [1, 3], `${W} registry: uses, maxRounds`);
-    // 3a. the window: placed in round R it holds in rounds R .. R + 2 and is over when the table round becomes R + 3
+    eq([P('phongan').uses, P('phongan').maxRounds], [1, 4], `${W} registry: uses, maxRounds`);
+    // 3a. the window: placed in round R it holds in rounds R .. R + 3 and is over when the table round becomes R + 4
     let h = mk(T, { n: 3, picks: [SL, ['kimdan', 'sucdia'], null] });
     ok(h.G.round === 1, `${W} round 1`);
     accepts(h, 0, { t: 'skill', id: 'phongan', target: 1 }, `${W} seal`);
-    eq(fxOf(h, 1, 'seal'), [{ id: 'seal', by: 0, untilRound: 4 }], `${W} the mark ends at round 1 + 3`);
+    eq(fxOf(h, 1, 'seal'), [{ id: 'seal', by: 0, untilRound: 5 }], `${W} the mark ends at round 1 + 4`);
     ok(K.isSealed(h.S, 1) && !K.isSealed(h.S, 0), `${W} sealed: seat 1 only`);
     const ended = [];
-    for (let r = 2; r <= 4; r++) { const e = K.tickRound(h.S, r); ended.push([r, e]); }
-    eq(ended, [[2, []], [3, []], [4, [1]]], `${W} still sealed in rounds 2 and 3, ended at round 4`);
+    for (let r = 2; r <= 5; r++) { const e = K.tickRound(h.S, r); ended.push([r, e]); }
+    eq(ended, [[2, []], [3, []], [4, []], [5, [1]]], `${W} still sealed in rounds 2 to 4, ended at round 5`);
     // 3b. through the real turn order: the end step comes with the round advance
     h = mk(T, { n: 3, picks: [SL, ['kimdan', 'sucdia'], null] }); place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
-    const all = []; for (let k = 0; k < 9 && !all.some(x => x.what === 'seal' && x.outcome === 'end'); k++) all.push(...passTurn(h));
+    const all = []; for (let k = 0; k < 12 && !all.some(x => x.what === 'seal' && x.outcome === 'end'); k++) all.push(...passTurn(h));
     const ends = sk(all).filter(x => x.what === 'seal' && x.outcome === 'end');
-    ok(ends.length === 1 && ends[0].s === 1 && ends[0].why === 'round' && h.G.round === 4, `${W} the seal ends with the round advance: ${JSON.stringify(ends)} (round ${h.G.round})`);
+    ok(ends.length === 1 && ends[0].s === 1 && ends[0].why === 'round' && h.G.round === 5, `${W} the seal ends with the round advance: ${JSON.stringify(ends)} (round ${h.G.round})`);
     // 3c. ends at the sealed seat's own pass of Start, whichever comes first; a pass of Start of another seat does not end it
     h = mk(T, { n: 3, picks: [SL, null, null] }); place(h, 0, { t: 'skill', id: 'phongan', target: 1 });
     throwAt(h, 2, WRAP.wd, WRAP.wf); ok(fxOf(h, 1, 'seal').length === 1, `${W} another seat passing Start does not end it`);
@@ -245,7 +245,7 @@ for (const board of BOARDS) {
     h.G.turn = 1; h.G.step = 'roll';
     refused(h, 1, { t: 'skill', id: 'hoathach' }, `${W} a sealed seat cannot use an active`); eq(skillActs(h, 1), [], `${W} nothing listed for the sealed seat`);
     ok(!h.S.pl[1].used.hoathach, `${W} uses are not spent`);
-    K.tickRound(h.S, 4); bind(h); accepts(h, 1, { t: 'skill', id: 'hoathach' }, `${W} after the seal the use is still there`);
+    K.tickRound(h.S, 5); bind(h); accepts(h, 1, { t: 'skill', id: 'hoathach' }, `${W} after the seal the use is still there`);
     // 3e. placed effects stay: trap, ward, mirror, shield, lock of the sealed seat keep acting
     h = mk(T, { n: 3, picks: [['phongan', 'bequan'], ['diavong', 'cuucung'], null], chars: { 0: 'fairy', 1: 'boss', 2: 'boss' } });
     trap(h, B, 1); h.S.wards[STOP] = { owner: 1 }; own(h, STOP, 1, 4); place(h, 0, { t: 'skill', id: 'phongan', target: 1 });

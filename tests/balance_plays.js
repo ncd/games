@@ -29,12 +29,14 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // ENG-5c (Hoãn Nợ becomes active, 2026-12-24): the built-in computer now activates it (debt step, or right after borrowing), so one all-builtin skills-ON game (game 3 of onAllBuiltin and of the no-policy run) plays differently: 539223277ebe8ce6 -> f5b40ddc263e46bb. The other eleven skills-ON hashes and every skills-OFF hash are unchanged.
 // UI-TH (2026-12-25, engine one-liner: an invisible stop on another player's tour no longer counts a visit): onAllDecided game 3 was re-recorded at the merge (the game that uses Tàng Hình; checked: with the one line reverted all 33 checks pass with the old hash). The developer had not run this test.
 // ENG-7 (Điều Khiển, skill 27): the random picks of a skills-ON game are shuffled over a pool of 22 (Solo) / 26 (Team) ids instead of 21 / 25 (the same mechanism as ENG-5 and HIDDEN_SKILLS), so every skills-ON game that draws its picks gets other picks: onAllBuiltin and onAllDecided (all six games of each) were re-recorded; every skills-OFF set and the mixed set (onMixedBuiltinRandom) stay as recorded (checked: they pass with the old values).
+// camp1 wave 1 (2026-12-25, values only): Phượng Hoàng x2 -> x1.5 changes games 3 and 4 of every set (the games with a phoenix seat, skills OFF too); the skill numbers change all six games of onAllBuiltin and onAllDecided
+// (mailo 2, 3, 5, 6; thoikhong 6; diavong 2, and 5 in onAllBuiltin; dieukhien 4; phongan 1, 5; thienco none). Checked: with the old values given as overrides every old hash comes back.
 const BEFORE = {
-  offMixed: '7806643be80b447a,98b0d9c77fea3bbd,06e02dbd65126d25,3a307aa02fa85540,775714e9295abef2,d69c850f2245f313',
-  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,80fd676ec4d6d569,0f81e7854bf6cd6d,5670f28b1d0f47b5,34efad2c6fb07001',
-  onAllBuiltin: 'db855bcfbebc8da3,49622f351a6067bf,1851f475454713ed,2f2bb1e1c75e68b8,f85ba3e366dc8af1,6f54d066826ef448',
+  offMixed: '7806643be80b447a,98b0d9c77fea3bbd,594457e6be1542eb,57a3416349efbc8a,775714e9295abef2,d69c850f2245f313',
+  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,be05bcfb70ee6825,1462c5a632752233,5670f28b1d0f47b5,34efad2c6fb07001',
+  onAllBuiltin: '28435850cd90cb9d,4a7ee7a1edc659fb,7641dd266312dd89,e38065b63d445513,b2ca095287991d79,fe879cc291c43f0a',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: 'eef7de6d34527844,eb568ca664d8a24b,5db7505c63c925f4,8c1d810859ed60af,4f2d91ba71b45512,e74e6f7e2df79d04',
+  onAllDecided: '58f0701610446c7d,dafafbfda69704d1,ec9ed50aa78f9b74,3dd972df8afeb82e,3572db9bc34f4832,1aca6ec572a47b5a',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

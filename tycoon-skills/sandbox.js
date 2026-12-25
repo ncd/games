@@ -301,7 +301,7 @@
       setup: h => { const g = h.ug, last = g[g.length - 1]; for (const i of g) h.free(i); h.land(h.me, last); }, run: h => h.ctl.doBuy(h.me, 1), expect: { k: 'build' }, expectNot: { id: 'nhatban' } });
   }
   {
-    const a = skill('mailo', 'Bị động: đối thủ đi ngang qua Biểu tượng của bạn (không dừng) phải nộp phí qua đường 10% phí gốc, tối đa 1 lần mỗi lượt đi.');
+    const a = skill('mailo', 'Bị động: đối thủ đi ngang qua Biểu tượng của bạn (không dừng) phải nộp phí qua đường 7,5% phí gốc, tối đa 1 lần mỗi lượt đi.');
     const L = h => h.fg[1], pass = h => h.roll(h.P, h.back(L(h), 3), 2, 4), own = h => { h.own(L(h), h.me, 5); };
     a('pass', 'Đối thủ đi ngang', 'Đối thủ đi ngang Biểu tượng của bạn và nộp phí qua đường.', 'run', { fragile: true, setup: own, run: pass, expect: { id: 'mailo', outcome: 'effect' } });
     a('stop', 'Đối thủ dừng đúng ô', 'Dừng đúng ô thì trả phí tham quan thường, không có phí qua đường.', 'run', { fragile: true, setup: own, run: h => h.rollTo(h.P, L(h), 3, 4), expect: { k: 'pay' }, expectNot: { id: 'mailo' } });
@@ -351,10 +351,10 @@
     a('used', 'Hết lượt dùng', 'Tình huống: bạn vừa dùng hết lượt dùng của Đi Đường Tắt; lượt sau nút không hiện nữa.', 'run', { keepUses: true, why: MS.used, run: ph(h => h.use('sucdia', { opt: 2 }), h => h.turnOf(h.me)), expect: { id: 'sucdia', outcome: 'use', times: 1 }, check: h => !h.usable('sucdia') });
   }
   {
-    const a = skill('thoikhong', 'Chủ động: sau khi tung xúc xắc, tung lại cả hai viên (hồi lại sau 6 vòng, từ vòng 20 sau 3 vòng; không dùng được trong Côn Đảo).');
+    const a = skill('thoikhong', 'Chủ động: sau khi tung xúc xắc, tung lại cả hai viên (hồi lại sau 7 vòng, từ vòng 20 sau 4 vòng; không dùng được trong Côn Đảo).');
     const R = h => h.throw(h.me, 1, 3);
     a('reroll', 'Tung lại', 'Xúc xắc đã ra, chạm kỹ năng để tung lại cả hai viên.', 'dice', { run: R, expect: { id: 'thoikhong', outcome: 'use' } });
-    a('once-lap', 'Chưa hồi lại', 'Dùng rồi, lần tung kế (chưa đủ 6 vòng) chưa hồi lại: không mở bước xúc xắc.', 'run', { keepUses: true, why: MS.used, run: ph(R, h => h.use('thoikhong'), h => h.turnOf(h.me), R), expect: { id: 'thoikhong', outcome: 'use', times: 1 }, check: h => h.G.step !== 'dice' });
+    a('once-lap', 'Chưa hồi lại', 'Dùng rồi, lần tung kế (chưa đủ 7 vòng) chưa hồi lại: không mở bước xúc xắc.', 'run', { keepUses: true, why: MS.used, run: ph(R, h => h.use('thoikhong'), h => h.turnOf(h.me), R), expect: { id: 'thoikhong', outcome: 'use', times: 1 }, check: h => h.G.step !== 'dice' });
     a('jail', 'Trong Côn Đảo', 'Đang ở Côn Đảo, tung ra đôi: không dùng được Đổi Vận, nên không mở bước xúc xắc.', 'run', { setup: h => h.jail(h.me), run: h => h.throw(h.me, 3, 3), expectNot: { id: 'thoikhong' }, check: h => h.G.step !== 'dice' });
     a('then-thienco', 'Kết hợp Thần Xúc Xắc', 'Có cả Đổi Vận và Thần Xúc Xắc: tung lại rồi chỉnh ±1.', 'run', { setup: h => h.skills(h.me, ['thoikhong', 'thienco']), run: ph(R, h => h.use('thoikhong'), h => h.use('thienco', { opt: 1 })), expect: [{ id: 'thoikhong', outcome: 'use' }, { id: 'thienco', outcome: 'use' }] });
   }
@@ -450,7 +450,7 @@
     a('jailed-foe-rich', 'Đối thủ giàu ở Côn Đảo', 'Đối thủ ở Côn Đảo mà còn nhiều tiền hơn phí ra đảo vẫn bị nhắm được.', 'use', { setup: h => { h.jail(h.P); h.cash(h.P, h.T.JAIL_FEE + 1); }, expect: { id: 'dieukhien', outcome: 'use' } });
   }
   {
-    const a = skill('phongan', 'Chủ động: kỹ năng của đối thủ bị phong ấn tới khi họ qua Bắt Đầu hoặc sau 3 vòng bàn (dùng xong, vài vòng sau mới dùng lại được).');
+    const a = skill('phongan', 'Chủ động: kỹ năng của đối thủ bị phong ấn tới khi họ qua Bắt Đầu hoặc sau 4 vòng bàn (dùng xong, vài vòng sau mới dùng lại được).');
     a('use', 'Phong ấn một đối thủ', 'Chạm kỹ năng rồi thẻ đối thủ: kỹ năng của họ chuyển mờ.', 'use', { setup: h => h.skills(h.P, ['phongtoa', 'tietlo']), expect: { id: 'phongan', outcome: 'use' } });
     a('refused', 'Đối thủ bị từ chối', 'Đối thủ bị phong ấn thử dùng kỹ năng: engine từ chối, không có gì xảy ra; hết phong ấn khi qua Bắt Đầu thì dùng lại được.', 'run', {
       fragile: true, setup: h => h.skills(h.P, ['phongtoa']), run: [h => h.use('phongan'), h => { h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me }); }, h => { h.roll(h.P, h.N - 3, 2, 4); }, h => h.foeUse(h.P, { t: 'skill', id: 'phongtoa', target: h.me })],

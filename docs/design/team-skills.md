@@ -178,8 +178,8 @@ Format: **number · name** (`id`, kind, limit, tags) — effect. The numbers kee
 order; ★ = new skill (replaces an overlapping one).
 
 **Limit wording since P1 (2026-12-24):** every limit written `N/match` below is now `N` stored charges that RECHARGE: a spent charge returns `rechargeRounds` table rounds after
-the round of the use (8; control skills 10), or after `rechargeLate` rounds (4; control 5) when the use was in round `lateRound` (20) or later (decision of the approver, `docs/design/pacing/decisions.md`
-§2b; rule, table and files in `docs/design/skills-engine-integration.md` §9.12). Hoán Cốt "the first debt" reads "one charge per debt". Đổi Vận (`thoikhong`) moved to the same kind in P1b (2026-12-24): 6 rounds, 3 from round 20, one charge (`docs/design/skills-engine-integration.md` §9.12, pacing decisions §R2.4). Not changed: thienhang (per lap),
+the round of the use (8; control skills 10; since 2026-12-25 thienco 10, thoikhong 7, diavong 12, phongan 8), or after `rechargeLate` rounds (4; control 5; thienco 5, thoikhong 4, diavong 6, phongan 4) when the use was in round `lateRound` (20) or later (decision of the approver, `docs/design/pacing/decisions.md`
+§2b; rule, table and files in `docs/design/skills-engine-integration.md` §9.12). Hoán Cốt "the first debt" reads "one charge per debt". Đổi Vận (`thoikhong`) moved to the same kind in P1b (2026-12-24; 6 rounds, 3 from round 20; 7 / 4 since 2026-12-25), one charge (`docs/design/skills-engine-integration.md` §9.12, pacing decisions §R2.4). Not changed: thienhang (per lap),
 nhatban (per colour group), mailo and tamlinh (no limit).
 
 ### Group 1 – Sinh tồn & phòng thủ
@@ -228,7 +228,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 
 **6 ★ Mãi Lộ Tiền** (`mailo`, passive, no limit, `rent.mod`)
 - Trigger: a foe moves past (not stopping on) one of the player's Landmarks (level 5).
-- Effect: the foe pays 10% of that Landmark's current rent (`rentBase`, owner side, no payer
+- Effect: the foe pays 7.5% of that Landmark's current rent (`rentBase`, owner side, no payer
   discounts). At most one toll per move (the highest one passed).
 - Only for step moves through `moveBy` (dice, Súc Địa, "go to" cards, bus, backward moves). Not for
   jumps: Phi Công / Vé máy bay flights, Di Hình, Tâm Hữu Linh Tê, Kiến Trúc Sư pull, trap stop
@@ -319,7 +319,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
   bus / flight ticket is kept for the following turn.
 
 **19 ★ Phong Ấn Thần Thông** (`phongan`, active, 1/match, `attack.single`)
-- Effect: the target's selected skills are sealed until they next pass Start or for 3 table rounds,
+- Effect: the target's selected skills are sealed until they next pass Start or for 4 table rounds,
   whichever comes first (O10).
   While sealed, actives cannot be used and passives do not trigger. Uses are not spent. Team
   passives of the target are sealed too.
@@ -343,7 +343,7 @@ nhatban (per colour group), mailo and tamlinh (no limit).
 - Property effects still apply (plague, blackout). Owner-side multipliers still apply.
 - One ward per square; may share a square with a trap.
 
-**27 ★ Điều Khiển Thân Pháp** (`dieukhien`, display name Điều Khiển, active, 1 recharging charge: 12 rounds, 6 from round 20, `attack.single`; added 2026-12-25, ENG-7, number 27 so the other numbers stay)
+**27 ★ Điều Khiển Thân Pháp** (`dieukhien`, display name Điều Khiển, active, 1 recharging charge: 10 rounds, 5 from round 20, `attack.single`; added 2026-12-25, ENG-7, number 27 so the other numbers stay)
 - Used before rolling on one foe. While the mark (`ctrl`) is on the target, the throw power he holds the button for is ignored: the server throws his dice as a plain random pair, for `turns` (default 1) of his throws.
 - Khiên blocks it; Phản Đòn turns it back on the user (the mark then bites from the user's next turn); a Tàng Hình target is still controlled.
 - It only takes something from a seat that aims its dice: a human who uses the throw power, or the Hard computer since V5c. Against seats that never aim it does nothing.
@@ -439,7 +439,7 @@ and each skill fires at most once per hook call.
    2. payer discounts (Cô Tiên, Du Khách) unless Cửu Cung;
    3. Lãng Tử free unless Cửu Cung;
    4. Thần Bài ×2;
-   5. Phượng Hoàng ×2;
+   5. Phượng Hoàng ×1.5;
    6. Tẩu Hỏa ×1.2;
    7. free / half ticket unless Cửu Cung;
    8. `charge()`.

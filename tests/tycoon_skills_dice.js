@@ -131,7 +131,7 @@ for (const board of BOARDS) {
     eq(bad.G.roll && bad.G.roll.power, null, `${W} an out-of-range power is stored as null`);
   }
 
-  // ═══ 2. Thời Không: reroll, same power, no parity card, P.rolls once, recharges 6 / 3 rounds (P1b) ═══
+  // ═══ 2. Thời Không: reroll, same power, no parity card, P.rolls once, recharges 7 / 4 rounds ═══
   {
     const h = mk(T, { picks: [['thoikhong', 'bequan']] }), P = h.G.pl[0], c0 = P.cash;
     throwAt(h, 0, [1, 3], { par: 'even' });
@@ -147,14 +147,14 @@ for (const board of BOARDS) {
     ok(h.S.pl[0].used.thoikhong === 1 && h.metrics.filter(e => e.id === 'thoikhong' && e.kind === 'use').length === 1, `${W} one use, one telemetry event`);
     ok(T.stepMs({ k: 'skill', outcome: 'use', d: [2, 3] }) === T.stepMs({ k: 'dice' }), `${W} a reroll lasts as long as a throw`);
     void c0;
-    // recharge: the next roll in the same round opens nothing; 6 rounds after the use (round < 20) it opens again
+    // recharge: the next roll in the same round opens nothing; 7 rounds after the use (round < 20) it opens again
     throwAt(h, 0, [1, 2]);
     ok(h.G.step !== 'dice', `${W} spent: no second reroll before the charge is back`);
-    h.G.round += 5; h.S.round = h.G.round; K.tickRound(h.S, h.G.round); throwAt(h, 0, [1, 2]);
-    ok(h.G.step !== 'dice', `${W} still spent 5 rounds after the use (6 are needed)`);
+    h.G.round += 6; h.S.round = h.G.round; K.tickRound(h.S, h.G.round); throwAt(h, 0, [1, 2]);
+    ok(h.G.step !== 'dice', `${W} still spent 6 rounds after the use (7 are needed)`);
     h.G.round += 1; h.S.round = h.G.round; K.tickRound(h.S, h.G.round);
     throwAt(h, 0, [1, 2]);
-    ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'thoikhong' }), `${W} usable again 6 rounds after the use`);
+    ok(h.G.step === 'dice' && listed(h, 0, { t: 'skill', id: 'thoikhong' }), `${W} usable again 7 rounds after the use`);
     // not in Côn Đảo: a jail double does not open it
     const j = mk(T, { picks: [['thoikhong', 'bequan']] });
     throwAt(j, 0, [2, 2], { jail: 1 });
@@ -547,7 +547,7 @@ for (const board of BOARDS) {
   ok(h.G.again === true && h.G.doubles === 1 && h.G.step !== 'dice', `${W} the rerolled double gives an extra roll`);
   const doubles = h.G.doubles; throwAt(h, 0, [2, 2], { again: true, doubles });
   ok(h.G.step !== 'dice' && h.S.pl[0].used.thoikhong === 1, `${W} Thời Không: no second use on the extra roll of the same lap`);
-  h.G.round += 6; h.S.round = h.G.round; K.tickRound(h.S, h.G.round);
+  h.G.round += 7; h.S.round = h.G.round; K.tickRound(h.S, h.G.round);
   throwAt(h, 0, [2, 2], { again: true, doubles: 1 });
   ok(h.G.step === 'dice', `${W} Thời Không: usable on an extra roll once the charge is back`);
   // used on the second roll, refused on the third

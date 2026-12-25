@@ -2,7 +2,7 @@
 // Lab sizing of Điều Khiển (dieukhien, skill 27, ENG-7): the paired lift of ONE skill on the same tables, for the default numbers and for candidate files.
 //
 //   node balance/dieukhien-lab.js --board tycoon2:hex --mode solo --players 2-6 --pairs 600 --seed 8401 [--balance a.json,b.json] [--power-aware] [--json out.json]
-//   node balance/dieukhien-lab.js --board tycoon-hex --mode team --players 4 --pairs 600 --balance balance/config/candidates/dieukhien-turns-2.json,balance/config/candidates/dieukhien-recharge-10.json
+//   node balance/dieukhien-lab.js --board tycoon-hex --mode team --players 4 --pairs 600 --balance balance/config/candidates/dieukhien-turns-2.json,balance/config/candidates/dieukhien-recharge-8.json
 //
 // What the skill does: while the mark is on the target, the SERVER throws his dice (a plain random pair) and the throw power he holds the ĐỔ button for is dropped. So its value is
 // "what the target loses by not aiming". The built-in computers (Thường) and today's Hard seats NEVER send a power, so against them the lift is ~0 BY CONSTRUCTION: the first table

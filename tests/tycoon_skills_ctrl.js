@@ -70,7 +70,7 @@ for (const board of BOARDS) {
   {
     const d = T.SKILLS.byId.dieukhien;
     eq([d.num, d.group, d.kind, d.limit.per, d.limit.n, d.target, d.window, d.tags, d.teamOnly], [27, 5, 'active', 'recharge', 1, 'foe', ['roll'], ['attack.single'], false], `${W} registry: number, group, active, recharge limit, foe, roll window, attack.single`);
-    eq([P.turns, P.rechargeRounds, P.rechargeLate, P.lateRound, P.uses], [1, 12, 6, 20, 1], `${W} params: 1 turn, recharge 12 / 6 from round 20, 1 use (provisional)`);
+    eq([P.turns, P.rechargeRounds, P.rechargeLate, P.lateRound, P.uses], [1, 10, 5, 20, 1], `${W} params: 1 turn, recharge 10 / 5 from round 20, 1 use`);
     ok(!K.isHidden('dieukhien') && K.pool(T.SKILLS, 'solo').includes('dieukhien') && K.pool(T.SKILLS, 'team').includes('dieukhien'), `${W} not hidden: in both pools`);
     eq([K.pool(T.SKILLS, 'solo').length, K.pool(T.SKILLS, 'team').length], [22, 26], `${W} pools: 22 solo, 26 team`);
     ok(T.SKILLS_WIRED.includes('dieukhien'), `${W} wired`);
@@ -337,7 +337,7 @@ for (const board of BOARDS) {
 {
   const Tx = require('../tycoon-skills/texts.js'), Ic = require('../tycoon-skills/icons.js'), t = Tx.get('dieukhien');
   ok(t.num === 27 && t.group === 5 && t.kind === 'active' && t.summary.length <= 90 && t.used.includes('turns') && t.used.includes('rechargeRounds'), 'texts: dieukhien entry (num, group, summary length, params interpolated)');
-  ok(/12 vòng/.test(t.limits.join(' ')) && /6 vòng/.test(t.limits.join(' ')), 'texts: the recharge numbers come from the registry');
+  ok(/10 vòng/.test(t.limits.join(' ')) && /5 vòng/.test(t.limits.join(' ')), 'texts: the recharge numbers come from the registry');
   const t2 = Tx.get('dieukhien', { params: { turns: 2, rechargeRounds: 10, rechargeLate: 5 } });
   ok(/2 lượt/.test(t2.effect) && /10 vòng/.test(t2.limits.join(' ')), 'texts: follow a candidate (turns 2, recharge 10 / 5)');
   ok(Ic.has('dieukhien') && Ic.groupOf('dieukhien') === 5 && /data-skill="dieukhien"/.test(Ic.svg('dieukhien')), 'icons: dieukhien in group 5');

@@ -290,8 +290,8 @@ for (const board of BOARDS) {
     }
     // the mover pays what it has, never debt
     {
-      const t = mkM(); landmark(t, A, 1); own(t, STOP, 2, 1); t.G.pl[0].cash = 30; const b = cashes(t), stp = throwAt(t, 0, D, F), m = sk(stp, 'mailo');
-      ok(toll > 30 && m.length === 1 && m[0].money[0][1] === -30 && t.G.pl[1].cash === b[1] + 30, `${W} short of cash: pays what it has ${JSON.stringify(m)}`);
+      const t = mkM(); landmark(t, A, 1); own(t, STOP, 2, 1); t.G.pl[0].cash = 20; const b = cashes(t), stp = throwAt(t, 0, D, F), m = sk(stp, 'mailo');
+      ok(toll > 20 && m.length === 1 && m[0].money[0][1] === -20 && t.G.pl[1].cash === b[1] + 20, `${W} short of cash: pays what it has ${JSON.stringify(m)}`);
       ok(t.G.pl[0].cash >= 0 && t.G.step !== 'debt', `${W} no debt from a toll (cash ${t.G.pl[0].cash}, step ${t.G.step})`);
       const z = mkM(); landmark(z, A, 1); z.G.pl[0].cash = 0; const bz = cashes(z), sz = throwAt(z, 0, D, F);
       ok(sk(sz, 'mailo').length === 0 && z.G.pl[0].cash === 0 && z.G.pl[1].cash === bz[1] && z.G.step !== 'debt', `${W} no cash: no toll step, no debt`);

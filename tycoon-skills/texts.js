@@ -32,7 +32,7 @@
   //  hoathach: in a debt it only adds cash, the debt is not paid by itself (9.6)         dihinh: what a swap leaves untouched (9.7)
   //  dieuthu: partial take, a locked / frozen target stays valid, reflected pick (9.8)    diavong / cuucung: a sealed owner's trap / ward keeps acting (9.9)
   //  dongsinh: r10 on the cap and aid from a frozen teammate (9.5, 9.10)                  tamhuu: a sealed / frozen teammate stays a valid target (9.10)
-  //  dieukhien (ENG-7, owner design 2026-12-25): the recharge numbers 12 / 6 and `turns` are provisional, to be sized in the Lab (balance/dieukhien-lab.js)
+  //  dieukhien (ENG-7, owner design 2026-12-25): the numbers flow from the registry (10 / 5, `turns` 1 since camp1 wave 1)
   //  hoanno (ENG-5 / ENG-5c): the number of grace turns x (default 2) is a proposal for the owner, Lab-sized; the rules around it (an active use, all debts at once, one deferral state at a time, due at the start of turn x + 1) are the engine's first cut
   const PROVISIONAL = Object.freeze(['kimdan', 'thienhang', 'nhatban', 'nguctrung', 'hoathach', 'dihinh', 'dieuthu', 'diavong', 'cuucung', 'tamlinh', 'dongsinh', 'tamhuu', 'hoanno', 'dieukhien']);
 

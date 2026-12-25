@@ -163,7 +163,7 @@ for (const board of BOARDS) {
   {
     const V0 = mk(T, {}).S.v0, kd = P('kimdan'), nh = P('nhatban'), ml = P('mailo'), th = P('thienhang'), hc = P('hoancot'), nt = P('nguctrung'), ht = P('hoathach');
     eq([kd.refundRate, kd.minPaymentV0, kd.uses], [0.3, 0.1, 2], `${W} Cửu Chuyển: 30 %, payments from 10 % of V0, 2 per match`);
-    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.1, 1, 0.5, 0.12, 1, 1, 1, 1], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
+    eq([nh.rate, ml.tollRate, ml.maxPerMove, th.bonusRate, ht.amountV0, ht.uses, hc.sellRate, nt.maxExtra, nt.uses], [0.2, 0.075, 1, 0.5, 0.12, 1, 1, 1, 1], `${W} registry numbers of Nhất Bản, Mãi Lộ, Thiên Hàng, Hóa Thạch, Hoán Cốt, Ngục Trung`);
     // rounding idiom: share(x, rate, 10) = round(x * rate / 10) * 10
     for (const x of [0, 5, 100, 250, 333, 1234, 5000]) eq(K.share(x, 0.3, 10), Math.round(x * 0.3 / 10) * 10, `${W} share(${x}, 0.3, 10)`);
     // Cửu Chuyển boundary: exactly 10 % of V0 counts, one r10 step below does not (hand-built payment through a tax square is covered in tests/tycoon_skills_rent.js; here the pure rule)
