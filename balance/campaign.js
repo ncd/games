@@ -58,11 +58,11 @@ const DEFAULTS = {
   pilot: { games: 2000, pairs: 0, sanity: 120 },
   full: { games: 20000, pairs: 2000, sanity: 600 },
 };
-// skills the Hard bot has no expected-value rule for (it plays the built-in fallback rules): their numbers measure the bot, not the skill
+// skills the Hard bot has no expected-value rule for (it plays the built-in fallback rules): their numbers measure the bot, not the skill.
+// V5e (2026-12-25) gave Hard rules for Tàng Hình (bequan) and Điều Khiển (dieukhien): measured usage share 99-100% / 91-100% of holder games (600 paired games, 4 Hard seats), so they left the list.
+// Hoãn Nợ (hoanno) has a rule too, but its measured usage share is 47% Solo and only 32% Team 4 (it is a reaction to debts, they are rarer in Team): kept in the list until it reaches 40% everywhere.
 const BOT_LIMITED = {
-  bequan: 'Tàng Hình: Hard has no rule (built-in fallback)',
-  hoanno: 'Hoãn Nợ: Hard has no rule (built-in fallback)',
-  dieukhien: 'Điều Khiển: Hard has no rule (built-in fallback)',
+  hoanno: 'Hoãn Nợ: Hard has a V5e rule but uses it in under 40% of holder games in Team Mode (debts are rare there)',
 };
 // notes shown for every skill: the bot does not model character synergy
 const GENERAL_LIMIT = 'Hard picks nothing for character synergy (skills and characters are random).';

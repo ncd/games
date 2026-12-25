@@ -123,6 +123,12 @@ function playOne(T, cfg, index) {
   const sk = skillsOn(cfg) ? {} : null; // skill telemetry of this game (B0): seat -> skill id -> kind -> { n, value }; a game without skills collects nothing
   const seats = botSeats(T, n, cfg.chars);
   if (seatSpecs && skillsOn(cfg)) Policies.seatPicks(seatSpecs, cfg.opts && cfg.opts.mode).forEach((ids, s) => { if (!seats[s]) return; if (ids) seats[s].skills = ids; else if (Policies.hasPicks(seatSpecs[s])) seats[s].skillsDistinct = true; }); // V5a / V5d: a Hard seat with a forced pair (skillPicks) holds it, otherwise it is drawn by the engine like the others but never the pair of another Hard seat
+  if (seatSpecs && skillsOn(cfg)) seatSpecs.forEach((spec, s) => { // V5e: a seat whose policy forces a skill (weight skillForce) holds it + a random second one (a pure function of seed / game / seat, not an engine stream)
+    const f = Policies.forcedSkill(spec); if (!f || !seats[s]) return;
+    const SKM = require('../tycoon-skills/skills.js'), pool = SKM.pool(T.SKILLS, cfg.opts && cfg.opts.mode === 'team' ? 'team' : 'solo').filter(id => id !== f);
+    if (!SKM.pool(T.SKILLS, 'team').includes(f)) throw new Error('skillForce: unknown or hidden skill ' + f);
+    seats[s].skills = [f, pool[hash32(`${cfg.seed}/force/${index}/${s}`) % pool.length]]; seats[s].skillsDistinct = true;
+  });
   const r = runGame(T, { seed, seats, maxRound: cfg.maxRound, cash: cfg.cash, opts: cfg.opts,
     decide: seatSpecs ? Policies.makeDecide(T, seatSpecs) : null, plays: seatSpecs && skillsOn(cfg) ? Policies.makePlays(T, seatSpecs) : null, onReject: seatSpecs ? () => refused++ : null,
     onMetric: sk ? e => { const c = (((sk[e.seat] = sk[e.seat] || {})[e.id] = sk[e.seat][e.id] || {})[e.kind] = sk[e.seat][e.id][e.kind] || { n: 0, value: 0 }); c.n++; c.value += e.value; } : null });

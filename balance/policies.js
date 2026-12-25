@@ -145,5 +145,7 @@ function mixesBuiltin(T, policy) {
   return decides(T, policy.base) !== decides(T, policy.alt);
 }
 
+// V5e: the skill a policy seat is forced to hold (the weight skillForce, strategic only), '' = none; the Lab adds a random second skill (balance/simulate.js)
+const forcedSkill = spec => { if (!spec) return ''; const p = parseSpec(spec); return typeof p.weights.skillForce === 'string' ? p.weights.skillForce : ''; };
 const hasPicks = spec => !!spec && !!REGISTRY.get(parseSpec(spec).name).picks; // a policy that owns its lobby picks (strategic = Hard): its seats are flagged skillsDistinct when the engine draws them
-module.exports = { register, usesSkills, seatPicks, hasPicks, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };
+module.exports = { register, usesSkills, seatPicks, hasPicks, forcedSkill, makePlays, mixesBuiltin, names, parseSpec, withWeights, readWeights, normalizePolicy, altSeats, assign, filesOf, makeDecide };

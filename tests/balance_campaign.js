@@ -88,8 +88,8 @@ ok(r.status === 0 && /This plan: stage 1/.test(r.stdout) && !fs.existsSync(dirOf
   eq(by.phongtoa.usage, 0, 'its usage share is 0');
   eq(by.diavong.verdict, CS.VERDICTS.NA, 'a skill nobody held is not measurable');
   eq(by.diavong.held, 0, 'held 0');
-  eq(by.bequan.verdict, CS.VERDICTS.NA, 'a bot-limited skill is not measurable');
-  ok(by.bequan.botLimited, 'flagged bot-limited');
+  eq(by.hoanno.verdict, CS.VERDICTS.NA, 'a bot-limited skill is not measurable');
+  ok(by.hoanno.botLimited, 'flagged bot-limited');
 }
 
 // 5. statistics

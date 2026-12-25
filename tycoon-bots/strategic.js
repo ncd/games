@@ -76,6 +76,18 @@
     // V5c: throw power. Before a plain roll the bot aims the dice (the same hold-the-button throw a human has, { t: 'roll', power }): the power whose expected landing value is the best
     power: true,         // false = the bot never aims (plain random rolls): the Lab switch to measure what power is worth
     powerMin: 1,         // the best aimed throw must beat a plain throw by this much (money) to be used, otherwise the roll stays plain (ties -> no power)
+    // V5e: Tàng Hình, Hoãn Nợ, Điều Khiển by expected value. v5e:false = the V5d bot exactly (the A/B baseline of the Lab; the three skills go back to the built-in fallback rules)
+    v5e: true,
+    skillForce: '',      // Lab only (balance/simulate.js, V5e measurements): a Hard seat holds this skill + a random second one (a pure function of the seed, game index and seat); '' = the usual picks
+    skInvis: 150,        // Tàng Hình: the cloaked move turn (best aimed landing, rents / traps / tax / Côn Đảo waived) must beat the uncloaked one (takeover chances and a bust counted) by this much
+    skInvisBust: 800,    // Tàng Hình: a rent the seat cannot pay at all (cash + sale values) counts this much more than the rent (it is a bankruptcy)
+    skInvisForced: 0.25, // Tàng Hình: a rent above the cash forces sales; the part of the rent above the cash counts this share more
+    skDefer: 60,         // Hoãn Nợ in a debt: the liquidation cost it saves (times the chance the cash comes in time) must reach this much
+    skDeferRisk: 0.25,   // Hoãn Nợ in a debt: when the cash does not come in time the liquidation only happens later, at this share of its cost extra
+    skDeferInt: 60,      // Hoãn Nợ after a loan / mortgage: the interest it saves over the grace must reach this much
+    deferKeep: 200,      // a deferred debt is paid early (payDefer) when this much cash is left after it; the reserve of the bot also counts the pending debt
+    skCtrl: 150,         // Điều Khiển: the expected landing gain a foe makes by aiming its next throw (times how likely it is to aim) must reach this much
+    skCtrlHuman: 0.6,    // Điều Khiển: chance that a human seat aims its throw by expected value (a Khó seat counts 1, a built-in computer 0)
   });
 
   // the 2 skills a Hard seat picks in the lobby (an array of ids valid for the mode), or null = leave it to the engine's random picks. The lobby of a
@@ -131,7 +143,8 @@
         exp += mine[i] * r;
         if (next[i] >= 0.02) worst = Math.max(worst, r);
       }
-      return Math.max(W.reserveMin, W.reserveExp * exp + W.reserveWorst * worst);
+      const dm = W.v5e && G.skills && G.skills.pl[s] ? G.skills.pl[s].fx.find(f => f.id === 'deferred') : null; // V5e: a deferred debt is still owed: its money is not for buying
+      return Math.max(W.reserveMin, W.reserveExp * exp + W.reserveWorst * worst) + (dm && dm.amt > 0 ? dm.amt : 0);
     }
     // does owning square i (at level lv) bring s to one step of a monopoly win or complete one?
     function nearWin(G, s, i, lv) {
@@ -301,12 +314,12 @@
     function landValue(G, s, q, wrap, ctx) {
       const P = G.pl[s], t = SQ[q].t;
       const v = wrap ? T.SALARY : 0;
-      if (t === 'tax') return v - T.netWorth(G, s) * T.TAX_RATE;
-      if (t === 'island') return v - W.jailTurn;
+      if (t === 'tax') return v - (ctx.cloak ? 0 : T.netWorth(G, s) * T.TAX_RATE); // V5e: Tàng Hình waives the tax, the island, a foe's rent (the salary stays)
+      if (t === 'island') return v - (ctx.cloak ? 0 : W.jailTurn);
       if (!T.isProp(q)) return v;
       const p = G.props[q], o = p.owner;
       if (o >= 0) {
-        if (o !== s && (T.isFoe ? T.isFoe(G, s, o) : true) && !p.mort && !G.pl[o].out) return v - T.rentFor(G, q, s);
+        if (o !== s && (T.isFoe ? T.isFoe(G, s, o) : true) && !p.mort && !G.pl[o].out) return ctx.cloak ? v : v - T.rentFor(G, q, s);
         if (o !== s || ctx.locked || t !== 'city' || p.lv >= 5) return v;
         return P.cash >= T.cumCost(q, p.lv, p.lv + 1, G, s) ? v + Math.max(0, income(G, ctx.land, q, s, p.lv + 1) - income(G, ctx.land, q, s, p.lv)) : v;
       }
@@ -316,10 +329,12 @@
       const lv = t === 'tour' ? 0 : 1;
       return v + income(G, ctx.land, q, s, lv) + (nearWin(G, s, q, lv) ? W.skNear : 0);
     }
+    // the context of a landing valuation: foes' landings, a Phong Tỏa lock, and (V5e) whether the seat is cloaked now (Tàng Hình: the lock does not bite either)
+    const mkCtx = (G, s) => { const cloak = !!(W.v5e && T.invisNow && T.invisNow(G, s)); return { land: foeLandings(G, s), locked: !cloak && !!G.skills && fx(G, s, 'lock'), cloak }; };
     const valAt = (G, s, ctx, k) => landValue(G, s, (G.pl[s].pos + k) % N, G.pl[s].pos + k >= N, ctx);
     // the dice window: the squares are the dice total plus Thần Xúc Xắc's change plus Cướp Đường's extra square; the best use of Đổi Vận (reroll), Thần Xúc Xắc, Cướp Đường, or { t: 'go' }
     function diceSkill(G, s, legal) {
-      const R = G.roll, ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') };
+      const R = G.roll, ctx = mkCtx(G, s);
       const memo = new Map(), val = k => { let x = memo.get(k); if (x === undefined) memo.set(k, x = valAt(G, s, ctx, k)); return x; };
       const base = R.d[0] + R.d[1] + (R.adj || 0), dbl = R.d[0] === R.d[1];
       const shifts = skillOf(legal, 'thienco'), extras = skillOf(legal, 'nguctrung'), reroll = skillOf(legal, 'thoikhong')[0];
@@ -429,7 +444,7 @@
       // Đi Đường Tắt / Hội Quân replace the roll: a 1..4 hop or the teammate's square against what a normal roll is worth (a double included)
       const hops = skillOf(legal, 'sucdia'), musters = skillOf(legal, 'tamhuu').filter(a => !G.pl[a.target].bus);
       if ((hops.length || musters.length) && !P.bus) {
-        const ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') }, normal = avgRoll(G, s, ctx) + W.skDouble / 6;
+        const ctx = mkCtx(G, s), normal = avgRoll(G, s, ctx) + W.skDouble / 6;
         for (const a of hops) add(a, valAt(G, s, ctx, a.opt) - normal, W.skHop, repl);
         for (const a of musters) add(a, landValue(G, s, G.pl[a.target].pos, false, ctx) - normal, W.skMuster, repl);
       }
@@ -438,7 +453,7 @@
     function ticketAct(G, s, legal) {
       const kind = G.pick.kind, opts = legal.filter(a => a.t === 'pick');
       if (!opts.length || !['bus', 'fly', 'flyAny'].includes(kind)) return null;
-      const P = G.pl[s], ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') }, fee = kind === 'bus' ? T.busFeeOf(G, s) : 0;
+      const P = G.pl[s], ctx = mkCtx(G, s), fee = kind === 'bus' ? T.busFeeOf(G, s) : 0;
       let best = null;
       for (const a of opts) {
         const v = landValue(G, s, a.i, kind === 'bus' && a.i < P.pos, ctx) - fee; // a bus ride passes Start when it wraps; a flight never pays the salary
@@ -481,7 +496,7 @@
       // to my square, so the rent it will pay my side from there instead of from where it was counts too
       const swaps = skillOf(legal, 'dihinh').filter(a => hit(a.target) && !G.pl[a.target].bus);
       if (swaps.length && !P.bus) {
-        const ctx = { land: foeLandings(G, s), locked: fx(G, s, 'lock') };
+        const ctx = mkCtx(G, s);
         const avg = avgRoll(G, s, ctx);
         for (const a of swaps) {
           const rel = W.v5b && !G.pl[a.target].jail ? W.skSwapRel * (rentFromV(a.target, 2, P.pos) - rentFromV(a.target, 2)) : 0;
@@ -489,6 +504,7 @@
         }
       }
       if (W.v5b) v5bRoll(G, s, legal, add, repl);
+      if (W.v5e) v5eRoll(G, s, legal, add, hit);
       // the trap: my property that costs the foes most (chance × rent × laps). V5b: foes that PASS the square count (a trap cuts any move that crosses it), not only the stops
       const traps = skillOf(legal, 'diavong');
       if (traps.length) {
@@ -502,16 +518,16 @@
       return cand.length ? best(cand).a : repl.length ? best(repl).a : null;
     }
     // skills the Hard bot has no expected-value rule for: the built-in rules of the engine decide those (V5a also left the ones V5b now rates)
-    const FALLBACK = W.v5b ? ['bequan', 'hoanno', 'dieukhien'] : ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu', 'dieukhien']; // dieukhien (ENG-7): the built-in rule (the foe who leads) decides
+    const FALLBACK = W.v5e ? [] : W.v5b ? ['bequan', 'hoanno', 'dieukhien'] : ['cankhon', 'songlong', 'cuucung', 'bequan', 'sucdia', 'tamhuu', 'dieukhien']; // dieukhien (ENG-7): the built-in rule (the foe who leads) decides
     const ticketWindow = G => G.step === 'pick' && !!G.pick && !G.again && G.doubles === 0 && ((G.pick.kind === 'bus' && !!G.pl[G.turn].bus) || (G.pick.kind === 'fly' && !!G.pl[G.turn].fly));
     function skillAct(G, s, legal) {
       if (!G.skills.pl[s] || !legal.some(a => a.t === 'skill')) return null;
       if (G.step === 'dice') return G.roll ? diceSkill(G, s, legal) : null;
-      if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || skillOf(legal, 'hoanno')[0] || null; // before anything is sold (Hoãn Nợ: the Hard seat would otherwise sell land, mortgage or go bankrupt)
+      if (G.step === 'debt') return skillOf(legal, 'hoathach')[0] || (W.v5e ? deferDebt(G, s, legal) : skillOf(legal, 'hoanno')[0]) || null; // before anything is sold (Hoãn Nợ: the Hard seat would otherwise sell land, mortgage or go bankrupt)
       if (G.step !== 'roll' && !(W.v5b && ticketWindow(G))) return null;
       const a = rollSkill(G, s, legal);
       if (a) return a;
-      if (G.step === 'roll' && G.pl[s].bus || !T.botSkillPick) return null; // a ticket turn has no dice to replace
+      if (!FALLBACK.length || G.step === 'roll' && G.pl[s].bus || !T.botSkillPick) return null; // a ticket turn has no dice to replace
       const b = T.botSkillPick(G, s);
       return b && FALLBACK.includes(b.id) ? b : null;
     }
@@ -529,13 +545,18 @@
       for (let j = 1; j <= k; j++) { const q = (pos + j) % N; if (traps[q]) { v += alive * traps[q] * valAt(G, s, ctx, j); alive *= 1 - traps[q]; } }
       return v + alive * valAt(G, s, ctx, k);
     }
+    // the live foe traps on the 12 squares ahead of s (square -> chance a trap stops the mover), null when none or when s is cloaked (Tàng Hình ignores them)
+    function trapsOf(G, s) {
+      const P = G.pl[s]; let traps = null;
+      if (G.skills && !T.invisNow(G, s)) for (let j = 1; j <= 12; j++) { const q = (P.pos + j) % N, e = T.squareEffectOf(G, 'trap', q); if (e && hostile(G, s, e.owner)) (traps || (traps = {}))[q] = skp('diavong').chance; }
+      return traps;
+    }
     // the power (0..1) to throw with now, or null = a plain throw
     function aimPower(G, s) {
       const P = G.pl[s];
       if (!W.power || !PLAIN || G.step !== 'roll' || P.jail || P.bus || P.fly) return null;
-      const ctx = { land: foeLandings(G, s), locked: !!G.skills && fx(G, s, 'lock') };
-      let traps = null;
-      if (G.skills && !T.invisNow(G, s)) for (let j = 1; j <= 12; j++) { const q = (P.pos + j) % N, e = T.squareEffectOf(G, 'trap', q); if (e && hostile(G, s, e.owner)) (traps || (traps = {}))[q] = skp('diavong').chance; }
+      const ctx = mkCtx(G, s);
+      const traps = trapsOf(G, s);
       const val = [];
       for (let k = 2; k <= 12; k++) val[k] = aimVal(G, s, ctx, k, traps);
       const ev = d => { let e = 0; for (let k = 2; k <= 12; k++) e += d[k] * val[k]; return e; };
@@ -546,12 +567,115 @@
       if (aimStat) aimStat({ s, gain: use ? gain : 0, best: gain, aimed: use, total: use ? bt : 0 });
       return use ? (bt - 2) / 10 : null;
     }
+
+    // ── V5e: Tàng Hình (bequan), Hoãn Nợ (hoanno), Điều Khiển (dieukhien) by expected value. Same style as the rest: public information, the board model and the engine's price functions, no game copy ──
+    const expect = (d, val) => { let e = 0; for (let k = 2; k <= 12; k++) e += d[k] * val[k]; return e; };
+    const bestAim = val => { let b = -Infinity; for (let t = 2; t <= 12; t++) b = Math.max(b, expect(AIM[t], val)); return b; };
+    const aims = () => !!(W.power && PLAIN);
+    // what the seat would have paid / lost on landing on q when it can be avoided: a bust (rent above cash + sale values) and the forced sales of a rent above the cash (extra on top of landValue)
+    function hardship(G, s, q) {
+      if (!T.isProp(q)) return 0;
+      const p = G.props[q], o = p.owner;
+      if (o < 0 || o === s || !hostile(G, s, o) || p.mort || G.pl[o].out) return 0;
+      const rent = T.rentFor(G, q, s), P = G.pl[s];
+      return (rent > T.liquid(G, s) ? W.skInvisBust : 0) + Math.max(0, rent - P.cash) * W.skInvisForced;
+    }
+    // what being unable to take over a foe's city at q costs: the offer the bot would have taken (a completed group, or the income beating the price)
+    function takeoverLoss(G, s, q, ctx) {
+      if (!T.takeoverOk(G, s, q) || G.props[q].mort) return 0;
+      const P = G.pl[s], p = G.props[q], price = T.takeoverPrice(G, q, s);
+      if (P.cash - price < reserve(G, s)) return 0;
+      const completes = GROUP_IDX[SQ[q].g].every(j => j === q || G.props[j].owner === s);
+      return Math.max(0, income(G, ctx.land, q, s, p.lv) - W.takeoverMin * price) + (completes ? W.skNear : 0);
+    }
+    // Tàng Hình: how much better the cloaked move turn is than the best uncloaked one (money). Roll window: the 11 totals with the bot's own aim (the landing distribution is known);
+    // ticket window: the best destination. The cloak waives the rents, tolls, traps, tax, Côn Đảo and the Chance cards (the average card is worth about nothing) and keeps the salary and every
+    // purchase; it takes away the takeover offers (counted as a loss) and a Phong Tỏa lock stops biting.
+    function cloakGain(G, s, legal) {
+      const P = G.pl[s], base = mkCtx(G, s), cl = Object.assign({}, base, { cloak: true, locked: false });
+      if (G.step === 'pick') {
+        const kind = G.pick.kind, fee = kind === 'bus' ? T.busFeeOf(G, s) : 0; let bn = -Infinity, bc = -Infinity;
+        for (const a of legal.filter(x => x.t === 'pick')) {
+          const wrap = kind === 'bus' && a.i < P.pos;
+          bn = Math.max(bn, landValue(G, s, a.i, wrap, base) - fee - hardship(G, s, a.i) + takeoverLoss(G, s, a.i, base));
+          bc = Math.max(bc, landValue(G, s, a.i, wrap, cl) - fee);
+        }
+        return bn === -Infinity ? 0 : bc - bn;
+      }
+      const traps = trapsOf(G, s), vn = [], vc = [];
+      for (let k = 2; k <= 12; k++) {
+        const q = (P.pos + k) % N;
+        vn[k] = aimVal(G, s, base, k, traps) - hardship(G, s, q) + takeoverLoss(G, s, q, base);
+        vc[k] = valAt(G, s, cl, k);
+      }
+      return aims() ? bestAim(vc) - bestAim(vn) : expect(PLAIN, vc) - expect(PLAIN, vn);
+    }
+    // Hoãn Nợ: the cheapest way the bot would raise `short` money in the debt step (loans / mortgages first, then sales: the order of debt()), { ok: can it be raised at all, cost: the value lost doing it }
+    function raiseCost(G, s, legal, short) {
+      const land = foeLandings(G, s), opts = [];
+      for (const a of legal) {
+        if (a.t === 'borrow') opts.push({ raise: a.amt, cost: a.amt * T.LOAN_INT * (1 + W.loanHold), tier: 0 });
+        else if (a.t === 'mortgage') { const raise = T.mortAmt(G, a.i); opts.push({ raise, cost: raise * T.MORT_INT * (1 + W.mortHold) * W.mortRisk, tier: 0 }); }
+        else if ((a.t === 'sell' && !legal.some(x => x.t === 'auction' && x.i === a.i)) || a.t === 'auction') {
+          const i = a.i, p = G.props[i], raise = a.t === 'auction' ? T.aucFloor(G, i) : T.sellValue(G, i);
+          opts.push({ raise, cost: T.invested(G, i) - raise + income(G, land, i, s, p.lv) - income(G, land, i, -1, p.lv), tier: 1 });
+        }
+      }
+      opts.sort((a, b) => a.tier - b.tier || a.cost / a.raise - b.cost / b.raise);
+      let left = short, cost = 0;
+      for (const o of opts) { if (left <= 0) break; const f = Math.min(1, left / o.raise); cost += o.cost * f; left -= o.raise * f; }
+      return { ok: left <= 0, cost: Math.max(0, cost) };
+    }
+    // cash the bot expects to hold when a deferral of `x` own turns is over: now + the salary if Start is reached + the rent the foes pay it - the rent it pays
+    function cashAfter(G, s, x) {
+      const P = G.pl[s], mu = M.rollsPerTurn * 7, toGo = N - P.pos;
+      let cash = P.cash + T.SALARY * clamp((mu * x - toGo) / mu + 0.5, 0, 1) - rentOwed(G, s, x);
+      for (const v of foes(G, s)) { const f = M.fromPos(posOf(G, v), x); for (const i of T.PROPS) { const p = G.props[i]; if (p.owner === s && !p.mort && f[i]) cash += f[i] * T.rentFor(G, i, v); } }
+      return cash;
+    }
+    // Hoãn Nợ in the debt step (after Hóa Vàng): defer when the cash probably comes in time (the liquidation it saves is worth its charge), or when the debt cannot be raised at all
+    // (selling everything is not enough: the deferral only delays, but it costs nothing and the cash may still come)
+    function deferDebt(G, s, legal) {
+      const a = skillOf(legal, 'hoanno')[0];
+      if (!a) return null;
+      const D = G.debt, short = D.amt - G.pl[s].cash, x = skp('hoanno').rounds, r = raiseCost(G, s, legal, short);
+      if (!r.ok) return a;
+      const p = clamp((cashAfter(G, s, x) / D.amt - 0.7) / 0.6, 0, 1);
+      return p * r.cost - (1 - p) * W.skDeferRisk * r.cost >= W.skDefer ? a : null;
+    }
+    // Hoãn Nợ after a loan / mortgage (own turn, no debt): the interest the pause saves (0 when the bot is about to repay anyway)
+    function deferInterest(G, s, legal) {
+      if (G.step !== 'roll' || liquidity(G, s, legal)) return 0;
+      const P = G.pl[s], x = skp('hoanno').rounds; let saved = 0;
+      if (P.loan && !P.loan.pause) saved += T.loanOwed(P.loan, G.round + x) - T.loanOwed(P.loan, G.round);
+      for (const i of T.CITIES) { const m = G.props[i].mort; if (m && G.props[i].owner === s && !m.pause) saved += T.mortBack(m, G.round + x) - T.mortBack(m, G.round); }
+      return saved;
+    }
+    // Điều Khiển: does seat v throw by power? A human may (the quality of its aim is not known), a Khó seat does, a built-in computer never aims: only public facts (the seat kind)
+    const aimsWhen = (G, v) => { const x = G.seats[v]; return !x ? 0 : x.type !== 'bot' ? W.skCtrlHuman : (G.botHard || x.skillsDistinct || x.hard) ? 1 : 0; };
+    // what aiming its next throw is worth to seat v (money): the best of the 11 aims against a plain throw, from where it stands; the controlled seat loses exactly this.
+    // A foe in Côn Đảo is valued like any other: the engine (ENG-8, jailTargetOk) only offers the jailed foes who can pay their way out
+    function ctrlGain(G, v) {
+      const w = aimsWhen(G, v), Pv = G.pl[v];
+      if (!w || !PLAIN || Pv.bus || Pv.fly || fx(G, v, 'ctrl')) return 0;
+      const ctx = mkCtx(G, v), val = [];
+      for (let k = 2; k <= 12; k++) val[k] = valAt(G, v, ctx, k);
+      return w * (1 + Math.max(0, leadOf(G, v))) * Math.max(0, bestAim(val) - expect(PLAIN, val));
+    }
+    // the V5e rules of the roll window: add(action, value, threshold)
+    function v5eRoll(G, s, legal, add, hit) {
+      const cloaks = skillOf(legal, 'bequan');
+      if (cloaks.length && !G.pl[s].bus && !T.invisNow(G, s)) { const g = cloakGain(G, s, legal); for (const a of cloaks) add(a, g, W.skInvis); }
+      for (const a of skillOf(legal, 'dieukhien')) if (hit(a.target)) add(a, ctrlGain(G, a.target), W.skCtrl);
+      const hn = skillOf(legal, 'hoanno'); if (hn.length) { const d = deferInterest(G, s, legal); for (const a of hn) add(a, d, W.skDeferInt); }
+    }
     const rollOf = (G, s) => { const par = T.botParity(G, s); if (par) return { t: 'roll', par }; const power = aimPower(G, s); return power === null ? { t: 'roll' } : { t: 'roll', power }; };
 
     function decide(G, s, legal) {
       if (W.skills && G.skills && (G.step === 'dice' || G.step === 'debt' || G.step === 'roll' || (W.v5b && G.step === 'pick'))) { const a = skillAct(G, s, legal); if (a) return a; }
       if (W.jail && G.step === 'jail') return jail(G, s, legal);
       if (W.debt && G.step === 'debt' && G.debt) return debt(G, s, legal);
+      if (W.v5e && (G.step === 'roll' || G.step === 'end')) { const pd = legalOf(legal, 'payDefer'); if (pd && G.pl[s].cash - G.skills.pl[s].fx.find(f => f.id === 'deferred').amt >= W.deferKeep) return pd; } // V5e: pay a deferred debt early, do not hoard
       if (W.repay && (G.step === 'roll' || G.step === 'end')) {
         const a = liquidity(G, s, legal);
         if (a) return a;
@@ -565,6 +689,7 @@
     }
     decide.pickSkills = mode => pickSkills(mode, W);
     decide.aimPower = aimPower; // V5c: the power the bot would throw with now (null = plain), for the tests and the Lab
+    decide.v5e = { cloakGain, ctrlGain, deferDebt, deferInterest, cashAfter, raiseCost }; // V5e: the values behind the three rules, for the tests and the Lab
     decide.bidMax = bidMax; // auctions are not turns, so the controller has no hook for them yet (see docs/design/team-skills.md V3)
     return decide;
   }

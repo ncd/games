@@ -38,16 +38,20 @@ async function run(o, log = () => {}) {
   const lift = pairedRate(rows.map(r => r.x), rows.map(r => r.y), CI_Z);
   const bank = pairedMean(rows.map(r => r.seats.filter(s => r.a.out && r.a.out[s]).length / r.seats.length), rows.map(r => r.seats.filter(s => r.b.out && r.b.out[s]).length / r.seats.length), CI_Z);
   const rounds = pairedMean(rows.map(r => r.a.round), rows.map(r => r.b.round), CI_Z);
+  // V5e: --skill <id>: how often the toggled seats use that skill (uses per game of the seat, and the share of games with at least one use), with and without the change
+  const useStat = (side, id) => { let held = 0, any = 0, n = 0, wins = 0; for (const r of rows) { const rec = side === 'a' ? r.a : r.b; for (const s of r.seats) { const sk = rec.skills && rec.skills.stats && rec.skills.stats[s], u = sk && sk[id] && sk[id].use ? sk[id].use.n : 0; held++; n += u; if (u) any++; } } return { held, share: held ? any / held : null, perGame: held ? n / held : null }; };
+  const usage = o.skill ? { without: useStat('a', o.skill), with: useStat('b', o.skill) } : null;
   const refused = { without: recs.without.reduce((n, r) => n + (r.refused || 0), 0), with: recs.with.reduce((n, r) => n + (r.refused || 0), 0) };
   const res = { id, board, games: recs.with.length, paired: rows.length, seatsNew: Number(alts), old, with: withP, without, opts: cfg.opts, seed: cfg.seed, players: cfg.players,
-    winWithout: lift.rateA, winWith: lift.rateB, lift: lift.diff, ci: lift.ci, p: lift.p, onlyWithout: lift.onlyA, onlyWith: lift.onlyB, bankruptcyDiff: bank.diff, bankruptcyCi: bank.ci, roundsDiff: rounds.diff, refused,
+    usage, skill: o.skill || null, winWithout: lift.rateA, winWith: lift.rateB, lift: lift.diff, ci: lift.ci, p: lift.p, onlyWithout: lift.onlyA, onlyWith: lift.onlyB, bankruptcyDiff: bank.diff, bankruptcyCi: bank.ci, roundsDiff: rounds.diff, refused,
     fair: rows.reduce((n, r) => n + (isTeam(r.b) ? new Set(r.seats.map(s => r.b.teams[s])).size / new Set(r.b.teams).size : r.seats.length / r.b.players), 0) / (rows.length || 1) };
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'powerlift.json'), JSON.stringify(res, null, 2) + '\n');
   return res;
 }
 const summary = r => [`${r.id}: ${r.paired}/${r.games} paired games on ${r.board}, seed ${r.seed}, ${r.players.join('-')} players, ${r.seatsNew} Hard seat(s) vs ${r.old}`,
-  `  Hard without power wins ${(100 * r.winWithout).toFixed(2)}%, with power ${(100 * r.winWith).toFixed(2)}% (fair share ${(100 * r.fair).toFixed(1)}%)`,
-  `  lift of power ${pp(r.lift)}, 95% CI [${pp(r.ci[0])}, ${pp(r.ci[1])}], McNemar p ${r.p.toFixed(3)} (lost ${r.onlyWithout}, gained ${r.onlyWith}); bankrupt seat ${pp(r.bankruptcyDiff)}; rounds ${r.roundsDiff.toFixed(2)}; refused ${r.refused.without}+${r.refused.with}`].join('\n');
+  `  Hard without (A) wins ${(100 * r.winWithout).toFixed(2)}%, with (B) ${(100 * r.winWith).toFixed(2)}% (fair share ${(100 * r.fair).toFixed(1)}%)`,
+  `  lift B - A ${pp(r.lift)}, 95% CI [${pp(r.ci[0])}, ${pp(r.ci[1])}], McNemar p ${r.p.toFixed(3)} (lost ${r.onlyWithout}, gained ${r.onlyWith}); bankrupt seat ${pp(r.bankruptcyDiff)}; rounds ${r.roundsDiff.toFixed(2)}; refused ${r.refused.without}+${r.refused.with}`,
+  ...(r.usage ? [`  skill ${r.skill}: uses per game without ${r.usage.without.perGame.toFixed(2)} (share ${(100 * r.usage.without.share).toFixed(0)}%), with ${r.usage.with.perGame.toFixed(2)} (share ${(100 * r.usage.with.share).toFixed(0)}%), ${r.usage.with.held} games`] : [])].join('\n');
 
 if (require.main === module) {
   const a = parseArgs(process.argv.slice(2));
