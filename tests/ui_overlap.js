@@ -45,7 +45,7 @@ const clashes = items => {
   return bad;
 };
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
@@ -53,7 +53,7 @@ const clashes = items => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
     const p = await ctx.newPage(); p.setDefaultTimeout(8000);
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + pg, { waitUntil: 'networkidle' });
+    await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
     await p.evaluate(`for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k < ${n} ? 'bot' : 'off'; $('setupSheet').hidden = true; newLocalGame();`);
     await p.waitForTimeout(1800);
     const items = await p.evaluate(MEASURE);
@@ -71,7 +71,7 @@ const clashes = items => {
   for (const [tag, pg] of PAGES) {
     const ctx = await b.newContext({ viewport: { width: 1024, height: 768 } }), p = await ctx.newPage(); p.setDefaultTimeout(8000);
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + pg, { waitUntil: 'networkidle' });
+    await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
     await p.evaluate(`setup[0] = 'you'; setup[1] = 'bot'; $('setupSheet').hidden = true; newLocalGame();`); await p.waitForTimeout(800);
     await p.click('#bSettings');
     const s = await p.evaluate(`(() => { const d = $('settingsSheet').querySelector('.panel'), a = $('bRules'); return {
@@ -97,7 +97,7 @@ const clashes = items => {
   // the rules page opens the rules and the events list when entered with #luat
   {
     const ctx = await b.newContext({ viewport: { width: 1024, height: 768 } }), p = await ctx.newPage(); p.setDefaultTimeout(8000);
-    await p.goto(base + '/#luat', { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    await p.goto(base + '/#luat', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 }); await p.waitForTimeout(800);
     const r = await p.evaluate("({ ov: !document.getElementById('rulesOv').hidden, ev: document.getElementById('rulesEvents').closest('details').open, n: document.querySelectorAll('#rulesEvents li').length })");
     ok(r.ov && r.ev && r.n >= 12, `/#luat: rules open, events list expanded (${r.n} events)`);
     await ctx.close();

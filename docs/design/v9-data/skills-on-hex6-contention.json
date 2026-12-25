@@ -1,0 +1,262 @@
+{
+  "when": "2026-12-25T00:20:38.038Z",
+  "games": 200,
+  "from": 1,
+  "skills": true,
+  "hardpicks": true,
+  "worker": null,
+  "timeoutMs": 400,
+  "busyProcesses": 6,
+  "chromeQosUnderContention": "utility",
+  "chrome": "159.0.8154.113",
+  "results": [
+    {
+      "load": "contention",
+      "key": "hex6",
+      "board": "hex",
+      "players": 6,
+      "games": 200,
+      "finishedSync": 200,
+      "finishedAsync": 200,
+      "decisionsAsync": 34132,
+      "mainBlockingMs": {
+        "n": 34132,
+        "p50": 0.20000001788139343,
+        "p95": 0.9999999701976776,
+        "p99": 4.300000011920929,
+        "max": 306.09999999403954
+      },
+      "workerResponseMs": {
+        "n": 34132,
+        "p50": 2.300000011920929,
+        "p95": 34.900000005960464,
+        "p99": 101.5,
+        "max": 1183
+      },
+      "syncDecideMs": {
+        "n": 34132,
+        "p50": 0.10000002384185791,
+        "p95": 27.799999982118607,
+        "p99": 58.70000001788139,
+        "max": 688.9000000059605
+      },
+      "stats": {
+        "calls": 34132,
+        "ok": 34111,
+        "timeouts": 21,
+        "errors": 0,
+        "fallbacks": 21,
+        "late": 21
+      },
+      "refusedActions": 0,
+      "refusedActionsSync": 0,
+      "staleSeenByHarness": 0,
+      "identicalGames": 200,
+      "sameWinner": 200,
+      "pairedWinDiffSeatPP": {
+        "pp": 0,
+        "lo": 0,
+        "hi": 0
+      },
+      "wallSecAsync": 393.3325,
+      "wallSecSync": 289.18409999999403,
+      "heapMaxMB": 10.06241226196289,
+      "skills": {
+        "gamesWithUse": 200,
+        "uses": 3552,
+        "triggers": 11102,
+        "blocked": 24,
+        "wasted": 6,
+        "usesSync": 3552,
+        "idsPicked": 21,
+        "idsUsed": 16,
+        "coverage": {
+          "thoikhong": {
+            "picked": 657,
+            "use": 1927,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "mailo": {
+            "picked": 664,
+            "use": 0,
+            "trigger": 9696,
+            "blocked": 0,
+            "wasted": 0
+          },
+          "sucdia": {
+            "picked": 70,
+            "use": 154,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "kimdan": {
+            "picked": 61,
+            "use": 0,
+            "trigger": 254,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "dieuthu": {
+            "picked": 60,
+            "use": 156,
+            "trigger": 0,
+            "blocked": 6,
+            "wasted": 0,
+            "recharge": null
+          },
+          "hoathach": {
+            "picked": 59,
+            "use": 70,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "bequan": {
+            "picked": 58,
+            "use": 122,
+            "trigger": 199,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "thienhang": {
+            "picked": 73,
+            "use": 0,
+            "trigger": 353,
+            "blocked": 0,
+            "wasted": 0
+          },
+          "cankhon": {
+            "picked": 63,
+            "use": 53,
+            "trigger": 24,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "nguctrung": {
+            "picked": 55,
+            "use": 51,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "tauhoa": {
+            "picked": 50,
+            "use": 134,
+            "trigger": 122,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "dihinh": {
+            "picked": 56,
+            "use": 23,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "thienco": {
+            "picked": 51,
+            "use": 143,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "diavong": {
+            "picked": 52,
+            "use": 116,
+            "trigger": 57,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "phongan": {
+            "picked": 55,
+            "use": 134,
+            "trigger": 0,
+            "blocked": 6,
+            "wasted": 0,
+            "recharge": null
+          },
+          "cuucung": {
+            "picked": 60,
+            "use": 161,
+            "trigger": 81,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "phongtoa": {
+            "picked": 56,
+            "use": 145,
+            "trigger": 87,
+            "blocked": 6,
+            "wasted": 0,
+            "recharge": null
+          },
+          "hoancot": {
+            "picked": 51,
+            "use": 0,
+            "trigger": 38,
+            "blocked": 0,
+            "wasted": 0,
+            "recharge": null
+          },
+          "nhatban": {
+            "picked": 44,
+            "use": 0,
+            "trigger": 61,
+            "blocked": 0,
+            "wasted": 0
+          },
+          "tietlo": {
+            "picked": 51,
+            "use": 137,
+            "trigger": 130,
+            "blocked": 6,
+            "wasted": 0,
+            "recharge": null
+          },
+          "hoanno": {
+            "picked": 54,
+            "use": 26,
+            "trigger": 0,
+            "blocked": 0,
+            "wasted": 6,
+            "recharge": null
+          }
+        },
+        "differingSeeds": []
+      }
+    }
+  ],
+  "calibration": {
+    "unloaded": {
+      "mainMs": 103.60000002384186,
+      "workerMs": 103.2999999821186
+    },
+    "contention": {
+      "mainMs": 158,
+      "workerMs": 161.7000000178814
+    }
+  },
+  "hardware": {
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 12,
+    "physical": "12",
+    "ramGB": 36,
+    "os": "macOS 27.2.1",
+    "node": "v26.15.1"
+  }
+}

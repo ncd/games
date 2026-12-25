@@ -24,7 +24,7 @@ async function start(b, pg, w, h, mobile, picks, bots = 3, team = false) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-  await p.goto(base + pg, { waitUntil: 'networkidle' });
+  await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   await p.evaluate(`(() => {
     skillsMode = 'on'; teamMode = ${team ? "'on'" : "'off'"}; setupPicks[0] = ${JSON.stringify(picks)};
     for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k <= ${bots} ? 'bot' : 'off';
@@ -38,7 +38,7 @@ async function start(b, pg, w, h, mobile, picks, bots = 3, team = false) {
 const bar = p => p.evaluate(`[...document.querySelectorAll('#skillBar .sk-btn')].map(b => ({ id: b.dataset.skill, cls: b.className, text: b.textContent.trim(), svg: !!b.querySelector('svg'), title: b.title, label: b.getAttribute('aria-label'), aria: b.getAttribute('aria-disabled') }))`);
 const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
@@ -47,7 +47,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
     {
       const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage(); p.setDefaultTimeout(8000);
       const errs = []; p.on('pageerror', e => errs.push(e.message));
-      await p.goto(base + pg, { waitUntil: 'networkidle' });
+      await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
       await p.evaluate(`skillsMode = 'off'; teamMode = 'off'; setupPicks = setupPicks.map(() => null); setup[0] = 'you'; setup[1] = 'bot'; renderSetup(); $('setupSheet').hidden = false;`);
       ok(await p.evaluate(`!$('suSkills').hidden && $('suSkills').children.length === 2`), `${tag}: Ván mới has the Kỹ năng on/off switch`);
       ok(await p.evaluate(`!document.querySelector('#setupSeats .sk-chip')`), `${tag}: skills off: no pick chip`);
@@ -288,7 +288,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
     }
     {
       // owner border readable on gold and on white for every seat colour (thin dark rim on both sides of the coloured border)
-      const NSP = await (async () => { const c = await b.newContext({ viewport: { width: 1024, height: 768 } }), q = await c.newPage(); await q.goto(base + pg, { waitUntil: 'networkidle' }); const v = await q.evaluate('NS'); await c.close(); return v; })();
+      const NSP = await (async () => { const c = await b.newContext({ viewport: { width: 1024, height: 768 } }), q = await c.newPage(); await q.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await q.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 }); const v = await q.evaluate('NS'); await c.close(); return v; })();
       const { ctx, p } = await start(b, pg, 1024, 768, false, ['sucdia', 'thienco'], NSP - 1);
       const c = await p.evaluate(`(() => { ctl.stop(); const lum = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
         const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
@@ -314,7 +314,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       await ctx.close();
       // the picker returns the focus to the chip that opened it
       const c2 = await b.newContext({ viewport: { width: 1024, height: 768 } }), q = await c2.newPage(); q.setDefaultTimeout(8000);
-      await q.goto(base + pg, { waitUntil: 'networkidle' });
+      await q.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await q.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
       await q.evaluate(`skillsMode = 'on'; setup[0] = 'you'; setup[1] = 'bot'; renderSetup(); $('setupSheet').hidden = false;`);
       await q.focus('#setupSeats .sk-chip'); await q.click('#setupSeats .sk-chip'); await q.click('#skCancel'); await wait(q, 100);
       ok(await q.evaluate(`document.activeElement && document.activeElement.classList.contains('sk-chip')`), `${tag}: closing the picker returns the focus to its chip`);

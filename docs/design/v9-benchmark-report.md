@@ -101,3 +101,28 @@ Latency (normal load): main blocking p95 0.1-0.2 ms; Worker response p95 6.4 ms 
 **Control (the test would have caught the old bug).** The same 100 hex4 games with a copy of `worker.js` without the `skills.js` load (kept in `/tmp`, served through `--worker`): **132 worker errors and 132 fallbacks** to the synchronous bot (`stats.errors` 132, `calls` 10,899, `ok` 10,767). The games were still 100/100 identical, because the fallback is the sync bot: the guard is `errors == 0 && fallbacks == 0`, not the identical count alone. Before 01c39a8 these errors would have been silent `null`s and the Hard seat would have played as the normal computer.
 
 **Limits.** Normal load only (no contention with skills ON). Hard has no skill logic yet (V5), so the Worker is not tested on skill decisions of Hard, only on states that contain skill effects; the built-in computer's skill use is the same in both modes by construction (it runs on the main thread). 100 games per board, one machine (Apple M3 Pro, Chrome 159). The hex4 run and its control ran at the same time, as did square4 and hex6 (load average 8-10 in the logs), so the latency figures are "normal Chrome priority on a busy machine", not an idle one. The tool prints the numbers and does not fail on its own: whoever reads a run checks `errors == 0 && fallbacks == 0`. Raw data: `v9-data/skills-on-hex4.json|log`, `skills-on-square4.*`, `skills-on-hex6.*`, `skills-on-control-no-skills-js.*`, `skills-on-coverage.md`.
+
+## 8. V9 follow-up (skills ON, hex6 contention)
+
+Closes the V9 debt of section 7 / `team-skills.md` (V5) / `v5-progress.md`: the Hard bot with V5a + V5b, skills ON, hex 6 players, under CPU contention, 200 games, sync then Worker-async (one run, not chunked: it took 684 s).
+
+Command: `PLAYWRIGHT_CORE=<path> node tycoon-bots/bench-chrome.js --games 200 --boards hex6 --loads contention --busy 6 --skills --hardpicks --out v9-data/skills-on-hex6-contention.json` (log next to it). Tooling changes for this run: `--hardpicks` (the Hard seats, even seats, hold `TycoonStrategicBot.pickSkills('solo')` = thoikhong + mailo as the page does for Khó, so Hard decides and uses skills; the odd seats are the built-in computer with random picks) and `--from <seed>` (seed range, for chunked runs; unused here). Before `--hardpicks`, section 7 measured Hard seats with random picks and no Hard skill rules.
+
+Conditions: same machine and `--busy 6` as section 4.2 (Apple M3 Pro, Chrome 159, `taskpolicy -c utility`). Calibration: unloaded main 103.6 ms / Worker 103.3 ms, under contention 158.0 / 161.7 ms (1.5x slower, both). The machine was shared and busier than at section 4.2: the load average in the log rose from 15 to 37 (24-28 during the async half), so the real slowdown during the games was larger than the calibration taken at the start. Timeout 400 ms.
+
+| Metric (hex6, 200 games, 34,132 Worker decisions) | Result |
+|---|---|
+| Worker response (decision latency incl. round trip) p50 / p95 / p99 / max | 2.3 / 34.9 / 101.5 / 1,183 ms |
+| Sync decide (same decisions, on the main thread) p50 / p95 / p99 / max | 0.1 / 27.8 / 58.7 / 688.9 ms |
+| Main-thread blocking, async, p50 / p95 / p99 / max | 0.2 / **1.0** / 4.3 / 306.1 ms (target p95 <= 16 ms: met; the sync decision alone is 27.8 ms at p95) |
+| Timeouts / errors / fallbacks / late | 21 / 0 / 21 / 21 (0.06 % of decisions) |
+| Refused actions (async / sync) | 0 / 0; stale answers seen by the harness 0 |
+| Games finished (sync / async) | 200 / 200 |
+| Worker equals sync | **200/200 identical games**, 200/200 same winner, no differing seed |
+| Skill uses (async / sync), games with a use | 3,552 / 3,552, in 200 games; 16 of 21 picked ids acted (the 5 that never show a `use` are passives and ones that only trigger: mailo 9,696 triggers; hoancot, kimdan, nhatban, thienhang trigger too) |
+| Wall time async vs sync | 393 s vs 289 s (+36 %) |
+| Heap max | 10 MB |
+
+Reading. (1) The Worker keeps the main thread free: p95 1.0 ms against 27.8 ms for a synchronous Hard decision on the same states. (2) The Worker answer itself is slower than a sync call under this load (p95 34.9 vs 27.8 ms), as in section 4.2; there is no criterion on that. (3) The 21 timeouts all fell back to the synchronous bot, so the games stayed identical to sync; they are a cost of contention (max Worker response 1.2 s while the load average was 25-37), not a skills error: 0 Worker errors. The guard "errors == 0" holds; "timeouts == 0" does not hold under this load (section 4.2 had 2 on square4 with a lighter load). (4) 0 refused actions with Hard using its skill rules.
+
+Limits: one run, one machine, shared and heavily loaded during the async half; hex4 and square4 are not repeated with Hard skill rules under contention; no normal-load run with `--hardpicks` (section 7 is the normal-load reference with random picks).

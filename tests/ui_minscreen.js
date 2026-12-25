@@ -12,10 +12,10 @@ const Q = `(() => { const e = document.getElementById('minscreen'); if (!e) retu
   return { shown: cs.display !== 'none', mode: e.getAttribute('data-mode'), cover: r.width >= innerWidth && r.height >= innerHeight, txt: e.textContent, onTop: !!top && e.contains(top) && !!tl && e.contains(tl) }; })()`;
 const ROT = /Vui lòng xoay ngang màn hình \(chỉ hỗ trợ chế độ ngang, Full HD trở lên\)/, SCR = /Màn hình quá nhỏ\. Trò chơi chỉ hỗ trợ màn hình Full HD \(1920×1080\) trở lên\./, WIN = /Cửa sổ trình duyệt quá nhỏ, hãy phóng to cửa sổ\./;
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   const open = async (pg, w, h, q = '') => { const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h } }), p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-    await p.goto(base + pg + (q ? (pg.includes('?') ? '&' : '?') + q : ''), { waitUntil: 'networkidle' }); await p.waitForTimeout(400); return [ctx, p]; };
+    await p.goto(base + pg + (q ? (pg.includes('?') ? '&' : '?') + q : ''), { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 }); await p.waitForTimeout(400); return [ctx, p]; };
   const state = p => p.evaluate(Q);
   for (const pg of PAGES) {
     // unsupported physical screens: the screen message with the detected resolution, covering everything

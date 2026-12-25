@@ -27,7 +27,8 @@ async function start(b, pg, w, h, mobile, picks, { skills = true, reduced = fals
   const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}), ...(reduced ? { reducedMotion: 'reduce' } : {}) });
   const p = await ctx.newPage(); p.setDefaultTimeout(15000);
   p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|Failed to load resource/.test(m.text())) p.errs.push('console: ' + m.text()); });
-  await p.goto(base + pg, { waitUntil: 'networkidle' });
+  await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
+  await p.waitForFunction("typeof ctl !== 'undefined' && typeof newLocalGame === 'function' && typeof TycoonAnim !== 'undefined'", null, { timeout: 60000 }); // the app's own ready signal: controller, local game starter and the animation module exist
   await p.evaluate(`(() => {
     skillsMode = '${skills ? 'on' : 'off'}'; teamMode = 'off'; ${skills ? `setupPicks[0] = ${JSON.stringify(picks)};` : ''}
     for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k <= 3 ? 'bot' : 'off';
@@ -92,7 +93,7 @@ const CANON = {
 const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of ['i']) if (st[k] === '$P') st[k] = __prop; else if (st[k] === '$P2') st[k] = __prop2; return st; })`;
 
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
@@ -384,6 +385,7 @@ const fillSq = steps => `(${JSON.stringify(steps)}).map(st => { for (const k of 
       // single type: still asks
       await p.evaluate(`G.pl[1].hold.free = 0; G.pl[1].hold.jail = 0; G.pl[2].hold.free = 1; G.skills.pl[0].used = {}; delete G.skills.pl[0].rc; G.turn = 0; G.step = 'roll'; animating = false; paint();`);
       await p.evaluate(`skillTap('dieuthu'); document.querySelector('.pl[data-s="2"]').click()`);
+      await p.waitForFunction(`document.querySelectorAll('#actions .sk-cards button').length === 1`, null, { timeout: 5000 }).catch(() => {}); // the chooser is painted asynchronously: wait for it instead of reading it at once (flaked under load)
       ok(await p.evaluate(`document.querySelectorAll('#actions .sk-cards button').length === 1`), `${tag}: a foe holding one type still gets the chooser with the single option`);
       ok(!p.errs.length, `${tag}: no JS error${p.errs.length ? ' ' + p.errs.slice(0, 3).join('|') : ''}`);
       await ctx.close();

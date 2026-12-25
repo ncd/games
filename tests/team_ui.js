@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 
 const PAGES = [['hex', '/tycoon-hex/', 6], ['t2-hex', '/tycoon2/?map=hex', 8], ['t2-square', '/tycoon2/?map=square', 4], ['tycoon', '/tycoon/', 4]];
 const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
@@ -17,7 +17,7 @@ const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
     console.log('── ' + tag);
     const ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }), p = await ctx.newPage(); p.setDefaultTimeout(10000);
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + url, { waitUntil: 'networkidle' });
+    await p.goto(base + url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
     // ── Ván mới: n players, team mode on
     await p.evaluate(`for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k < ${n} ? 'bot' : 'off'; setupTeams.fill(null); teamMode = 'off'; renderSetup(); $('setupSheet').hidden = false;`);
     await p.click('#suTeam button:has-text("Theo đội")');
@@ -54,7 +54,7 @@ const teamsOf = "SEATS.filter(k => G.seats[k]).map(k => G.seats[k].team)";
     const code = await p.evaluate('net.code');
     const gctx = await b.newContext({ viewport: { width: 1280, height: 860 } }), gp = await gctx.newPage(); gp.setDefaultTimeout(10000);
     gp.on('pageerror', e => errs.push('guest: ' + e.message));
-    await gp.goto(base + url, { waitUntil: 'networkidle' });
+    await gp.goto(base + url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await gp.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
     await gp.evaluate(`joinOnline('${code}')`);
     await gp.waitForFunction("G && G.phase === 'lobby' && net.seat >= 0");
     await gp.click('#lbReady');

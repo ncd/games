@@ -20,7 +20,7 @@ const tickMC = () => new Promise(r => { const c = new MessageChannel(); c.port1.
 const OPTS = { mortOn: true, aucOn: true, loanOn: true };
 let CFG = null; // { board, T, strat, worker proxy, asyncBot, rec }
 
-function init({ board, timeoutMs, skills, worker }) {
+function init({ board, timeoutMs, skills, worker, hardpicks }) {
   if (CFG && CFG.w) CFG.w.terminate();
   const T = board === 'square' ? Tycoon2Engine.forMap('square') : TycoonHexEngine;
   const strat = TycoonStrategicBot.make(T);
@@ -33,7 +33,7 @@ function init({ board, timeoutMs, skills, worker }) {
     set onerror(f) { raw.onerror = f; },
   };
   const bot = TycoonAsyncBot.make({ worker: proxy, sync: strat, timeoutMs, map: board === 'square' ? 'square' : null });
-  CFG = { board, T, strat, bot, rec, w: raw, timeoutMs, skills: !!skills };
+  CFG = { board, T, strat, bot, rec, w: raw, timeoutMs, skills: !!skills, hardpicks: !!hardpicks };
   return true;
 }
 
@@ -64,6 +64,7 @@ async function game(seed, n, mode) {
   try {
     ctl = T.createController(hooks);
     const seats = Array.from({ length: T.NS }, (_, k) => (k < n ? { type: 'bot', name: 'B' + k, char: null } : null));
+    if (CFG.skills && CFG.hardpicks) seats.forEach((x, k) => { if (x && k % 2 === 0) x.skills = TycoonStrategicBot.pickSkills('solo').slice(); }); // Hard seats hold the bot's pair (as the page does for Khó)
     G = T.freshGame(seats, 25, 'luck', CFG.skills ? Object.assign({ skills: true }, OPTS) : OPTS); // skills: true = random picks (stream 'skillpick')
     ctl.setG(G); ctl.commit({ type: 'start', steps: T.startSteps(G) });
     let guard = 0;

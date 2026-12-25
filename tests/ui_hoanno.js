@@ -18,7 +18,7 @@ async function start(b, pg, w, h) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h } });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-  await p.goto(base + pg + '?minscreen=0', { waitUntil: 'networkidle' });
+  await p.goto(base + pg + '?minscreen=0', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   await p.evaluate(`(() => {
     skillsMode = 'on'; teamMode = 'off'; setupPicks[0] = ['hoanno', 'sucdia'];
     for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k <= 3 ? 'bot' : 'off';
@@ -32,7 +32,7 @@ async function start(b, pg, w, h) {
 const bar = p => p.evaluate(`[...document.querySelectorAll('#skillBar .sk-btn')].map(b => b.dataset.skill)`);
 const chips = (p, s) => p.evaluate(`[...document.querySelectorAll('#players .pl')].map(c => c)[${s}] ? [...document.querySelectorAll('#players .pl')][${s}].querySelectorAll('.badge[data-skill="hoanno"]') && [...[...document.querySelectorAll('#players .pl')][${s}].querySelectorAll('.badge[data-skill="hoanno"]')].map(x => x.textContent.trim()) : null`);
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   for (const [tag, pg] of PAGES) for (const [w, h] of VIEWPORTS) {
     const T = `${tag} ${w}x${h}`;

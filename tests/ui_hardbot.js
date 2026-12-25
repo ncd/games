@@ -12,7 +12,7 @@ async function game(b, page, mode, team) {
   const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, screen: { width: 1920, height: 1080 } });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(base + page + '?minscreen=0', { waitUntil: 'networkidle' });
+  await p.goto(base + page + '?minscreen=0', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   await p.evaluate(`(() => {
     window.__uses = []; const was = safeShow; safeShow = (ng, ev) => { for (const st of (ev && ev.steps) || []) if (st.k === 'skill' && st.outcome === 'use') window.__uses.push({ s: st.s, id: st.id, hard: !!ng.botHard, bot: ng.seats[st.s] && ng.seats[st.s].type === 'bot' }); return was(ng, ev); };
     skillsMode = 'on'; botMode = '${mode}'; teamMode = ${team ? "'on'" : "'off'"};
@@ -22,7 +22,7 @@ async function game(b, page, mode, team) {
   return { ctx, p, errs };
 }
 (async () => {
-  await new Promise(r => setTimeout(r, 1500)); // the server starts
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     for (const [name, page] of [['hex', '/tycoon-hex/']]) for (const team of [false, true]) {
@@ -31,7 +31,8 @@ async function game(b, page, mode, team) {
       ok(picks.length === 4 && picks.every(x => x.type === 'bot' && x.ids.length === 2 && x.ids.includes('thoikhong') && x.ids.includes('mailo')), `${W} Khó: every computer seat holds thoikhong + mailo: ${JSON.stringify(picks.map(x => x.ids))}`);
       ok(await p.evaluate('G.botHard === true'), `${W} G.botHard is on`);
       let uses = [], t0 = Date.now();
-      while (Date.now() - t0 < 150000) { await wait(p, 2000); uses = await p.evaluate('window.__uses'); if (uses.length >= 1 && (await p.evaluate('G.round')) >= 3) break; }
+      // the game runs in real time and the page's picks / dice are not seeded: wait for the first Hard use (or round 12) with a generous budget instead of a fixed 150 s that a loaded machine does not reach
+      while (Date.now() - t0 < 420000) { await wait(p, 2000); uses = await p.evaluate('window.__uses'); const rd = await p.evaluate('G.round'); if (uses.some(u => u.hard && u.bot) && rd >= 3 || rd >= 12) break; }
       const round = await p.evaluate('G.round');
       ok(uses.some(u => u.hard && u.bot), `${W} a Hard seat used a skill within ${round} rounds (${uses.length} uses: ${[...new Set(uses.map(u => u.id))].join(', ')})`);
       ok(errs.length === 0, `${W} no page errors${errs.length ? ': ' + errs[0] : ''}`);

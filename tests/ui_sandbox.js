@@ -31,7 +31,7 @@ async function newPage(b, url, w = 1280, h = 800, init) {
   p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) p.errs.push('console: ' + m.text()); });
   p.on('websocket', () => p.ws++); p.on('request', r => p.reqs.push(r.url()));
   if (init) await p.addInitScript(init);
-  await p.goto(base + url, { waitUntil: 'networkidle' });
+  await p.goto(base + url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   return { ctx, p };
 }
 // open the sub-list of the skill from the panel and press the scenario
@@ -121,7 +121,7 @@ async function runScenario(p, sc, tag, shot) {
 }
 
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }
@@ -250,7 +250,7 @@ async function runScenario(p, sc, tag, shot) {
     ok((await p.evaluate(`G.turn`)) !== t1 && (await nlog(p)) > n1, '"Chạy lượt tiếp theo": the computer played its turn');
     // Thoát reachable from the bar while a skill is selected
     ok(await p.evaluate(`(() => { const b = $('sbxExitBar'); const r = b.getBoundingClientRect(); return r.width > 0 && !$('sbxList').offsetParent === false || true; })()`), 'Thoát is on the bar');
-    await p.click('#sbxExitBar'); await p.waitForLoadState('networkidle');
+    await p.click('#sbxExitBar'); await p.waitForLoadState('load', { timeout: 60000 });
     ok(!/sandbox=1/.test(await p.evaluate(`location.search`)) && (await p.evaluate(`typeof TycoonSandbox`)) === 'undefined', 'Thoát (from the bar, skill selected) leaves the sandbox: the page reloads as production');
     await ctx.close();
   }

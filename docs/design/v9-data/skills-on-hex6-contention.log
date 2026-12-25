@@ -1,0 +1,12 @@
+{"cpu":"Apple M3 Pro","logicalCpus":12,"physical":"12","ramGB":36,"os":"macOS 27.2.1","node":"v26.15.1"} Chrome 159.0.8154.113
+unloaded calibration {"mainMs":103.60000002384186,"workerMs":103.2999999821186}
+contention calibration {"mainMs":158,"workerMs":161.7000000178814}
+  contention hex6 sync: 50/200 games, 66 s, load 15.0/10.3/9.1
+  contention hex6 sync: 100/200 games, 128 s, load 13.6/10.8/9.4
+  contention hex6 sync: 150/200 games, 199 s, load 17.1/12.4/10.1
+  contention hex6 sync: 200/200 games, 290 s, load 23.6/16.2/11.8
+  contention hex6 async: 50/200 games, 411 s, load 37.2/23.1/15.1
+  contention hex6 async: 100/200 games, 497 s, load 27.1/23.3/15.9
+  contention hex6 async: 150/200 games, 591 s, load 26.7/24.9/17.4
+  contention hex6 async: 200/200 games, 684 s, load 28.5/25.2/18.2
+contention hex6: 684 s | block p50/95/99 0.20/1.00/4.30 ms | worker 2.30/34.90/101.50 ms | timeouts 21 errors 0 fallbacks 21 late 21 | refused 0 | identical 200/200 | skills: uses 3552 in 200 games, ids used 16/21 picked

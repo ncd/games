@@ -11,9 +11,11 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 
 // a room with a fake context: sends are recorded per connection, timers are run by hand (smallest delay first) on a virtual clock
 const engineOf = game => (game === 'tycoon-hex' ? require('../tycoon-hex/engine.js') : require('../tycoon2/engine.js').forMap(game === 'tycoon' ? 'square' : 'hex'));
-let seedNo = 0; // seed prefix 'room10': re-picked 2026-12-24, twice (the computers' random picks changed with HIDDEN_SKILLS and again with the 26-skill pool at the merge, which changes the flow of this seeded game; the checks need the foe in a usable state at the first turn)
+// Every property below is asserted over several derived seeds ('room/<k>/...'), so a change of the skill pool / registry (which shifts the computers' random picks and the flow of a
+// seeded game) cannot break the test by moving one golden outcome: nothing here depends on one particular seed.
+const SEEDS = 6, MIN_VIABLE = 2, viable = { play: {}, dice: {} }; for (const k of Object.keys(rooms)) viable.play[k] = viable.dice[k] = 0; let seedNo = 0, seedK = 0;
 function mkRoom(game) {
-  engineOf(game).setRng(makeRng('room10/' + game + '/' + ++seedNo)); // the server draws from the engine's random source: seeded, so the test is the same every run
+  engineOf(game).setRng(makeRng('room/' + seedK + '/' + game + '/' + ++seedNo)); // the server draws from the engine's random source: seeded, so the test is the same every run
   const timers = [], sent = new Map();
   const ctx = { code: 'x', send: (wc, p) => { (sent.get(wc) || sent.set(wc, []).get(wc)).push(p); }, bcast: () => {}, kick: () => {},
     setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; }, clearTimeout: t => { if (t) t.live = false; } };
@@ -30,8 +32,9 @@ function mkRoom(game) {
 }
 
 const ids = ['tietlo', 'phongtoa'];
-for (const game of Object.keys(rooms)) {
-  const W = `[${game}]`, T = engineOf(game);
+for (const game of Object.keys(rooms)) for (seedK = 0; seedK < SEEDS; seedK++) {
+  seedNo = 0;
+  const W = `[${game}#${seedK}]`, T = engineOf(game);
   const h = mkRoom(game);
   h.join('a', 'devA', { cfg: { noEv: true, skillsOn: true } });
   ok(h.G('a').phase === 'lobby' && h.G('a').skillsOn === true, `${W} the creator's cfg skillsOn is applied`);
@@ -68,10 +71,12 @@ for (const game of Object.keys(rooms)) {
   h.send('a', { t: 'picks', ids: ['bequan', 'cankhon'] }); eq(h.G('a').skills.pl[0].ids, ids, `${W} picks are lobby-only`);
 
   // ── play: wait for the owner's turn (a human seat) ──
-  const mine = () => { const g = h.G('a'); return g.phase === 'play' && g.turn === 0 && g.step === 'roll' && !g.auc; };
-  ok(h.run(mine), `${W} the owner gets a turn`);
+  // the computers may seal / lock the owner before his first turn (it depends on the seed): wait for a turn of his that no effect of a foe blocks and before the room's AFK play (the computer's rules for an idle human) spent his picks
+  const mine = () => { const g = h.G('a'); return g.phase === 'play' && g.turn === 0 && g.step === 'roll' && !g.auc && !g.skills.pl[0].fx.length && !g.pl[0].jail && !Object.keys(g.skills.pl[0].used).length; };
+  const gotTurn = h.run(mine); viable.play[game] += gotTurn ? 1 : 0; // a seed where the computers' AFK play spends the owner's picks before he gets a free turn proves nothing here: skipped, counted
+  if (gotTurn) {
   const log = () => h.state('a'), seq0 = () => h.G('a').seq;
-  const foe = h.G('a').seats.findIndex((x, k) => x && k !== 0 && !(h.G('a').mode === 'team'));
+  let foe = h.G('a').seats.findIndex((x, k) => x && k !== 0 && !(h.G('a').mode === 'team'));
   const hit = (m, label) => { const s = seq0(), n = (h.sent.get('a') || []).length; h.send('a', m); return seq0() !== s || (h.sent.get('a') || []).length !== n ? 'moved' : 'ignored'; };
   // refused messages leave no trace (no commit, G.seq unchanged, nothing sent)
   const refusedMsg = (m, label) => { const s = seq0(), n = (h.sent.get('a') || []).length, gs = JSON.stringify(h.G('a')); h.send('a', m); ok(seq0() === s && (h.sent.get('a') || []).length === n && JSON.stringify(h.G('a')) === gs, `${W} ${label}: left a trace`); };
@@ -96,8 +101,9 @@ for (const game of Object.keys(rooms)) {
   // the guest's message out of turn is ignored too (b is a human at another seat)
   { const s = seq0(), gs = JSON.stringify(h.G('a')); h.send('b', { t: 'skill', id: 'sucdia', opt: 2, seq: s }); ok(seq0() === s && JSON.stringify(h.G('a')) === gs, `${W} a skill of a seat that is not on turn is ignored`); }
   // the real thing: fresh seq, accepted once
-  h.send('a', { t: 'skill', id: 'tietlo', target: foe, seq: sq });
-  ok(seq0() === sq + 1, `${W} a skill with the right seq is accepted`);
+  // a computer may hold a mirror / ward or already carry the mark (the seed): the skill must be accepted against at least one foe
+  { const cands = [foe, ...h.G('a').seats.map((x, k) => (x && k !== 0 && k !== foe ? k : -1)).filter(k => k > 0)]; for (const f of cands) { h.send('a', { t: 'skill', id: 'tietlo', target: f, seq: sq }); if (seq0() > sq) { foe = f; break; } } }
+  ok(seq0() > sq, `${W} a skill with the right seq is accepted`);
   const used = h.G('a').skills.pl[0].used.tietlo;
   ok(used === 1 && h.G('a').skills.pl[foe] && h.G('a').pl[foe].sk === undefined, `${W} the skill was spent (used ${used})`);
   const after = JSON.stringify(h.G('a'));
@@ -112,6 +118,7 @@ for (const game of Object.keys(rooms)) {
   h.send('a', { t: 'roll' }); ok(h.G('a').step !== 'roll' || h.G('a').turn !== 0 || h.G('a').pl[0].rolls > 0, `${W} the normal roll still works`);
   // reconnect: a new connection of the same device receives G.skills in its state message
   h.join('a2', 'devA'); ok(!!h.state('a2') && !!h.state('a2').G.skills && h.state('a2').seat === 0, `${W} a reconnecting client gets G.skills`);
+  }
 
   // ── dice step through the room: go ──
   {
@@ -119,8 +126,12 @@ for (const game of Object.keys(rooms)) {
     r.join('a', 'devA', { cfg: { skillsOn: true, noEv: true } });
     r.send('a', { t: 'picks', ids: ['thoikhong', 'thienco'] });
     r.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
-    ok(r.run(() => { const g = r.G('a'); return g.turn === 0 && g.step === 'roll' && !g.auc; }), `${W} (dice) the owner gets a turn`);
-    r.send('a', { t: 'roll' });
+    // whether a roll opens the dice step depends on the roll and the board (the seed): roll on the owner's free turns until one does (a few turns at most)
+    const free = () => { const g = r.G('a'); return g.phase === 'play' && g.turn === 0 && g.step === 'roll' && !g.auc && !g.skills.pl[0].fx.length && !g.pl[0].jail; };
+    let rolls = 0;
+    for (; rolls < 25 && r.run(free); rolls++) { r.send('a', { t: 'roll' }); if (r.G('a').step === 'dice') break; }
+    viable.dice[game] += rolls < 25 ? 1 : 0;
+    if (rolls < 25) {
     const g = r.G('a');
     ok(g.step === 'dice' && !!g.roll && g.roll.d.length === 2, `${W} (dice) a human with a dice skill waits at the dice step`);
     const s1 = g.seq;
@@ -132,6 +143,7 @@ for (const game of Object.keys(rooms)) {
     r.send('a', { t: 'go', seq: s2 - 1 }); ok(r.G('a').seq === s2 && r.G('a').step === 'dice', `${W} (dice) go with a stale seq is ignored`);
     r.send('a', { t: 'go', seq: s2 }); ok(r.G('a').seq > s2 && r.G('a').step !== 'dice' && !r.G('a').roll, `${W} (dice) go with the current seq leaves the dice step`);
     const s3 = r.G('a').seq; r.send('a', { t: 'go', seq: s2 }); ok(r.G('a').seq === s3, `${W} (dice) a repeated go is ignored`);
+    }
   }
 
   // ── V5a: Khó (botHard) computers hold the bot's pair, Thường computers are drawn at random; a human's picks stay ──
@@ -201,5 +213,7 @@ for (const game of Object.keys(rooms)) { // last: the extra rooms shift the seed
     const sq = r.G('a').seq; r.send('a', { t: 'roll', power: 'x' }); r.send('a', { t: 'roll', power: 7 }); ok(true, `${W} (V5c) an invalid power does not break the room (${sq})`);
   }
 }
+for (const k of Object.keys(rooms)) for (const w of ['play', 'dice']) ok(viable[w][k] >= MIN_VIABLE, `[${k}] the ${w} scenario ran on at least ${MIN_VIABLE} of ${SEEDS} seeds (ran on ${viable[w][k]})`);
+console.log('viable seeds', JSON.stringify(viable));
 console.log(bad ? `${bad} FAILED (${checks} checks)` : `ALL OK (${checks} checks)`);
 process.exit(bad ? 1 : 0);

@@ -11,7 +11,7 @@ const wait = (p, ms) => p.waitForTimeout(ms);
 async function start(b, pg, w, h, mobile, picks) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-  await p.goto(base + pg, { waitUntil: 'networkidle' });
+  await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   await p.evaluate(`(() => { skillsMode = 'on'; teamMode = 'off'; setupPicks[0] = ${JSON.stringify(picks)}; for (let k = 0; k < NS; k++) setup[k] = k === 0 ? 'you' : k <= 3 ? 'bot' : 'off'; $('setupSheet').hidden = true; newLocalGame(); })()`);
   await wait(p, 1500);
   // the page refuses a hidden skill (HIDDEN_SKILLS: Đóng Băng) as a lobby pick and draws two others; the target checks below still use it, so the seat's picks are set in the state itself
@@ -24,7 +24,7 @@ const tapSq = async (p, i) => { const pt = await p.evaluate(`skSquarePt(${i})`);
 const visibleSq = (p, i) => p.evaluate(`(() => { const [x, y] = skSquarePt(${i}); if (x < 4 || y < 4 || x > innerWidth - 4 || y > innerHeight - 4) return false; const e = document.elementFromPoint(x, y); return !!e && !!e.closest('#board'); })()`);
 const pickVisible = async (p, list) => { for (const i of list) if (await visibleSq(p, i)) return i; return null; };
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   // the shared pages block screens under HD (see ui_minscreen.js); this test is about something else, so switch the block off in every context
   { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript('window.NCD_MINSCREEN_OFF = true'); return c; }; }

@@ -1,9 +1,11 @@
 // V9 browser benchmark in real Chrome: whole games through the page's controller with decideAsync and a real Web Worker, against the
 // synchronous Hard bot on the same seeds, with and without CPU contention that hits the main thread AND the Worker.
 //   PLAYWRIGHT_CORE=<path>/playwright-core node tycoon-bots/bench-chrome.js [--games 1000] [--chunk 50] [--boards hex4,square4,hex6]
-//        [--loads normal,contention] [--busy 12] [--qos utility] [--timeout 400] [--out file.json] [--skills] [--worker file.js]
+//        [--loads normal,contention] [--busy 12] [--qos utility] [--timeout 400] [--out file.json] [--skills] [--hardpicks] [--from 1] [--worker file.js]
 // --skills: skills-ON games (freshGame skills: true = 2 random picks per seat, stream 'skillpick'); the output adds the skill use / coverage numbers.
 //   Hard itself uses no skill: the table is mixed through the controller's `plays` (even seats Hard, odd seats the built-in computer, which uses skills by its simple rules), so Hard decides on states with marks / traps / wards.
+// --hardpicks: with --skills, the Hard (even) seats hold the bot's own pair (TycoonStrategicBot.pickSkills('solo')) as in the page with Khó, so Hard decides AND uses skills (V5a / V5b); the odd seats keep the engine's random picks.
+// --from <seed>: the games are seeds from .. from + games - 1 (default 1), so a long run can be split into chunks run one after the other (the per-chunk JSONs hold quantiles only, so chunks are reported side by side, not merged).
 // --worker <file>: serve this file as the page's Worker script instead of tycoon-bots/worker.js (a control: a deliberately broken copy; see v9-benchmark-report.md).
 // Contention = --busy CPU-bound `node` loops (default: one per logical CPU) at normal priority, while Chrome (browser, renderer and Worker threads)
 // runs under `taskpolicy -c <qos>` (a wrapper script that execs Chrome; default `utility`), so every Chrome thread competes with the loops for the
@@ -15,7 +17,7 @@
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http'), { spawn, execSync } = require('child_process');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const GAMES = +arg('games', 1000), CHUNK = +arg('chunk', 50), TIMEOUT = +arg('timeout', 400), BUSY = +arg('busy', os.cpus().length), QOS = arg('qos', 'utility');
-const SKILLS = process.argv.includes('--skills'), WORKER = arg('worker', null);
+const SKILLS = process.argv.includes('--skills'), HARDPICKS = process.argv.includes('--hardpicks'), FROM = +arg('from', 1), WORKER = arg('worker', null);
 const BOARDS = arg('boards', 'hex4,square4,hex6').split(','), LOADS = arg('loads', 'normal,contention').split(',');
 const BOARD = { hex4: { board: 'hex', n: 4 }, hex6: { board: 'hex', n: 6 }, square4: { board: 'square', n: 4 } };
 const pct = (a, q) => { if (!a.length) return NaN; const b = Float64Array.from(a).sort(); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
@@ -47,7 +49,7 @@ const wilsonLift = d => { // paired differences of a 0/1 indicator: mean and 95%
   const wrap = path.join(os.tmpdir(), 'v9-chrome-qos-' + process.pid + '.sh');
   const launch = qos => chromium.launch(qos ? (fs.writeFileSync(wrap, `#!/bin/sh\nexec taskpolicy -c ${qos} "${CHROME}" "$@"\n`, { mode: 0o755 }), { executablePath: wrap, headless: true }) : { channel: 'chrome', headless: true });
   let browser = await launch(0);
-  const out = { when: new Date().toISOString(), games: GAMES, skills: SKILLS, worker: WORKER, timeoutMs: TIMEOUT, busyProcesses: BUSY, chromeQosUnderContention: QOS, chrome: browser.version(), results: [], calibration: {} };
+  const out = { when: new Date().toISOString(), games: GAMES, from: FROM, skills: SKILLS, hardpicks: HARDPICKS, worker: WORKER, timeoutMs: TIMEOUT, busyProcesses: BUSY, chromeQosUnderContention: QOS, chrome: browser.version(), results: [], calibration: {} };
   const sh = c => { try { return execSync(c, { encoding: 'utf8' }).trim(); } catch (e) { return '?'; } };
   out.hardware = { cpu: sh('sysctl -n machdep.cpu.brand_string'), logicalCpus: os.cpus().length, physical: sh('sysctl -n hw.physicalcpu'), ramGB: Math.round(os.totalmem() / 2 ** 30), os: sh('sw_vers -productName') + ' ' + sh('sw_vers -productVersion'), node: process.version };
   console.log(JSON.stringify(out.hardware), 'Chrome', out.chrome);
@@ -62,9 +64,9 @@ const wilsonLift = d => { // paired differences of a 0/1 indicator: mean and 95%
       const { board, n } = BOARD[key], acc = { sync: [], async: [] }, lat = [], block = [], syncBlock = [], stats = { calls: 0, ok: 0, timeouts: 0, errors: 0, fallbacks: 0, late: 0 };
       let msA = 0, msS = 0, heapMax = 0; const t0 = Date.now();
       for (const mode of ['sync', 'async']) {
-        await page.evaluate(a => init(a), { board, timeoutMs: TIMEOUT, skills: SKILLS, worker: WORKER ? WORKER_URL : null });
-        for (let from = 1; from <= GAMES; from += CHUNK) {
-          const r = await page.evaluate(a => runChunk(a), { from, to: Math.min(GAMES + 1, from + CHUNK), n, mode });
+        await page.evaluate(a => init(a), { board, timeoutMs: TIMEOUT, skills: SKILLS, hardpicks: HARDPICKS, worker: WORKER ? WORKER_URL : null });
+        for (let from = FROM; from < FROM + GAMES; from += CHUNK) {
+          const r = await page.evaluate(a => runChunk(a), { from, to: Math.min(FROM + GAMES, from + CHUNK), n, mode });
           acc[mode].push(...r.res); console.log(`  ${load} ${key} ${mode}: ${acc[mode].length}/${GAMES} games, ${((Date.now() - t0) / 1000).toFixed(0)} s, load ${os.loadavg().map(x => x.toFixed(1)).join('/')}`);
           if (mode === 'sync') { syncBlock.push(...r.syncBlock); msS += r.ms; }
           else { lat.push(...r.lat); block.push(...r.block); msA += r.ms; for (const k in stats) stats[k] += r.stats[k]; if (r.heapMB) heapMax = Math.max(heapMax, r.heapMB); }
@@ -72,7 +74,7 @@ const wilsonLift = d => { // paired differences of a 0/1 indicator: mean and 95%
       }
       const S = acc.sync, A = acc.async;
       const same = S.filter((x, i) => x.hash === A[i].hash).length, sameWinner = S.filter((x, i) => x.winner === A[i].winner).length;
-      const me = i => (i + 1) % n; // the paired seat of game `seed = i + 1`: seed % n, as in tycoon-bots/test/strategic.js
+      const me = i => (FROM + i) % n; // the paired seat of game `seed = FROM + i`: seed % n, as in tycoon-bots/test/strategic.js
       const d = S.map((x, i) => (A[i].winner === me(i) ? 1 : 0) - (x.winner === me(i) ? 1 : 0));
       const row = { load, key, board, players: n, games: GAMES, finishedSync: S.filter(x => x.over).length, finishedAsync: A.filter(x => x.over).length,
         decisionsAsync: stats.calls, mainBlockingMs: q3(block), workerResponseMs: q3(lat), syncDecideMs: q3(syncBlock), stats,
@@ -84,7 +86,7 @@ const wilsonLift = d => { // paired differences of a 0/1 indicator: mean and 95%
         const tot = k => Object.values(cov).reduce((a, c) => a + c[k], 0);
         row.skills = { gamesWithUse: gamesWith(A), uses: tot('use'), triggers: tot('trigger'), blocked: tot('blocked'), wasted: tot('wasted'), usesSync: S.reduce((a, x) => a + Object.values(x.tel).reduce((b, c) => b + c.use, 0), 0),
           idsPicked: Object.keys(cov).filter(id => cov[id].picked).length, idsUsed: Object.keys(cov).filter(id => cov[id].use).length, coverage: cov,
-          differingSeeds: S.map((x, i) => (x.hash === A[i].hash ? 0 : i + 1)).filter(Boolean) };
+          differingSeeds: S.map((x, i) => (x.hash === A[i].hash ? 0 : FROM + i)).filter(Boolean) };
       }
       out.results.push(row); if (arg('out', null)) fs.writeFileSync(arg('out', null), JSON.stringify(out, null, 2)); // partial results survive a later failure
       console.log(`${load} ${key}: ${((Date.now() - t0) / 1000).toFixed(0)} s | block p50/95/99 ${row.mainBlockingMs.p50.toFixed(2)}/${row.mainBlockingMs.p95.toFixed(2)}/${row.mainBlockingMs.p99.toFixed(2)} ms | worker ${row.workerResponseMs.p50.toFixed(2)}/${row.workerResponseMs.p95.toFixed(2)}/${row.workerResponseMs.p99.toFixed(2)} ms | timeouts ${stats.timeouts} errors ${stats.errors} fallbacks ${stats.fallbacks} late ${stats.late} | refused ${row.refusedActions} | identical ${same}/${GAMES}` + (SKILLS ? ` | skills: uses ${row.skills.uses} in ${row.skills.gamesWithUse} games, ids used ${row.skills.idsUsed}/${row.skills.idsPicked} picked` : ''));

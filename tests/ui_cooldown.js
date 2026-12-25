@@ -9,12 +9,12 @@ const sv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: 
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m); };
 const wait = (p, ms) => p.waitForTimeout(ms);
 (async () => {
-  await new Promise(r => setTimeout(r, 800));
+  await (async () => { for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) return; await new Promise(y => setTimeout(y, 100)); } })(); // wait until the server listens (a fixed sleep flaked under load), at most 30 s
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   for (const [w, h] of [[1920, 1080], [1280, 800]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage(); p.setDefaultTimeout(20000);
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + '/tycoon-hex/?sandbox=1&minscreen=0', { waitUntil: 'networkidle' });
+    await p.goto(base + '/tycoon-hex/?sandbox=1&minscreen=0', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
     const T = `${w}x${h}`;
     if (await p.evaluate(`$('sbxList').hidden`)) await p.click('#sbxOpenList');
     await p.click('.sbx-it[data-skill="bequan"]');
