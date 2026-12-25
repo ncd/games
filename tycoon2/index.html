@@ -106,8 +106,8 @@ a.set-btn { text-decoration: none; }
 /* bảng chọn kỹ năng (U0) */
 .panel.sk-panel { max-width: 780px; }
 .sk-body { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (min-width: 640px) { .sk-body { grid-template-columns: minmax(250px, 5fr) 6fr; align-items: start; } .sk-detail { max-height: calc(100vh - 190px); overflow-y: auto; } }
-@media (max-height: 460px) { .panel.sk-panel { padding: 10px 14px 6px; } .panel.sk-panel > .row { bottom: -6px; } .sk-detail .sd-pick { padding: 5px; } .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; } .sk-grid button svg { width: 32px; height: 32px; } .sk-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } .sk-detail { max-height: calc(100vh - 112px); } .sk-legend { margin: 2px 0; } }
+@media (min-width: 640px) { .sk-body { grid-template-columns: minmax(270px, 6fr) 6fr; align-items: start; } .sk-detail { max-height: calc(100vh - 190px); overflow-y: auto; } }
+@media (max-height: 460px) { .panel.sk-panel { padding: 10px 14px 6px; } .panel.sk-panel > .row { bottom: -6px; } .sk-detail .sd-pick { padding: 5px; } .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; } .sk-grid button svg { width: 32px; height: 32px; } .sk-row button { flex-basis: 44px; } .sk-detail { max-height: calc(100vh - 112px); } }
 .sk-rules { display: inline-block; font-weight: 800; font-size: 13px; color: var(--ink, #23324a); }
 .panel.sk-panel > .row { position: sticky; bottom: -12px; padding: 6px 0 4px; background: var(--card); z-index: 2; }
 .sk-detail { background: #f5f8fc; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; }
@@ -122,10 +122,11 @@ a.set-btn { text-decoration: none; }
 .sk-detail .sd-pick:not(.go) { background: #fff; border: 2px solid var(--sc, #ccd); border-radius: 12px; padding: 8px; font-weight: 800; }
 .sk-st { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #eef2f7; color: var(--muted); white-space: nowrap; }
 .sk-st.done { background: #eafaf0; color: #1e7a3c; } .sk-st.wait { background: #fff4d6; color: #8a5a00; } .sk-st.bot { background: #eef2f7; }
-.sk-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; font-size: 12.5px; font-weight: 800; }
-.sk-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.sk-legend svg { width: 20px; height: 20px; }
-.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin-top: 6px; }
+.sk-grid { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.sk-grp { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 0; border-left: 5px solid var(--gc); border-radius: 6px; background: color-mix(in srgb, var(--gc) 10%, #fff); }
+.sk-gh { flex: 0 0 62px; padding-left: 6px; font-size: 12px; font-weight: 800; line-height: 1.15; color: #23324a; }
+.sk-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.sk-row button { flex: 0 0 46px; padding: 3px; } .sk-row button svg { width: 34px; height: 34px; }
 .sk-grid button { position: relative; padding: 4px; border-radius: 12px; background: #f5f8fc; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; }
 .sk-grid button svg { width: 38px; height: 38px; display: block; }
 .sk-grid button.on { border-color: var(--sc); background: #fff; box-shadow: 0 3px 10px rgba(35,50,74,.2); }
@@ -1036,7 +1037,6 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
     <h2 id="skTitle">Chọn 2 kỹ năng</h2>
     <div class="sk-body">
       <div class="sk-left">
-        <div class="sk-legend" id="skLegend"></div>
         <div class="sk-grid" id="skGrid"></div>
         <p class="rule" id="skNote"></p>
         <a class="sk-rules" id="skRules" href="../#luat-kynang" target="_blank" rel="noopener">📖 Xem luật chi tiết</a>
@@ -5920,26 +5920,26 @@ function renderSkillDetail(id, P) {
   sect('Khi nào', t.when); sect('Hiệu ứng', t.effect); sect('Con số', t.numbers); sect('Giới hạn', t.limits); sect('Mục tiêu', t.targets); sect('Lưu ý', t.notes);
 }
 function renderSkillSheet() {
-  $('skLegend').innerHTML = '';
-  for (const g of SKI.groups()) {
-    if (g.g === 6 && skPick && skPick.mode !== 'team') continue;   // kỹ năng đồng đội không xuất hiện khi chơi cá nhân
-    const s = document.createElement('span'), first = SKREG.list.find(d => SKI.group(d.id) === g.g);
-    s.innerHTML = first ? SKI.svg(first.id, { size: 20 }) : ''; s.appendChild(document.createTextNode(g.name));
-    if (g.meaning) s.title = g.meaning;
-    $('skLegend').appendChild(s);
-  }
   const grid = $('skGrid'), P = skPick;
   grid.innerHTML = '';
-  for (const d of SKREG.list) {
-    if ((d.teamOnly && P.mode !== 'team') || TycoonSkills.isHidden(d.id)) continue;
-    const id = d.id, ok = skSelectable(id, P.mode), k = P.ids.indexOf(id), why = skWhyNot(id, P.mode);
-    const b = document.createElement('button'); b.type = 'button';
-    b.className = (k >= 0 ? 'on' : '') + (ok ? '' : ' off'); b.style.setProperty('--sc', SKI.color(id));
-    b.title = skTip(id, why); b.setAttribute('aria-label', skName(id) + (why ? ' — ' + why : '') + (k >= 0 ? ' — đã chọn' : '')); b.setAttribute('aria-pressed', String(k >= 0));
-    if (P.info === id) b.style.outline = '3px solid var(--sc)';
-    b.innerHTML = SKI.svg(id, { size: 38, state: ok ? 'ready' : 'blocked' }) + (k >= 0 ? `<span class="ord">${k + 1}</span>` : '');
-    b.onclick = () => { P.info = id; playTap(); renderSkillSheet(); };
-    grid.appendChild(b);
+  // one section per skill group (order and colour come from SKI.groups() = icons.js), skills inside a group by registry number; hidden skills never; the team group only in team mode
+  for (const g of SKI.groups()) {
+    const ds = SKREG.list.filter(d => SKI.group(d.id) === g.g && !TycoonSkills.isHidden(d.id) && (!d.teamOnly || P.mode === 'team')).sort((x, y) => x.num - y.num);
+    if (!ds.length) continue;
+    const sec = document.createElement('div'), h = document.createElement('div'), row = document.createElement('div');
+    sec.className = 'sk-grp'; sec.dataset.g = g.g; sec.style.setProperty('--gc', g.color);
+    h.className = 'sk-gh'; h.textContent = g.name; if (g.meaning) h.title = g.meaning; row.className = 'sk-row';
+    sec.append(h, row); grid.appendChild(sec);
+    for (const d of ds) {
+      const id = d.id, ok = skSelectable(id, P.mode), k = P.ids.indexOf(id), why = skWhyNot(id, P.mode);
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = (k >= 0 ? 'on' : '') + (ok ? '' : ' off'); b.style.setProperty('--sc', SKI.color(id)); b.dataset.skill = id;
+      b.title = skTip(id, why); b.setAttribute('aria-label', skName(id) + (why ? ' — ' + why : '') + (k >= 0 ? ' — đã chọn' : '')); b.setAttribute('aria-pressed', String(k >= 0));
+      if (P.info === id) b.style.outline = '3px solid var(--sc)';
+      b.innerHTML = SKI.svg(id, { size: 38, state: ok ? 'ready' : 'blocked' }) + (k >= 0 ? `<span class="ord">${k + 1}</span>` : '');
+      b.onclick = () => { P.info = id; playTap(); renderSkillSheet(); };
+      row.appendChild(b);
+    }
   }
   renderSkillDetail(P.info || P.ids[P.ids.length - 1] || null, P);
   $('skNote').textContent = P.ids.length === 1 ? 'Chọn đủ 2 kỹ năng, hoặc bấm 🎲 để chia ngẫu nhiên.' : P.ids.length === 0 ? 'Không chọn thì được chia ngẫu nhiên.' : 'Đã chọn 2 kỹ năng — bấm Xong.';

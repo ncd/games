@@ -54,14 +54,14 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       await p.click('#suSkills button:last-child');
       ok(await p.evaluate(`skillsMode === 'on' && !!document.querySelector('#setupSeats .sk-chip')`), `${tag}: switching on shows the pick chip of the human seat`);
       await p.click('#setupSeats .sk-chip');
-      const g = await p.evaluate(`(() => { const bs = [...$('skGrid').children]; return { n: bs.length, legend: $('skLegend').children.length, off: bs.filter(x => x.classList.contains('off')).length,
+      const g = await p.evaluate(`(() => { const bs = [...$('skGrid').querySelectorAll('button')]; return { n: bs.length, legend: $('skGrid').children.length, off: bs.filter(x => x.classList.contains('off')).length,
         team: SKREG.list.filter(d => d.teamOnly).every(d => skPick && !skSelectable(d.id, 'solo')), wired: SK_WIRED.length, unwiredOff: SKREG.list.filter(d => !SK_WIRED.includes(d.id)).every(d => !skSelectable(d.id, 'team')),
         labels: bs.every(x => x.getAttribute('aria-label') && x.title), noText: bs.every(x => !x.textContent.replace(/\\d/g, '').trim()) }; })()`);
       const nTeam = await p.evaluate(`SKREG.list.filter(d => d.teamOnly).length`);
       const nHid = await p.evaluate(`TycoonSkills.HIDDEN_SKILLS.length`); // HIDDEN_SKILLS (Đóng Băng): never listed in the picker
-      ok(g.n === 26 - nTeam - nHid && g.legend === 5, `${tag}: solo picker lists ${g.n} skills (the ${nTeam} Team skills and the ${nHid} hidden are not shown at all) and a 5-group legend`);
-      const gt = await p.evaluate(`(() => { skPick.mode = 'team'; renderSkillSheet(); const r = { n: $('skGrid').children.length, legend: $('skLegend').children.length }; skPick.mode = 'solo'; renderSkillSheet(); return r; })()`);
-      ok(gt.n === 26 - nHid && gt.legend === 6, `${tag}: team-mode picker lists all ${26 - nHid} offered skills and the 6-group legend`);
+      ok(g.n === 26 - nTeam - nHid && g.legend === 5, `${tag}: solo picker lists ${g.n} skills (the ${nTeam} Team skills and the ${nHid} hidden are not shown at all) and 5 group sections (headings)`);
+      const gt = await p.evaluate(`(() => { skPick.mode = 'team'; renderSkillSheet(); const r = { n: $('skGrid').querySelectorAll('button').length, legend: $('skGrid').children.length }; skPick.mode = 'solo'; renderSkillSheet(); return r; })()`);
+      ok(gt.n === 26 - nHid && gt.legend === 6, `${tag}: team-mode picker lists all ${26 - nHid} offered skills and the 6 group sections`);
       ok(g.team && g.unwiredOff, `${tag}: team and not-yet-wired skills are disabled (${g.off} disabled, ${g.wired} wired)`);
       ok(g.labels && g.noText, `${tag}: picker buttons are icons with title + aria-label`);
       // the passives the rules run through hooks are not in the engine's SKILLS_WIRED (no activation) but are implemented: they must be selectable, not "sắp có"
@@ -102,9 +102,9 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
         await lp.screenshot({ path: `${out}/skills-lobby-${tag}.png` });
         // the picker opened from the lobby must be ON TOP of the lobby sheet (it once opened behind it: nothing could be tapped)
         await lp.click("#lbSkillPick .sk-chip"); await lp.waitForTimeout(500);
-        const top = await lp.evaluate(`(() => { const e = $("skGrid").children[0], r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !$("lobbySheet").hidden && !$("skillSheet").hidden && !!hit && $("skillSheet").contains(hit); })()`);
+        const top = await lp.evaluate(`(() => { const e = $("skGrid").querySelector("button"), r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !$("lobbySheet").hidden && !$("skillSheet").hidden && !!hit && $("skillSheet").contains(hit); })()`);
         ok(top, `${tag}: the picker opened from the online lobby is on top of the lobby sheet`);
-        if (top) { await lp.click("#skGrid button >> nth=0", { timeout: 3000 }); ok(await lp.evaluate(`skPick.info === SKREG.list[0].id`), `${tag}: a real tap on a picker icon works in the lobby`); await lp.evaluate(`closeSkillSheet()`); }
+        if (top) { await lp.click("#skGrid button >> nth=0", { timeout: 3000 }); ok(await lp.evaluate(`skPick.info === $('skGrid').querySelector('button').dataset.skill`), `${tag}: a real tap on a picker icon works in the lobby`); await lp.evaluate(`closeSkillSheet()`); }
         ok(!lp.errs.length, `${tag}: lobby tags without JS errors${lp.errs.length ? ' ' + lp.errs.join('|') : ''}`);
         await L.ctx.close();
       }
