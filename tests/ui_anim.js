@@ -27,7 +27,7 @@ async function start(b, pg, w, h, mobile, picks, { skills = true, reduced = fals
   const ctx = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}), ...(reduced ? { reducedMotion: 'reduce' } : {}) });
   const p = await ctx.newPage(); p.setDefaultTimeout(15000);
   p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|Failed to load resource/.test(m.text())) p.errs.push('console: ' + m.text()); });
-  await p.goto(base + pg, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
+  await p.goto(base + pg + '?pace=1', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
   await p.waitForFunction("typeof ctl !== 'undefined' && typeof newLocalGame === 'function' && typeof TycoonAnim !== 'undefined'", null, { timeout: 60000 }); // the app's own ready signal: controller, local game starter and the animation module exist
   await p.evaluate(`(() => {
     skillsMode = '${skills ? 'on' : 'off'}'; teamMode = 'off'; ${skills ? `setupPicks[0] = ${JSON.stringify(picks)};` : ''}

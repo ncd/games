@@ -7,6 +7,7 @@
 //   decideAsync(G, s, legal) → Promise<action | null> (optional, V9 Web Worker bot): the same decision made off the main thread; preferred over `decide` when both are given.
 //   It must not change G. The answer is applied only if the game is still at the same G.seq, turn and controller (a late answer is dropped, the seat is retried once the
 //   game moves on); a rejected promise or null = the built-in computer. Timeout / fallback to a synchronous bot belong to the hook (tycoon-bots/async.js).
+//   pace() → number (optional, default 1): stretches the wait before a computer's next action, to match a page that plays its animations slower. Timers only, never the rules.
 // withBalance(overrides): the same rules with other balance numbers (BALANCE below), for the Balance Lab.
 (function (root, factory) {
   const make = ovr => Object.assign(factory(ovr), { withBalance: o => make(o) });
@@ -1122,6 +1123,7 @@ function createController(o) {
   let G = null;
   const now = o.now || (() => Date.now()); // clock of the controller (the Balance Lab runs on a virtual clock)
   const seatAuto = s => seatAutoOf(G, s, now());
+  const pace = () => (o.pace ? o.pace() : 1);
 const okTurn = (s, steps) => G && G.phase === 'play' && G.turn === s && !G.auc && steps.includes(G.step);
 const jailFee = s => jailFeeOf(G, s);
 const busFee = s => busFeeOf(G, s);
@@ -2648,14 +2650,14 @@ function drive(ev) {
   aucTick();
   if (!G || G.phase !== 'play' || (o.canDrive && !o.canDrive())) return;
   const s = G.turn;
-  if (seatAuto(s)) { driveT = setTimeout(() => autoAct(s), animMs(ev) + 850); return; }
+  if (seatAuto(s)) { driveT = setTimeout(() => autoAct(s), (animMs(ev) + 850) * pace()); return; }
   // người tới lượt: hoạt hoạ xong mà quá AFK_MS không thao tác gì (không có thay đổi mới) thì máy đánh thay hết lượt
   const seq = G.seq;
   afkT = setTimeout(() => {
     if (!G || G.phase !== 'play' || G.seq !== seq || G.turn !== s || !G.seats[s] || seatAuto(s) || G.pl[s].out) return;
     G.seats[s].afk = true;
     commit({ type: 'turn', s, steps: [{ k: 'afk', s }] });
-  }, animMs(ev) + AFK_MS);
+  }, animMs(ev) * pace() + AFK_MS);
 }
 // người vắng mặt quay lại: ngắt máy đánh thay, tự chơi tiếp
 function doBack(s) {

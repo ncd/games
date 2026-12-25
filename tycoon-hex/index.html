@@ -1268,7 +1268,11 @@ const store = {
 };
 // hiện phí tham quan ngoài mép ô (nút 💲 trên thanh trên, mỗi máy tự chọn)
 let showRent = store.get('typhu6.rent', true);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// tempo of offline games with computers: every animation wait and the computer's pause are multiplied by PACE (online rooms, the skill sandbox and
+// games between humans only stay at 1). ?pace=1 = the original tempo (tests, comparison), any other ?pace= value is clamped to 0.25 .. 4
+const PACE = (v => (v > 0 ? Math.min(4, Math.max(0.25, v)) : 1.12))(+new URLSearchParams(location.search).get('pace'));
+const paceNow = () => (!net.on && !window.__sandboxOn && G && G.seats.some(x => x && x.type === 'bot') ? PACE : 1);
+const sleep = ms => new Promise(r => setTimeout(r, ms * paceNow()));
 
 let G = null;
 let potBox = null; // hòm Quỹ Thuế giữa bàn: { g, amt, coins }
@@ -1379,6 +1383,7 @@ function hardDecide(g, s, legal) {
   return hardAsync(g, s, legal);
 }
 const ctl = TycoonHexEngine.createController({ onCommit(ev) { if (!net.on) { store.set('typhu6.game', G.phase === 'play' ? G : null); gaFlow(ev, false); } safeShow(G, ev); },
+  pace: paceNow,
   decideAsync: hardDecide,
   plays: g => !!(hardBot && g.botHard) }); // only Khó is a 'decided' seat: Thường keeps the built-in computer and its built-in skill rules
 const { commit, drive, doPayDefer, doRoll, doBuy, doBuyTour, doTakeover, doSkip, doPick, doPickSkip, doCasino, doSpy, doEnd, doPayDebt, doSell, doBankrupt, doJailPay, doJailCard, doMortgage, doAuction, doRedeem, doBid, doGift, doBack, doAway, doBorrow, doRepay, doSkill, doGo } = ctl;
@@ -2566,7 +2571,7 @@ function throwDice(s, d) {
     const D = dice3d[i], side = i ? 1 : -1;
     // điểm xuất phát lệch nhau một chút để hai viên không bay chồng lên nhau
     const sx = (px - CX) * k * .85 + side * sz * .5, sy = (py - CY) * k * .85 + (Math.random() - .5) * sz * .6;
-    const delay = i * 70, T = THROW_MS - 250 - delay;
+    const delay = i * 70, T = (THROW_MS - 250) * paceNow() - delay;
     // các nhịp nảy: mỗi lần chạm bàn mất bớt độ cao, nhịp sau ngắn hơn
     const H = sz * (1.9 + Math.random() * .4), hops = [[.34, H], [.24, H * .34], [.15, H * .11], [.09, H * .03]];
     const spin = side * (200 + Math.random() * 160);
@@ -2592,7 +2597,7 @@ function throwDice(s, d) {
     D.raf = requestAnimationFrame(frame);
     setDie(i, v, true);
   });
-  showRollSum(s, d, THROW_MS - 250);
+  showRollSum(s, d, (THROW_MS - 250) * paceNow());
 }
 // hiện tổng số nút khi hai viên đã dừng hẳn (đôi thì kèm nhãn ĐÔI)
 let rollSumTimer = 0;
@@ -2915,7 +2920,7 @@ function voiceFor(st) {
 }
 function voiceStep(st, tok) {
   const v = voiceFor(st); if (!v) return;
-  if (v[2]) setTimeout(() => { if (tok === animTok) sayVoice(v[0], v[1]); }, v[2]);
+  if (v[2]) setTimeout(() => { if (tok === animTok) sayVoice(v[0], v[1]); }, v[2] * paceNow());
   else sayVoice(v[0], v[1]);
 }
 // aria-label = the visible text without its emoji (label in name), aria-pressed = the toggle is on
@@ -3092,7 +3097,7 @@ function show(ng, ev) {
   stepsKeep = st0 && st0.k === 'dice' && stepsShown && stepsShown.t === st0.s ? stepsShown : null;
   if (ev && Array.isArray(ev.steps) && ev.steps.length) { initView(ev.steps, ev.type === 'start' ? null : base); viewTurn = Number.isInteger(st0.s) && st0.k !== 'join' ? st0.s : -1; animating = true; paint(true); animateSteps(ev, tok); }
   else paint();
-  if (ev && ev.won) setTimeout(() => { if (tok === animTok && G.phase === 'over') showResult(); }, animMs(ev) + 600);
+  if (ev && ev.won) setTimeout(() => { if (tok === animTok && G.phase === 'over') showResult(); }, animMs(ev) * paceNow() + 600);
   afkArm(ev); keepAwake();
   syncLobby();
 }
@@ -3241,6 +3246,7 @@ function flashSquare(i, color, ms = 800) {
   el('rect', { x: r.x + TI, y: r.y + TI, width: r.w - 2 * TI, height: r.h - 2 * TI, rx: 4, class: 'fx glow', fill: 'none', stroke: color, 'stroke-width': 6 }, tileG(w, i));
 }
 function flyToken(s, from, to, { ms, height, spin = 0 }) {
+  ms *= paceNow();
   const g = tokenEls[s], [x0, y0] = from, [x1, y1] = to, cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - height, frames = [];
   for (let i = 0; i <= 16; i++) {
     const t = i / 16, u = 1 - t;
@@ -3422,7 +3428,7 @@ async function rideBus(s, from, n, tok, onStart) {
   const getOff = () => { home.insertBefore(g, next && next.parentNode === home ? next : null); g.style.transition = ''; if (tname) tname.style.transform = ''; };
   const [sx, sy] = tokenXY(from, s, false);
   for (let k = 0; k < 4; k++) exhaust(sx + (Math.random() - .5) * 16, sy + 6, bus);
-  const ms = busMs(n);
+  const ms = busMs(n) * paceNow();
   playBusHorn(); playEngine(ms);
   let face = seg.length && seg[0][0] > 0 ? -1 : 1, ang = 0, lastPuff = 0;
   const put = (now, t) => {
@@ -3483,7 +3489,8 @@ async function ridePlane(s, from, to, tok, onMid) {
   txt(0, 0, 'sq-icon', '✈️', body, { style: 'font-size:46px' });
   const tname = g.querySelector('.tname');
   const getOff = () => { home.insertBefore(g, next && next.parentNode === home ? next : null); g.style.transition = ''; if (tname) tname.style.transform = ''; };
-  playWhoosh(0.9); playEngine(PLANE_MS);
+  const ms = PLANE_MS * paceNow();
+  playWhoosh(0.9); playEngine(ms);
   let lastPuff = 0, mid = !onMid;
   const put = (now, t) => {
     const e = easeInOut(t), [x, y] = at(e), [vx, vy] = vel(e), a = Math.atan2(vy, vx) * 180 / Math.PI;
@@ -3504,12 +3511,12 @@ async function ridePlane(s, from, to, tok, onMid) {
     }
   };
   await new Promise(res => {
-    const t0 = performance.now(), stop = setTimeout(() => { over = true; res(); }, PLANE_MS + 300);
+    const t0 = performance.now(), stop = setTimeout(() => { over = true; res(); }, ms + 300);
     let over = false; // hẹn giờ dự phòng đã kết thúc trước (vd. tab chạy nền): dừng vẽ, xe / máy bay đã được gỡ
     const frame = now => {
       if (over) return;
       if (tok !== animTok) { clearTimeout(stop); return res(); }
-      const t = Math.min(1, (now - t0) / PLANE_MS);
+      const t = Math.min(1, (now - t0) / ms);
       put(now, t);
       if (!mid && t >= 0.5) { mid = true; onMid(); }
       if (t < 1) requestAnimationFrame(frame); else { clearTimeout(stop); res(); }
@@ -3575,7 +3582,7 @@ async function animateStep(st, tok) {
       if (st.fly) {
         const from = tokenXY(st.from, s, false), to = tokenXY(st.to, s, false);
         playWhoosh(0.6);
-        if (st.passGo) setTimeout(() => { if (tok === animTok) passGoFx(s, st.salary, st.fire); }, FLY_MS / 2);
+        if (st.passGo) setTimeout(() => { if (tok === animTok) passGoFx(s, st.salary, st.fire); }, FLY_MS / 2 * paceNow());
         await flyToken(s, from, to, { ms: FLY_MS, height: 160, spin: 360 });
         fx('circle', { cx: to[0], cy: to[1] + 8, r: 16, fill: 'rgba(120,110,95,.35)', class: 'fx puff' }, 550);
         await sleep(150);
@@ -4332,7 +4339,7 @@ function afkArm(ev) {
   if (!G || G.phase !== 'play') return;
   const x = G.seats[G.turn];
   if (!x || x.type !== 'human' || seatAuto(G.turn) || G.pl[G.turn].out) return;
-  afkAt = Date.now() + animMs(ev) + AFK_MS;
+  afkAt = Date.now() + animMs(ev) * paceNow() + AFK_MS;
 }
 function renderAfkCd() {
   const big = $('afkCd');
@@ -6333,7 +6340,8 @@ const SKA = (typeof window !== 'undefined' && window.TycoonSkillAnim) || null;
 const SKA_ON = () => !!(SKA && SK_ON && G && G.skillsOn && G.skills);
 const TycoonAnim = window.TycoonAnim = { speed: 1, reduced: null, maxMs: 900, pace: 1.5,   // pace: hệ số kéo dài mọi hoạt hoạ kỹ năng (một hằng số chỉnh được); nhiều bước xếp hàng thì tự co lại
    plays: 0, live: () => skLive.size, clear: () => skClear(), play: st => skPlayLoose(st), plan: st => SKA.plan(st, skNames) };
-const skT = ms => ms / Math.max(0.05, +TycoonAnim.speed || 1);
+const skT = ms => ms * paceNow() / Math.max(0.05, +TycoonAnim.speed || 1);
+const skSleep = ms => new Promise(r => setTimeout(r, skT(ms))); // not sleep(skT(..)): the pace would count twice
 const skReduced = () => (TycoonAnim.reduced === null || TycoonAnim.reduced === undefined ? matchMedia('(prefers-reduced-motion: reduce)').matches : !!TycoonAnim.reduced);
 const skNames = { who: s => { try { return who(s); } catch (e) { return ''; } }, sq: i => (SQ[i] ? SQ[i].name : 'một ô'), name: id => (SKREG.byId[id] ? SKREG.byId[id].nameVi : String(id)),
   // U2-b: lượt bị băng còn lại SAU lượt vừa bị bỏ qua (0 = lượt cuối); null khi không biết
@@ -6723,7 +6731,7 @@ async function skPlayStep(st, tok, ms) {
     skHistAdd(P);
     if (mine) { try { skToast(P, c, hold); skLiveSay(P.toast); skGlow(skBarBtn(P.id, P.actor), c); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }
     skCommit(st);
-    await sleep(skT(hold)); return;
+    await skSleep(hold); return;
   }
   if (P.invis) { // Tàng Hình (UI-TH): mỗi thứ được miễn có dấu MIỄN trên ô / quân; các thứ miễn của cùng một sự kiện gom thành MỘT dòng toast + MỘT âm (bước đầu), các bước sau chỉ đóng dấu. Không băng rôn
     const isInv = x => x.k === 'skill' && x.id === 'bequan' && x.what === 'invisible', grp = skEv ? skEv.steps.filter(isInv) : [st], first = grp.indexOf(st) <= 0;
@@ -6739,7 +6747,7 @@ async function skPlayStep(st, tok, ms) {
       skKill(n, hold);
     } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ }
     skCommit(st); TycoonAnim.plays++;
-    await sleep(skT(hold)); return;
+    await skSleep(hold); return;
   }
   if (P.soft) { // Sốt Đất nguội (đổi ô, đổi chủ, thế chấp, phá sản): một dòng nhỏ, không băng rôn, không âm; sau khi có khách dừng thì im hẳn (bước hiệu ứng vừa nói rồi). Ô tan đi qua skCommit
     const hold = P.silent ? 120 : Math.min(ms, reduced ? 600 : 1200);
@@ -6748,14 +6756,14 @@ async function skPlayStep(st, tok, ms) {
     if (P.fx === 'ctrlroll') { try { skCtrlPulse(P, hold); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ } }   // Điều Khiển: server tung thay: ổ khóa nháy trên xúc xắc
     if (P.coin) { try { playCoin(true); } catch (e) { /* âm thanh hỏng không làm dừng ván */ } } // Hoãn Nợ: đã trả khoản nợ hoãn
     skCommit(st);
-    await sleep(skT(hold)); return;
+    await skSleep(hold); return;
   }
   if (P.locked) { // ENG-1: a passive did not fire because its holder is under Khóa Kỹ Năng: one line (toast + log) and a short shake of the lock on the holder; no banner, nothing is placed
     const hold = Math.min(ms, reduced ? 600 : 900);
     skHistAdd(P); TycoonAnim.plays++;
     try { skToast(P, c, hold); skLiveSay(P.toast); skSound(P); skShakeLock(P.actor, hold); } catch (e) { /* hình ảnh hỏng không được làm dừng ván */ }
     skCommit(st);
-    await sleep(skT(hold)); return;
+    await skSleep(hold); return;
   }
   TycoonAnim.plays++;
   const nSk = skEv ? skEv.steps.filter(x => x.k === 'skill').length : 1, pace = reduced ? 1 : nSk > 3 ? 1 : nSk === 3 ? Math.min(1.2, TycoonAnim.pace) : TycoonAnim.pace;
@@ -6871,7 +6879,7 @@ async function skPlayStep(st, tok, ms) {
   if (P.stamps && P.stamps.length) skStamps(P, nominal);
   if (P.money.length) at(P.fx === 'flow' ? .6 : .4, () => { for (const [seat, d] of P.money) { cardMoney(seat, d); if (isMine(seat) || d > 0) playCoin(d > 0, Math.abs(d) >= 300); } });
   at(.9, commit);
-  await sleep(skT(nominal));
+  await skSleep(nominal);
   if (tok === animTok) commit();
 }
 // dấu đỏ cạnh thẻ người trả: Miễn Trả Giá cũ = "VÔ HIỆU" trên từng thứ bị vô hiệu (vé thì ghi "giữ lại"); Sốt Đất = "+50% THUÊ", rồi "CÒN MỘT NỬA" trên vé / giảm giá chỉ còn nửa tác dụng
