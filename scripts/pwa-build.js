@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..');
 const GAMES = ['tycoon', 'tycoon-hex', 'tycoon2'];
+const DEV = /^bench|preview|\.test\./;
 const rd = d => fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)) : [];
 const walk = d => rd(d).flatMap(f => fs.statSync(path.join(root, d, f)).isDirectory() ? walk(d + '/' + f) : [d + '/' + f]);
 
@@ -15,7 +16,9 @@ function files() {
     for (const f of ['index.html', 'engine.js', 'icon.png', 'maps.js', 't2.js', 't2-ui.js'])
       if (fs.existsSync(path.join(root, g, f))) core.add(g + '/' + f);
   }
-  for (const d of ['tycoon-skills', 'tycoon-bots']) for (const f of rd(d)) if (f.endsWith('.js')) core.add(d + '/' + f);
+  // runtime scripts only: worker.js (the bot Web Worker) and sandbox.js (lazy-loaded by the skill sandbox) are not <script src> of a page but the games need them.
+  // Dev tools (tycoon-bots/bench*.js, balance tools, docs, tests, preview pages) are never precached nor stamped.
+  for (const d of ['tycoon-skills', 'tycoon-bots']) for (const f of rd(d)) if (/\.js$/.test(f) && !DEV.test(f)) core.add(d + '/' + f);
   // scripts the pages load that are not covered above
   for (const p of ['index.html', ...GAMES.map(g => g + '/index.html')]) {
     const html = fs.readFileSync(path.join(root, p), 'utf8'), dir = path.posix.dirname(p);
@@ -37,8 +40,8 @@ function stamp() {
   const sw = path.join(root, 'sw.js'), src = fs.readFileSync(sw, 'utf8');
   const re = /(\/\/ BEGIN GENERATED[^\n]*\n)[\s\S]*?(\/\/ END GENERATED)/;
   if (!re.test(src)) throw new Error('sw.js: GENERATED markers not found');
-  // precache paths are absolute: sw.js lives at the site root, which is the scope. Pages are listed as the folder URL and as .../index.html (the hub links use the latter)
-  const block = `const BUILD = '${build}';\nconst PRECACHE = [\n${precache.flatMap(f => /(^|\/)index\.html$/.test(f) ? [f.replace(/index\.html$/, ''), f] : [f]).map(f => `  '/${f}',`).join('\n')}\n];\n`;
+  // precache paths are relative to sw.js (which lives at the site root = scope), so a sub-path deploy keeps working. Pages are listed as the folder URL and as .../index.html (the hub links use the latter)
+  const block = `const BUILD = '${build}';\nconst PRECACHE = [\n${precache.flatMap(f => /(^|\/)index\.html$/.test(f) ? [f.replace(/index\.html$/, ''), f] : [f]).map(f => `  './${f}',`).join('\n')}\n];\n`;
   const next = src.replace(re, (_, a, b) => a + block + b);
   if (next !== src) fs.writeFileSync(sw, next);
   return { build, precache: precache.length };

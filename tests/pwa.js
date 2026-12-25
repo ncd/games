@@ -38,7 +38,10 @@ const png = b => b.length > 24 && b.toString('latin1', 1, 4) === 'PNG' ? [b.read
     ok(!!m, 'hub: page links a manifest');
     const mu = new URL(m[1], A + url), r = await get(mu.href), mf = JSON.parse(r.body.toString() || '{}');
     ok(r.status === 200 && /manifest\+json/.test(r.type), `hub: manifest fetches (${r.status} ${r.type})`);
-    ok(mf.name === 'Kho Game' && mf.short_name && mf.display === 'standalone' && mf.orientation === 'landscape' && mf.start_url === '/' && mf.scope === '/' && mf.id, 'hub: name Kho Game, standalone, landscape, start_url = scope = /');
+    ok(mf.name === 'Kho Game' && mf.short_name && mf.display === 'standalone' && mf.orientation === 'landscape' && new URL(mf.start_url, mu).pathname === '/' && new URL(mf.scope, mu).pathname === '/' && mf.id, 'hub: name Kho Game, standalone, landscape, start_url = scope = / (resolved)');
+    ok(['start_url', 'scope', 'id'].every(k => !/^(\/|[a-z]+:)/i.test(mf[k])), 'hub: start_url / scope / id are relative (a sub-path deploy keeps working; the server itself still needs / for /ws, /api, /ice.json)');
+    const void_ = (/--void:\s*(#[0-9a-f]{6})/i.exec(html) || [])[1];
+    ok(!!void_ && mf.background_color.toLowerCase() !== '' && /^#0[0-9a-f]/i.test(mf.theme_color) && mf.short_name.length <= 12, `hub: theme ${mf.theme_color} / background ${mf.background_color} are dark like the page (--void ${void_}), short_name fits a dock label`);
     ok(/^#[0-9a-f]{6}$/i.test(mf.theme_color) && /^#[0-9a-f]{6}$/i.test(mf.background_color) && mf.theme_color === (/theme-color" content="(#[0-9a-f]+)/i.exec(html) || [])[1], 'hub: theme / background colours, theme matches the page meta');
     const want = [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']];
     ok(want.every(([s, pu]) => mf.icons.some(i => i.sizes === s && i.purpose === pu && i.type === 'image/png')), 'hub: icons 192, 512 and maskable 512 declared');
@@ -53,7 +56,10 @@ const png = b => b.length > 24 && b.toString('latin1', 1, 4) === 'PNG' ? [b.read
   const sw = (await get(A + '/sw.js')).body.toString();
   const stamp = /const BUILD = '([0-9a-f]{12})'/.exec(sw);
   ok(!!stamp, `sw.js carries a build stamp (${stamp && stamp[1]})`);
-  const pre = [...sw.matchAll(/^  '(\/[^']*)',$/gm)].map(x => x[1]);
+  const pre = [...sw.matchAll(/^  '\.(\/[^']*)',$/gm)].map(x => x[1]);
+  ok(!/^  '\/[^']*',$/m.test(sw), 'sw.js: precache paths are relative to the worker (no absolute /path)');
+  ok(!pre.some(u => /bench|preview|\/test\/|\.md$|\/balance\/|\/docs\//.test(u)), 'sw.js: no dev / benchmark / test / docs file in the precache');
+  ok(pre.includes('/tycoon-bots/worker.js') && pre.includes('/tycoon-skills/sandbox.js'), 'sw.js: the bot worker and the lazy sandbox script are precached');
   ok(['/', '/tycoon/', '/tycoon/index.html', '/tycoon-hex/', '/tycoon2/', '/tycoon-skills/skills.js', '/ws-adapter.js', '/tycoon2/engine.js'].every(u => pre.includes(u)), `sw.js precaches the pages and shared scripts (${pre.length} files)`);
   ok(/never touched|NEVER/.test(sw) && !/WebSocket/.test(sw.replace(/\/\/.*$/gm, '')), 'sw.js has a bypass list and no WebSocket handling');
   const b = await chromium.launch({ channel: 'chrome', headless: true });

@@ -7,49 +7,48 @@
 // a hash of every file listed there, so each build changes this file and the browser installs it as a new version.
 'use strict';
 // BEGIN GENERATED (scripts/pwa-build.js) — do not edit
-const BUILD = '6cf764d05909';
+const BUILD = 'c08432a31a4c';
 const PRECACHE = [
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-512.png',
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/mobile.js',
-  '/pwa.js',
-  '/tycoon-bots/async.js',
-  '/tycoon-bots/bench-chrome.js',
-  '/tycoon-bots/bench.js',
-  '/tycoon-bots/board-model.js',
-  '/tycoon-bots/strategic.js',
-  '/tycoon-bots/worker.js',
-  '/tycoon-hex/engine.js',
-  '/tycoon-hex/icon.png',
-  '/tycoon-hex/',
-  '/tycoon-hex/index.html',
-  '/tycoon-skills/anim.js',
-  '/tycoon-skills/icons.js',
-  '/tycoon-skills/sandbox.js',
-  '/tycoon-skills/skills.js',
-  '/tycoon-skills/texts.js',
-  '/tycoon/engine.js',
-  '/tycoon/icon.png',
-  '/tycoon/',
-  '/tycoon/index.html',
-  '/tycoon2/engine.js',
-  '/tycoon2/icon.png',
-  '/tycoon2/',
-  '/tycoon2/index.html',
-  '/tycoon2/maps.js',
-  '/tycoon2/t2-ui.js',
-  '/tycoon2/t2.js',
-  '/ws-adapter.js',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './mobile.js',
+  './pwa.js',
+  './tycoon-bots/async.js',
+  './tycoon-bots/board-model.js',
+  './tycoon-bots/strategic.js',
+  './tycoon-bots/worker.js',
+  './tycoon-hex/engine.js',
+  './tycoon-hex/icon.png',
+  './tycoon-hex/',
+  './tycoon-hex/index.html',
+  './tycoon-skills/anim.js',
+  './tycoon-skills/icons.js',
+  './tycoon-skills/sandbox.js',
+  './tycoon-skills/skills.js',
+  './tycoon-skills/texts.js',
+  './tycoon/engine.js',
+  './tycoon/icon.png',
+  './tycoon/',
+  './tycoon/index.html',
+  './tycoon2/engine.js',
+  './tycoon2/icon.png',
+  './tycoon2/',
+  './tycoon2/index.html',
+  './tycoon2/maps.js',
+  './tycoon2/t2-ui.js',
+  './tycoon2/t2.js',
+  './ws-adapter.js',
 ];
 // END GENERATED
 const CACHE = 'ncd-games-' + BUILD;     // one cache per build: deleted on activate when the build changes
 const FONTS = 'ncd-fonts-v1';           // Google Fonts files survive builds
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-const NEVER = /^\/(api|ws|ice\.json)(\/|$)/;
+const BASE = new URL('./', self.location).pathname;   // '/' at the site root, '/sub/' when deployed under a sub-path
+const NEVER = new RegExp('^' + BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(api|ws|ice\\.json)(/|$)');
 
 // cache key = path only, so ?map=… / ?minscreen=… variants of a page share one entry
 const keyOf = url => { const u = new URL(url); return u.origin + u.pathname; };
