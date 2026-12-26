@@ -555,8 +555,8 @@ function pickOptsOf(G, s, kind) {
 // ── hằng và hàm dùng chung với giao diện ──
 // the weights of the 36 ordered pairs of a throw by power (the one copy of the formula: rollPair draws from it, rollTotalDist integrates it); null = plain random (power outside 0..1 or missing)
 // POWER_SD: spread (in dice points) of the bell around the aimed total; POWER_MIX: share of a plain 2d6 throw mixed into every aimed throw (0 = pure bell).
-// ENG-9 (docs/design/power.md): 2 (3.75 in ENG-9, 1.5 before; narrowed after players found max power too loose) is worth more to a skilled aimer than the +9 pp measured at 3.75, re-measure with balance/powerlift.js; to re-tune change these two numbers and run balance/powerlift.js
-const POWER_SD = 2, POWER_MIX = 0;
+// ENG-9 (docs/design/power.md): 1.75 (3.75 in ENG-9, 1.5 before; narrowed after players found max power too loose) is worth more to a skilled aimer than the +9 pp measured at 3.75, re-measure with balance/powerlift.js; to re-tune change these two numbers and run balance/powerlift.js
+const POWER_SD = 1.75, POWER_MIX = 0;
 function pairWeights(power) {
   if (typeof power !== 'number' || !(power >= 0 && power <= 1)) return null;
   const T = 2 + 10 * power, pairs = [];
