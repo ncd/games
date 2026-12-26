@@ -220,6 +220,55 @@ for (const game of Object.keys(rooms)) { // last: the extra rooms shift the seed
     const sq = r.G('a').seq; r.send('a', { t: 'roll', power: 'x' }); r.send('a', { t: 'roll', power: 7 }); ok(true, `${W} (V5c) an invalid power does not break the room (${sq})`);
   }
 }
+// ── room slots 6 / 8 / 10 and phone players (hex only; the square board keeps its seats) ──
+{
+  seedK = 0; seedNo = 0;
+  const W = '[slots]', h = mkRoom('tycoon-hex');
+  const sayIn = (rm, wc, t) => [...(rm.sent.get(wc) || [])].reverse().find(m => m.t === t), say = (wc, t) => sayIn(h, wc, t);
+  h.join('a', 'devA');
+  eq(h.G('a').slots, 6, `${W} default 6 slots`); eq(h.G('a').open, [0, 5, 2, 7, 3, 8], `${W} open seats follow joinOrder`);
+  for (const c of 'bcdef') h.join(c, 'dev' + c.toUpperCase());
+  ok(h.G('a').seats.filter(Boolean).length === 6, `${W} six seated`);
+  h.join('g', 'devG'); ok(say('g', 'full') && say('g', 'full').slots === 6 && !h.state('g'), `${W} the 7th person is refused in a 6 slot room ('full' with slots)`);
+  h.send('a', { t: 'cfg', slots: 7 }); h.send('a', { t: 'cfg', slots: 'x' }); eq(h.G('a').slots, 6, `${W} invalid slot counts ignored`);
+  h.send('b', { t: 'cfg', slots: 8 }); eq(h.G('a').slots, 6, `${W} a guest cannot change the slots`);
+  h.send('a', { t: 'cfg', slots: 8 }); eq(h.G('a').slots, 8, `${W} owner raises to 8`);
+  h.join('h', 'devH'); ok(h.state('h') && h.state('h').seat === 1, `${W} 7th person sits in the next joinOrder seat at 8 slots`);
+  h.join('i', 'devI'); h.join('j', 'devJ'); ok(say('j', 'full') && say('j', 'full').slots === 8, `${W} 9th person refused at 8 slots`);
+  h.send('a', { t: 'cfg', slots: 6 }); eq(h.G('a').slots, 8, `${W} lowering refused with more people than slots`);
+  const no = say('a', 'slotsNo'); ok(no && no.why === 'seated' && no.n === 6 && no.have === 8, `${W} owner told why: ${JSON.stringify(no)}`);
+  ok(h.G('a').seats.filter(Boolean).length === 8, `${W} nobody dropped`);
+  h.send('a', { t: 'cfg', slots: 10 }); eq(h.G('a').slots, 10, `${W} owner raises to 10`);
+  // a phone: refused at 8 / 10, fine at 6; an old client (no phone field) is a normal player
+  h.join('p', 'devP', { phone: true }); ok(say('p', 'phone6') && say('p', 'phone6').slots === 10 && !h.state('p'), `${W} phone refused at 10 slots (phone6)`);
+  const r = mkRoom('tycoon-hex');
+  r.join('a', 'devA'); r.join('p', 'devP', { phone: true, name: 'Dế' });
+  ok(r.state('p') && r.state('p').seat > 0 && r.G('a').seats[r.state('p').seat].phone === true, `${W} phone joins a 6 slot room, flagged on its seat`);
+  r.join('q', 'devQ', { phone: true }); r.join('x', 'devX', { phone: false });
+  ok(r.state('q') && r.state('x'), `${W} more phones / non-phones join at 6`);
+  r.send('a', { t: 'cfg', slots: 8 }); eq(r.G('a').slots, 6, `${W} raise refused while phones are seated`);
+  const np = sayIn(r, 'a', 'slotsNo'); ok(np && np.why === 'phone' && np.names.length === 2 && np.names.includes('Dế'), `${W} refusal lists the phone players: ${JSON.stringify(np)}`);
+  r.send('a', { t: 'kick', s: r.state('p').seat }); r.send('a', { t: 'kick', s: r.state('q').seat });
+  r.send('a', { t: 'cfg', slots: 8 }); eq(r.G('a').slots, 8, `${W} raise allowed once the phones are kicked`);
+  // reconnect of a seated player keeps the seat; a phone that was seated at 6 can reconnect even though nobody else could join
+  r.join('x2', 'devX'); ok(r.state('x2') && r.state('x2').seat === r.state('x').seat, `${W} reconnect keeps the seat`);
+  // lowering with people sitting on closing seats moves them (nobody lost)
+  const m = mkRoom('tycoon-hex'); m.join('a', 'devA', { cfg: { slots: 10 } }); eq(m.G('a').slots, 10, `${W} the creator picks the slots in cfg`);
+  for (const c of 'bcdefgh') m.join(c, 'dev' + c);
+  m.send('a', { t: 'kick', s: m.state('c').seat }); m.send('a', { t: 'kick', s: m.state('d').seat });
+  m.send('a', { t: 'cfg', slots: 6 }); eq(m.G('a').slots, 6, `${W} lowering ok when 6 people fit`);
+  ok(m.G('a').seats.filter(Boolean).length === 6 && m.G('a').seats.every((x, k) => !x || m.G('a').open.includes(k)), `${W} everyone sits on an open seat`);
+  // bots only fill open seats
+  for (const c of 'bcdefgh') m.send(c, { t: 'ready', v: true });
+  m.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
+  ok(m.G('a').phase === 'play' && m.G('a').seats.filter(Boolean).length === 6, `${W} game starts with the 6 open seats only`);
+  // old server field: a creator on a phone that asks for 8 stays at 6
+  const pc = mkRoom('tycoon-hex'); pc.join('a', 'devA', { phone: true, cfg: { slots: 8 } }); eq(pc.G('a').slots, 6, `${W} a phone creator cannot get 8 slots`);
+  // square board untouched
+  const sq = mkRoom('tycoon'); sq.join('a', 'devA'); sq.send('a', { t: 'cfg', slots: 8 });
+  ok(sq.G('a').slots === undefined && !sq.G('a').open, `${W} the square board has no slots`);
+  sq.join('p', 'devP', { phone: true }); ok(sq.state('p') && sq.state('p').seat > 0, `${W} a phone can join a square room`);
+}
 for (const k of Object.keys(rooms)) for (const w of ['play', 'dice']) ok(viable[w][k] >= MIN_VIABLE, `[${k}] the ${w} scenario ran on at least ${MIN_VIABLE} of ${SEEDS} seeds (ran on ${viable[w][k]})`);
 console.log('viable seeds', JSON.stringify(viable));
 console.log(bad ? `${bad} FAILED (${checks} checks)` : `ALL OK (${checks} checks)`);

@@ -138,12 +138,10 @@ const ISO = (dz = 0) => (R45 ? \`matrix(\${S2} \${S2 * KY()} \${-S2} \${S2 * KY(
   P.rep('title', '<title>Cờ Tỷ Phú Lục Giác</title>', `<title>${T.title}</title>`);
   P.rep('app title', 'content="Cờ Tỷ Phú Lục Giác"', `content="${T.title}"`, { soft: true });
   P.rep('board label', 'aria-label="Bàn cờ tỷ phú lục giác"', 'aria-label="Bàn cờ tỷ phú"', { soft: true });
-  P.rep('full room', "'Phòng này đã có 10 người chơi rồi.'", '`Phòng này đã có ${NS} người chơi rồi.`', { soft: true });
   P.rep('share', "title: 'Cờ Tỷ Phú Mở Rộng', text: 'Vào chơi cờ tỷ phú 10 người với mình nhé!'", `title: '${T.title}', text: \`Vào chơi cờ tỷ phú (bàn \${MAP.name}) với mình nhé!\``, { soft: true });
   // help text with numbers: <span data-t2="key"> filled by t2-ui.js from the current map (the rules now live in the root index.html)
   const span = (k, v) => `<span data-t2="${k}">${v}</span>`;
   P.rep('setup seats', 'Ai chơi? (2–10 bên)', `Ai chơi? (2–${span('ns', 10)} bên)`, { soft: true });
-  P.rep('lobby seats', '(tối đa 9 người, phòng 10 người)', `(tối đa ${span('ns1', 9)} người, phòng ${span('ns', 10)} người)`, { soft: true });
   // map picker (tycoon2 only)
   if (T.picker) {
   P.rep('setup map picker', '<h2>Ván mới</h2>', '<h2>Ván mới</h2>\n    <div class="label">Bàn cờ</div>\n    <div class="t2-maps" id="suMap"></div>');

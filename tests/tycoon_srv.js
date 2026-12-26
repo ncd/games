@@ -41,7 +41,7 @@ const up = () => new Promise(res => { const s = require('net').connect(+PORT, 'l
   B.send({ t: 'name', name: 'Bob' }); await sleep(80); ok(A.state().G.seats[B.state().seat].name === 'Bob', 'rename');
   A.send({ t: 'start', fill: true, len: 'short', cash: 'base' }); await sleep(150);
   st = A.state(); ok(st.G.phase === 'play' && st.ev && st.ev.type === 'start' && st.G.maxRound === TT.LENS[0].rounds, 'game started, short = 15 rounds');
-  ok(st.G.seats.filter(Boolean).length === TT.NS, 'bots fill the rest');
+  ok(st.G.seats.filter(Boolean).length === (st.G.slots || TT.NS), 'bots fill the open seats (hex: 6 slots by default)');
   ok(st.G.pl.every(p => p.cash >= TT.START_CASH && p.cash <= TT.START_CASH * (1 + TT.CHEF_BONUS) + 1), "cash=base (+chef bonus)");
   // play: whoever's turn it is (human) rolls; bots move on their own
   const humans = { [A.state().seat]: A, [B.state().seat]: B };
