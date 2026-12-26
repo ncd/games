@@ -40,7 +40,7 @@ const LAYOUT = `(() => {
 (async () => {
   for (let k = 0; k < 300; k++) { if (await new Promise(x => { const c = require('net').connect(+PORT, 'localhost'); c.on('connect', () => { c.destroy(); x(true); }); c.on('error', () => x(false)); })) break; await new Promise(y => setTimeout(y, 100)); }
   const b = await chromium.launch({ channel: 'chrome', headless: true });
-  for (const [w, h] of [[844, 390], [755, 360]]) for (const [tag, pg, n] of [['hex', '/tycoon-hex/', 6], ['hex', '/tycoon-hex/', 10], ['square', '/tycoon/', 4]]) {
+  for (const [w, h] of [[844, 390], [755, 360]]) for (const [tag, pg, n] of [['hex', '/tycoon-hex/', 6], ['square', '/tycoon/', 4]]) { // a phone seats at most 6 (hex 10 players is desktop / tablet only)
     const T = `${tag} ${n} players @${w}x${h}`, { ctx, p } = await start(b, pg, w, h, PHONE, n);
     ok(await p.evaluate(`!document.getElementById('minscreen').classList.contains('on')`), `${T}: no block overlay`);
     let L = await p.evaluate(LAYOUT);
@@ -123,7 +123,7 @@ const LAYOUT = `(() => {
   // safe area (notch, system bars): ?fakeinset=T,R,B,L simulates env(safe-area-inset-*); nothing may reach into the inset bands
   const BANDS = (sels, [t, r, bt, l]) => `(() => ${JSON.stringify(sels)}.flatMap(q => { const v = [...document.querySelectorAll(q)].filter(e => e.getClientRects().length); return v.length ? v.map(e => [q, e.getBoundingClientRect()]).filter(([, x]) => x.left < ${l} - .5 || x.top < ${t} - .5 || x.right > innerWidth - ${r} + .5 || x.bottom > innerHeight - ${bt} + .5).map(([n, x]) => n + ' ' + [x.left, x.top, x.right, x.bottom].map(Math.round)) : [q + ' missing']; }))()`;
   const FIXED = ['#players .pl', '#quick .qbtn', '.top > :not([hidden])', '#boardBox', '#toast', '#skHist', '#emoPop', '#skFx .sk-banner', '#skFx .sk-toast'];
-  for (const ins of [[0, 44, 0, 44], [24, 0, 16, 0], [0, 44, 21, 0]]) for (const [w, h, tag, pg, n] of [[844, 390, 'hex', '/tycoon-hex/', 6], [844, 390, 'square', '/tycoon/', 4], [755, 360, 'hex', '/tycoon-hex/', 10], [755, 360, 'square', '/tycoon/', 4], [1920, 1080, 'hex', '/tycoon-hex/', 10], [1920, 1080, 'square', '/tycoon/', 4]]) {
+  for (const ins of [[0, 44, 0, 44], [24, 0, 16, 0], [0, 44, 21, 0]]) for (const [w, h, tag, pg, n] of [[844, 390, 'hex', '/tycoon-hex/', 6], [844, 390, 'square', '/tycoon/', 4], [755, 360, 'hex', '/tycoon-hex/', 6], [755, 360, 'square', '/tycoon/', 4], [1920, 1080, 'hex', '/tycoon-hex/', 10], [1920, 1080, 'square', '/tycoon/', 4]]) {
     const ph = w < 1000, T = `insets ${ins} ${tag} ${n} players @${w}x${h}`, { ctx, p } = await start(b, `${pg}?fakeinset=${ins}`, w, h, ph ? PHONE : {}, n);
     await p.evaluate(`(() => { toast('Thông báo thử vùng an toàn'); skHistToggle(true); $('emoPop').hidden = true; $('bEmo').click(); skToast({ id: 'phongan', toast: 'Thông báo kỹ năng', kind: 'skill', fx: '' }, '#fff', 4000); void skPlayLoose({ k: 'skill', id: 'phongan', s: 0, on: ${n - 1}, outcome: 'use' }); })()`); await wait(p, 500);
     let bad = await p.evaluate(BANDS([...FIXED, ...(ph ? ['.pl-skcol .ski', '#tmZoom'] : [])], ins)); const L = await p.evaluate(LAYOUT);

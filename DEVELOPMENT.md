@@ -12,6 +12,10 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
 - Voice chat (amongus, tycoon games): WebRTC mesh, `ws-adapter.js` provides `peer.call()`; the
   server only relays signalling (`_t:'rtc'`). STUN only by default; set `ICE_SERVERS` (JSON array of
   RTCIceServer) to add TURN, served at `/ice.json`.
+- Tycoon hex rooms have 6 / 8 / 10 slots (`G.slots`, default 6; `G.open` = open seats in `joinOrder` order; the owner changes it with `{t:'cfg', slots}`).
+  `hello.phone: true` (sent when `PHONE`, screen short side < 600) is stored as `seats[s].phone`; a phone is refused with `{t:'phone6', slots}` in a room with more than 6 slots,
+  a slot raise is refused with `{t:'slotsNo', why:'phone', names}` while a phone is seated, a lowering with `{t:'slotsNo', why:'seated', n, have}`; `{t:'full', slots}`.
+  The square board has no `G.slots`. Offline on a phone the setup sheet opens at most 6 seats. Tests: `tests/tycoon_skills_room.js` (section `[slots]`).
 - Amongus: offline play still runs the old simulation in `index.html`, online play uses
   `amongus/engine.js`, so rules and bots exist twice.
 

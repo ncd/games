@@ -4,6 +4,10 @@
 // sang người khác khi họ thoát); chỉ chủ phòng được cài đặt, bắt đầu, mời ra, chơi lại.
 const LOBBY_GRACE = 15000; // phòng chờ: giữ ghế cho khách rớt mạng chừng này ms
 
+// Room slots (hex board only, NS 10): the owner picks how many seats are open (6 / 8 / 10, default 6), in the order of joinOrder; the others are closed.
+// A phone (hello.phone === true) may only sit in a 6 slot room; the slot count cannot be raised above 6 while a phone is seated.
+const SLOT_CHOICES = [6, 8, 10], PHONE_SLOTS = 6;
+
 const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 // maps (Tycoon 2): { key: { engine, joinOrder } } — the room starts on mapKey and the owner can switch board in the lobby
@@ -48,11 +52,12 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         ctl = T.createController({ onCommit: ev => broadcast(ev), setTimeout: ctx.setTimeout, clearTimeout: ctx.clearTimeout, canDrive: () => conns.size > 0,
           decide: (g, s, legal) => (g.botHard ? hard(g, s, legal) : null),
           plays: g => !!g.botHard }); // only Khó is a decided seat (as in the page): Thường keeps the built-in computer and its built-in skill rules
-        G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' }, maps ? { map: key } : {});
+        G = Object.assign(T.freshGame(Array(NS).fill(null), roundsOf('mid'), 'luck', {}), { phase: 'lobby' }, maps ? { map: key } : {}, NS >= SLOT_CHOICES[2] ? { slots: PHONE_SLOTS } : {});
         ctl.setG(G);
       }
       useMap(maps ? firstMap : null);
 
+      const openSeats = () => (G.slots ? joinOrder.slice(0, G.slots) : joinOrder); // seats that can be taken (closed seats stay empty)
       const online = dev => [...conns.values()].includes(dev);
       const seatOfDev = dev => G.seats.findIndex(x => x && x.cid === dev);
       const flags = () => ({ noEv: !!G.noEv, mortOn: !!G.mortOn, aucOn: !!G.aucOn, loanOn: !!G.loanOn, mode: G.teamMode ? 'team' : 'solo' });
@@ -64,7 +69,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         ownerDev = x ? x.cid : null;
       }
       const isOwner = dev => { fixOwner(); return !!dev && dev === ownerDev; };
-      const view = () => Object.assign({}, G, { deck: [], seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) });
+      const view = () => Object.assign({}, G, G.slots ? { open: openSeats() } : {}, { deck: [], seats: G.seats.map(x => x && Object.assign({}, x, { cid: undefined })) });
       function broadcast(ev) {
         fixOwner();
         const g = view();
@@ -94,7 +99,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
       function lobbyHold(s) {
         const dev = G.seats[s].cid;
         ctx.setTimeout(() => {
-          const x = G.seats[s];
+          const s = seatOfDev(dev), x = G.seats[s]; // by device: setSlots may have moved the seat meanwhile
           if (G.phase !== 'lobby' || !x || x.cid !== dev || x.online !== false || online(dev)) return;
           G.seats[s] = null; commitLobby();
         }, LOBBY_GRACE);
@@ -103,6 +108,25 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         if (!c || typeof c !== 'object') return;
         if (maps && typeof c.map === 'string') switchMap(c.map);
         for (const k of cfgKeys) if (typeof c[k] === 'boolean') G[k] = c[k];
+        if (c.slots !== undefined) setSlots(c.slots);
+      }
+      // owner changes the slot count (lobby only). Refused (the owner gets {t:'slotsNo', why}) when: a phone is seated and the new count is above 6 (why 'phone', names),
+      // or more people are seated than the new count (why 'seated', n, have). Never drops anybody. People sitting on a seat that closes are moved to free open seats
+      function setSlots(n) {
+        if (!G.slots || G.phase !== 'lobby' || !SLOT_CHOICES.includes(n) || n === G.slots) return;
+        const owner = [...conns].find(([, dev]) => dev === ownerDev), no = m => { if (owner) ctx.send(owner[0], Object.assign({ t: 'slotsNo' }, m)); };
+        const people = G.seats.filter(Boolean);
+        const phones = people.filter(x => x.phone).map(x => x.name);
+        if (n > PHONE_SLOTS && phones.length) return no({ why: 'phone', names: phones });
+        if (people.length > n) return no({ why: 'seated', n, have: people.length });
+        const open = joinOrder.slice(0, n);
+        for (let k = 0; k < NS; k++) {
+          if (!G.seats[k] || open.includes(k)) continue;
+          const to = open.find(j => !G.seats[j]);
+          G.seats[to] = G.seats[k]; G.seats[k] = null;
+          G.pl[to].char = G.seats[to].char; G.pl[k].char = null;
+        }
+        G.slots = n;
       }
       // đổi bàn trong phòng chờ: tạo lại phòng chờ với số ghế của bàn mới, giữ người chơi (chủ phòng ngồi đầu) và cài đặt.
       // Không đổi nếu số người trong phòng nhiều hơn số ghế của bàn mới. Mọi người tải lại trang sang bàn mới (G.map)
@@ -131,15 +155,19 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         for (const [ow, odev] of [...conns]) if (odev === dev && ow !== wc) dropConn(ow, 'dup');
         conns.set(wc, dev);
         let s = seatOfDev(dev), joined = null;
+        const phone = d.phone === true;
         // giữa ván mà mở link trong tab mới (cid khác): trùng tên với ghế đang mất kết nối thì nhận lại ghế đó
         if (s < 0 && G.phase !== 'lobby' && name) s = G.seats.findIndex(x => x && x.type === 'human' && x.remote && !x.online && cleanName(x.name).toLowerCase() === name.toLowerCase());
+        // a phone cannot take a NEW seat in a room with more than 6 slots (a seated player reconnecting is never refused)
+        if (s < 0 && phone && G.slots > PHONE_SLOTS) { conns.delete(wc); ctx.send(wc, { t: 'phone6', slots: G.slots }); ctx.setTimeout(() => ctx.kick(wc), 500); return; }
         if (s >= 0) {
           Object.assign(G.seats[s], { cid: dev, online: true }); delete G.seats[s].lostAt;
+          if (G.seats[s].remote) G.seats[s].phone = phone || undefined;
           if (name && G.phase === 'lobby') G.seats[s].name = name;
         } else if (G.phase === 'lobby') {
-          s = joinOrder.find(k => !G.seats[k]);
-          if (s === undefined) { conns.delete(wc); ctx.send(wc, { t: 'full' }); ctx.setTimeout(() => ctx.kick(wc), 500); return; }
-          G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: freeChar(cleanChar(d.char), s), color: null, ready: false };
+          s = openSeats().find(k => !G.seats[k]);
+          if (s === undefined) { conns.delete(wc); ctx.send(wc, { t: 'full', slots: G.slots || NS }); ctx.setTimeout(() => ctx.kick(wc), 500); return; }
+          G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: freeChar(cleanChar(d.char), s), color: null, ready: false, ...(phone ? { phone: true } : {}) };
           G.seats[s].color = freeColor(cleanColor(d.color), s);
           G.pl[s].char = G.seats[s].char;
         } else {
@@ -148,7 +176,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
           if (s === undefined) s = -1;
           if (s >= 0) {
             const bot = G.seats[s];
-            G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: G.pl[s].char, color: bot.color, ...(Number.isInteger(bot.team) ? { team: bot.team } : {}) };
+            G.seats[s] = { type: 'human', name: name || 'Người chơi ' + (s + 1), cid: dev, online: true, remote: true, char: G.pl[s].char, color: bot.color, ...(phone ? { phone: true } : {}), ...(Number.isInteger(bot.team) ? { team: bot.team } : {}) };
             joined = { s, bot: bot.name };
           }
         }
@@ -172,13 +200,15 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
         if (restart) {
           Object.assign(G, T.freshGame(botPicks(cleanPicks(G.seats)), roundsOf(len), cash, fresh), { seq: G.seq }, f);
         } else {
-          let seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
+          const open = openSeats();
+          let seats = G.seats.map((x, k) => x ? Object.assign({}, x) : d.fill && open.includes(k) ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
           if (G.teamMode) {
             // Team Mode: teams of 2 → 4 / 6 / 8 players; "fill with computers" only fills up to the next allowed size
             const people = G.seats.filter(Boolean).length, want = d.fill ? T.TEAM_SIZES.find(n => n >= people) : people;
             if (!T.TEAM_SIZES.includes(want)) return;
             let extra = want - people;
-            seats = G.seats.map(x => (x ? Object.assign({}, x) : extra-- > 0 ? { type: 'bot', name: null, char: null } : null));
+            if (want > open.length) return;
+            seats = G.seats.map((x, k) => (x ? Object.assign({}, x) : open.includes(k) && extra-- > 0 ? { type: 'bot', name: null, char: null } : null));
           }
           if (seats.filter(Boolean).length < 2) return;
           if (seats.some((x, k) => x && x.remote && k !== owner && (!x.ready || x.online === false))) return; // mọi khách phải bấm Sẵn sàng (và đang kết nối)

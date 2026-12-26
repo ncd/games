@@ -1046,7 +1046,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
   <div class="panel">
     <h2>Phòng chơi</h2>
     <div id="lbHostBox">
-      <p class="result-msg">Gửi mã phòng hoặc link cho bạn bè (tối đa 9 người, phòng 10 người). Bạn bè mở ⚙️ Cài đặt, bấm 🌐 Chơi online rồi nhập mã, hoặc mở link là vào phòng.</p>
+      <p class="result-msg">Gửi mã phòng hoặc link cho bạn bè (phòng <b id="lbSlotsTxt">10</b> chỗ). Bạn bè mở ⚙️ Cài đặt, bấm 🌐 Chơi online rồi nhập mã, hoặc mở link là vào phòng.</p>
       <button class="room-code" id="lbCode"><b id="lbCodeTxt"></b><small id="lbCodeTip">Mã phòng · bấm để copy</small></button>
       <input class="link" id="lbLink" readonly>
       <p class="note" id="lbNote" hidden>Bạn đang mở file trên máy nên link này chỉ dùng được trên máy này. Hãy gửi mã phòng cho bạn nhé.</p>
@@ -1062,6 +1062,9 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
     <div id="lbSkillBox" hidden><div class="label">Kỹ năng của bạn</div><div id="lbSkillPick"></div></div>
     <div id="lbColorBox"><div class="label">Màu của bạn</div><div class="colors" id="lbColor"></div></div>
     <div id="lbHostCtl">
+      <div class="label">Số chỗ</div>
+      <div class="seg" id="lbSlots"></div>
+      <p class="rule" id="lbSlotsHint"></p>
       <div class="label">Chế độ chơi</div>
       <div class="seg" id="lbTeam"></div>
       <p class="rule" id="lbTeamHint"></p>
@@ -1356,7 +1359,7 @@ function seatsFromSetup() {
   return seats;
 }
 function setupSeatsRaw() {
-  return setup.map((t, k) => t === 'you' ? { type: 'human', name: nameOf(0), me: true, char: store.get('typhu6.char', 'mc'), color: setupColors[0] }
+  return setup.map((t, k) => PHONE_MAX && k >= PHONE_MAX ? null : t === 'you' ? { type: 'human', name: nameOf(0), me: true, char: store.get('typhu6.char', 'mc'), color: setupColors[0] }
     : t === 'human' ? { type: 'human', name: nameOf(k), char: setupChars[k] || null, color: setupColors[k] }
     : t === 'bot' ? { type: 'bot', name: null, char: null } : null); // tên máy: assignColors đặt
 }
@@ -5297,7 +5300,7 @@ async function joinOnline(code, again = 0, create = false, tries = 0) {
       clearTimeout(n.timer);
       n.conn = c;
       if (create) history.replaceState(null, '', location.pathname + location.search + '#room=' + code);
-      c.send({ t: 'hello', cid: myCid, name: myName(), char: myChar(), color: myColor(), cfg: create ? lobbyCfg() : undefined });
+      c.send({ t: 'hello', cid: myCid, name: myName(), char: myChar(), color: myColor(), phone: PHONE ? true : undefined, cfg: create ? lobbyCfg() : undefined });
     });
     c.on('data', d => { if (net === n && n.conn === c) guestMsg(d); });
     const lost = () => {
@@ -5358,7 +5361,11 @@ function guestMsg(d) {
     if (rejoined && VC.wantMic) { VC.wantMic = false; voiceJoin(true); } // trước khi rớt đang mở mic → mở lại
     else if (fresh) voiceFlag();
   }
-  else if (d.t === 'full') { const c = net.code; net.dead = true; net.conn = null; netFail('Phòng đã đủ người', 'Phòng này đã có 10 người chơi rồi.', () => joinOnline(c)); }
+  else if (d.t === 'full') { const c = net.code; net.dead = true; net.conn = null; netFail('Phòng đã đủ người', `Phòng này đã có ${Number.isInteger(d.slots) ? d.slots : NS} người chơi rồi.`, () => joinOnline(c)); }
+  // a phone tried to join a room with 8 / 10 slots (the server decides, see SLOT_CHOICES in engines/_tycoon_room.js)
+  else if (d.t === 'phone6') { const c = net.code; net.dead = true; net.conn = null; netFail('Điện thoại không vào được', `Phòng này có ${Number.isInteger(d.slots) ? d.slots : 10} chỗ, điện thoại chỉ vào được phòng 6 chỗ. Hãy dùng máy tính hoặc máy tính bảng.`, () => joinOnline(c)); }
+  // the owner's slot change was refused (phone seated / too many people seated): say why, nobody is dropped
+  else if (d.t === 'slotsNo') { slotsMsg = slotsNoMsg(d); slotsSig = slotsSigNow(); toast(slotsMsg); syncLobby(); }
   else if (d.t === 'kicked') {
     net.dead = true; net.conn = null; VC.wantMic = false; voiceLeave();
     netSheet('🚪', 'Bạn đã bị mời ra', 'Chủ phòng đã mời bạn ra khỏi phòng.', [[{ label: 'Chơi với máy', go: true, fn: () => leaveOnline() }]]);
@@ -5391,6 +5398,18 @@ function renderCharModeSeg(box) {
     renderCharModeSeg(box);
   }));
   segHint(box, (CHAR_MODES.find(M => M.key === cur) || CHAR_MODES[0]).hint);
+}
+// room slots (hex board): 6 / 8 / 10 seats, a phone host only has 6. The server decides; a refusal comes back as {t:'slotsNo'} (see guestMsg)
+const SLOT_CHOICES = [6, 8, 10], PHONE_MAX = PHONE && NS > 6 ? 6 : 0; // PHONE_MAX: seats a phone can open in the offline setup (0 = no limit)
+let slotsMsg = '', slotsSig = ''; // last refusal, shown under the selector until the slot count, the seated people / phones or the room change
+const slotsSigNow = () => (net.code || '') + '|' + (G ? G.slots + '|' + G.seats.map(x => (x ? (x.phone ? 'p' : 'h') : '-')).join('') : '');
+const slotsNoMsg = d => d.why === 'phone' ? `Có người đang chơi bằng điện thoại: ${(Array.isArray(d.names) ? d.names : []).join(', ')}. Hãy kick họ ra để tăng số chỗ.`
+  : `Đang có ${d.have} người trong phòng, nhiều hơn ${d.n} chỗ. Hãy kick bớt người ra rồi giảm số chỗ.`;
+function renderSlotsSeg(box) {
+  box.innerHTML = '';
+  const cur = G && G.slots ? G.slots : 6;
+  for (const n of PHONE ? [6] : SLOT_CHOICES) box.appendChild(btn(n + ' chỗ', cur === n ? 'on' : '', () => { if (net.on && net.owner && G && G.phase === 'lobby' && n !== cur) netSend({ t: 'cfg', slots: n }); }));
+  segHint(box, slotsMsg || (PHONE ? 'Điện thoại chỉ tạo được phòng 6 chỗ.' : cur > 6 ? `Phòng ${cur} chỗ: điện thoại không vào được.` : 'Phòng 6 chỗ: ai cũng vào được, kể cả điện thoại. Muốn 8 hoặc 10 chỗ thì chọn ở đây.'));
 }
 function renderBotSeg(box) {
   box.innerHTML = '';
@@ -5470,6 +5489,7 @@ function openLobby() {
 function syncLobby(force) {
   if (!net.on || !G) return;
   const sheet = $('lobbySheet');
+  const openSet = G.open ? new Set(G.open) : null, isOpen = k => !openSet || openSet.has(k); // closed seats (hex room with < 10 slots) are not shown
   if (force || (G.phase === 'lobby' && $('netSheet').hidden)) sheet.hidden = false;
   if (sheet.hidden) return;
   $('lbHostBox').hidden = !net.owner; $('lbHostCtl').hidden = !net.owner; $('lbGuestCtl').hidden = net.owner || G.phase !== 'lobby';
@@ -5481,12 +5501,17 @@ function syncLobby(force) {
   const fillPrev = net.owner ? fill : true;
   const people = G.seats.filter(Boolean).length, teamWant = G.teamMode && G.phase === 'lobby' ? (fillPrev ? TEAM_SIZES.find(n => n >= people) : people) : 0;
   let botLeft = G.phase === 'lobby' && fillPrev ? (G.teamMode ? Math.max(0, (teamWant || 0) - people) : NS) : 0;
-  const preview = G.seats.map(x => (x ? Object.assign({}, x) : botLeft-- > 0 ? { type: 'bot' } : null));
+  const preview = G.seats.map((x, k) => (x ? Object.assign({}, x) : isOpen(k) && botLeft-- > 0 ? { type: 'bot' } : null));
   const teamOk = !G.teamMode || G.phase !== 'lobby' || TEAM_SIZES.includes(preview.filter(Boolean).length);
   if (G.teamMode && G.phase === 'lobby' && teamOk) assignTeams(preview);
   const nTeams = Math.floor(preview.filter(Boolean).length / 2);
+  $('lbSlotsTxt').textContent = G.slots || NS;
+  const slotsOn = !!G.slots && net.owner && G.phase === 'lobby';
+  $('lbSlots').hidden = $('lbSlots').previousElementSibling.hidden = $('lbSlotsHint').hidden = !slotsOn;
+  if (slotsOn) { if (slotsSig !== slotsSigNow()) slotsMsg = ''; slotsSig = slotsSigNow(); renderSlotsSeg($('lbSlots')); }
   for (let k = 0; k < NS; k++) {
     const x = G.seats[k], row = document.createElement('div');
+    if (!x && !isOpen(k)) continue;
     row.className = 'seat'; row.style.setProperty('--c', x ? col(k).main : '#c5cdd8');
     row.innerHTML = `<span class="chip"></span><span class="nm"></span>`;
     const nm = row.querySelector('.nm');
@@ -5584,7 +5609,7 @@ $('lbCopy').onclick = async () => {
   b.textContent = '✓ Đã copy'; setTimeout(() => { b.textContent = 'Copy link'; }, 1600);
 };
 $('lbLink').onclick = () => $('lbLink').select();
-$('lbShare').onclick = () => navigator.share({ title: 'Cờ Tỷ Phú Mở Rộng', text: 'Vào chơi cờ tỷ phú 10 người với mình nhé!', url: inviteUrl() }).catch(() => {});
+$('lbShare').onclick = () => navigator.share({ title: 'Cờ Tỷ Phú Mở Rộng', text: `Vào chơi cờ tỷ phú ${(G && G.slots) || NS} người với mình nhé!`, url: inviteUrl() }).catch(() => {});
 $('lbFill').onchange = () => syncLobby();
 $('lbStart').onclick = hostStart;
 $('lbCancel').onclick = () => { if (G && G.phase === 'lobby') leaveOnline(); else $('lobbySheet').hidden = true; };
@@ -5777,6 +5802,7 @@ function colorPicker(box, cur, taken, onPick) {
 function renderSetup() {
   const box = $('setupSeats');
   box.innerHTML = '';
+  if (PHONE_MAX) for (let k = PHONE_MAX; k < NS; k++) setup[k] = 'off'; // a phone seats at most 6: a saved setup with more has the extra seats switched off
   // xem trước màu từng ghế (máy lấy màu còn trống)
   const preview = seatsFromSetup();
   assignColors(preview);
@@ -5791,7 +5817,7 @@ function renderSetup() {
     if (k === 0) row.appendChild(nameInput(0, 'Tên của bạn'));
     else {
       const seg = document.createElement('div'); seg.className = 'seg';
-      for (const [v, label] of SEAT_OPTS) seg.appendChild(btn(label, t === v ? 'on' : '', () => { setup[k] = v; renderSetup(); }));
+      for (const [v, label] of SEAT_OPTS) { const b = btn(label, t === v ? 'on' : '', () => { setup[k] = v; renderSetup(); }); if (PHONE_MAX && k >= PHONE_MAX) b.disabled = true; seg.appendChild(b); }
       row.appendChild(seg);
       if (SK_ON && skillsMode === 'on' && t === 'bot') row.appendChild(skTag('bot'));
     }
@@ -5804,6 +5830,7 @@ function renderSetup() {
       if (swap >= 0) setupTeams[swap] = cur;
       store.set('typhu6.teams', setupTeams); renderSetup();
     }));
+    if (PHONE_MAX && k === PHONE_MAX) { const nt = document.createElement('p'); nt.className = 'rule'; nt.textContent = 'Điện thoại chỉ chơi tối đa 6 người'; box.appendChild(nt); }
     box.appendChild(row);
     if (k === 0 || t === 'human') {
       const sub = document.createElement('div'); sub.className = 'seat sub';
