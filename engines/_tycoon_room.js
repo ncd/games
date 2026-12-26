@@ -99,7 +99,7 @@ module.exports = function makeRoom({ prefix, engine, joinOrder: order, maps = nu
       function lobbyHold(s) {
         const dev = G.seats[s].cid;
         ctx.setTimeout(() => {
-          const x = G.seats[s];
+          const s = seatOfDev(dev), x = G.seats[s]; // by device: setSlots may have moved the seat meanwhile
           if (G.phase !== 'lobby' || !x || x.cid !== dev || x.online !== false || online(dev)) return;
           G.seats[s] = null; commitLobby();
         }, LOBBY_GRACE);

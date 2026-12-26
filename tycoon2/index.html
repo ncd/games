@@ -5379,7 +5379,7 @@ function guestMsg(d) {
   // a phone tried to join a room with 8 / 10 slots (the server decides, see SLOT_CHOICES in engines/_tycoon_room.js)
   else if (d.t === 'phone6') { const c = net.code; net.dead = true; net.conn = null; netFail('Điện thoại không vào được', `Phòng này có ${Number.isInteger(d.slots) ? d.slots : 10} chỗ, điện thoại chỉ vào được phòng 6 chỗ. Hãy dùng máy tính hoặc máy tính bảng.`, () => joinOnline(c)); }
   // the owner's slot change was refused (phone seated / too many people seated): say why, nobody is dropped
-  else if (d.t === 'slotsNo') { slotsMsg = slotsNoMsg(d); toast(slotsMsg); syncLobby(); }
+  else if (d.t === 'slotsNo') { slotsMsg = slotsNoMsg(d); slotsSig = slotsSigNow(); toast(slotsMsg); syncLobby(); }
   else if (d.t === 'kicked') {
     net.dead = true; net.conn = null; VC.wantMic = false; voiceLeave();
     netSheet('🚪', 'Bạn đã bị mời ra', 'Chủ phòng đã mời bạn ra khỏi phòng.', [[{ label: 'Chơi với máy', go: true, fn: () => leaveOnline() }]]);
@@ -5415,7 +5415,8 @@ function renderCharModeSeg(box) {
 }
 // room slots (hex board): 6 / 8 / 10 seats, a phone host only has 6. The server decides; a refusal comes back as {t:'slotsNo'} (see guestMsg)
 const SLOT_CHOICES = [6, 8, 10], PHONE_MAX = PHONE && NS > 6 ? 6 : 0; // PHONE_MAX: seats a phone can open in the offline setup (0 = no limit)
-let slotsMsg = '', slotsShown = 0; // last refusal, shown under the selector until the slot count changes
+let slotsMsg = '', slotsSig = ''; // last refusal, shown under the selector until the slot count, the seated people / phones or the room change
+const slotsSigNow = () => (net.code || '') + '|' + (G ? G.slots + '|' + G.seats.map(x => (x ? (x.phone ? 'p' : 'h') : '-')).join('') : '');
 const slotsNoMsg = d => d.why === 'phone' ? `Có người đang chơi bằng điện thoại: ${(Array.isArray(d.names) ? d.names : []).join(', ')}. Hãy kick họ ra để tăng số chỗ.`
   : `Đang có ${d.have} người trong phòng, nhiều hơn ${d.n} chỗ. Hãy kick bớt người ra rồi giảm số chỗ.`;
 function renderSlotsSeg(box) {
@@ -5521,7 +5522,7 @@ function syncLobby(force) {
   $('lbSlotsTxt').textContent = G.slots || NS;
   const slotsOn = !!G.slots && net.owner && G.phase === 'lobby';
   $('lbSlots').hidden = $('lbSlots').previousElementSibling.hidden = $('lbSlotsHint').hidden = !slotsOn;
-  if (slotsOn) { if (slotsShown !== G.slots) slotsMsg = ''; slotsShown = G.slots; renderSlotsSeg($('lbSlots')); }
+  if (slotsOn) { if (slotsSig !== slotsSigNow()) slotsMsg = ''; slotsSig = slotsSigNow(); renderSlotsSeg($('lbSlots')); }
   for (let k = 0; k < NS; k++) {
     const x = G.seats[k], row = document.createElement('div');
     if (!x && !isOpen(k)) continue;

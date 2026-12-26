@@ -224,6 +224,7 @@ for (const game of Object.keys(rooms)) { // last: the extra rooms shift the seed
 {
   seedK = 0; seedNo = 0;
   const W = '[slots]', h = mkRoom('tycoon-hex');
+  const say2 = (rm, wc, t) => [...(rm.sent.get(wc) || [])].some(m => m.t === t);
   const sayIn = (rm, wc, t) => [...(rm.sent.get(wc) || [])].reverse().find(m => m.t === t), say = (wc, t) => sayIn(h, wc, t);
   h.join('a', 'devA');
   eq(h.G('a').slots, 6, `${W} default 6 slots`); eq(h.G('a').open, [0, 5, 2, 7, 3, 8], `${W} open seats follow joinOrder`);
@@ -262,6 +263,26 @@ for (const game of Object.keys(rooms)) { // last: the extra rooms shift the seed
   for (const c of 'bcdefgh') m.send(c, { t: 'ready', v: true });
   m.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
   ok(m.G('a').phase === 'play' && m.G('a').seats.filter(Boolean).length === 6, `${W} game starts with the 6 open seats only`);
+  // a guest that dropped (offline, seat held for the grace time) and is moved by a lowering still gets its seat freed when the grace runs out
+  const gh = mkRoom('tycoon-hex'); gh.join('a', 'devA'); gh.send('a', { t: 'cfg', slots: 8 });
+  for (const c of 'bcdefgh') gh.join(c, 'dev' + c);
+  const gSeat = gh.state('g').seat; ok(gSeat === 1, `${W} guest g sits on seat 1 (got ${gSeat})`);
+  gh.room.onLeave('g'); gh.send('h', { t: 'bye' }); gh.send('b', { t: 'bye' });
+  gh.send('a', { t: 'cfg', slots: 6 }); eq(gh.G('a').slots, 6, `${W} lowering ok with an offline guest`);
+  const moved = gh.G('a').seats.findIndex(x => x && x.cid === undefined && x.online === false); ok(moved >= 0 && gh.G('a').open.includes(moved), `${W} the offline guest was moved to an open seat (${moved})`);
+  ok(gh.run(() => gh.G('a').seats.every(x => !x || x.online !== false)), `${W} the moved offline guest's seat is freed after the grace time`);
+  // reconnect of a seated PHONE player is never refused: in the lobby and in play
+  const pr = mkRoom('tycoon-hex'); pr.join('a', 'devA'); pr.join('p', 'devP', { phone: true }); const pSeat = pr.state('p').seat;
+  pr.room.onLeave('p'); pr.join('p2', 'devP', { phone: true }); ok(pr.state('p2') && pr.state('p2').seat === pSeat && !say2(pr, 'p2', 'phone6'), `${W} phone reconnects to its seat in the lobby`);
+  pr.send('p2', { t: 'ready', v: true }); pr.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' }); eq(pr.G('a').phase, 'play', `${W} game started`);
+  pr.room.onLeave('p2'); pr.join('p3', 'devP', { phone: true }); ok(pr.state('p3') && pr.state('p3').seat === pSeat && !say2(pr, 'p3', 'phone6'), `${W} phone reconnects to its seat in play`);
+  // team mode at 6 slots: fill stays on open seats (3 people -> 4, 5 people -> 6)
+  for (const [n, want] of [[3, 4], [5, 6]]) {
+    const tr = mkRoom('tycoon-hex'); tr.join('a', 'devA', { cfg: { teamMode: true } });
+    for (let i = 1; i < n; i++) { tr.join('t' + i, 'devT' + i); tr.send('t' + i, { t: 'ready', v: true }); }
+    tr.send('a', { t: 'start', fill: true, len: 'short', cash: 'base' });
+    const g = tr.G('a'); ok(g.phase === 'play' && g.seats.filter(Boolean).length === want && g.seats.every((x, k) => !x || g.open.includes(k)), `${W} team start with ${n} people fills to ${want} on open seats`);
+  }
   // old server field: a creator on a phone that asks for 8 stays at 6
   const pc = mkRoom('tycoon-hex'); pc.join('a', 'devA', { phone: true, cfg: { slots: 8 } }); eq(pc.G('a').slots, 6, `${W} a phone creator cannot get 8 slots`);
   // square board untouched
