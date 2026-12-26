@@ -1,6 +1,6 @@
 // Browser check of the "screen too small" block (owner decision 2026-12-24: physical screen Full HD 1920x1080 or larger; ?fakescreen=WxH simulates it)
 // A phone (short side of the real screen < 600 CSS px) in landscape is let through, in portrait it is asked to turn (D21, 2026-12-25).
-// Also of the softer "browser window too small" block (viewport short side < 720 or long side < 1024 CSS px).
+// Also of the softer "browser window too small" block (viewport short side < 640 or long side < 1000 CSS px).
 //   PLAYWRIGHT_CORE=/path/to/playwright-core node tests/ui_minscreen.js [PORT] [OUT_DIR]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { spawn } = require('child_process'), path = require('path');
@@ -34,7 +34,7 @@ const ROT = /Vui lòng xoay ngang màn hình \(chỉ hỗ trợ chế độ ngan
     // real (not faked) small screens that are not phones (short side 600 or more)
     for (const [w, h] of [[960, 600], [1024, 768], [1280, 720], [1366, 768]]) { const [ctx, p] = await open(pg, w, h), s = await state(p); ok(s.shown && s.mode === 'screen' && s.cover, `${pg} real screen ${w}x${h}: screen block`); await ctx.close(); }
     // supported screen, tiny browser window: the soft window message
-    for (const [w, h] of [[900, 600], [1000, 700], [1000, 800], [800, 700]]) {
+    for (const [w, h] of [[900, 600], [990, 800], [1100, 630], [800, 700]]) {
       const [ctx, p] = await open(pg, w, h, 'fakescreen=1920x1080'), s = await state(p);
       ok(s.shown && s.mode === 'window' && s.cover && s.onTop && WIN.test(s.txt) && s.txt.includes(`${w} × ${h}`), `${pg} full HD, window ${w}x${h}: window block`);
       await ctx.close();
@@ -76,6 +76,8 @@ const ROT = /Vui lòng xoay ngang màn hình \(chỉ hỗ trợ chế độ ngan
     s = await state(p); ok(s.shown && s.mode === 'window' && s.cover, `${pg}: big -> 900x600 shows the window block again`);
     await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(500);
     s = await state(p); ok(!s.shown && !p.errs.length, `${pg}: 1024x768 hides it${p.errs.length ? ' ERR ' + p.errs.join('|') : ''}`);
+    await p.setViewportSize({ width: 1080, height: 684 }); await p.waitForTimeout(500);
+    s = await state(p); ok(!s.shown && !p.errs.length, `${pg}: iPad browser viewport 1080x684 hides it`);
     await ctx.close();
   }
   // ?minscreen=0 disables both blocks (also with a fake screen)

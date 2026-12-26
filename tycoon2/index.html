@@ -205,9 +205,9 @@ a.set-btn { text-decoration: none; }
   background: radial-gradient(ellipse at 50% 30%, #9cecff 0%, #3cc3ec 45%, #1c8fc4 100%); color: #fff;
   font: 900 calc(var(--s) * .42) 'Baloo 2', system-ui, sans-serif; text-shadow: 0 2px 0 #11618a, 0 0 2px #11618a;
   box-shadow: inset 0 3px 4px rgba(255,255,255,.55), 0 0 0 calc(var(--s) * .1) #b9732d, 0 calc(var(--s) * .14) 0 calc(var(--s) * .1) #7a4518, 0 calc(var(--s) * .25) 12px rgba(0,0,0,.45);
-  transition: transform .1s, filter .2s; }
+  -webkit-appearance: none; appearance: none; outline: 0; transition: transform .1s, opacity .2s; }
 .par-btn:not(:disabled):active { transform: translateY(2px); }
-.par-btn:disabled { filter: grayscale(.8) brightness(.75); }
+.par-btn:disabled { opacity: .45; }
 .par-cnt { position: relative; margin-bottom: calc(var(--s) * .3); padding: 1px 8px; border-radius: 6px; background: #3b4552; color: #fff; font: 800 calc(var(--s) * .32) 'Baloo 2', system-ui, sans-serif; line-height: 1.35; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
 .par-cnt::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: #3b4552; border-bottom: 0; }
 .dice-stage.hide { opacity: 0; pointer-events: none; }
@@ -660,6 +660,25 @@ a.set-btn { text-decoration: none; }
 }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
 .panel h2 { font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+.bk-panel { text-align: center; max-width: 380px; }
+.bk-skull { font-size: 44px; line-height: 1; margin-bottom: 4px; }
+.bk-panel h2 { margin-bottom: 6px; color: #c0392b; }
+.bk-msg { font-weight: 700; margin-bottom: 10px; }
+.bk-rows { background: #f4f6fa; border-radius: 14px; padding: 6px 12px; text-align: left; }
+.bk-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px; border-bottom: 1px dashed #d5dce6; }
+.bk-row:last-child { border-bottom: 0; }
+.bk-row b { font-weight: 800; }
+.bk-row.debt b { color: #c0392b; }
+.bk-row.ok, .bk-row.bad { font-weight: 800; border-top: 2px solid #c9d3de; margin-top: 2px; }
+.bk-row.ok b { color: #2e9d4f; } .bk-row.bad b { color: #c0392b; }
+.bk-warn { margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.bk-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.bk-btns button { border-radius: 999px; padding: 11px 14px; font-weight: 800; font-size: 16px; border: 2px solid transparent; }
+.bk-back { background: linear-gradient(180deg, #4fc46f, #2e9d4f); color: #fff; border-color: #a8f0bb !important; }
+.bk-yes { background: #fdecea; color: #c0392b; border-color: #f2b8b2 !important; }
+#bkConfirm { z-index: 22; }
+.bk-btns button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+@media (max-height: 560px) { .bk-panel { max-width: 560px; padding: 10px 16px 12px; } .bk-skull { display: none; } .bk-panel h2 { font-size: 20px; margin-bottom: 2px; } .bk-msg { margin-bottom: 6px; font-size: 14px; } .bk-row { padding: 2px 0; font-size: 13px; } .bk-warn { margin-top: 6px; font-size: 12px; } .bk-btns { flex-direction: row; margin-top: 8px; } .bk-btns button { flex: 1; padding: 8px 10px; font-size: 14px; } }
 .panel .label { font-size: 14px; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
 .seg { display: flex; background: #eef2f7; border-radius: 12px; padding: 3px; gap: 3px; flex: 1; }
 .seg button { flex: 1; border-radius: 9px; padding: 5px 2px; font-weight: 700; font-size: 14px; color: var(--muted); }
@@ -971,6 +990,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
         <button class="set-btn" id="bMute" aria-label="Âm thanh" aria-pressed="true">🔊 Âm thanh</button>
         <button class="set-btn" id="bMusic" aria-label="Nhạc nền" aria-pressed="false">🎵 Nhạc nền</button>
       </div>
+      <button class="set-btn" id="bExit" type="button">🚪 Thoát game</button>
       <a class="set-btn" id="bRules" href="../#luat" target="_blank" rel="noopener">📖 Luật</a>
       <button class="set-btn" id="bSandbox" type="button">🧪 Thử kỹ năng (sandbox)</button>
     </div>
@@ -4487,18 +4507,24 @@ function renderActions() {
 }
 // Q7: hộp xác nhận phá sản. Còn đủ khả năng trả (tiền mặt + giá bán đất theo tỉ lệ đang áp dụng + hạn mức vay) thì cảnh báo kèm hai con số, mặc định là quay lại.
 function confirmBankrupt(t) {
-  const D = G.debt, P = G.pl[t], cashV = P.cash, liq = liquid(G, t), loanRoom = canBorrow(G, t) ? LOAN_PKGS[LOAN_PKGS.length - 1] : 0, can = D && liq + loanRoom >= D.amt;
+  const D = G.debt, P = G.pl[t], cashV = P.cash, liq = liquid(G, t), loanRoom = canBorrow(G, t) ? LOAN_PKGS[LOAN_PKGS.length - 1] : 0, mortRoom = CITIES.reduce((n, i) => n + Math.max(0, Math.max(canMortgage(G, t, i) ? mortAmt(G, i) : 0, canAuction(G, t, i) ? aucFloor(G, i) : 0) - sellValue(G, i)), 0), // a landmark is sold, mortgaged or auctioned (one of them): only the gain over its sell price is extra
+     mortWhat = [CITIES.some(i => canMortgage(G, t, i)) && 'thế chấp', CITIES.some(i => canAuction(G, t, i)) && 'đấu giá'].filter(Boolean).join(' / '), can = D && liq + loanRoom + mortRoom >= D.amt;
   let ov = $('bkConfirm');
   if (!ov) {
     ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'bkConfirm'; ov.hidden = true;
-    ov.innerHTML = '<div class="panel" role="alertdialog" aria-modal="true" tabindex="-1"><h2>☠️ Phá sản?</h2><p class="bk-msg"></p><div class="btns"><button class="primary" id="bkBack"></button><button class="danger" id="bkYes"></button></div></div>';
+    ov.innerHTML = '<div class="panel bk-panel" role="alertdialog" aria-modal="true" tabindex="-1"><div class="bk-skull" aria-hidden="true">☠️</div><h2>Phá sản?</h2><p class="bk-msg"></p><div class="bk-rows"></div><p class="bk-warn">Phá sản sẽ mất toàn bộ tài sản và bị loại khỏi ván.</p><div class="bk-btns"><button class="bk-back" id="bkBack"></button><button class="bk-yes" id="bkYes"></button></div></div>';
     document.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.hidden = true; };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) { e.preventDefault(); e.stopImmediatePropagation(); ov.hidden = true; } }, true);
   }
-  ov.querySelector('.bk-msg').textContent = can
-    ? `Bạn vẫn đủ khả năng trả khoản nợ ${fmt(D.amt)}: tiền mặt ${fmt(cashV)}, bán đất được ${fmt(liq - cashV)}${loanRoom ? `, còn vay được tới ${fmt(loanRoom)}` : ''} (tổng ${fmt(liq + loanRoom)}). Phá sản sẽ mất toàn bộ tài sản và bị loại khỏi ván.`
-    : `Không đủ tiền trả khoản nợ ${fmt(D ? D.amt : 0)} (tiền mặt + bán đất = ${fmt(liq)}). Phá sản sẽ mất toàn bộ tài sản và bị loại khỏi ván.`;
+  const rows = [['Khoản nợ', fmt(D ? D.amt : 0), 'debt'], ['Tiền mặt', fmt(cashV)], ['Bán đất được', fmt(liq - cashV)]];
+  if (loanRoom) rows.push(['Vay thêm được', fmt(loanRoom)]);
+  if (mortRoom) rows.push([cap(mortWhat) + ' thay vì bán', '+' + fmt(mortRoom)]);
+  rows.push(['Tổng khả năng trả', fmt(liq + loanRoom + mortRoom), can ? 'ok' : 'bad']);
+  ov.querySelector('.bk-msg').textContent = can ? `Bạn vẫn đủ khả năng trả khoản nợ ${fmt(D.amt)}.` : `Không đủ tiền trả khoản nợ ${fmt(D ? D.amt : 0)}.`;
+  const rb = ov.querySelector('.bk-rows'); rb.textContent = '';
+  for (const [k, v, c] of rows) { const r = document.createElement('div'); r.className = 'bk-row' + (c ? ' ' + c : ''); const a = document.createElement('span'), b2 = document.createElement('b'); a.textContent = k; b2.textContent = v; r.append(a, b2); rb.appendChild(r); }
+  ov.querySelector('.bk-warn').hidden = false;
   const back = ov.querySelector('#bkBack'), yes = ov.querySelector('#bkYes');
   back.textContent = can ? 'Quay lại (trả nợ)' : 'Quay lại'; yes.textContent = can ? 'Vẫn phá sản' : 'Phá sản';
   back.onclick = () => { ov.hidden = true; }; yes.onclick = () => { ov.hidden = true; act('bankrupt'); };
@@ -6990,6 +7016,15 @@ $('bLeave').onclick = () => leaveOnline();
 $('bSettings').onclick = () => { $('settingsSheet').hidden = false; playTap(); $('settingsSheet').querySelector('.panel').focus({ preventScroll: true }); };
 function closeSettings(back) { $('settingsSheet').hidden = true; if (back) $('bSettings').focus({ preventScroll: true }); }
 $('bSettingsOk').onclick = () => closeSettings(true);
+// Thoát game: back to the games hub; mid-game it asks once more (tap again within 2.5 s); online it leaves the room first
+let exitArmed = 0;
+$('bExit').onclick = () => {
+  const midGame = G && G.phase === 'play';
+  if (midGame && !exitArmed) { $('bExit').textContent = '🚪 Bấm lần nữa để thoát'; exitArmed = setTimeout(() => { exitArmed = 0; $('bExit').textContent = '🚪 Thoát game'; }, 2500); return; }
+  clearTimeout(exitArmed); exitArmed = 0;
+  if (net.on) { try { closeNet(); } catch (e) {} }
+  location.href = '../';
+};
 // Skill sandbox (tycoon-skills/sandbox.js): offline test bench for the 25 skills; the script is loaded only from here or from ?sandbox=1
 let sandboxLoading = null;
 function sandboxOpen(skill) {
@@ -7124,7 +7159,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => $('board').classList.rem
 <script>
 (function () {
   'use strict';
-  var MIN_SHORT = 720, MIN_LONG = 1024; // viewport (CSS px) of a supported screen
+  var MIN_SHORT = 640, MIN_LONG = 1000; // viewport (CSS px) of a supported screen
   var phone = document.documentElement.classList.contains('is-phone'), PHONE_SHORT = 280, PHONE_LONG = 560; // phone in landscape: no resolution check, only a usable viewport (a 360px wide Android phone keeps about 280px next to the browser bars)
   var FHD_LONG = 1900, FHD_SHORT = 1070; // physical px, 1920x1080 with rounding tolerance
   // ?minscreen=0 turns both blocks off; window.NCD_MINSCREEN_OFF is the same switch for automated tests

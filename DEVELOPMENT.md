@@ -58,7 +58,7 @@ taken was `c4689568b1d0ea5908974c71b57d61637c48c37a` (2026-12-21); `tycoon-oct` 
   overlay `#minscreen` (z-index above everything) and makes the page `inert` (plus swallowing keyboard / pointer events) while it is shown:
   1. `screen`: physical resolution `screen.width * devicePixelRatio` x `screen.height * devicePixelRatio` below 1920x1080 (max side >= 1900 and min side >= 1070 passes, either orientation).
   2. `rotate`: viewport not landscape (width <= height): "Vui lòng xoay ngang màn hình ...".
-  3. `window`: supported screen but the viewport short side < 720 or long side < 1024 CSS px: "Cửa sổ trình duyệt quá nhỏ ...".
+  3. `window`: supported screen but the viewport short side < 640 or long side < 1000 CSS px: "Cửa sổ trình duyệt quá nhỏ ...".
   A **phone** (short side of the real screen < 600 CSS px, `html.is-phone`) skips step 1 and `?fakescreen`; portrait shows `rotate` with a text for phones, and `window` only below 560 x 280 CSS px
   (a 360 px wide Android phone keeps about 280 px of height next to the browser bars; never while a text field has the focus, because the on-screen keyboard shrinks the window).
   It re-checks (debounced 120 ms) on `resize` / `orientationchange` and disappears by itself.

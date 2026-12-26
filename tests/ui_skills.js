@@ -261,7 +261,7 @@ const box = e => ({ l: e.left, t: e.top, r: e.right, b: e.bottom });
       await p.evaluate(`(() => { ctl.stop(); const i = CITIES[0]; G.props[i].owner = 0; G.props[i].lv = 2; G.pl[0].cash = 100; G.step = 'debt'; G.debt = { amt: 300, to: -1, why: 'tax' }; window.__acts = []; const o = act; window.act = (k, d) => { __acts.push(k); return o(k, d); }; paint(); })()`);
       await p.click('#actions button.danger');
       const d1 = await p.evaluate(`({ open: !$('bkConfirm').hidden, can: $('bkConfirm').dataset.can, msg: $('bkConfirm').textContent, focus: document.activeElement.id, acts: __acts.slice() })`);
-      ok(d1.open && d1.can === '1' && /đủ khả năng/.test(d1.msg) && /tiền mặt/.test(d1.msg) && d1.focus === 'bkBack' && !d1.acts.includes('bankrupt'), `${tag}: payable debt: warning dialog with both numbers, default focus = go back, nothing sent yet`);
+      ok(d1.open && d1.can === '1' && /đủ khả năng/.test(d1.msg) && /tiền mặt/i.test(d1.msg) && d1.focus === 'bkBack' && !d1.acts.includes('bankrupt'), `${tag}: payable debt: warning dialog with both numbers, default focus = go back, nothing sent yet`);
       await p.keyboard.press('Escape');
       ok(await p.evaluate(`$('bkConfirm').hidden && !__acts.includes('bankrupt')`), `${tag}: Esc closes the dialog without bankrupting`);
       await p.evaluate(`G.props[CITIES[0]].owner = -1; G.pl[0].cash = 10; G.loanOn = false; paint()`);
