@@ -201,11 +201,13 @@ a.set-btn { text-decoration: none; }
 .par-side { position: absolute; bottom: calc(var(--s) * .65); display: flex; flex-direction: column; align-items: center; }
 .par-side.l { right: calc(100% + var(--s) * .05); } .par-side.r { left: calc(100% + var(--s) * .05); }
 .par-side:empty { display: none; }
-.par-btn { position: relative; width: calc(var(--s) * 1.55); height: calc(var(--s) * 1.15); border-radius: 50%; padding: 0; border: 2px solid #b7f2ff;
-  background: radial-gradient(ellipse at 50% 30%, #9cecff 0%, #3cc3ec 45%, #1c8fc4 100%); color: #fff;
+.par-btn { position: relative; width: calc(var(--s) * 1.55); height: calc(var(--s) * 1.15); border-radius: 50%; padding: 0; border: 2px solid transparent; background: none; color: #fff;
   font: 900 calc(var(--s) * .42) 'Baloo 2', system-ui, sans-serif; text-shadow: 0 2px 0 #11618a, 0 0 2px #11618a;
-  box-shadow: inset 0 3px 4px rgba(255,255,255,.55), 0 0 0 calc(var(--s) * .1) #b9732d, 0 calc(var(--s) * .14) 0 calc(var(--s) * .1) #7a4518, 0 calc(var(--s) * .25) 12px rgba(0,0,0,.45);
+  isolation: isolate;
   -webkit-appearance: none; appearance: none; outline: 0; transition: transform .1s, opacity .2s; }
+/* wooden rim as its own ellipse: iPad Safari / PWA painted the spread box-shadows of the button as a square */
+.par-btn::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--s) * -.1); border-radius: 50%; background: #b9732d; box-shadow: 0 calc(var(--s) * .14) 0 #7a4518, 0 calc(var(--s) * .25) 12px rgba(0,0,0,.45); pointer-events: none; }
+.par-btn::after { content: ''; position: absolute; z-index: -1; inset: -2px; border-radius: 50%; border: 2px solid #b7f2ff; background: radial-gradient(ellipse at 50% 30%, #9cecff 0%, #3cc3ec 45%, #1c8fc4 100%); box-shadow: inset 0 3px 4px rgba(255,255,255,.55); pointer-events: none; }
 .par-btn:not(:disabled):active { transform: translateY(2px); }
 .par-btn:disabled { opacity: .45; }
 .par-cnt { position: relative; margin-bottom: calc(var(--s) * .3); padding: 1px 8px; border-radius: 6px; background: #3b4552; color: #fff; font: 800 calc(var(--s) * .32) 'Baloo 2', system-ui, sans-serif; line-height: 1.35; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
