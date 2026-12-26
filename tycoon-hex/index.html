@@ -885,6 +885,7 @@ button.team-chip::after { content: ' ⇄'; opacity: .8; }
   <span class="round-tag" id="roundTag" hidden></span>
   <button class="ev-tag" id="evTag" hidden></button>
   <span class="room-tag" id="roomTag" hidden></span>
+  <button class="mute" id="bPace" type="button" title="Tốc độ ván chơi với máy: x1 / x1.2 (chậm hơn)" aria-label="Tốc độ ván chơi với máy" style="font-size:13px;font-weight:700;width:auto;min-width:40px;padding:0 8px;border-radius:20px">x1</button>
   <button class="mute" id="bFull" aria-label="Toàn màn hình" hidden></button>
   <button class="settings-btn sk-hist-btn" id="bSkHist" type="button" aria-haspopup="dialog" aria-expanded="false" title="20 thông báo kỹ năng gần nhất" aria-label="Thông báo kỹ năng gần nhất" style="visibility:hidden"><span aria-hidden="true">ℹ️</span></button>
   <button class="settings-btn" id="bSettings" aria-haspopup="dialog" title="Cài đặt" aria-label="Cài đặt"><span aria-hidden="true">⚙️</span></button>
@@ -1284,8 +1285,8 @@ const store = {
 // hiện phí tham quan ngoài mép ô (nút 💲 trên thanh trên, mỗi máy tự chọn)
 let showRent = store.get('typhu6.rent', true);
 // tempo of offline games with computers: every animation wait and the computer's pause are multiplied by PACE (online rooms, the skill sandbox and
-// games between humans only stay at 1). ?pace=1 = the original tempo (tests, comparison), any other ?pace= value is clamped to 0.25 .. 4
-const PACE = (v => (v > 0 ? Math.min(4, Math.max(0.25, v)) : 1.12))(+new URLSearchParams(location.search).get('pace'));
+// games between humans only stay at 1). Default x1 (original tempo); the top-bar button #bPace toggles x1 / x1.2 and the choice is remembered.
+let PACE = store.get('typhu6.pace', 1) === 1.2 ? 1.2 : 1;
 const paceNow = () => (!net.on && !window.__sandboxOn && G && G.seats.some(x => x && x.type === 'bot') ? PACE : 1);
 const sleep = ms => new Promise(r => setTimeout(r, ms * paceNow()));
 
@@ -6972,6 +6973,8 @@ $('bAway').onclick = () => {
   else if (awayOn()) doBack(s); else goAway();
   playTap();
 };
+$('bPace').textContent = 'x' + PACE;
+$('bPace').onclick = () => { PACE = PACE === 1 ? 1.2 : 1; store.set('typhu6.pace', PACE); $('bPace').textContent = 'x' + PACE; playTap(); };
 // ⛶ toàn màn hình (trình duyệt không hỗ trợ, như Safari trên iPhone, thì ẩn nút)
 (function fullscreen() {
   const d = document, root = d.documentElement, b = $('bFull');
