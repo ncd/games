@@ -7,7 +7,7 @@
 // a hash of every file listed there, so each build changes this file and the browser installs it as a new version.
 'use strict';
 // BEGIN GENERATED (scripts/pwa-build.js) — do not edit
-const BUILD = '9158417a0e58';
+const BUILD = 'dc907bfb0a5c';
 const PRECACHE = [
   './analytics.js',
   './favicon-16.png',
