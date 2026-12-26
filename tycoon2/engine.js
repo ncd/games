@@ -560,10 +560,12 @@ const POWER_SD = 2, POWER_MIX = 0;
 function pairWeights(power) {
   if (typeof power !== 'number' || !(power >= 0 && power <= 1)) return null;
   const T = 2 + 10 * power, pairs = [];
-  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const w = Math.exp(-((a + b - T) ** 2) / (2 * POWER_SD * POWER_SD)); pairs.push([a, b, w]); }
-  // doubles are NOT pinned to 1/6 any more: (6,6) is the only way to a 12 and (1,1) the only way to a 2, so pinning them capped a max-power throw at 12 below 8 (owner 2026-12-26); doubles reach about 25 % at the two ends of the bar, 11 % at the middle
+  let dw = 0, nw = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const w = Math.exp(-((a + b - T) ** 2) / (2 * POWER_SD * POWER_SD)); pairs.push([a, b, w]); if (a === b) dw += w; else nw += w; }
+  // keep the chance of a double at 1/6 like a plain throw: a max / min power throw must not become a doubles machine (extra roll, Côn Đảo on three in a row)
+  const k = nw > 0 ? nw / (5 * dw) : 1;
   let tot = 0;
-  for (const q of pairs) tot += q[2];
+  for (const q of pairs) { if (q[0] === q[1]) q[2] *= k; tot += q[2]; }
   if (POWER_MIX > 0) { const g = tot; tot = 1; for (const q of pairs) q[2] = (1 - POWER_MIX) * q[2] / g + POWER_MIX / 36; }
   return { pairs, tot };
 }

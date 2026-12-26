@@ -4,7 +4,7 @@ Status: decided 2026-12-25 (owner: "co", the aim was too strong). Engine constan
 
 ## Mechanic
 
-A throw by power (hold the ĐỔ button, 0..1) aims at the total T = 2 + 10 x power. `pairWeights(power)` weights each of the 36 ordered pairs by `exp(-(a+b-T)^2 / (2 POWER_SD^2))`, scales the doubles so a double stays 1/6, then mixes in a plain 2d6 throw: `P = (1 - POWER_MIX) x bell + POWER_MIX x 1/36`. `rollPair` draws from it and `rollTotalDist` (used by the Hard bot, V5c) integrates it, so both follow the constants. Golden and every plain throw are unchanged (no power = plain 2d6).
+A throw by power (hold the ĐỔ button, 0..1) aims at the total T = 2 + 10 x power. `pairWeights(power)` weights each of the 36 ordered pairs by `exp(-(a+b-T)^2 / (2 POWER_SD^2))`, scales the doubles so a double stays 1/6 (a brief 2026-12-26 attempt to free them was reverted by the owner; `POWER_SD` is 2 since that day), then mixes in a plain 2d6 throw: `P = (1 - POWER_MIX) x bell + POWER_MIX x 1/36`. `rollPair` draws from it and `rollTotalDist` (used by the Hard bot, V5c) integrates it, so both follow the constants. Golden and every plain throw are unchanged (no power = plain 2d6).
 
 ## Why
 

@@ -36,8 +36,7 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
     for (const pw of [0, 0.3, 0.5, 0.7, 1, null]) {
       const d = T.rollTotalDist(pw), sum = d.p.reduce((a, b) => a + b, 0), dsum = d.dbl.reduce((a, b) => a + b, 0), cnt = new Array(13).fill(0); let dbl = 0;
       ok(near(sum, 1, 1e-12), `${W} power ${pw}: the distribution sums to 1 (${sum})`);
-      if (pw === null) ok(near(dsum, 1 / 6, 1e-12), `${W} plain throw: the chance of a double is 1/6 (${dsum})`);
-      else ok(dsum > 0.1 && dsum < 0.26, `${W} power ${pw}: the chance of a double follows the bell, 11 % at the middle up to 25 % at the ends (${dsum})`);
+      ok(near(dsum, 1 / 6, 1e-12), `${W} power ${pw}: the chance of a double stays 1/6 (${dsum})`);
       const SAMPLES = 20000;
       for (let i = 0; i < SAMPLES; i++) {
         G.step = 'roll'; G.turn = 0; G.again = false; G.doubles = 0; G.pl[0].jail = 0; G.pl[0].pos = 0; G.pl[0].cash = 1500; G.visit = null; G.pick = null; G.debt = null;
@@ -46,7 +45,7 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
       }
       let worst = 0; for (let k = 2; k <= 12; k++) worst = Math.max(worst, Math.abs(cnt[k] / SAMPLES - d.p[k]));
       ok(worst < 0.015, `${W} power ${pw}: sampled frequency within 0.015 of the helper over ${SAMPLES} throws (worst ${worst.toFixed(4)})`);
-      ok(near(dbl / SAMPLES, dsum, 0.012), `${W} power ${pw}: sampled doubles ${(dbl / SAMPLES).toFixed(4)} ~ ${dsum.toFixed(4)}`);
+      ok(near(dbl / SAMPLES, 1 / 6, 0.012), `${W} power ${pw}: sampled doubles ${(dbl / SAMPLES).toFixed(4)} ~ 1/6`);
     }
     ctl.stop();
   }
