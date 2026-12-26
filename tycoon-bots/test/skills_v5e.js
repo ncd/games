@@ -35,7 +35,7 @@ for (const [name, T] of [['hex', H], ['square', E.forMap('square')]]) {
   // ── Tàng Hình: the cloaked move turn is worth it only when the aimed landing still costs ──
   { const G = mk(T, [['bequan', 'hoancot'], NONE, NONE]); own(G, ahead(0, 2, 12), 1, 5);
     eq(decide(G), { t: 'skill', id: 'bequan' }, `${W} Tàng Hình used when every square one throw can reach holds a heavy rent`);
-    ok(V.cloakGain(G, 0, T.legalActions(G, 0)) > 600, `${W} ... its value is large (${V.cloakGain(G, 0, T.legalActions(G, 0)).toFixed(0)})`); }
+    ok(V.cloakGain(G, 0, T.legalActions(G, 0)) > 450, `${W} ... its value is large (${V.cloakGain(G, 0, T.legalActions(G, 0)).toFixed(0)})`); } // 2026-12-26: 600 -> 450, POWER_SD 3.75 -> 1.75 makes the plain aimed throw better, so the cloak gain over it is smaller (507 at 1.75)
   { const G = mk(T, [['bequan', 'hoancot'], NONE, NONE]);
     const a = decide(G); ok(a && a.t === 'roll', `${W} Tàng Hình kept on an empty board: ${JSON.stringify(a)}`); }
   { const G = mk(T, [['bequan', 'hoancot'], NONE, NONE]); const at = ahead(0, 7, 7); own(G, at, 1, 5); // one heavy rent, the aim steers around it

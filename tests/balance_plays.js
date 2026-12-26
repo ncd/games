@@ -17,6 +17,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // Q1 (BANKER_RATE 0.05 -> 0.025): game 4 of every set has a banker seat, so only its hash (5th entry) was re-recorded; the other five games are unchanged.
 // P1 (skill recharge cadence, Hóa Thạch 12%): the two skills-ON sets that really play skills (onAllBuiltin, onAllDecided) were re-recorded; every skills-OFF set and the mixed set stay as recorded.
 // P1b (Đổi Vận on the recharge kind 6 / 3): onAllBuiltin games 1 and 6 and onAllDecided games 1, 4 and 6 (the games where thoikhong is used) were re-recorded; the other hashes are unchanged.
+// 2026-12-26 (Cướp Đường hidden): the random pick pool lost one skill, so every random pick changed: the skills-ON sets (onAllBuiltin, onAllDecided) were re-recorded; skills-OFF sets and the mixed set are unchanged.
 // P5 (Lộc Trời on the salary, Sưu Tầm Sinh Lời partial / later rewards, Ngục Trung on any double): onAllBuiltin games 1, 2, 3 and 6 and onAllDecided games 1, 2 and 6 were re-recorded; every skills-OFF set and the mixed set stay as recorded.
 // Step fields (engine step-stream additions: ward `void` / `gain`, frozen `left`, thienhang `base` / `bonus` / `src`, nhatban `g` / `color` / `gname`, blocked / locked steps): the step log is part of the hash, so onAllBuiltin games 1, 3, 4, 5, 6 and onAllDecided games 1, 4, 5, 6 were re-recorded; the final state of every game is identical (checked against the previous engine).
 // ENG-2 (the 'roll' window is also open at the bus / flight ticket pick): onAllBuiltin games 3 and 6 and onAllDecided game 6 were re-recorded; every skills-OFF set and the mixed set stay as recorded. Checked at merge: in onAllBuiltin 3 (Tăng Giá Thuê, round 5) and 6 (Tiệt Lộ, round 21) a seat uses a skill at its bus-ticket pick; in onAllDecided 6 no skill is used there, the game diverges at the bus-ticket pick of round 20 because the decided seat now chooses among more legal actions (another bus square is drawn).
@@ -34,9 +35,9 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 const BEFORE = {
   offMixed: '7806643be80b447a,98b0d9c77fea3bbd,594457e6be1542eb,57a3416349efbc8a,775714e9295abef2,d69c850f2245f313',
   offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,be05bcfb70ee6825,1462c5a632752233,5670f28b1d0f47b5,34efad2c6fb07001',
-  onAllBuiltin: '28435850cd90cb9d,4a7ee7a1edc659fb,7641dd266312dd89,e38065b63d445513,b2ca095287991d79,fe879cc291c43f0a',
+  onAllBuiltin: '1ecdefd01f1e580e,9efd28d661f082f3,958e2d7acbea8d23,00179bb700c7a16b,e66581a70ebf4b85,174c26ee1ad1225e',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: '58f0701610446c7d,dafafbfda69704d1,ec9ed50aa78f9b74,3dd972df8afeb82e,3572db9bc34f4832,1aca6ec572a47b5a',
+  onAllDecided: '9d6acce8ff4757b5,982e4ed8404966a3,2ab003a3e4d3c21d,038f79084bf8ec4b,0248ebfbd847be41,78019c1f8016b9ee',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

@@ -174,9 +174,9 @@ function verify(board) {
     nEmpty++;
     // random picks: the built-in computer now uses skills (S3, simple rules) and some passive skills act without a choice (Mãi Lộ), so a game where any skill fired
     // (a telemetry event) is a different game on purpose: it must only finish. A game where nothing fired is the skills-off game except for the 'skillpick' draws
-    // (players x pool size values; the pool leaves out the hidden skill: 22 solo, 26 team)
+    // (players x pool size values; the pool leaves out the hidden skill: 21 solo, 25 team)
     {
-      const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 26 : 22) * c.players; // 27 skills (ENG-7: Điều Khiển) minus the hidden one (Đóng Băng): 26 in Team Mode, 22 in Solo
+      const r = play(T, c, 'random'), pool = (c.mode === 'team' ? 25 : 21) * c.players; // 27 skills (ENG-7: Điều Khiển) minus the two hidden ones (Đóng Băng, Cướp Đường): 25 in Team Mode, 21 in Solo
       if (r.events) { nUsed++; if (r.phase !== 'over') fail(`${where} [skills on, random picks]: a game where skills fired did not finish`); }
       else for (const m of diff(want, r, true)) fail(`${where} [skills on, random picks]: ${m}`);
       if (!r.draws.skillpick || r.draws.skillpick[0] !== pool || r.draws.skillpick[1] !== c.players) fail(`${where} [random picks]: 'skillpick' draws ${brief(r.draws.skillpick)}, want [${pool}, ${c.players}]`);

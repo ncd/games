@@ -91,8 +91,8 @@ eq(K.hookOrder(R, 'debt', ['hoancot']), ['hoancot'], 'hookOrder filters by the p
 throws(() => K.hookOrder(R, 'nope'), 'unknown hook');
 
 // ── 4. picks ──
-eq(K.pool(R, 'solo').length, 22, 'solo pool (without the hidden skill)'); eq(K.pool(R, 'team').length, 26, 'team pool (without the hidden skill)');
-eq(K.HIDDEN_SKILLS, ['dinhthan'], 'HIDDEN_SKILLS'); ok(K.isHidden('dinhthan') && !K.isHidden('phongan'), 'isHidden');
+eq(K.pool(R, 'solo').length, 21, 'solo pool (without the hidden skills)'); eq(K.pool(R, 'team').length, 25, 'team pool (without the hidden skills)');
+eq(K.HIDDEN_SKILLS, ['dinhthan', 'nguctrung'], 'HIDDEN_SKILLS'); ok(K.isHidden('nguctrung'), 'Cướp Đường is hidden too'); ok(K.isHidden('dinhthan') && !K.isHidden('phongan'), 'isHidden');
 eq(K.pool(R, 'solo', { hidden: true }).length, 23, 'solo pool with hidden'); eq(K.pool(R, 'team', { hidden: true }).length, 27, 'team pool with hidden');
 ok(!K.pool(R, 'team').includes('dinhthan'), 'the default pool leaves the hidden skill out'); ok(K.validatePicks(R, ['dinhthan', 'phongtoa']).ok, 'a hidden skill is still a valid explicit pick (tests, sandbox, Lab)');
 ok(K.validatePicks(R, ['kimdan', 'sucdia'], { mode: 'solo' }).ok, 'two solo skills');

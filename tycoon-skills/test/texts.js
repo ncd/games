@@ -145,7 +145,7 @@ ok(Array.isArray(T.PROVISIONAL) && Object.isFrozen(T.PROVISIONAL), 'PROVISIONAL 
 ok(T.PROVISIONAL.every(id => R.ids.includes(id)) && new Set(T.PROVISIONAL).size === T.PROVISIONAL.length && T.PROVISIONAL.length > 0, 'PROVISIONAL lists known ids once');
 const gs = T.groups();
 eq(gs.map(g => g.group), [1, 2, 3, 4, 5, 6], 'six groups');
-eq(gs.flatMap(g => g.ids).sort(), R.ids.filter(id => id !== 'dinhthan').sort(), 'groups() lists every id but the hidden one'); // the rules hub list
+eq(gs.flatMap(g => g.ids).sort(), R.ids.filter(id => id !== 'dinhthan' && id !== 'nguctrung').sort(), 'groups() lists every id but the hidden ones'); // the rules hub list
 eq(T.groups({ hidden: true }).flatMap(g => g.ids).sort(), R.ids.slice().sort(), 'groups({ hidden: true }) covers the 27 ids');
 ok(gs.every(g => g.nameVi && g.meaning), 'groups carry name and meaning');
 throws(() => T.get('nope'), 'unknown id');

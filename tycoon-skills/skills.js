@@ -224,7 +224,7 @@
   }
   // HIDDEN_SKILLS (owner decision 2026-12-24): skills kept in the registry / engine / tests / sandbox but not offered to players: the lobby picker, the rules hub and the
   // random draws (engine, computers, Lab pick pools) skip them. To hide or show a skill, edit this list only. Explicit picks (tests, sandbox, Lab `--skills`) still work.
-  const HIDDEN_SKILLS = Object.freeze(['dinhthan']);
+  const HIDDEN_SKILLS = Object.freeze(['dinhthan', 'nguctrung']); // 2026-12-26: Cướp Đường (nguctrung) hidden until it is re-tuned (owner: too weak)
   const isHidden = id => HIDDEN_SKILLS.includes(id);
   // pool(reg, mode[, { hidden: true }]) → ids a player may pick (Solo 22, Team 26; hidden skills only with { hidden: true })
   const pool = (reg, mode, o) => reg.list.filter(d => (mode === 'team' || !d.teamOnly) && ((o && o.hidden) || !isHidden(d.id))).map(d => d.id);
