@@ -2690,7 +2690,7 @@ const sfx = {};
 let sfxLoading = false;
 function audio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  if (actx.state !== 'running' && actx.state !== 'closed') actx.resume().catch(() => {}); // iOS WebKit also uses 'interrupted' (after the app was in the background / a call), not only 'suspended'
   loadSfx(); loadVoice();
   return actx;
 }
@@ -4423,6 +4423,7 @@ document.addEventListener('pointerdown', () => keepAwake(), true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   keepAwake();
+  if (actx && actx.state !== 'running' && !muted) audio();
   // tab vừa hiện lại: trình duyệt hãm bộ đếm giờ lúc ẩn tab nên lượt máy có thể còn treo → cho máy đi tiếp ngay
   if (!net.on && G && G.phase === 'play' && !busy() && seatAuto(G.turn)) drive(null);
 });
