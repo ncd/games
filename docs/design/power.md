@@ -1,6 +1,6 @@
 # Throw power (ENG-9)
 
-Status: decided 2026-12-25 (owner: "co", the aim was too strong). Engine constants `POWER_SD = 1.75` (was 3.75 in D19), `POWER_MIX = 0` in `tycoon-hex/engine.js` (generated into `tycoon2/engine.js` by `node tycoon2/build.js`), exported next to `rollTotalDist`.
+Status: decided 2026-12-25 (owner: "co", the aim was too strong). Engine constants `POWER_SD = 1.5` (was 3.75 in D19, 1.75 for a day), `POWER_MIX = 0` in `tycoon-hex/engine.js` (generated into `tycoon2/engine.js` by `node tycoon2/build.js`), exported next to `rollTotalDist`.
 
 ## Mechanic
 
