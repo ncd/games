@@ -4843,6 +4843,25 @@ function renderPlayerSheet() {
     }
     if (row.children.length) panel.appendChild(row);
   }
+  // Biểu tượng đang thế chấp: nợ bao nhiêu, còn mấy vòng; chủ ván chạm vào để chuộc lại (đủ tiền, đang tới lượt mình)
+  const mortList = G.mortOn ? CITIES.filter(i => G.props[i].owner === s && G.props[i].mort) : [];
+  if (G.phase === 'play' && mortList.length && !P.out) {
+    const mh = document.createElement('div'); mh.className = 'label'; mh.textContent = '🔒 Đang thế chấp · chạm để chuộc lại'; panel.appendChild(mh);
+    const ml = document.createElement('div'); ml.className = 'own-list';
+    const mayRedeem = s === G.turn && canAct(s) && ['roll', 'end'].includes(G.step) && !busy() && !pending;
+    for (const i of mortList) {
+      const m = G.props[i].mort, owe = mortBack(m, G.round), left = m.due - G.round, b = document.createElement('button');
+      b.innerHTML = '<i></i><span></span><small></small>';
+      b.querySelector('i').style.setProperty('--g', groupColor(i));
+      b.querySelector('span').textContent = '🔒 ' + SQ[i].name;
+      b.querySelector('small').textContent = `nợ ${fmt(owe)} · ${left > 0 ? `còn ${left} vòng` : 'đến hạn'}`;
+      b.title = `Gốc ${fmt(m.amt)}, lãi ${mortPct(mortRate(m, G.round))}`;
+      if (mayRedeem && P.cash >= owe) b.onclick = () => { $('plSheet').hidden = true; act('redeem', { i }); };
+      else { b.onclick = () => { $('plSheet').hidden = true; openProp(i); }; if (mayRedeem) b.title += ` · chưa đủ tiền (cần ${fmt(owe)})`; }
+      ml.appendChild(b);
+    }
+    panel.appendChild(ml);
+  }
   // tặng tiền cho người này (từ ghế mình đang điều khiển)
   const me = localMe();
   if (G.phase === 'play' && me >= 0 && me !== s && !P.out && !G.pl[me].out) {

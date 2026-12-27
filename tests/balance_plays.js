@@ -34,10 +34,10 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 // (mailo 2, 3, 5, 6; thoikhong 6; diavong 2, and 5 in onAllBuiltin; dieukhien 4; phongan 1, 5; thienco none). Checked: with the old values given as overrides every old hash comes back.
 const BEFORE = {
   offMixed: '7806643be80b447a,98b0d9c77fea3bbd,594457e6be1542eb,57a3416349efbc8a,775714e9295abef2,d69c850f2245f313',
-  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,be05bcfb70ee6825,1462c5a632752233,5670f28b1d0f47b5,34efad2c6fb07001',
+  offAllBuiltin: '5f6e5ce04045b3c4,1a56c2ec5e167f86,3fa35c9718a6334d,1462c5a632752233,5670f28b1d0f47b5,34efad2c6fb07001',
   onAllBuiltin: '1ecdefd01f1e580e,9efd28d661f082f3,958e2d7acbea8d23,00179bb700c7a16b,e66581a70ebf4b85,174c26ee1ad1225e',
   onMixedBuiltinRandom: '817546601bbbbd19,bc9bf99408ef5b60,2220ee37062d2a9f,0191d4f8abe78133,3bfc2a2da26560e4,f35ac4e9c0716434',
-  onAllDecided: '9d6acce8ff4757b5,982e4ed8404966a3,2ab003a3e4d3c21d,038f79084bf8ec4b,0248ebfbd847be41,78019c1f8016b9ee',
+  onAllDecided: '9d6acce8ff4757b5,982e4ed8404966a3,883a7c71738315a4,038f79084bf8ec4b,0248ebfbd847be41,78019c1f8016b9ee',
 };
 const ON = { mortOn: true, aucOn: true, loanOn: true, skills: true };
 const OLD_COMMIT = '4108799668660a23e6cff08b91e1e1a4fe524ca8'; // the last commit without plays(G, s) per seat (BEFORE was recorded from it)

@@ -411,10 +411,10 @@ function pendingDebt(G, s) {
   const S = G.skills, P = S && S.pl && S.pl[s], m = P && P.fx.find(f => f.id === 'deferred');
   return m ? m.amt : 0;
 }
-// thế chấp: người vay còn nợ ngân hàng khoản vay
+// thế chấp: người vay còn nợ ngân hàng khoản vay (gốc + lãi đang tính)
 function mortNet(G, s) {
   let v = 0;
-  for (const i of CITIES) { const m = G.props[i].mort; if (!m) continue; if (G.props[i].owner === s) v -= m.amt; }
+  for (const i of CITIES) { const m = G.props[i].mort; if (!m) continue; if (G.props[i].owner === s) v -= mortBack(m, G.round); } // principal + interest due now, like the bank loan (loanNet)
   return v;
 }
 function liquid(G, s) {
