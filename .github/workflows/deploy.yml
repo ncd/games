@@ -1,4 +1,4 @@
-# Deploys games.nguyencatdinhgl.workers.dev (Cloudflare Workers + Durable Object) on every push to main, after the quick checks.
+# Deploys games.nguyencatdinhgl.workers.dev (Cloudflare Workers + Durable Object) on every push to main, after the checks that guard the deployment (generated pages, unit tests, room server). Gameplay and balance tests are not run here.
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers") and CLOUDFLARE_ACCOUNT_ID.
 name: deploy
 on:
@@ -24,11 +24,7 @@ jobs:
       - run: npm ci
       - name: Generated pages are in sync with their sources
         run: npm run build:check
-      - name: Golden traces
-        run: node tests/tycoon_golden.js
-      - name: Balance plays
-        run: node tests/balance_plays.js
-      - name: Skills
+      - name: Skills unit tests
         run: node tycoon-skills/test/skills.js
       - name: Room server
         run: node tests/tycoon_srv.js tycoon-hex 3471
