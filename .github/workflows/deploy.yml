@@ -24,12 +24,14 @@ jobs:
       - run: npm ci
       - name: Generated pages are in sync with their sources
         run: npm run build:check
-      - name: Quick checks
-        run: |
-          node tests/tycoon_golden.js
-          node tests/balance_plays.js
-          node tycoon-skills/test/skills.js
-          node tests/tycoon_srv.js tycoon-hex 3471
+      - name: Golden traces
+        run: node tests/tycoon_golden.js
+      - name: Balance plays
+        run: node tests/balance_plays.js
+      - name: Skills
+        run: node tycoon-skills/test/skills.js
+      - name: Room server
+        run: node tests/tycoon_srv.js tycoon-hex 3471
       - name: Deploy to Cloudflare
         working-directory: cloudflare
         env:
