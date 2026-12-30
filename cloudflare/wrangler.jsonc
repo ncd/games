@@ -7,9 +7,9 @@
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "run_worker_first": ["/ws", "/ice.json"]
+    "run_worker_first": ["/ws", "/ice.json", "/api/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "RoomHub" }] },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "RoomHub" }, { "name": "FEEDBACK", "class_name": "FeedbackStore" }] },
   // SQLite-backed class: the only kind the Workers Free plan allows
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }, { "tag": "v2", "new_sqlite_classes": ["FeedbackStore"] }]
 }

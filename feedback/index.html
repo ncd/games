@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Góp ý đã nhận</title>
+<style>
+body { margin: 0; padding: 20px; background: #0d0818; color: #e8d5b0; font: 14px/1.45 system-ui, 'Nunito', sans-serif; }
+h1 { color: #ffd700; font-size: 20px; margin: 0 0 4px; } .sub { color: #9a8bb0; margin-bottom: 14px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; } select { padding: 6px 8px; border-radius: 8px; background: #1a1030; color: #fff; border: 1px solid #3a2a5a; }
+.item { background: #150d26; border: 1px solid #2a1c46; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; max-width: 760px; }
+.meta { color: #9a8bb0; font-size: 12px; margin-bottom: 6px; } .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; background: rgba(56,189,248,.15); color: #38bdf8; margin-right: 6px; font-weight: 700; }
+.lbl { color: #ffd700; font-weight: 800; font-size: 12px; margin-top: 6px; } .txt { white-space: pre-wrap; word-break: break-word; }
+</style></head><body>
+<h1>💬 Góp ý đã nhận</h1><div class="sub" id="sub">Đang tải…</div>
+<div class="filters"><select id="fg"><option value="">Mọi game</option></select><select id="fk"><option value="">Mọi loại</option></select></div>
+<div id="list"></div>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id), fmt = ts => new Date(ts).toLocaleString('vi-VN');
+  let data;
+  try { data = await (await fetch('/api/feedback')).json(); } catch (e) { $('sub').textContent = 'Không tải được.'; return; }
+  for (const [k, v] of Object.entries(data.games)) $('fg').add(new Option(v, k));
+  for (const [k, v] of Object.entries(data.kinds)) $('fk').add(new Option(v, k));
+  function draw() {
+    const g = $('fg').value, k = $('fk').value, box = $('list'); box.textContent = '';
+    const rows = data.items.filter(r => (!g || r.game === g) && (!k || r.kind === k));
+    $('sub').textContent = `${rows.length} / ${data.total} góp ý (mới nhất trước)`;
+    for (const r of rows) {
+      const d = document.createElement('div'); d.className = 'item';
+      const m = document.createElement('div'); m.className = 'meta';
+      const t = document.createElement('span'); t.className = 'tag'; t.textContent = data.kinds[r.kind] + (r.target ? ': ' + r.target : '');
+      m.append(t, `${data.games[r.game]} · ${fmt(r.ts)}`); d.appendChild(m);
+      for (const [lbl, txt] of [['Vấn đề', r.problem], ['Ý tưởng', r.idea]]) if (txt) { const l = document.createElement('div'); l.className = 'lbl'; l.textContent = lbl; const x = document.createElement('div'); x.className = 'txt'; x.textContent = txt; d.append(l, x); }
+      box.appendChild(d);
+    }
+  }
+  $('fg').onchange = $('fk').onchange = draw; draw();
+})();
+</script></body></html>
