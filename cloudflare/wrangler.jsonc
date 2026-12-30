@@ -1,0 +1,15 @@
+{
+  "name": "games",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"], // lets esbuild resolve the engines' unused require("crypto") fallback
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/ws", "/ice.json"]
+  },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "RoomHub" }] },
+  // SQLite-backed class: the only kind the Workers Free plan allows
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }]
+}

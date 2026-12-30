@@ -5,3 +5,5 @@ node_modules/
 .playwright-mcp/
 screenshot-*.png
 balance/runs/
+cloudflare/public/
+cloudflare/.wrangler/
