@@ -646,6 +646,13 @@ a.set-btn { text-decoration: none; }
   /* skill picker: more room for the grid and the description on a low screen */
   html.is-phone .panel.sk-panel { padding: 10px 14px 6px; } html.is-phone .panel.sk-panel > .row { bottom: -6px; } html.is-phone .panel.sk-panel h2 { font-size: 17px; margin-bottom: 2px; }
   html.is-phone .sk-detail { max-height: calc(100vh - 112px - var(--sat) - var(--sab)); } html.is-phone .sk-detail .sd-pick { padding: 5px; } html.is-phone .sk-grid button svg { width: 32px; height: 32px; }
+  /* phone GPUs: the board is a 2.6x zoomed SVG at 3x pixel ratio, so every repaint is expensive. No endless or box-shadow animations on the
+     turn card (they keep the page repainting for the whole turn), no SVG drop-shadow filters, no backdrop blur: static looks instead. */
+  html.is-phone .pl.turn { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 55%, #fff), 0 0 24px color-mix(in srgb, var(--c) 80%, transparent), 0 6px 18px rgba(0,0,0,.35); }
+  html.is-phone .pl.turn .ava, html.is-phone .pl.turn .pl-top::before, html.is-phone .pl.turn .pl-top::after { animation: none; }
+  html.is-phone .pl.turn .pl-top::before, html.is-phone .pl.turn .pl-top::after { opacity: .9; }
+  html.is-phone .token.turn .disc, html.is-phone .token .tname-bg, html.is-phone .mort-ico, html.is-phone .power-arc .spark { filter: none; }
+  html.is-phone .overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ── bảng ── */
